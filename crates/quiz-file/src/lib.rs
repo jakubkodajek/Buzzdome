@@ -745,12 +745,14 @@ pub fn save(quiz: &Quiz, media_root: &Path, dest: &Path, theme: Option<&Path>) -
     // Held until the theme is copied, so a change to it meanwhile waits and the copy stays whole.
     let hold = theme.and_then(Path::parent).map(theme_package::FolderLock::shared);
     // The theme read a moment ago (`theme_package::package_for`) may have changed since: the save says so rather than leave it out.
+    // A quiz's own package that does not read here goes as it came (`theme_package::read_as_is`).
     let theme = theme
-        .map(|folder| {
-            theme_package::read_package(folder).map_err(|e| match e {
+        .map(|folder| match theme_package::read_package(folder) {
+            Ok(package) => Ok(package.into()),
+            Err(e) => theme_package::read_as_is(folder).ok_or(e).map_err(|e| match e {
                 theme_package::ThemePackageError::File(e) => e,
                 e => QuizFileError::Io { action: FileAction::Read, path: folder.to_path_buf(), source: io::Error::other(e.to_string()) },
-            })
+            }),
         })
         .transpose()?;
     replace_file(dest, |temp| write_zip(quiz, media_root, theme.as_ref().map(|theme| (theme, hold)), temp, MAX_UNPACKED_BYTES))
@@ -781,7 +783,7 @@ pub fn prune(cache: &Path, keep: &[&Path]) -> io::Result<()> {
 /// the theme is written: the media may take long, and no change of a theme
 /// waits for them. Refuses a quiz larger than `max_bytes` unpacked or with
 /// too many files, which no reader would open.
-fn write_zip(quiz: &Quiz, media_root: &Path, theme: Option<(&theme_package::Package, Option<theme_package::FolderLock>)>, temp: &Path, max_bytes: u64) -> Result<()> {
+fn write_zip(quiz: &Quiz, media_root: &Path, theme: Option<(&theme_package::Carried, Option<theme_package::FolderLock>)>, temp: &Path, max_bytes: u64) -> Result<()> {
     let (theme, hold) = theme.map_or((None, None), |(theme, hold)| (Some(theme), hold));
     let media = quiz.media_files();
     // The theme's files, as (name in the quiz file, file on disk); its theme.json as read.

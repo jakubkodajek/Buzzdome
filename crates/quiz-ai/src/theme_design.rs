@@ -242,14 +242,18 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
                 (manifest, None)
             }
         };
-        // A name given is the design's own; a change that keeps the name is never refused over it.
-        if let Some(name) = &given_name {
+        // A name given is the design's own; a change that keeps the name is never refused over it,
+        // though a quiz may have brought another design of that name since.
+        let renamed = |name: &&LocalizedText| old.is_none() || !(same_theme_name(&manifest.name.cs, &name.cs) && same_theme_name(&manifest.name.en, &name.en));
+        if let Some(name) = given_name.as_ref().filter(renamed) {
             let themes = locked.themes(builtin).map_err(ThemePackageError::Theme)?;
             let taken = themes.themes.iter().find(|theme| theme.id != manifest.id && same_name(&theme.name, name));
             if let Some(same) = taken {
                 let whose = if same.id.starts_with(BUILTIN_PREFIX) { "one of the app's own themes" } else { "a design" };
                 return Ok(Err(format!("{} is the name of {whose} already (id {}): give another name, or that design's id to change it", same.name.en, same.id)));
             }
+        }
+        if let Some(name) = &given_name {
             manifest.name = name.clone();
         }
         if let Some(parent) = &parent {
@@ -280,6 +284,10 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
                 inherited.iter().for_each(|key| drop(fields.remove(*key)));
             }
             json = serde_json::to_string_pretty(&value).expect("JSON writes");
+        }
+        // A newer app's keys may make it too large written out readably; compact, it fits as it did.
+        if json.len() > quiz_core::MAX_THEME_JSON_BYTES {
+            json = serde_json::to_string(&serde_json::from_str::<Value>(&json).expect("a theme manifest is JSON")).expect("JSON writes");
         }
         let outcome = locked.save(staged, &json, old.as_ref(), true)?;
         let version = manifest.version.map(|part| part.to_string()).join(".");

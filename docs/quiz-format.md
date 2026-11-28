@@ -54,7 +54,10 @@ Rules for readers and writers (implemented in `crates/quiz-file`):
   Saving the quiz again carries the theme as installed, or as the file
   brought it when that copy is newer than an installed one not made
   there by an AI assistant, so a quiz never loses its theme on a computer where it could
-  not be installed. A file without `theme/`, or
+  not be installed. A `theme/` of the quiz's theme that this app cannot
+  read (a newer app's format, or broken) is carried again as it came,
+  `theme.json` and the files beside it, when no theme of that id is
+  installed. A file without `theme/`, or
   one opened by an app that does not know it, shows the default theme
   where the quiz's theme is not installed. An AI assistant makes such
   themes with the MCP tool `save_theme` (docs/ai-assistants.md).

@@ -245,11 +245,12 @@ pub(crate) fn is_package_path(file: &str) -> bool {
 
 /// Whether `file` may be one of the files a package's `theme.json` names: a
 /// package path (`is_package_path`) that is not the manifest itself, in any
-/// letter case (one file where case is ignored, as on Windows and macOS),
+/// letter case (one file where case is ignored, as on Windows and macOS:
+/// `quiz_core::file_key`),
 /// and has no hidden part, such as the app's own `.made-here`. So what
 /// reads as a package is what installs.
 fn is_package_file(file: &str) -> bool {
-    is_package_path(file) && !file.eq_ignore_ascii_case(THEME_JSON) && !file.split('/').any(|part| part.starts_with('.'))
+    is_package_path(file) && quiz_core::file_key(file) != quiz_core::file_key(THEME_JSON) && !file.split('/').any(|part| part.starts_with('.'))
 }
 
 /// Longest name of a folder or file in a theme package, in bytes: with a
@@ -331,6 +332,71 @@ fn carried_package(root: &Path, quiz_theme: Option<&str>) -> Result<Option<Packa
     Ok(Some(read))
 }
 
+/// A theme package as a quiz file carries it: its `theme.json` and the
+/// files beside it, in `folder`.
+#[derive(Debug, Clone)]
+pub struct Carried {
+    pub folder: PathBuf,
+    pub json: String,
+    pub files: Vec<String>,
+}
+
+impl From<Package> for Carried {
+    fn from(package: Package) -> Carried {
+        Carried { folder: package.folder, json: package.json, files: package.files }
+    }
+}
+
+/// Most files of a package that a quiz carries as it came (`read_as_is`).
+const MAX_CARRIED_FILES: usize = 1000;
+
+/// The package a quiz unpacked into `root` that this app cannot read, such
+/// as a newer app's or a broken one, as it came: its `theme.json` as JSON
+/// and every file beside it that a package may hold (`is_package_file`),
+/// none a link, within the limits of a package. So a quiz saved again
+/// keeps the theme it came with though this computer cannot show it. None
+/// when it is no such package.
+pub fn read_as_is(package: &Path) -> Option<Carried> {
+    let root = package.parent()?;
+    if carried(root).as_deref() != Some(package) {
+        return None;
+    }
+    let mut json = String::new();
+    File::open(package.join(THEME_JSON)).and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json)).ok()?;
+    if json.len() > MAX_THEME_JSON_BYTES || !serde_json::from_str::<serde_json::Value>(&json).ok()?.is_object() {
+        return None;
+    }
+    let (mut files, mut total) = (Vec::new(), 0);
+    // Folder by folder, never into a link, no deeper than a package's paths go.
+    let mut folders = vec![(package.to_path_buf(), String::new())];
+    while let Some((folder, prefix)) = folders.pop() {
+        for entry in fs::read_dir(&folder).ok()?.flatten() {
+            let name = entry.file_name().to_str()?.to_string();
+            let file = format!("{prefix}{name}");
+            match entry.file_type().ok()? {
+                kind if kind.is_dir() && file.split('/').count() < MAX_PATH_PARTS => folders.push((entry.path(), format!("{file}/"))),
+                kind if kind.is_file() && is_package_file(&file) => {
+                    total += entry.metadata().ok()?.len();
+                    files.push(file);
+                }
+                _ => {}
+            }
+            if files.len() > MAX_CARRIED_FILES || total > MAX_PACKAGE_BYTES {
+                return None;
+            }
+        }
+    }
+    files.sort();
+    Some(Carried { folder: package.to_path_buf(), json, files })
+}
+
+/// The id a `theme.json` in `package` gives as JSON, though it may not read as a manifest here.
+fn raw_id(package: &Path) -> Option<String> {
+    let mut json = String::new();
+    File::open(package.join(THEME_JSON)).and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json)).ok()?;
+    serde_json::from_str::<serde_json::Value>(&json).ok()?.get("id")?.as_str().map(str::to_owned)
+}
+
 /// The id the `theme.json` in `package` gives, if it reads as a manifest.
 fn carried_id(package: &Path) -> Option<String> {
     let mut json = String::new();
@@ -341,9 +407,10 @@ fn carried_id(package: &Path) -> Option<String> {
 /// The theme package a quiz file of a quiz in the theme `id` carries: the
 /// one installed in `folder`, or the one the quiz brought, unpacked in
 /// `root`, when it is that theme, reads and is newer (its install failed)
-/// than an installed one not made here.
+/// than an installed one not made here, or, when none is installed, the one
+/// it brought that does not read here (`read_as_is`).
 /// So saving a quiz again never drops the theme it came with, even where it
-/// is not installed.
+/// is not installed or cannot be.
 pub fn package_for(id: Option<&str>, folder: Option<&Path>, root: &Path) -> Option<PathBuf> {
     let _shared = folder.map(FolderLock::shared);
     let installed = folder.and_then(|folder| installed_package(folder, id?));
@@ -353,7 +420,9 @@ pub fn package_for(id: Option<&str>, folder: Option<&Path>, root: &Path) -> Opti
         (Some(installed), _) if installed.made_here => Some(installed.folder),
         (Some(installed), Some(brought)) if brought.source.manifest.version > installed.source.manifest.version => Some(brought.folder),
         (Some(installed), _) => Some(installed.folder),
-        (None, brought) => brought.map(|brought| brought.folder),
+        (None, Some(brought)) => Some(brought.folder),
+        // One this app cannot read goes as it came (`read_as_is`), never one of the app's.
+        (None, None) => carried(root).filter(|package| id.is_some_and(|id| !id.starts_with(BUILTIN_PREFIX)) && raw_id(package).as_deref() == id),
     }
 }
 
@@ -1498,7 +1567,7 @@ pub(crate) mod tests {
     #[test]
     fn what_reads_as_a_package_file_is_what_installs() {
         // The manifest in another case is the manifest where case is ignored; a hidden name is the app's.
-        for file in ["theme.JSON", "Theme.Json", ".bg.png", "backgrounds/.bg.png", ".made-here"] {
+        for file in ["theme.JSON", "Theme.Json", "theme.j\u{17f}on", ".bg.png", "backgrounds/.bg.png", ".made-here"] {
             assert!(!is_package_file(file), "{file}");
         }
         assert!(is_package_file("backgrounds/bg.png"));
