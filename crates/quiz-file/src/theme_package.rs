@@ -371,12 +371,16 @@ pub fn install_carried(root: &Path, quiz_theme: Option<&str>, folder: &Path) -> 
 fn install(read: &Package, folder: &Path, made_here: bool) -> Result<Outcome> {
     let id = read.source.manifest.id.as_str();
     // Most quizzes bring a theme that is there already: nothing is copied then.
-    let replaces_installed = {
+    let (replaces_installed, waits) = {
         let _shared = FolderLock::shared(folder);
-        replaces(folder, read, made_here)
+        (replaces(folder, read, made_here), waiting_aside(folder))
     };
     if replaces_installed.is_none() {
         return Ok(Outcome::Kept);
+    }
+    // Nothing is copied for a place a copy set aside waits to take again (`Locked::save`).
+    if let Some(waiting) = waits {
+        return Err(ThemePackageError::PuttingBack(waiting));
     }
     if show_running(folder) {
         return Err(ThemePackageError::ShowRunning);
@@ -600,20 +604,17 @@ pub fn mend(folder: &Path) -> Result<()> {
 /// here and this one not, and then deleted from the copy. Says what became
 /// of each, by id; a theme that cannot be taken stays for the next time.
 /// One at fault itself is not tried again while it is as it was
-/// (`refused`), one refused for room until the folder's themes change; one
-/// refused for a show or the disk is tried next time. The copy is
+/// (`refused`); one refused for room (found before anything is copied), a
+/// show or the disk is tried next time. The copy is
 /// held meanwhile (its `.lock`), and skipped when its server is changing it;
 /// a theme the server saved again since it was read stays in it.
 pub fn adopt(shadow: &Path, folder: &Path, refused: &mut BTreeSet<(PathBuf, String)>) -> Vec<(String, Result<Outcome>)> {
     let mut adopted = Vec::new();
     let Ok(Some(_held)) = FolderLock::try_exclusive(shadow) else { return adopted };
-    // A design refused for room is tried again once the themes in the folder change.
-    let room = format!("\0{}", package_folders(folder).join("\n"));
     for name in package_folders(shadow) {
         let Ok(read) = read_installed_package(shadow, &name) else { continue };
         let key = (read.folder.clone(), read.json.clone());
-        let full = (read.folder.clone(), format!("{}{room}", read.json));
-        if refused.contains(&key) || refused.contains(&full) {
+        if refused.contains(&key) {
             continue;
         }
         let outcome = install(&read, folder, read.made_here);
@@ -623,9 +624,6 @@ pub fn adopt(shadow: &Path, folder: &Path, refused: &mut BTreeSet<(PathBuf, Stri
             Err(ThemePackageError::Theme(_) | ThemePackageError::MissingFile(_) | ThemePackageError::LeadsOut(_))
             | Err(ThemePackageError::TooLarge { .. } | ThemePackageError::PackageTooLarge | ThemePackageError::Misplaced { .. }) => {
                 refused.insert(key);
-            }
-            Err(ThemePackageError::TooManyThemes) => {
-                refused.insert(full);
             }
             Ok(_) | Err(_) => {}
         }
@@ -693,7 +691,14 @@ impl Staged {
     pub fn place(&self, stem: &str, extension: &str, source: MediaSource) -> Result<String> {
         static PLACED: AtomicU64 = AtomicU64::new(0);
         let token = (crate::unique_suffix() as u64).wrapping_add(PLACED.fetch_add(1, Ordering::Relaxed));
-        let file = format!("{stem}-{token:016x}.{extension}");
+        // The name is shortened, if need be, so that it takes its token within `MAX_NAME_BYTES`.
+        let (folders, name) = stem.rsplit_once('/').map_or(("", stem), |(folders, name)| (folders, name));
+        let mut keep = MAX_NAME_BYTES.saturating_sub(18 + extension.len()).min(name.len());
+        while !name.is_char_boundary(keep) {
+            keep -= 1;
+        }
+        let name = &name[..keep];
+        let file = if folders.is_empty() { format!("{name}-{token:016x}.{extension}") } else { format!("{folders}/{name}-{token:016x}.{extension}") };
         self.write(&file, source)?;
         Ok(file)
     }
@@ -727,6 +732,9 @@ impl Locked<'_> {
         if id.starts_with(BUILTIN_PREFIX) {
             return Err(ThemeError::ReservedId(id.to_string()).into());
         }
+        if let Some(waiting) = self.waiting_aside().filter(|waiting| waiting == id) {
+            return Err(ThemePackageError::PuttingBack(waiting));
+        }
         if !is_folder_id(id) || !self.taken(id) {
             return Err(ThemePackageError::NotInstalled(id.to_string()));
         }
@@ -748,9 +756,9 @@ impl Locked<'_> {
         if !is_folder_id(&manifest.id) {
             return Err(ThemeError::BadValue { field: "id".into(), value: manifest.id }.into());
         }
-        // A whole copy set aside that could not go back yet is the theme installed: nothing takes its place meanwhile.
-        if self.kept_aside(&manifest.id) {
-            return Err(ThemePackageError::PuttingBack(manifest.id));
+        // A whole copy set aside that could not go back yet is a theme installed: nothing changes meanwhile.
+        if let Some(waiting) = self.waiting_aside() {
+            return Err(ThemePackageError::PuttingBack(waiting));
         }
         let named = manifest.files().into_iter().map(str::to_owned).chain(named_files(json));
         for file in named.filter(|file| from.is_some_and(|from| from.files.contains(file))) {
@@ -853,11 +861,22 @@ impl Locked<'_> {
         }
     }
 
-    /// Whether a whole copy of the theme `id` set aside waits to go back
-    /// (`tidy`), its place free.
-    fn kept_aside(&self, id: &str) -> bool {
-        !self.taken(id) && self.entries().iter().any(|(name, path)| set_aside_id(name).as_deref() == Some(id) && read_package(path).is_ok())
+    /// The theme a whole copy set aside waits to go back for (`waiting_aside`).
+    fn waiting_aside(&self) -> Option<String> {
+        waiting_aside(self.folder)
     }
+}
+
+/// The theme of which a whole copy set aside in `folder` waits to go back,
+/// its place free (`Locked::tidy`), if one does. Until it is back, its name
+/// is not in the gallery for another to be checked against, so no theme
+/// changes meanwhile.
+fn waiting_aside(folder: &Path) -> Option<String> {
+    let entries = fs::read_dir(folder).ok()?;
+    entries.flatten().find_map(|entry| {
+        let id = set_aside_id(&entry.file_name().to_string_lossy())?;
+        (fs::symlink_metadata(folder.join(&id)).is_err() && read_package(&entry.path()).is_ok()).then_some(id)
+    })
 }
 
 /// Whether `tidy` deletes the folder `name` of a themes folder: a copy set
@@ -1267,7 +1286,7 @@ pub(crate) mod tests {
         let adopted = adopt(&shadow, &folder, &mut refused);
         assert!(matches!(adopted.as_slice(), [(_, Err(ThemePackageError::TooManyThemes))]), "{adopted:?}");
         assert!(listing(&folder).iter().all(|name| !name.starts_with(INCOMING_PREFIX)));
-        assert!(adopt(&shadow, &folder, &mut refused).is_empty(), "not tried again while the folder is as it was");
+        assert!(refused.is_empty(), "tried again next time: room is looked at before anything is copied");
         assert!(shadow.join("custom.forest-1").is_dir(), "it stays for when there is room");
         remove(&folder, "custom.t0-1").unwrap();
         let adopted = adopt(&shadow, &folder, &mut refused);
@@ -1338,7 +1357,16 @@ pub(crate) mod tests {
         staged.write("backgrounds/forest.png", MediaSource::Bytes { name: "forest.png", bytes: PICTURE }).unwrap();
         let outcome = update(&folder, |locked| {
             fs::rename(&mine, folder.join(&tagged)).unwrap();
+            assert!(matches!(locked.package("custom.forest-1"), Err(ThemePackageError::PuttingBack(_))), "not \"no such design\"");
             locked.save(staged, &read_package(&carried(&root).unwrap()).unwrap().json, None, false)
+        });
+        assert!(matches!(outcome, Err(ThemePackageError::PuttingBack(_))), "{outcome:?}");
+        // Nor another theme, whose name the one waiting could share.
+        let outcome = update(&folder, |locked| {
+            fs::rename(folder.join("custom.forest-1"), folder.join(aside_name(TRASH_PREFIX, "custom.forest-1~"))).unwrap();
+            let staged = Staged::new(&folder)?;
+            staged.write("backgrounds/forest.png", MediaSource::Bytes { name: "forest.png", bytes: PICTURE })?;
+            locked.save(staged, &manifest_json("custom.sea-1", "1.0.0"), None, true)
         });
         assert!(matches!(outcome, Err(ThemePackageError::PuttingBack(_))), "{outcome:?}");
     }
@@ -1387,6 +1415,9 @@ pub(crate) mod tests {
         let staged = Staged::new(&folder).unwrap();
         assert!(matches!(staged.write("a/b/c/d/e.png", MediaSource::Bytes { name: "e.png", bytes: PICTURE }), Err(ThemePackageError::LeadsOut(_))));
         staged.write("a/b/c/e.png", MediaSource::Bytes { name: "e.png", bytes: PICTURE }).unwrap();
+        let near = format!("backgrounds/{}", "a".repeat(MAX_NAME_BYTES - 4));
+        let placed = staged.place(&near, "png", MediaSource::Bytes { name: "a.png", bytes: PICTURE }).unwrap();
+        assert!(placed.rsplit('/').next().unwrap().len() <= MAX_NAME_BYTES, "{placed}");
         let long = format!("backgrounds/{}.png", "a".repeat(MAX_NAME_BYTES));
         assert!(matches!(staged.write(&long, MediaSource::Bytes { name: "a.png", bytes: PICTURE }), Err(ThemePackageError::LeadsOut(_))));
     }
