@@ -48,13 +48,13 @@ pub fn is_safe_reference(reference: &str) -> bool {
 
 /// True when `path` is portable names (see `is_portable_name`) separated by
 /// `/`: relative, and with no way out of the folder it is read from.
-pub(crate) fn is_portable_path(path: &str) -> bool {
+pub fn is_portable_path(path: &str) -> bool {
     path.split('/').all(is_portable_name)
 }
 
 /// The extension of the file a `/`-separated path names, in lower case;
 /// empty when it has none.
-pub(crate) fn extension(path: &str) -> String {
+pub fn extension(path: &str) -> String {
     let file = path.rsplit('/').next().unwrap_or(path);
     file.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).unwrap_or_default()
 }

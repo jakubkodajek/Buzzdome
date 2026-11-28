@@ -144,8 +144,9 @@ asking first:
 - A path must be absolute and without `..`, and it counts by where it
   really leads, once links are followed: a path through a link that leads
   out of the folder is refused.
-- In a quiz folder, `quiz.json`, the `media` folder and every media file
-  the quiz names must stay in the folder: a link or junction there that
+- In a quiz folder, `quiz.json`, the `media` folder, every media file
+  the quiz names, and the `theme` folder with its `theme.json` and files
+  must stay in the folder: a link or junction there that
   leads out of it is refused, so no tool reads, packs or writes through
   one.
 - Buzzdome's own data (the running show and its journal, editor drafts,
@@ -160,6 +161,43 @@ asking first:
   asked.
 - `look_at_picture` sends the assistant's model only a file that is a PNG,
   JPEG, GIF or WebP picture by its contents, not just by its name.
+- `save_theme` writes only into the app's own themes folder
+  (`themes/<id>/` in the app's local data, TH-6), only a package it checked (colours,
+  file types by their contents, sizes, paths inside the package), and
+  never over one of the app's own themes. It reads pictures, videos and
+  fonts only inside the folder, regular files only. A design's name is
+  its own: not another design's, nor one of the app's themes, whatever
+  the case, accents, spaces or invisible characters. New files are copied
+  first, then the themes folder is held only to put the design in place
+  (its `.lock` file), so the app and the assistant never write one design
+  at the same time and a slow copy never holds up the app. While the app
+  runs a show it holds the folder (`.show`) and `save_theme` and
+  `unpack_quiz_file` change no theme, so the projector keeps every file it
+  draws; the show takes the themes as they are when it begins. An AI app
+  installed as a packaged (MSIX) app, such as Claude Desktop from the
+  Microsoft Store, runs the server inside its package, and Windows puts
+  the new files it writes to the app's local data into the package's own
+  copy, `%LOCALAPPDATA%\Packages\<package>\LocalCache\Local\cz.kodajek.quizshow\themes`
+  (Microsoft, "Understanding how packaged desktop apps run on Windows").
+  When the Director reads the themes, outside a show, the app takes each
+  design from the copy of Claude Desktop's package (no other package's)
+  into its own folder, as with a quiz file: not over a design as new, nor
+  over one made here by one that was not, and not into a folder without
+  room. It holds the copy meanwhile (its `.lock`), meant to skip it while
+  the server changes it (that the packaged server locks that file, not the
+  real folder's, is not yet checked on Windows: `docs/hardware-test.md` §8),
+  deletes from it only what is as it was read, and does not try a design
+  again that is at fault itself until it changes; whether there is room
+  it finds before it copies anything. The
+  folder takes at most 200 themes and 4 GB of them. A design made here is
+  marked so (`.made-here`, never carried), and a quiz file never replaces
+  it, whatever version it says, nor does saving a quiz carry another copy
+  in its place: an attacker's quiz cannot repaint the quizmaster's design.
+  `save_quiz_file` may carry any installed design into a quiz in it; its files came from the folders or from
+  quiz files opened before, so it shows the assistant nothing new.
+  There is no tool that deletes a theme:
+  the quizmaster deletes one in Studio (Design, right-click its tile),
+  Jakub's decision of 2026-11-28.
 
 ## Tools
 
@@ -171,6 +209,8 @@ a `.quiz` file.
 | Tool | What it does |
 | --- | --- |
 | `quiz_format` | The quizmaster's instructions, then the format guide and the JSON Schema of `quiz.json`. |
+| `list_themes` | The themes for a quiz's `theme`: id, names, colours, corners, heading case, and `custom` for the designs (not the app's own themes), which `save_theme` can change. Read again at every call. |
+| `save_theme` | Makes a new named theme or changes one made before (by `id`): it starts from one of the app's own themes (`parent`) and sets colours, corners, heading case, buzzer colours, a background per screen (a picture or video from the folder, such as a photo, or an SVG the assistant draws) and fonts (font files from the folder). A change keeps what it leaves out; `"default"` takes the parent's value again. Each save raises the patch version, and new files get new names so a window shows them at once. The theme shows in Studio's Design gallery once its window is active again; while a show runs it is refused, and a quiz in it carries it in its `.quiz` file. |
 | `list_fonts` | The fonts installed on this computer, which a slide's or category's style can name. |
 | `list_media_files` | The pictures, sounds and videos in a folder and the folders in it (4 deep, the nearest 1000 files; folders it cannot read are passed over). |
 | `look_at_picture` | Shows the assistant a PNG, JPEG, GIF or WebP picture of up to 3 MB. |
@@ -180,7 +220,7 @@ a `.quiz` file.
 | `read_quiz` | Returns a quiz folder's `quiz.json`. |
 | `check_quiz` | Checks a quiz folder or `.quiz` file as the app does, without unpacking the file's media. |
 | `save_quiz_file` | Makes the `.quiz` file; refuses a quiz with problems, and an existing file unless `replace` is given. |
-| `unpack_quiz_file` | Unpacks a `.quiz` file into a new folder to change it. |
+| `unpack_quiz_file` | Unpacks a `.quiz` file into a new folder to change it, and installs the quiz's own theme it carries unless one as new is there. The folder keeps it in `theme/`, so `save_quiz_file` carries it again. |
 
 ## Studio's AI assistant: a model on this computer
 

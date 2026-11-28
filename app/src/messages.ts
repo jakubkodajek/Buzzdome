@@ -55,6 +55,7 @@ const ERROR_KEYS: Record<Exclude<AppError["code"], WordedApart>, StringKey> = {
   showStarting: "errShowStarting",
   noShowToResume: "errNoShowToResume",
   notNow: "errNotNow",
+  noSuchTheme: "errNoSuchTheme",
   notFromProjector: "errNotFromProjector",
   unknownBuzzer: "errUnknownBuzzer",
   duplicateBuzzer: "errDuplicateBuzzer",

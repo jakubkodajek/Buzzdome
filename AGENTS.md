@@ -82,11 +82,12 @@ before calling a change done.
 Layout: `crates/quiz-core` (model, game state machine, scoring, view, results, welcome screen),
 `crates/show-sim` (random quizzes and shows for the soak tests),
 `crates/quiz-file` (`.quiz` files: ZIP with media, unpack cache, save;
-`sheet.rs` spreadsheet import and CSV export),
+`sheet.rs` spreadsheet import and CSV export, `theme_package.rs` theme packages: installed themes, installing, the theme a quiz file carries),
 `crates/quiz-ai` (quiz writing for AI assistants: the quiz JSON Schema, `workbench.rs` quiz folders,
 `mcp.rs` the MCP server, `roots.rs` the folders it may use, `settings.rs` the folder and instructions the app keeps,
 `assistants.rs` connecting AI apps, `local_model.rs` requests to a model on this computer and its answers,
 `quiz_edits.rs` the changes an AI makes to a quiz: reading, resolving and applying them, shared by Studio's AI assistant and MCP `change_quiz`,
+`theme_design.rs` themes an AI makes with MCP `save_theme`,
 `asking.rs` the AI panel's research, retry and streamed replies, `web_page.rs` reading web pages and search results),
 `crates/buzzers` (driver trait, USB-HID receiver thread, protocols, light colours, learn mode, `clock.rs` show clock, `fake_receiver.rs` the E2E tests' fake receiver),
 `crates/voice` (reading questions aloud offline: voice model download check, sherpa-onnx engine, the voice process's protocol; `listen.rs` writing down speech for the AI panel),

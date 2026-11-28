@@ -383,6 +383,7 @@ pub async fn editor_open(app: AppHandle, window: Window, recent: Option<String>,
         let (folder, root) = new_draft_folder(dir)?;
         let source_path = path.to_string_lossy().into_owned();
         let opened = quiz_file::open_into(&path, &root).map_err(|e| app.state::<RecentFiles>().explain(&source_path, e.into()))?;
+        crate::themes::take_carried(app, &root, opened.quiz.theme.as_deref());
         // A quiz that opening changed has to be saved to keep the change.
         let pointer = Pointer { folder, source_path: Some(source_path.clone()), unsaved: opened.changed, dropped: opened.dropped };
         switch_to(app, dir, &pointer)?;
@@ -431,7 +432,9 @@ pub async fn editor_save(app: AppHandle, window: Window, draft: String, quiz: Qu
     let saved = on_draft(app.clone(), draft.clone(), move |app, dir, root, pointer| {
         let _disk = DiskWork::begin(app)?;
         quiz_file::write_quiz_json(&root, &quiz)?;
-        quiz_file::save(&quiz, &root, &path)?;
+        // A quiz in a design made on this computer, or brought by its quiz file, carries it (TH-6).
+        let theme = crate::themes::package_for(app, quiz.theme.as_deref(), &root);
+        quiz_file::save(&quiz, &root, &path, theme.as_deref())?;
         let saved = path.to_string_lossy().into_owned();
         write_pointer(dir, &Pointer { source_path: Some(saved.clone()), unsaved: false, dropped: Vec::new(), ..pointer })?;
         app.state::<RecentFiles>().remember(&saved);

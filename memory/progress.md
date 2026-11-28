@@ -271,3 +271,34 @@ Template:
   read from the web. Version 1.5.0 (Jakub OK'd merge and release).
 - Next: Jakub pushes tag `v1.5.0`. Open: CR-2 (how long Windows takes to
   refuse a closed loopback port) needs a measurement on the event laptop.
+
+## 2026-11-28 - ai-made-themes
+- Done: an AI app makes named themes (designs) over MCP: `save_theme`
+  (new from a built-in parent, or changed by id; colours, corners,
+  headings, buzzer colours, backgrounds from photos/videos in the folder
+  or SVG the AI draws, font files) in `crates/quiz-ai/src/theme_design.rs`.
+  A design made on this computer has a `.made-here` mark in its folder,
+  which a quiz file never replaces. Theme
+  packages on disk in `crates/quiz-file/src/theme_package.rs`: installed
+  in `<app data>/themes/<id>/` (TH-6), a `.quiz` file carries its custom
+  theme in `theme/` and opening it installs it unless one as new is there
+  (TH-1). The app reads themes again on window focus (`list_themes`) and
+  tells every window (`themes` event); Studio's Design gallery deletes a
+  custom theme from its tile's context menu (`delete_theme`). No MCP
+  delete tool (Jakub's decision 2026-11-28).
+- Then 17 rounds of Opus code, security and bug-hunt review and a final
+  Fable review, all fixed: a lock file and staging for every change, the
+  `.show` hold so nothing changes during a show, folder limits (200
+  themes, 4 GB, 512 MB a package), themes in local app data, designs
+  Claude Desktop from the Store saves in its MSIX copy taken in
+  (`theme_package::adopt`), no link leading out of a quiz folder, a theme
+  a quiz carries that this app cannot read kept as it came
+  (`read_as_is`). Version 1.6.0 (Jakub OK'd merge and release).
+- State: make check green; branch `claude/project-thread-t2dax4`, PR #90.
+- Next: Jakub pushes tag `v1.6.0`, then tries it with Claude Desktop on
+  Windows (docs/hardware-test.md §8 step 7: the Store app's copy, the
+  `.lock` in Process Monitor, save_theme during a show).
+- Blockers / open questions: an import dialog for theme packages (TH-1)
+  is still planned; Studio's local AI panel cannot make themes yet.
+  Accepted: a link swapped in the MSIX copy between check and copy; an AI
+  change to a design a quiz brought makes it made here.

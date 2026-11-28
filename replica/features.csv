@@ -42,7 +42,7 @@ Audience poll that does not score plus a chart,studio,should,yes,no,§3.4.6
 Delay before answers appear so the quizmaster can read the question,studio,should,yes,no,§3.2.5.1 Delay before answer
 Sound clip on a question,studio,should,yes,yes,"§3.7.4; clone: played by the Director: on slide, with the clock or on demand"
 Background image per slide,studio,should,yes,yes,§3.2.5.1 Background image; clone: image or video
-Design themes for the projector screen with inheritance,studio,should,yes,partial,quizxpress-docs skinning guide (skin.config); clone: theme.json packages (spec 5.2) with twelve built-in themes and a Design tab gallery; importing user themes planned
+Design themes for the projector screen with inheritance,studio,should,yes,partial,quizxpress-docs skinning guide (skin.config); clone: theme.json packages (spec 5.2) with twelve built-in themes and a Design tab gallery; named themes made by AI assistants over MCP (save_theme) and carried in quiz files; an import dialog planned
 Spreadsheet import of questions (one sheet per round),studio,should,yes,yes,"§3.10.1 reference columns Q A1..A6 not read; clone: xlsx xlsm xls ods csv (spec QZ-8); headings in English or Czech, Type column for sections and other slides, only the question column needed; example sheet on File › Import; Category names a category of the quiz"
 Export questions to a spreadsheet,studio,should,yes,yes,"clone: CSV with headings in the app's language, the basic columns and the others the quiz uses, media next to it; re-importable (spec QZ-8)"
 Table view to edit all questions at once,studio,should,yes,yes,§3.2.6.2

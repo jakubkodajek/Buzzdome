@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use ts_rs::TS;
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
 
 /// The `format` of `theme.json` this app reads (TH-1).
 pub const THEME_FORMAT: u32 = 1;
@@ -17,10 +19,13 @@ pub const THEME_FORMAT: u32 = 1;
 pub const DEFAULT_THEME_ID: &str = "builtin.classic";
 /// The ids of the app's own themes start with this; no other theme may take one.
 pub const BUILTIN_PREFIX: &str = "builtin.";
+/// The ids of the themes made on this computer (by an AI assistant, say)
+/// start with this (`custom_theme_id`).
+pub const CUSTOM_PREFIX: &str = "custom.";
 /// Longest theme id, in bytes.
 pub const MAX_THEME_ID_LEN: usize = 100;
 /// Longest theme name or author, in characters.
-const MAX_LABEL_CHARS: usize = 100;
+pub const MAX_LABEL_CHARS: usize = 100;
 /// Largest `theme.json` read, in bytes: the built-in ones are under 1 KB,
 /// and a package's file is read no further.
 pub const MAX_THEME_JSON_BYTES: usize = 64 << 10;
@@ -373,6 +378,96 @@ impl ThemeManifest {
     }
 }
 
+impl ThemeManifest {
+    /// The manifest as `theme.json`, which `from_json` reads back as it is.
+    /// A key the theme takes from its parent is left out (TH-2).
+    pub fn to_json(&self) -> String {
+        fn keyed<K>(values: &BTreeMap<K, String>, name: fn(&K) -> &'static str) -> serde_json::Map<String, serde_json::Value> {
+            values.iter().map(|(key, value)| (name(key).to_string(), value.clone().into())).collect()
+        }
+        let [major, minor, patch] = self.version;
+        let mut json = serde_json::json!({
+            "format": THEME_FORMAT,
+            "id": self.id,
+            "version": format!("{major}.{minor}.{patch}"),
+            "name": self.name,
+        });
+        let fields = json.as_object_mut().expect("a JSON object was just made");
+        if let Some(author) = &self.author {
+            fields.insert("author".into(), author.clone().into());
+        }
+        if let Some(parent) = &self.parent {
+            fields.insert("parent".into(), parent.clone().into());
+        }
+        let sections = [
+            ("colors", keyed(&self.colors, |key| key.name())),
+            ("fonts", keyed(&self.fonts, |key| key.name())),
+            ("backgrounds", keyed(&self.backgrounds, |key| key.name())),
+            ("buzzerColors", keyed(&self.buzzer_colors, |key| key.name())),
+        ];
+        for (name, section) in sections {
+            if !section.is_empty() {
+                fields.insert(name.into(), section.into());
+            }
+        }
+        if let Some(corners) = self.corners {
+            fields.insert("corners".into(), serde_json::to_value(corners).expect("a named value serializes"));
+        }
+        if let Some(headings) = self.headings {
+            fields.insert("headings".into(), serde_json::to_value(headings).expect("a named value serializes"));
+        }
+        serde_json::to_string_pretty(&json).expect("a theme manifest serializes")
+    }
+
+    /// `to_json`, keeping what `old`, the `theme.json` this manifest was read
+    /// from and changed, has that this app does not know (TH-5): keys and
+    /// values of a newer format version, which an app that knows them reads.
+    pub fn to_json_keeping(&self, old: &str) -> String {
+        let (Ok((_, ignored)), Ok(serde_json::Value::Object(old))) = (ThemeManifest::from_json(old), serde_json::from_str::<serde_json::Value>(old)) else {
+            return self.to_json();
+        };
+        let mut json: serde_json::Value = serde_json::from_str(&self.to_json()).expect("to_json writes JSON");
+        let fields = json.as_object_mut().expect("to_json writes an object");
+        for Ignored { section, key, value } in ignored {
+            match (section, value) {
+                (None, None) => {
+                    if let Some(kept) = old.get(&key) {
+                        fields.insert(key, kept.clone());
+                    }
+                }
+                // A value this app does not know is kept while the theme sets none of its own there.
+                (None, Some(value)) => {
+                    fields.entry(key).or_insert(value.into());
+                }
+                (Some(section), _) => {
+                    if let Some(kept) = old.get(section).and_then(|values| values.get(&key)) {
+                        let values = fields.entry(section).or_insert_with(|| serde_json::json!({}));
+                        if let Some(values) = values.as_object_mut() {
+                            values.insert(key, kept.clone());
+                        }
+                    }
+                }
+            }
+        }
+        serde_json::to_string_pretty(&json).expect("a theme manifest serializes")
+    }
+
+    /// The version after this one's: its patch raised; none past the largest.
+    pub fn next_version(&self) -> Option<[u32; 3]> {
+        let [major, minor, patch] = self.version;
+        Some([major, minor, patch.checked_add(1)?])
+    }
+
+    /// The paths of the files the theme's own package holds: its fonts and
+    /// backgrounds, each once.
+    pub fn files(&self) -> Vec<&str> {
+        let mut files: Vec<&str> = self.fonts.values().chain(self.backgrounds.values()).map(String::as_str).collect();
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+}
+
 fn bad(field: &str, value: &str) -> ThemeError {
     ThemeError::BadValue { field: field.into(), value: value.into() }
 }
@@ -400,9 +495,67 @@ fn parse_version(version: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(parsed)
 }
 
+/// Whether two theme names read as one to the quizmaster in the gallery:
+/// the same letters and digits of any script, whatever their case, accents,
+/// width, ligatures, spaces, punctuation and invisible characters. A name of none of them is
+/// compared as it is written, without case.
+pub fn same_theme_name(a: &str, b: &str) -> bool {
+    let key = |name: &str| -> String {
+        let letters: Vec<String> = name
+            .nfkd()
+            .filter(|&c| !is_combining_mark(c) && !is_invisible(c))
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect();
+        if letters.is_empty() { name.trim().to_lowercase() } else { letters.join(" ") }
+    };
+    key(a) == key(b)
+}
+
+/// Whether a name or author shows nothing: only spaces and characters that
+/// take no room (`is_invisible`).
+pub fn is_blank_label(text: &str) -> bool {
+    text.chars().all(|c| c.is_whitespace() || is_invisible(c))
+}
+
+/// A character that takes no room in a name: a soft hyphen, a zero-width
+/// space or joiner, a direction mark, a word joiner, a byte order mark.
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{feff}')
+}
+
+/// `name` in plain letters: lower-case ASCII letters and digits without
+/// accents, words joined by `-`; empty when it has none.
+fn plain_words(name: &str) -> String {
+    let mut words = String::new();
+    for c in name.nfd().filter(|&c| !is_combining_mark(c)).flat_map(char::to_lowercase) {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            words.push(c);
+        } else if !words.is_empty() && !words.ends_with('-') {
+            words.push('-');
+        }
+    }
+    words.trim_end_matches('-').to_string()
+}
+
+/// The id of a new theme named `name`: `custom.` and the name in plain
+/// letters (`plain_words`), then `tag` in hex, which keeps two themes of one
+/// name made on different computers apart when a quiz brings one to the
+/// other (TH-1).
+pub fn custom_theme_id(name: &str, tag: u32) -> String {
+    // Room for the prefix and the tag within `MAX_THEME_ID_LEN`.
+    let words: String = plain_words(name).chars().take(MAX_THEME_ID_LEN - CUSTOM_PREFIX.len() - 10).collect();
+    let words = words.trim_matches('-');
+    let words = if words.is_empty() { "theme" } else { words };
+    format!("{CUSTOM_PREFIX}{words}-{tag:08x}")
+}
+
 /// A name or author: not blank, and short enough for the gallery.
 fn label(field: &str, text: String) -> Result<String, ThemeError> {
-    if text.trim().is_empty() || text.chars().count() > MAX_LABEL_CHARS {
+    if is_blank_label(&text) || text.chars().count() > MAX_LABEL_CHARS {
         return Err(bad(field, &text));
     }
     Ok(text)
@@ -815,5 +968,84 @@ mod tests {
         for screen in ScreenKey::ALL {
             assert_eq!(screen.fallback_path().last(), Some(ScreenKey::Default), "{screen:?}");
         }
+    }
+
+    #[test]
+    fn a_manifest_written_as_json_reads_back_the_same() {
+        let mut json = root_json();
+        json["author"] = "Jakub".into();
+        json["parent"] = "builtin.night".into();
+        let written = manifest(json);
+        let (read, ignored) = ThemeManifest::from_json(&written.to_json()).unwrap();
+        assert_eq!(read, written);
+        assert!(ignored.is_empty(), "{ignored:?}");
+        // A theme that takes everything from its parent writes no sections.
+        let bare = child("cz.example.bare", None, serde_json::json!({})).manifest;
+        let json: serde_json::Value = serde_json::from_str(&bare.to_json()).unwrap();
+        assert_eq!(json, serde_json::json!({ "format": 1, "id": "cz.example.bare", "version": "1.0.0", "name": { "cs": "cz.example.bare", "en": "cz.example.bare" } }));
+    }
+
+    #[test]
+    fn a_manifest_lists_each_of_its_own_files_once() {
+        let theme = manifest(root_json());
+        assert_eq!(theme.files(), ["backgrounds/main.svg", "backgrounds/scores.png", "fonts/Body.woff2", "fonts/Heading.woff2"]);
+    }
+
+    #[test]
+    fn a_custom_theme_id_is_the_name_in_plain_letters_and_a_tag() {
+        assert_eq!(custom_theme_id("Podzimní les", 0xab12), "custom.podzimni-les-0000ab12");
+        assert_eq!(custom_theme_id("  Žluťoučký kůň!!  2026 ", 1), "custom.zlutoucky-kun-2026-00000001");
+        assert_eq!(custom_theme_id("ПРИВЕТ", 7), "custom.theme-00000007");
+        let long = custom_theme_id(&"a".repeat(500), u32::MAX);
+        assert!(is_theme_id(&long) && long.ends_with("-ffffffff"), "{long}");
+        for name in ["Podzimní les", "", "...", "Ünïcödé ß"] {
+            assert!(is_theme_id(&custom_theme_id(name, 3)), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_changed_manifest_keeps_what_a_newer_app_wrote() {
+        let mut json = root_json();
+        json["id"] = "cz.example.newer".into();
+        json["sounds"] = serde_json::json!({ "buzz": "sounds/buzz.mp3" });
+        json["colors"]["halo"] = "#ffffff".into();
+        json["corners"] = "blob".into();
+        let old = json.to_string();
+        let mut changed = ThemeManifest::from_json(&old).unwrap().0;
+        changed.colors.insert(ColorKey::Accent, "#ff0000".into());
+        let written: serde_json::Value = serde_json::from_str(&changed.to_json_keeping(&old)).unwrap();
+        assert_eq!(written["sounds"], json["sounds"]);
+        assert_eq!(written["colors"]["halo"], "#ffffff");
+        assert_eq!(written["colors"]["accent"], "#ff0000");
+        assert_eq!(written["corners"], "blob", "the parent's corners are used here, and a newer app's stay");
+        let (read, ignored) = ThemeManifest::from_json(&written.to_string()).unwrap();
+        assert_eq!(read, changed);
+        assert_eq!(ignored.len(), 3, "{ignored:?}");
+    }
+
+    #[test]
+    fn the_next_version_raises_the_patch_until_it_cannot() {
+        let mut theme = manifest(root_json());
+        assert_eq!(theme.next_version(), Some([1, 0, 1]));
+        theme.version = [1, 0, u32::MAX];
+        assert_eq!(theme.next_version(), None);
+    }
+
+    #[test]
+    fn names_that_read_as_one_are_the_same_name() {
+        for (a, b) in [("Moře", "MORE!"), ("Moře", "More\u{30c}"), ("Podzimní  les", "podzimni-les"), ("Sea", "S\u{200b}ea"), ("Ночь", "НОЧЬ"), ("...", "..."), ("\u{fb01}re", "fire"), ("ＦＵＬＬ", "full")] {
+            assert!(same_theme_name(a, b), "{a} {b}");
+        }
+        assert!(is_blank_label(" \u{200b}\u{feff} ") && !is_blank_label(" a "));
+        for (a, b) in [("Moře", "Moře 2"), ("Ночь", "День"), ("...", "!!!"), ("Les", "Lesy")] {
+            assert!(!same_theme_name(a, b), "{a} {b}");
+        }
+    }
+
+    #[test]
+    fn plain_words_are_lower_case_letters_digits_and_dashes() {
+        assert_eq!(plain_words("  Moře "), plain_words("MORE"));
+        assert_eq!(plain_words("Podzimní les!"), "podzimni-les");
+        assert_eq!(plain_words("..."), "");
     }
 }

@@ -179,6 +179,13 @@ draws slides without a show.
   (`Voice::installing`) are taken before the show state, never under it:
   installing an update or the voice model marks the show state
   (`updating`, `voice_unpacking`) so that no show begins meanwhile.
+  The themes folder's locks (`.lock`, held by an AI app's server while it
+  puts a design in place, and `.show`, the app's hold while a show runs)
+  are files other processes take too, so they are never waited on under
+  the show state without a bound: a show that begins takes `.show` under
+  it (`hold_themes`), waiting at most about 3 s (1 s for `.show`, 2 s for
+  a design being put in place), then begins all the same and notes it in
+  the log.
   Every command that writes a file, or lists the USB devices (slow on
   Windows), runs off the windows' thread too: the app's files are in its
   data folder with the journal, so a disk that does not answer holds both.
@@ -2113,10 +2120,13 @@ them.
   packages that `quiz_core::theme` reads and resolves. Round and quiz
   backgrounds join the slide background in front of the theme's (slide >
   round > quiz > theme > built-in). Installed theme packages unpack into
-  `<app data>/themes/<id>/`, go through the same `ThemeManifest::from_json`
+  `themes/<id>/` of the app's local data, go through the same `ThemeManifest::from_json`
   and `resolve_themes` as the built-in ones, and are served to the web view
-  through Tauri's asset protocol, limited to that folder. Quiz files copy
-  used backgrounds into their `media/` folder on save.
+  through Tauri's asset protocol, limited to that folder. A quiz file
+  carries the package of its theme, when it is not one of the app's own,
+  in its `theme/` folder (TH-6), and opening it installs that package
+  (`theme_package::install_carried`). Slides' own backgrounds go in its
+  `media/` folder.
 - **Plugins.** A plugin runs in an `<iframe sandbox="allow-scripts">` in the
   host window (screen plugins) or a hidden one in the Director (service
   plugins), loaded from `<app data>/plugins/<id>/` with a strict content

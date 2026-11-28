@@ -23,6 +23,7 @@ pub mod web_page;
 pub mod mcp;
 pub mod roots;
 pub mod settings;
+pub mod theme_design;
 pub mod workbench;
 
 /// The quiz file format, as the people who write quizzes by hand read it.

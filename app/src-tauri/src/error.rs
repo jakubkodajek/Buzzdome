@@ -37,6 +37,9 @@ pub enum AppError {
     UnknownBuzzer { buzzer: BuzzerId },
     #[error("no slide {slide}")]
     NoSuchSlide { slide: usize },
+    /// The theme is not one made on this computer: one of the app's own, or deleted already.
+    #[error("no theme {id} was made on this computer")]
+    NoSuchTheme { id: String },
     #[error("buzzer {buzzer} already exists")]
     DuplicateBuzzer { buzzer: BuzzerId },
     #[error("more than {max} team names")]

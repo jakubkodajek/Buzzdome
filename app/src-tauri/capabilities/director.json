@@ -36,6 +36,7 @@
     "allow-print-window",
     "allow-set-menu-words",
     "allow-list-themes",
+    "allow-delete-theme",
     "allow-installed-fonts",
     "allow-prepared-teams",
     "allow-teams-lost",

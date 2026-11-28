@@ -43,7 +43,7 @@ copy the media the quiz uses into its folder with add_media, \
 write the quiz with write_quiz and fix the problems it reports (change_quiz changes a quiz written before, slide by slide, as the editor does), then save_quiz_file makes the .quiz file \
 the quizmaster opens in Buzzdome (File > Open). Use absolute paths. \
 add_media copies only files inside those folders: save a file you make or download into one of them first. \
-A quiz can set everything the format describes, such as its theme (list_themes shows them), slides' look and fonts \
+A quiz can set everything the format describes, such as its theme (list_themes shows them; save_theme makes a new named design), slides' look and fonts \
 (list_fonts lists the installed ones), welcome screen, sounds, reading aloud and jokers; leave out what the quizmaster's instructions do not ask for.",
         roots.describe()
     )
@@ -58,10 +58,26 @@ pub struct Context {
     /// The AI settings file (`settings::SETTINGS_FILE`), read for the
     /// quizmaster's instructions each time the assistant reads the format.
     pub settings: PathBuf,
-    /// The themes this app has, the default first (the app's `list_themes`).
-    pub themes: Vec<quiz_core::Theme>,
+    /// The app's own themes, which every design starts from.
+    pub builtin_themes: Vec<quiz_core::ThemeSource>,
+    /// The app's themes folder (`quiz_file::theme_package::THEMES_FOLDER`),
+    /// where the designs made on this computer are; none without app data.
+    pub themes_folder: Option<PathBuf>,
     /// Reads the fonts installed on this computer, when the assistant asks.
     pub fonts: fn() -> Vec<String>,
+}
+
+impl Context {
+    /// The themes this app has now, the default first (the app's
+    /// `list_themes`), read again each time: the quizmaster or an assistant
+    /// may have made or deleted one since.
+    pub fn themes(&self) -> Vec<quiz_core::Theme> {
+        let installed = match &self.themes_folder {
+            Some(folder) => quiz_file::theme_package::installed_themes(&self.builtin_themes, folder).map(|installed| installed.themes),
+            None => quiz_core::resolve_themes(&self.builtin_themes, &[]).map(|resolved| resolved.themes),
+        };
+        installed.unwrap_or_default()
+    }
 }
 
 /// JSON-RPC error codes.
@@ -212,16 +228,19 @@ fn worded(error: WorkError) -> String {
 /// `check`, saying also when the quiz names a theme this app does not have:
 /// the quiz then shows the default theme.
 fn noted(mut check: Check, context: &Context) -> Check {
-    let installed = |id: &str| context.themes.iter().any(|theme| theme.id == id);
-    if let Some(theme) = check.theme.as_deref().filter(|id| !context.themes.is_empty() && !installed(id)) {
+    let themes = context.themes();
+    let installed = |id: &str| themes.iter().any(|theme| theme.id == id);
+    if let Some(theme) = check.theme.as_deref().filter(|id| !themes.is_empty() && !installed(id)) {
         check.left_out.push(format!("theme {theme} is not one this app has, so the quiz shows the default theme (list_themes lists them)"));
     }
     check
 }
 
 /// The themes as the assistant chooses from them: their id, name, colours
-/// and look. Fonts are left out: a theme's fonts are files in its package,
-/// which a slide's `font` (a font installed on the computer) cannot name.
+/// and look, and whether it is a design made on this computer, which
+/// `save_theme` can change. Fonts are left out: a theme's fonts are files in
+/// its package, which a slide's `font` (a font installed on the computer)
+/// cannot name.
 fn theme_choices(themes: &[quiz_core::Theme]) -> Vec<Value> {
     themes
         .iter()
@@ -231,6 +250,7 @@ fn theme_choices(themes: &[quiz_core::Theme]) -> Vec<Value> {
                 "id": theme.id,
                 "name": theme.name,
                 "default": index == 0,
+                "custom": !theme.id.starts_with(quiz_core::BUILTIN_PREFIX),
                 "colors": theme.colors,
                 "corners": theme.corners,
                 "headings": theme.headings,
@@ -292,7 +312,7 @@ const QUIZ_RULES: &str = "Set settings.language to the quiz's language (cs or en
      Use pictures, sounds and videos only from the folders and never make up file names; without any, make a quiz of text only. \
      Save the quiz as a .quiz file named after its topic, then tell the quizmaster where it is and what its rounds are.";
 
-const TOOLS: [Tool; 12] = [
+const TOOLS: [Tool; 13] = [
     Tool {
         name: "quiz_format",
         title: "Read the quiz format",
@@ -307,11 +327,38 @@ const TOOLS: [Tool; 12] = [
     Tool {
         name: "list_themes",
         title: "List themes",
-        description: "The themes this Buzzdome has for a quiz's theme field: id, name in Czech and English, colours, \
-                      corners and heading case. The default comes first; a quiz without a theme shows it.",
+        description: "The themes (designs) this Buzzdome has for a quiz's theme field: id, name in Czech and English, colours, \
+                      corners and heading case, and custom for the designs made with save_theme or brought by quiz files, which save_theme can change. \
+                      The default comes first; a quiz without a theme shows it.",
         read_only: true,
         input: || object(json!({}), &[]),
-        run: |args| Ok(json_block(&theme_choices(&args.context.themes))),
+        run: |args| Ok(json_block(&theme_choices(&args.context.themes()))),
+    },
+    Tool {
+        name: "save_theme",
+        title: "Save a design",
+        description: "Makes a new named design (theme) for the quizmaster's quizzes, or changes one made before (give its id), and saves \
+                      it in Buzzdome, where Studio's Design gallery offers it. A design starts from one of the app's own themes (parent) \
+                      and sets only what it changes: colours, corners, how headings are written, buzzer light colours, a background \
+                      for each screen (default is every screen without its own) and fonts. A background is a picture or video from the \
+                      folders, such as the quizmaster's photo, or an SVG picture you draw; from photos, look at them (look_at_picture) and \
+                      take the colours from them. Text stays readable on any background: the app draws its own panels behind it, so keep \
+                      the middle of a background calm. Changing a design keeps what the request leaves out; \"default\" takes the \
+                      parent's value again. Then set the quiz's theme to the id it returns (write_quiz or change_quiz). \
+                      Designs cannot be deleted here: the quizmaster deletes them in Buzzdome.",
+        read_only: false,
+        input: crate::theme_design::input_schema,
+        run: |args| {
+            let folder = args.context.themes_folder.as_deref().ok_or("this Buzzdome keeps no app data, so it cannot save a design")?;
+            let tag = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.subsec_nanos() ^ std::process::id().rotate_left(16));
+            let saved = crate::theme_design::save_theme(&args.values, &args.context.roots, &args.context.builtin_themes, folder, tag)?;
+            let mut content = json_block(&saved);
+            content.push(text_block(&format!(
+                "Saved the design {}. Set a quiz's theme to \"{}\" to use it; Buzzdome shows it in Studio's Design gallery once its window is active again.",
+                saved.name.en, saved.id
+            )));
+            Ok(content)
+        },
     },
     Tool {
         name: "list_fonts",
@@ -405,7 +452,7 @@ const TOOLS: [Tool; 12] = [
             };
             let edits = crate::quiz_edits::read_edits(&json!({ "changes": changes }).to_string()).ok_or("changes is not a list of changes")?;
             let quiz = Quiz::read_json(&workbench::read_quiz(&folder).map_err(worded)?).map_err(|e| e.to_string())?.quiz;
-            let themes: Vec<String> = args.context.themes.iter().map(|theme| theme.id.clone()).collect();
+            let themes: Vec<String> = args.context.themes().into_iter().map(|theme| theme.id).collect();
             let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.as_nanos() as u64);
             let resolved = crate::quiz_edits::resolve(&quiz, &edits, &[], None, &themes, seed);
             let written = edits.changes.len() + edits.unread;
@@ -459,7 +506,7 @@ const TOOLS: [Tool; 12] = [
         run: |args| {
             let file = args.path("file")?;
             let replace = args.get("replace").and_then(Value::as_bool).unwrap_or(false);
-            let check = workbench::pack(&args.path("folder")?, &file, replace).map_err(worded)?;
+            let check = workbench::pack(&args.path("folder")?, &file, replace, args.context.themes_folder.as_deref()).map_err(worded)?;
             let mut content = json_block(&noted(check, args.context));
             content.push(text_block(&format!("Saved {}.", file.display())));
             Ok(content)
@@ -468,7 +515,8 @@ const TOOLS: [Tool; 12] = [
     Tool {
         name: "unpack_quiz_file",
         title: "Unpack a quiz file",
-        description: "Unpacks a .quiz file into a new quiz folder to change it; the folder must not exist yet. It lists what keeps \
+        description: "Unpacks a .quiz file into a new quiz folder to change it; the folder must not exist yet. The quiz's own \
+                      design, if it brings one, is added to the designs made on this computer unless one as new is there. It lists what keeps \
                       the quiz from being played, and what the file has that does not fit the format: the folder's quiz.json \
                       is written without it, so saving the quiz over the file loses it.",
         read_only: false,
@@ -481,7 +529,10 @@ const TOOLS: [Tool; 12] = [
                 &["file", "folder"],
             )
         },
-        run: |args| workbench::unpack(&args.path("file")?, &args.path("folder")?).map(|check| json_block(&noted(check, args.context))).map_err(worded),
+        run: |args| {
+            let check = workbench::unpack(&args.path("file")?, &args.path("folder")?, args.context.themes_folder.as_deref()).map_err(worded)?;
+            Ok(json_block(&noted(check, args.context)))
+        },
     },
 ];
 
@@ -513,7 +564,7 @@ mod tests {
     /// A server that works in `roots`, with the settings in `settings`.
     fn context(roots: &[&Path], settings: PathBuf) -> Context {
         let roots = Roots::new(roots.iter().map(|root| crate::roots::allow(root, &[]).unwrap()).collect());
-        Context { version: "1.2.3".into(), roots, settings, themes: Vec::new(), fonts: || vec!["Arial".into(), "Segoe UI".into()] }
+        Context { version: "1.2.3".into(), roots, settings, builtin_themes: Vec::new(), themes_folder: None, fonts: || vec!["Arial".into(), "Segoe UI".into()] }
     }
 
     /// The replies to `messages`, sent one per line, as a client reads them,
@@ -555,9 +606,9 @@ mod tests {
         let tools: Vec<&str> = replies[1]["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert_eq!(
             tools,
-            ["quiz_format", "list_themes", "list_fonts", "list_media_files", "look_at_picture", "add_media", "write_quiz", "change_quiz", "read_quiz", "check_quiz", "save_quiz_file", "unpack_quiz_file"]
+            ["quiz_format", "list_themes", "save_theme", "list_fonts", "list_media_files", "look_at_picture", "add_media", "write_quiz", "change_quiz", "read_quiz", "check_quiz", "save_quiz_file", "unpack_quiz_file"]
         );
-        let write = &replies[1]["result"]["tools"][6]["inputSchema"];
+        let write = &replies[1]["result"]["tools"][7]["inputSchema"];
         assert_eq!(write["$defs"]["Quiz"]["required"], json!(["schemaVersion", "title"]));
         assert!(write["$defs"]["Slide"].is_object());
         assert_eq!(replies[2], json!({ "jsonrpc": "2.0", "id": 3, "result": {} }));
@@ -664,13 +715,170 @@ mod tests {
         assert_eq!((replies[1]["result"]["isError"].clone(), replies[2]["result"]["isError"].clone()), (json!(true), json!(true)));
     }
 
+    /// Two of the app's own themes, as the app has them.
+    fn builtin_themes() -> Vec<quiz_core::ThemeSource> {
+        let read = |json: &str| quiz_core::ThemeSource { manifest: quiz_core::ThemeManifest::from_json(json).unwrap().0, root: String::new() };
+        vec![
+            read(include_str!("../../../app/src-tauri/themes/builtin.classic/theme.json")),
+            read(include_str!("../../../app/src-tauri/themes/builtin.night/theme.json")),
+        ]
+    }
+
+    #[test]
+    fn an_assistant_makes_a_design_from_a_photo_and_changes_it_but_never_deletes_one() {
+        let dir = scratch("mcp-design");
+        let photo = dir.join("forest.png");
+        std::fs::write(&photo, PNG).unwrap();
+        let themes = dir.join("app-data").join(quiz_file::theme_package::THEMES_FOLDER);
+        let mut context = context(&[&dir], dir.join("no-settings.json"));
+        context.builtin_themes = builtin_themes();
+        context.themes_folder = Some(themes.clone());
+        let reply = |id: u32, arguments: Value| answer(&call_tool(id, "save_theme", arguments).to_string(), &context).unwrap();
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="#123"/></svg>"##;
+        let made = reply(1, json!({
+            "name": { "cs": "Podzimní les", "en": "Autumn forest" },
+            "parent": "builtin.night",
+            "colors": { "accent": "#e07a1f", "answerA": "#7a4b1f" },
+            "corners": "square",
+            "backgrounds": { "default": photo, "final": { "svg": svg } },
+        }));
+        assert_eq!(made["result"]["isError"], false, "{}", text(&made));
+        let saved: Value = serde_json::from_str(text(&made).split("\nSaved").next().unwrap()).unwrap();
+        let id = saved["id"].as_str().unwrap().to_string();
+        assert!(id.starts_with("custom.autumn-forest-"), "{id}");
+        assert_eq!(saved["version"], "1.0.0");
+
+        // It is one of the themes now, with what it leaves out from its parent.
+        let listed = context.themes();
+        let design = listed.iter().find(|theme| theme.id == id).unwrap();
+        let night = listed.iter().find(|theme| theme.id == "builtin.night").unwrap();
+        assert_eq!((design.colors.accent.as_str(), design.corners), ("#e07a1f", quiz_core::Corners::Square));
+        assert_eq!(design.colors.text, night.colors.text);
+        let (default, drawn) = (design.backgrounds.question.path.clone(), design.backgrounds.r#final.path.clone());
+        assert!(default.starts_with("backgrounds/default-") && default.ends_with(".png"), "{default}");
+        assert!(drawn.starts_with("backgrounds/final-") && drawn.ends_with(".svg"), "{drawn}");
+        assert_eq!(std::fs::read(themes.join(&id).join(&default)).unwrap(), PNG);
+
+        // A second design of that name is refused; the first is changed by its id, keeping the rest.
+        let again = reply(2, json!({ "name": "Autumn forest" }));
+        assert!(text(&again).contains(&id), "{}", text(&again));
+        let changed = reply(3, json!({ "id": id, "colors": { "answerA": "default" }, "headings": "uppercase", "backgrounds": { "final": "default" } }));
+        assert_eq!(changed["result"]["isError"], false, "{}", text(&changed));
+        let design = context.themes().into_iter().find(|theme| theme.id == id).unwrap();
+        assert_eq!(design.colors.accent, "#e07a1f");
+        assert_eq!(design.colors.answer_a, night.colors.answer_a);
+        assert_eq!(design.headings, quiz_core::HeadingCase::Uppercase);
+        assert_eq!(design.backgrounds.r#final.path, default, "final falls back to the design's own default");
+        assert!(!themes.join(&id).join(&drawn).exists(), "a file no longer named goes");
+        // A new picture gets a new name, so no window shows the old one from its cache.
+        let replaced = reply(31, json!({ "id": id, "backgrounds": { "default": photo } }));
+        assert_eq!(replaced["result"]["isError"], false, "{}", text(&replaced));
+        let design = context.themes().into_iter().find(|theme| theme.id == id).unwrap();
+        assert_ne!(design.backgrounds.question.path, default);
+        assert!(!themes.join(&id).join(&default).exists());
+
+        // "default" takes the parent's again, also over a value only a newer app knows.
+        let manifest = themes.join(&id).join("theme.json");
+        let mut newer: Value = serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+        newer["corners"] = json!("pill");
+        std::fs::write(&manifest, newer.to_string()).unwrap();
+        assert_eq!(reply(37, json!({ "id": id, "corners": "default" }))["result"]["isError"], false);
+        let written: Value = serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+        assert_eq!(written.get("corners"), None, "{written}");
+
+        // A name is the design's own: not another design's, nor one of the app's, whatever the case.
+        let other = reply(32, json!({ "name": "Sea" }));
+        assert_eq!(other["result"]["isError"], false, "{}", text(&other));
+        let other_id = serde_json::from_str::<Value>(text(&other).split("\nSaved").next().unwrap()).unwrap()["id"].as_str().unwrap().to_string();
+        for (bad, says) in [
+            (json!({ "id": other_id, "name": "AUTUMN  forest" }), "name of a design"),
+            (json!({ "name": { "cs": "Noc", "en": "night" } }), "app's own themes"),
+        ] {
+            let refused = reply(33, bad.clone());
+            assert_eq!(refused["result"]["isError"], true, "{bad}");
+            assert!(text(&refused).contains(says), "{bad}: {}", text(&refused));
+        }
+        assert_eq!(reply(34, json!({ "id": other_id, "name": "sea", "id2": null }))["result"]["isError"], true, "unknown fields are refused");
+        assert_eq!(reply(35, json!({ "id": other_id, "name": "sea" }))["result"]["isError"], false, "a design may keep its own name in other case");
+        assert_eq!(reply(36, json!({ "id": null, "name": "Lake" }))["result"]["isError"], false, "an id of null makes a new design");
+
+        // Wrong requests are told, and change nothing.
+        for (bad, says) in [
+            (json!({ "id": "builtin.night", "colors": { "text": "#000000" } }), "app's own themes"),
+            (json!({ "name": "X", "colors": { "txt": "#000000" } }), "colors has no txt"),
+            (json!({ "name": "X", "colors": { "text": "black" } }), "not #rrggbb"),
+            (json!({ "name": "X", "parent": "custom.other-1" }), "not one of the app's own themes"),
+            (json!({ "name": "X", "backgrounds": { "default": { "svg": "<html></html>" } } }), "not an SVG picture"),
+            (json!({ "name": "X", "backgrounds": { "default": dir.join("no-settings.json") } }), "not a picture or video"),
+            (json!({ "name": "X", "fonts": { "heading": photo } }), "not a WOFF2"),
+            (json!({ "name": "X", "backgrounds": { "default": "/etc/passwd.png" } }), ""),
+            (json!({ "colors": {} }), "name is missing"),
+        ] {
+            let refused = reply(4, bad.clone());
+            assert_eq!(refused["result"]["isError"], true, "{bad}");
+            assert!(text(&refused).contains(says), "{bad}: {}", text(&refused));
+        }
+        std::fs::write(dir.join("fake.png"), b"not a picture").unwrap();
+        assert!(text(&reply(5, json!({ "name": "X", "backgrounds": { "default": dir.join("fake.png") } }))).contains("is not the png file"));
+        assert_eq!(context.themes().len(), 5);
+
+        // Nothing changes while the app runs a show.
+        let hold = quiz_file::theme_package::hold_for_show(&themes).unwrap();
+        let refused = reply(7, json!({ "id": id, "colors": { "accent": "#000000" } }));
+        assert!(text(&refused).contains("a show is running"), "{}", text(&refused));
+        drop(hold);
+
+        // There is no tool to delete a design.
+        let tools = answer(&request(6, "tools/list", json!({})).to_string(), &context).unwrap();
+        let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
+        assert!(!names.iter().any(|name| name.contains("delete") || name.contains("remove")), "{names:?}");
+    }
+
+    #[test]
+    fn a_quiz_file_carries_its_design_to_another_computer() {
+        let dir = scratch("mcp-design-quiz");
+        let mine = dir.join("mine");
+        let mut context = context(&[&dir], dir.join("no-settings.json"));
+        context.builtin_themes = builtin_themes();
+        context.themes_folder = Some(mine.clone());
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"></svg>"#;
+        let made = answer(&call_tool(1, "save_theme", json!({ "name": "Sea", "backgrounds": { "default": { "svg": svg } } })).to_string(), &context).unwrap();
+        let id = context.themes().last().unwrap().id.clone();
+        assert!(id.starts_with("custom.sea-"), "{}", text(&made));
+        let folder = dir.join("quiz");
+        let mut quiz: Value = serde_json::from_str(&quiz_with_picture("media/brno.png")).unwrap();
+        quiz["theme"] = json!(id);
+        std::fs::write(dir.join("brno.png"), PNG).unwrap();
+        let file = dir.join("Sea.quiz");
+        let reply = |id: u32, name: &str, arguments: Value, context: &Context| answer(&call_tool(id, name, arguments).to_string(), context).unwrap();
+        reply(2, "write_quiz", json!({ "folder": folder, "quiz": quiz }), &context);
+        reply(3, "add_media", json!({ "folder": folder, "files": [dir.join("brno.png")] }), &context);
+        let saved = reply(4, "save_quiz_file", json!({ "folder": folder, "file": file }), &context);
+        assert_eq!(saved["result"]["isError"], false, "{}", text(&saved));
+
+        // Elsewhere the design is not there until the quiz file brings it.
+        let mut theirs = context;
+        theirs.themes_folder = Some(dir.join("theirs"));
+        assert!(text(&reply(5, "check_quiz", json!({ "path": file }), &theirs)).contains("is not one this app has"));
+        let unpacked = reply(6, "unpack_quiz_file", json!({ "file": file, "folder": dir.join("copy") }), &theirs);
+        assert!(!text(&unpacked).contains("is not one this app has"), "{}", text(&unpacked));
+        assert!(theirs.themes().iter().any(|theme| theme.id == id));
+
+        // Saved again where the design is not installed, the quiz file still brings it.
+        let mut nowhere = theirs;
+        nowhere.themes_folder = None;
+        let again = dir.join("Again.quiz");
+        assert_eq!(reply(7, "save_quiz_file", json!({ "folder": dir.join("copy"), "file": again }), &nowhere)["result"]["isError"], false);
+        nowhere.themes_folder = Some(dir.join("third"));
+        reply(8, "unpack_quiz_file", json!({ "file": again, "folder": dir.join("copy-again") }), &nowhere);
+        assert!(nowhere.themes().iter().any(|theme| theme.id == id));
+    }
+
     #[test]
     fn the_assistant_sees_the_apps_themes_and_hears_of_a_theme_it_does_not_have() {
         let dir = scratch("mcp-themes");
-        let manifest = quiz_core::ThemeManifest::from_json(include_str!("../../../app/src-tauri/themes/builtin.classic/theme.json")).unwrap().0;
-        let source = quiz_core::ThemeSource { manifest, root: String::new() };
         let mut context = context(&[&dir], dir.join("no-settings.json"));
-        context.themes = quiz_core::resolve_themes(&[source], &[]).unwrap().themes;
+        context.builtin_themes = builtin_themes();
         let mut quiz: Value = serde_json::from_str(&quiz_with_picture("media/x.png")).unwrap();
         let folder = dir.join("quiz");
         let reply = |message: Value| answer(&message.to_string(), &context).unwrap();
@@ -679,6 +887,7 @@ mod tests {
         assert_eq!(listed[0]["id"], "builtin.classic");
         assert_eq!(listed[0]["name"]["cs"], "Klasický");
         assert_eq!(listed[0]["default"], true);
+        assert_eq!(listed[0]["custom"], false);
         assert!(listed[0]["colors"]["accent"].is_string() && listed[0].get("backgrounds").is_none(), "{listed}");
         let note = "theme builtin.gone is not one this app has";
         quiz["theme"] = json!("builtin.classic");
@@ -750,7 +959,7 @@ mod tests {
         input.extend(vec![b'x'; MAX_MESSAGE_BYTES as usize + 10]);
         input.extend(b"\n{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\"}\n");
         let mut output = Vec::new();
-        let context = Context { version: "1".into(), roots: Roots::default(), settings: PathBuf::new(), themes: Vec::new(), fonts: Vec::new };
+        let context = Context { version: "1".into(), roots: Roots::default(), settings: PathBuf::new(), builtin_themes: Vec::new(), themes_folder: None, fonts: Vec::new };
         serve(&input[..], &mut output, &context).unwrap();
         let replies: Vec<Value> = String::from_utf8(output).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
         let codes: Vec<&Value> = replies.iter().map(|r| &r["error"]["code"]).collect();

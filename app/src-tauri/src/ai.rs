@@ -38,9 +38,11 @@ pub fn serve_mcp_if_asked(version: &str, identifier: &str) {
     if let Some(error) = refused {
         eprintln!("{error}");
     }
-    // Only their ids, names, colours and fonts are told, so the packages' folders do not matter.
-    let themes = crate::themes::builtin_themes(|_| String::new()).unwrap_or_default();
-    let context = mcp::Context { version: version.to_string(), roots, settings, themes, fonts: crate::fonts::read_installed };
+    // Only their ids, names, colours and fonts are told, and designs start from them by id, so their folders do not matter.
+    let builtin_themes = crate::themes::builtin_sources(|_| String::new()).unwrap_or_default();
+    // Where the app keeps them (`app_local_data`).
+    let themes_folder = roots::local_app_data_dir(identifier).map(|data| data.join(quiz_file::theme_package::THEMES_FOLDER));
+    let context = mcp::Context { version: version.to_string(), roots, settings, builtin_themes, themes_folder, fonts: crate::fonts::read_installed };
     let served = mcp::serve(io::stdin().lock(), io::stdout().lock(), &context);
     std::process::exit(if served.is_ok() { 0 } else { 1 });
 }

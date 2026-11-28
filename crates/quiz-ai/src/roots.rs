@@ -27,19 +27,24 @@ pub enum RootError {
 
 /// The folders where the app keeps its data for this user: the data folder
 /// (settings, shows, the media library), the local one (unpacked quizzes,
-/// editor drafts) and on macOS the log folder, as Tauri names them
+/// editor drafts, designs) and on macOS the log folder, as Tauri names them
 /// (`app_data_dir`, `app_local_data_dir`, `app_log_dir`) for `identifier`.
+/// Found as the system names them (`dirs`, as Tauri does), not by an
+/// environment an AI app may have trimmed.
 pub fn app_data_dirs(identifier: &str) -> Vec<PathBuf> {
-    let env = |name| std::env::var_os(name).map(PathBuf::from);
-    let home = env("HOME");
-    let bases: Vec<Option<PathBuf>> = if cfg!(windows) {
-        vec![env("APPDATA"), env("LOCALAPPDATA")]
-    } else if cfg!(target_os = "macos") {
-        vec![home.as_ref().map(|home| home.join("Library/Application Support")), home.as_ref().map(|home| home.join("Library/Logs"))]
-    } else {
-        vec![env("XDG_DATA_HOME").filter(|dir| dir.is_absolute()).or_else(|| home.map(|home| home.join(".local/share")))]
-    };
-    bases.into_iter().flatten().map(|base| base.join(identifier)).collect()
+    let logs = if cfg!(target_os = "macos") { dirs::home_dir().map(|home| home.join("Library/Logs").join(identifier)) } else { None };
+    let mut dirs: Vec<PathBuf> = dirs::data_dir().map(|base| base.join(identifier)).into_iter().chain(local_app_data_dir(identifier)).chain(logs).collect();
+    dirs.dedup();
+    dirs
+}
+
+/// The app's local data folder for `identifier`, where Tauri's
+/// `app_local_data_dir` puts it: on Windows the Local one, which a roaming
+/// profile does not take along; elsewhere the data folder. Large data
+/// lives there, such as the designs made on this computer. None when the
+/// system names none: never another folder in its place.
+pub fn local_app_data_dir(identifier: &str) -> Option<PathBuf> {
+    dirs::data_local_dir().map(|base| base.join(identifier))
 }
 
 /// `folder`, an existing folder, as the root it gives: its real path, once
