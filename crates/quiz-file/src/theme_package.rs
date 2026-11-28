@@ -1602,6 +1602,21 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_show_begins_soon_though_a_change_holds_the_folder() {
+        let folder = temp("show-waits-a-little");
+        saved(&folder, "custom.forest-1", "1.0.0");
+        // A change that does not end, as of another process.
+        let change = File::open(folder.join(LOCK_FILE)).unwrap();
+        change.lock().unwrap();
+        let began = std::time::Instant::now();
+        let hold = hold_for_show(&folder).unwrap();
+        assert!(hold.change_running);
+        // About 2 s of tries, 10 ms apart; Windows sleeps in steps of about 16 ms.
+        assert!(began.elapsed() < Duration::from_secs(5), "waited {:?}", began.elapsed());
+        assert!(show_running(&folder));
+    }
+
+    #[test]
     fn mending_never_waits_for_a_busy_folder() {
         let folder = temp("mend-busy");
         let package = saved(&folder, "custom.forest-1", "1.0.0");
