@@ -48,7 +48,7 @@ pub fn is_safe_reference(reference: &str) -> bool {
 
 /// True when `path` is portable names (see `is_portable_name`) separated by
 /// `/`: relative, and with no way out of the folder it is read from.
-pub(crate) fn is_portable_path(path: &str) -> bool {
+pub fn is_portable_path(path: &str) -> bool {
     path.split('/').all(is_portable_name)
 }
 

@@ -626,6 +626,7 @@ async fn start_show_from_recent(app: AppHandle, recent: String) -> CmdResult<()>
                 quiz_file::open(&path, &quizzes_cache(&app)?)
             };
             let package = opened.map_err(|e| files.explain(&recent, e.into()))?;
+            themes::take_carried(&app, &package.root);
             files.remember(&recent);
             start_show(&app, package.quiz, Some(recent.clone()), Some(package.root))
         })
@@ -845,8 +846,12 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
 fn open_edited(app: &AppHandle, root: &Path) -> CmdResult<Package> {
     let meta = Session::latest_meta(root)?.ok_or(AppError::NoShowToResume)?;
     let source = meta.source_path.ok_or(AppError::EditsNotTaken { change: None })?;
-    let _cache = QUIZZES_CACHE.lock().unwrap();
-    Ok(quiz_file::open(Path::new(&source), &quizzes_cache(app)?)?)
+    let package = {
+        let _cache = QUIZZES_CACHE.lock().unwrap();
+        quiz_file::open(Path::new(&source), &quizzes_cache(app)?)?
+    };
+    themes::take_carried(app, &package.root);
+    Ok(package)
 }
 
 /// Closes the running show. Its journal stays on disk, so it can be
@@ -1018,8 +1023,12 @@ pub fn run() {
             for folder in media_folders(app.handle())? {
                 app.asset_protocol_scope().allow_directory(&folder, true)?;
             }
-            let builtin = themes::builtin_themes(|id| folder_prefix(&packages.join(id)))?;
-            app.manage(themes::Themes(builtin));
+            // And the designs made on this computer (TH-6).
+            let designs = app_data(app.handle(), quiz_file::theme_package::THEMES_FOLDER)?;
+            std::fs::create_dir_all(&designs)?;
+            app.asset_protocol_scope().allow_directory(&designs, true)?;
+            let builtin = themes::builtin_sources(|id| folder_prefix(&packages.join(id)))?;
+            app.manage(themes::Themes::load(builtin, designs));
             if let Ok(path) = teams::teams_path(app.handle()) {
                 let mut inner = lock_show(app.handle());
                 let (teams, file) = teams::load(path);
@@ -1068,6 +1077,7 @@ pub fn run() {
             app_windows::print_window,
             app_windows::set_menu_words,
             themes::list_themes,
+            themes::delete_theme,
             fonts::installed_fonts,
             teams::prepared_teams,
             teams::teams_lost,

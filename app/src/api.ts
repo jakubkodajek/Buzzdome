@@ -134,8 +134,10 @@ export const api = {
   logProblem: (message: string) => invoke<void>("log_problem", { message }),
   /** Words the macOS app menu in the UI's language; other systems have none. */
   setMenuWords: (words: MenuWords) => invoke<void>("set_menu_words", { words }),
-  /** Every installed theme with all its values, the default theme among them. */
+  /** Every installed theme with all its values, the default theme among them, read again: an AI app may have saved a theme since (then every window gets `themes`). */
   listThemes: () => invoke<Theme[]>("list_themes"),
+  /** Deletes a theme made on this computer; the app's own themes stay. */
+  deleteTheme: (id: string) => invoke<void>("delete_theme", { id }),
   /** The family names of the installed fonts, sorted; empty when they cannot be read. */
   installedFonts: () => invoke<string[]>("installed_fonts"),
   /** The team names prepared for shows (the running show's while one runs). */
@@ -364,4 +366,6 @@ export interface BackendEvents {
   "media-volume": number;
   /** The windows' icon took another colour. */
   "app-icon": IconColor;
+  /** The installed themes changed: an AI app saved one, a quiz file brought one, or one was deleted. */
+  themes: Theme[];
 }

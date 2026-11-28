@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "print_window",
     "set_menu_words",
     "list_themes",
+    "delete_theme",
     "installed_fonts",
     "prepared_teams",
     "teams_lost",

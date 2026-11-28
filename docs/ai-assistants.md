@@ -160,6 +160,13 @@ asking first:
   asked.
 - `look_at_picture` sends the assistant's model only a file that is a PNG,
   JPEG, GIF or WebP picture by its contents, not just by its name.
+- `save_theme` writes only into the app's own themes folder
+  (`<app data>/themes/<id>/`, TH-6), only a package it checked (colours,
+  file types by their contents, sizes, paths inside the package), and
+  never over one of the app's own themes. It reads pictures, videos and
+  fonts only inside the folder. There is no tool that deletes a theme:
+  the quizmaster deletes one in Studio (Design, right-click its tile),
+  Jakub's decision of 2026-11-28.
 
 ## Tools
 
@@ -171,6 +178,8 @@ a `.quiz` file.
 | Tool | What it does |
 | --- | --- |
 | `quiz_format` | The quizmaster's instructions, then the format guide and the JSON Schema of `quiz.json`. |
+| `list_themes` | The themes for a quiz's `theme`: id, names, colours, corners, heading case, and `madeHere` for those made on this computer. Read again at every call. |
+| `save_theme` | Makes a new named theme or changes one made before (by `id`): it starts from one of the app's own themes (`parent`) and sets colours, corners, heading case, buzzer colours, a background per screen (a picture or video from the folder, such as a photo, or an SVG the assistant draws) and fonts (font files from the folder). A change keeps what it leaves out; `"default"` takes the parent's value again. Each save raises the patch version, and new files are named by it so a window shows them at once. The theme shows in Studio's Design gallery once its window is active again, and a quiz in it carries it in its `.quiz` file. |
 | `list_fonts` | The fonts installed on this computer, which a slide's or category's style can name. |
 | `list_media_files` | The pictures, sounds and videos in a folder and the folders in it (4 deep, the nearest 1000 files; folders it cannot read are passed over). |
 | `look_at_picture` | Shows the assistant a PNG, JPEG, GIF or WebP picture of up to 3 MB. |
@@ -180,7 +189,7 @@ a `.quiz` file.
 | `read_quiz` | Returns a quiz folder's `quiz.json`. |
 | `check_quiz` | Checks a quiz folder or `.quiz` file as the app does, without unpacking the file's media. |
 | `save_quiz_file` | Makes the `.quiz` file; refuses a quiz with problems, and an existing file unless `replace` is given. |
-| `unpack_quiz_file` | Unpacks a `.quiz` file into a new folder to change it. |
+| `unpack_quiz_file` | Unpacks a `.quiz` file into a new folder to change it, and installs the theme it carries unless one as new is there. |
 
 ## Studio's AI assistant: a model on this computer
 

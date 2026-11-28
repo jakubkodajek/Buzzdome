@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use ts_rs::TS;
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
 
 /// The `format` of `theme.json` this app reads (TH-1).
 pub const THEME_FORMAT: u32 = 1;
@@ -17,6 +19,9 @@ pub const THEME_FORMAT: u32 = 1;
 pub const DEFAULT_THEME_ID: &str = "builtin.classic";
 /// The ids of the app's own themes start with this; no other theme may take one.
 pub const BUILTIN_PREFIX: &str = "builtin.";
+/// The ids of the themes made on this computer (by an AI assistant, say)
+/// start with this (`custom_theme_id`).
+pub const CUSTOM_PREFIX: &str = "custom.";
 /// Longest theme id, in bytes.
 pub const MAX_THEME_ID_LEN: usize = 100;
 /// Longest theme name or author, in characters.
@@ -373,6 +378,57 @@ impl ThemeManifest {
     }
 }
 
+impl ThemeManifest {
+    /// The manifest as `theme.json`, which `from_json` reads back as it is.
+    /// A key the theme takes from its parent is left out (TH-2).
+    pub fn to_json(&self) -> String {
+        fn keyed<K>(values: &BTreeMap<K, String>, name: fn(&K) -> &'static str) -> serde_json::Map<String, serde_json::Value> {
+            values.iter().map(|(key, value)| (name(key).to_string(), value.clone().into())).collect()
+        }
+        let [major, minor, patch] = self.version;
+        let mut json = serde_json::json!({
+            "format": THEME_FORMAT,
+            "id": self.id,
+            "version": format!("{major}.{minor}.{patch}"),
+            "name": self.name,
+        });
+        let fields = json.as_object_mut().expect("a JSON object was just made");
+        if let Some(author) = &self.author {
+            fields.insert("author".into(), author.clone().into());
+        }
+        if let Some(parent) = &self.parent {
+            fields.insert("parent".into(), parent.clone().into());
+        }
+        let sections = [
+            ("colors", keyed(&self.colors, |key| key.name())),
+            ("fonts", keyed(&self.fonts, |key| key.name())),
+            ("backgrounds", keyed(&self.backgrounds, |key| key.name())),
+            ("buzzerColors", keyed(&self.buzzer_colors, |key| key.name())),
+        ];
+        for (name, section) in sections {
+            if !section.is_empty() {
+                fields.insert(name.into(), section.into());
+            }
+        }
+        if let Some(corners) = self.corners {
+            fields.insert("corners".into(), serde_json::to_value(corners).expect("a named value serializes"));
+        }
+        if let Some(headings) = self.headings {
+            fields.insert("headings".into(), serde_json::to_value(headings).expect("a named value serializes"));
+        }
+        serde_json::to_string_pretty(&json).expect("a theme manifest serializes")
+    }
+
+    /// The paths of the files the theme's own package holds: its fonts and
+    /// backgrounds, each once.
+    pub fn files(&self) -> Vec<&str> {
+        let mut files: Vec<&str> = self.fonts.values().chain(self.backgrounds.values()).map(String::as_str).collect();
+        files.sort_unstable();
+        files.dedup();
+        files
+    }
+}
+
 fn bad(field: &str, value: &str) -> ThemeError {
     ThemeError::BadValue { field: field.into(), value: value.into() }
 }
@@ -398,6 +454,25 @@ fn parse_version(version: &str) -> Option<[u32; 3]> {
     let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
     let parsed = [parts.next()??, parts.next()??, parts.next()??];
     parts.next().is_none().then_some(parsed)
+}
+
+/// The id of a new theme named `name`: `custom.` and the name in plain
+/// letters, then `tag` in hex, which keeps two themes of one name made on
+/// different computers apart when a quiz brings one to the other (TH-1).
+pub fn custom_theme_id(name: &str, tag: u32) -> String {
+    let mut words = String::new();
+    for c in name.nfd().filter(|&c| !is_combining_mark(c)).flat_map(char::to_lowercase) {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            words.push(c);
+        } else if !words.is_empty() && !words.ends_with('-') {
+            words.push('-');
+        }
+    }
+    // Room for the prefix and the tag within `MAX_THEME_ID_LEN`.
+    let words: String = words.chars().take(MAX_THEME_ID_LEN - CUSTOM_PREFIX.len() - 10).collect();
+    let words = words.trim_matches('-');
+    let words = if words.is_empty() { "theme" } else { words };
+    format!("{CUSTOM_PREFIX}{words}-{tag:08x}")
 }
 
 /// A name or author: not blank, and short enough for the gallery.
@@ -814,6 +889,39 @@ mod tests {
     fn every_screen_falls_back_to_default() {
         for screen in ScreenKey::ALL {
             assert_eq!(screen.fallback_path().last(), Some(ScreenKey::Default), "{screen:?}");
+        }
+    }
+
+    #[test]
+    fn a_manifest_written_as_json_reads_back_the_same() {
+        let mut json = root_json();
+        json["author"] = "Jakub".into();
+        json["parent"] = "builtin.night".into();
+        let written = manifest(json);
+        let (read, ignored) = ThemeManifest::from_json(&written.to_json()).unwrap();
+        assert_eq!(read, written);
+        assert!(ignored.is_empty(), "{ignored:?}");
+        // A theme that takes everything from its parent writes no sections.
+        let bare = child("cz.example.bare", None, serde_json::json!({})).manifest;
+        let json: serde_json::Value = serde_json::from_str(&bare.to_json()).unwrap();
+        assert_eq!(json, serde_json::json!({ "format": 1, "id": "cz.example.bare", "version": "1.0.0", "name": { "cs": "cz.example.bare", "en": "cz.example.bare" } }));
+    }
+
+    #[test]
+    fn a_manifest_lists_each_of_its_own_files_once() {
+        let theme = manifest(root_json());
+        assert_eq!(theme.files(), ["backgrounds/main.svg", "backgrounds/scores.png", "fonts/Body.woff2", "fonts/Heading.woff2"]);
+    }
+
+    #[test]
+    fn a_custom_theme_id_is_the_name_in_plain_letters_and_a_tag() {
+        assert_eq!(custom_theme_id("Podzimní les", 0xab12), "custom.podzimni-les-0000ab12");
+        assert_eq!(custom_theme_id("  Žluťoučký kůň!!  2026 ", 1), "custom.zlutoucky-kun-2026-00000001");
+        assert_eq!(custom_theme_id("ПРИВЕТ", 7), "custom.theme-00000007");
+        let long = custom_theme_id(&"a".repeat(500), u32::MAX);
+        assert!(is_theme_id(&long) && long.ends_with("-ffffffff"), "{long}");
+        for name in ["Podzimní les", "", "...", "Ünïcödé ß"] {
+            assert!(is_theme_id(&custom_theme_id(name, 3)), "{name}");
         }
     }
 }

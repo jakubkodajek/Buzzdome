@@ -271,3 +271,22 @@ Template:
   read from the web. Version 1.5.0 (Jakub OK'd merge and release).
 - Next: Jakub pushes tag `v1.5.0`. Open: CR-2 (how long Windows takes to
   refuse a closed loopback port) needs a measurement on the event laptop.
+
+## 2026-11-28 - ai-made-themes
+- Done: an AI app makes named themes (designs) over MCP: `save_theme`
+  (new from a built-in parent, or changed by id; colours, corners,
+  headings, buzzer colours, backgrounds from photos/videos in the folder
+  or SVG the AI draws, font files) in `crates/quiz-ai/src/theme_design.rs`;
+  `list_themes` reads the themes again and marks `madeHere`. Theme
+  packages on disk in `crates/quiz-file/src/theme_package.rs`: installed
+  in `<app data>/themes/<id>/` (TH-6), a `.quiz` file carries its custom
+  theme in `theme/` and opening it installs it unless one as new is there
+  (TH-1). The app reads themes again on window focus (`list_themes`) and
+  tells every window (`themes` event); Studio's Design gallery deletes a
+  custom theme from its tile's context menu (`delete_theme`). No MCP
+  delete tool (Jakub's decision 2026-11-28).
+- State: make check green; branch `claude/project-thread-t2dax4`.
+- Next: Jakub tries it with Claude Desktop (describe a design, or give
+  photos), then OKs the merge.
+- Blockers / open questions: an import dialog for theme packages (TH-1)
+  is still planned; Studio's local AI panel cannot make themes yet.

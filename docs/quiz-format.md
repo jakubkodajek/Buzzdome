@@ -5,10 +5,13 @@ A quiz travels as one file with the extension `.quiz`. It is a ZIP archive:
 ```text
 my-quiz.quiz
 ├── quiz.json          the quiz: slides, questions, answers, scoring
-└── media/             pictures, sounds and videos the quiz uses
-    ├── flag.png
-    ├── round-2/intro.mp4
-    └── song.mp3
+├── media/             pictures, sounds and videos the quiz uses
+│   ├── flag.png
+│   ├── round-2/intro.mp4
+│   └── song.mp3
+└── theme/             only when the quiz's theme was made on the computer that saved it
+    ├── theme.json
+    └── backgrounds/default-1.0.0.png
 ```
 
 The app writes this file from the quiz editor. A plain `quiz.json` with a
@@ -37,8 +40,17 @@ Rules for readers and writers (implemented in `crates/quiz-file`):
   editor opens the used one under a numbered name (`flag-2.png`).
 - ZIP entry names written with backslashes (some Windows tools do that) are
   read with `/` in their place.
-- Entries outside `quiz.json` and `media/` (for example the `__MACOSX/`
-  folder some ZIP tools add) are ignored.
+- A quiz whose `theme` is one made on the computer that saved it (not one
+  of the app's own, `builtin.*`) carries that theme package in `theme/`:
+  its `theme.json` and the fonts and backgrounds it names, the format of
+  spec 5.2. Opening the file installs the theme where it is missing, or
+  replaces an installed one of the same id with a lower `version`, so the
+  quiz looks the same on another computer. A file without `theme/`, or
+  one opened by an app that does not know it, shows the default theme
+  where the quiz's theme is not installed. An AI assistant makes such
+  themes with the MCP tool `save_theme` (docs/ai-assistants.md).
+- Entries outside `quiz.json`, `media/` and `theme/` (for example the
+  `__MACOSX/` folder some ZIP tools add) are ignored.
 - A file does not open at all if it unpacks to more than 4 GB or has more
   than 10,000 entries, if it holds more than 64 ZIP end records (a quiz
   file holds one), if `quiz.json` is missing or is not JSON of this
@@ -100,7 +112,7 @@ app.
 | --- | --- | --- |
 | `schemaVersion` | number | `5`. Version 1 to 4 files open with the same meaning (see Versioning); a file with a higher version is refused with a message. |
 | `title` | text | Shown on the welcome screen and in the Director. |
-| `theme` | text or `null` | Id of the look of the screens (`builtin.classic`, `builtin.studio`, `builtin.night`, `builtin.showtime`, `builtin.neon`, `builtin.daylight`, `builtin.aurora`, `builtin.sunset`, `builtin.chalkboard`, `builtin.gala`, `builtin.bakchus`, `builtin.bakchus-contours`, later installed themes, spec 5.2). Missing, `null` or not installed: the default look, so a quiz never fails to open or play over it. A value that is not a theme id (dot-separated parts of lower-case letters, digits, `-` and `_`, at least two parts, at most 100 bytes) reads as missing. |
+| `theme` | text or `null` | Id of the look of the screens (`builtin.classic`, `builtin.studio`, `builtin.night`, `builtin.showtime`, `builtin.neon`, `builtin.daylight`, `builtin.aurora`, `builtin.sunset`, `builtin.chalkboard`, `builtin.gala`, `builtin.bakchus`, `builtin.bakchus-contours`, later installed themes, such as those an AI assistant made with `save_theme`, spec 5.2). Missing, `null` or not installed: the default look, so a quiz never fails to open or play over it. A value that is not a theme id (dot-separated parts of lower-case letters, digits, `-` and `_`, at least two parts, at most 100 bytes) reads as missing. |
 | `slides` | list | The show in order. |
 | `categories` | list | Named looks the slides can take on; see [Categories](#categories). Left out when there are none. |
 | `settings` | object | How the show runs; see [Settings](#settings). Left out when every setting is its default. |

@@ -918,6 +918,9 @@ mockIPC(
       case "list_themes":
         // Their files are served by Vite from src-tauri/themes.
         return BUILTIN_THEMES;
+      case "delete_theme":
+        called.push({ cmd, ...(payload as object) });
+        return null;
       case "installed_fonts":
         return ["Arial", "Courier New", "DejaVu Sans", "Georgia", "Impact", "Times New Roman", "Verdana"];
       case "media_root":

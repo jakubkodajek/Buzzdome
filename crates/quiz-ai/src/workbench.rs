@@ -200,10 +200,11 @@ pub fn add_media(folder: &Path, files: &[PathBuf]) -> Result<Vec<Added>> {
 }
 
 /// Makes the quiz file `dest` (`.quiz`) of the quiz folder `folder`, with
-/// the media its slides use; over a file of that name only when `replace`.
-/// A quiz with problems is refused: they are listed, and the file is not
-/// written.
-pub fn pack(folder: &Path, dest: &Path, replace: bool) -> Result<Check> {
+/// the media its slides use and the theme package `theme`, the quiz's
+/// design made on this computer (`quiz_file::save`); over a file of that
+/// name only when `replace`. A quiz with problems is refused: they are
+/// listed, and the file is not written.
+pub fn pack(folder: &Path, dest: &Path, replace: bool, theme: Option<&Path>) -> Result<Check> {
     if !dest.extension().is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION)) {
         return Err(WorkError::NotQuizFile(dest.to_path_buf()));
     }
@@ -211,21 +212,37 @@ pub fn pack(folder: &Path, dest: &Path, replace: bool) -> Result<Check> {
         return Err(WorkError::Exists(dest.to_path_buf()));
     }
     let read = read_inside(folder)?;
-    quiz_file::save(&read.quiz, folder, dest)?;
+    quiz_file::save(&read.quiz, folder, dest, theme)?;
     Ok(Check::of(&read, folder))
 }
 
 /// Unpacks the quiz file `file` into the folder `folder` to work on it.
 /// The folder must not exist yet: nothing is ever unpacked over a quiz.
-/// What the file has that the format cannot keep is said in `left_out`:
-/// the folder's quiz.json is already written without it, so a quiz packed
-/// from the folder over the file loses it.
-pub fn unpack(file: &Path, folder: &Path) -> Result<Check> {
+/// The design the file carries is installed into `themes`, the app's themes
+/// folder, unless one as new is there (TH-1). What the file has that the
+/// format cannot keep is said in `left_out`: the folder's quiz.json is
+/// already written without it, so a quiz packed from the folder over the
+/// file loses it.
+pub fn unpack(file: &Path, folder: &Path, themes: Option<&Path>) -> Result<Check> {
     if fs::symlink_metadata(folder).is_ok() {
         return Err(WorkError::Exists(folder.to_path_buf()));
     }
     let opened = quiz_file::open_into(file, folder)?;
-    Ok(Check::of(&ReadQuiz { quiz: opened.quiz, dropped: opened.dropped }, folder))
+    let carried = quiz_file::theme_package::carried(folder);
+    let mut installed = None;
+    if let (Some(package), Some(themes)) = (&carried, themes) {
+        // A design that cannot be installed leaves the quiz in the default one, which `noted` tells.
+        installed = quiz_file::theme_package::install(package, themes, quiz_file::theme_package::Replace::IfNewer).err();
+    }
+    if let Some(package) = carried {
+        // The folder is the quiz's: the design lives in the app's themes folder.
+        let _ = fs::remove_dir_all(package);
+    }
+    let mut check = Check::of(&ReadQuiz { quiz: opened.quiz, dropped: opened.dropped }, folder);
+    if let Some(e) = installed {
+        check.left_out.push(format!("the quiz's design could not be installed: {e}"));
+    }
+    Ok(check)
 }
 
 /// The `quiz.json` of the quiz folder `folder`, as it is written, up to
@@ -328,7 +345,7 @@ pub fn picture(path: &Path) -> Result<Picture> {
 }
 
 /// The type of picture `bytes` are, by the signature each format starts with.
-fn picture_type(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn picture_type(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some("image/png")
     } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
@@ -387,16 +404,16 @@ pub(crate) mod tests {
         assert_eq!((check.slides, check.questions), (3, 1));
 
         let file = dir.join("capitals.quiz");
-        pack(&folder, &file, false).unwrap();
+        pack(&folder, &file, false, None).unwrap();
         assert!(check_is_ready(&file));
         // A quiz file is replaced only when asked to.
-        assert!(matches!(pack(&folder, &file, false), Err(WorkError::Exists(_))));
-        pack(&folder, &file, true).unwrap();
+        assert!(matches!(pack(&folder, &file, false, None), Err(WorkError::Exists(_))));
+        pack(&folder, &file, true, None).unwrap();
         let copy = dir.join("copy");
-        unpack(&file, &copy).unwrap();
+        unpack(&file, &copy, None).unwrap();
         assert_eq!(fs::read(copy.join("media/brno photo.jpg")).unwrap(), b"jpeg");
         assert_eq!(Quiz::from_json(&read_quiz(&copy).unwrap()).unwrap(), Quiz::from_json(&read_quiz(&folder).unwrap()).unwrap());
-        assert!(matches!(unpack(&file, &copy), Err(WorkError::Exists(_))));
+        assert!(matches!(unpack(&file, &copy, None), Err(WorkError::Exists(_))));
     }
 
     fn check_is_ready(path: &Path) -> bool {
@@ -410,9 +427,9 @@ pub(crate) mod tests {
         let check = write_quiz(&folder, &quiz_with_picture("media/missing.png")).unwrap();
         assert_eq!(check.problems, vec!["slide q1: media file media/missing.png: the file is missing".to_string()]);
         let file = dir.join("broken.quiz");
-        assert!(matches!(pack(&folder, &file, false), Err(WorkError::File(QuizFileError::Invalid(_)))));
+        assert!(matches!(pack(&folder, &file, false, None), Err(WorkError::File(QuizFileError::Invalid(_)))));
         assert!(!file.exists());
-        assert!(matches!(pack(&folder, &dir.join("broken.zip"), false), Err(WorkError::NotQuizFile(_))));
+        assert!(matches!(pack(&folder, &dir.join("broken.zip"), false, None), Err(WorkError::NotQuizFile(_))));
     }
 
     #[test]
@@ -423,7 +440,7 @@ pub(crate) mod tests {
         fs::write(folder.join("media/a.png"), b"png").unwrap();
         write_quiz(&folder, &quiz_with_picture("media/a.png")).unwrap();
         let file = dir.join("a.quiz");
-        pack(&folder, &file, false).unwrap();
+        pack(&folder, &file, false, None).unwrap();
         assert!(check(&file).unwrap().is_ready());
         // The plain quiz.json reads its media from next to it.
         assert!(check(&folder.join(quiz_file::QUIZ_JSON)).unwrap().is_ready());
@@ -479,7 +496,7 @@ pub(crate) mod tests {
         symlink(outside.join("secret.png"), linked_file.join("media/secret.png")).unwrap();
         fs::write(linked_file.join(quiz_file::QUIZ_JSON), quiz_with_picture("media/secret.png")).unwrap();
         let file = dir.join("out.quiz");
-        assert!(matches!(pack(&linked_file, &file, false), Err(WorkError::LeadsOut(_))));
+        assert!(matches!(pack(&linked_file, &file, false, None), Err(WorkError::LeadsOut(_))));
         assert!(!file.exists());
         assert!(matches!(check(&linked_file), Err(WorkError::LeadsOut(_))));
 
@@ -542,7 +559,7 @@ pub(crate) mod tests {
         assert_eq!(check(&file).unwrap().left_out, left_out);
 
         let folder = dir.join("quiz");
-        assert_eq!(unpack(&file, &folder).unwrap().left_out, left_out);
+        assert_eq!(unpack(&file, &folder, None).unwrap().left_out, left_out);
         // The folder's quiz no longer has it, so only unpacking can say so.
         assert!(!read_quiz(&folder).unwrap().contains("gold"));
         assert_eq!(check(&folder).unwrap().left_out, Vec::<String>::new());
