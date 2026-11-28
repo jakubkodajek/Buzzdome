@@ -600,7 +600,7 @@ pub fn adopt(shadow: &Path, folder: &Path, refused: &mut BTreeSet<(PathBuf, Stri
             Ok(_) if read_package(&read.folder).is_ok_and(|now| now.json == read.json) => remove_dir(&read.folder),
             // What the design itself is decides only these: room and the disk may change.
             Err(ThemePackageError::Theme(_) | ThemePackageError::MissingFile(_) | ThemePackageError::LeadsOut(_))
-            | Err(ThemePackageError::TooLarge { .. } | ThemePackageError::PackageTooLarge { .. } | ThemePackageError::Misplaced { .. }) => {
+            | Err(ThemePackageError::TooLarge { .. } | ThemePackageError::PackageTooLarge | ThemePackageError::Misplaced { .. }) => {
                 refused.insert(key);
             }
             Ok(_) | Err(_) => {}
