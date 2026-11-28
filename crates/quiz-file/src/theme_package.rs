@@ -22,7 +22,7 @@ use quiz_core::{
 };
 use std::collections::BTreeSet;
 use std::fs::{self, File, TryLockError};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
@@ -873,8 +873,8 @@ impl Locked<'_> {
         }
         // Written beside and renamed over: never into a file linked from the installed package.
         let written = staged.dir.join(NEW_THEME_JSON);
-        fs::write(&written, json).context(FileAction::Write, &written)?;
-        File::open(&written).and_then(|file| file.sync_all()).context(FileAction::Write, &written)?;
+        // One handle that may write: Windows flushes a file only through such a one.
+        File::create(&written).and_then(|mut file| file.write_all(json.as_bytes()).and_then(|()| file.sync_all())).context(FileAction::Write, &written)?;
         let path = staged.dir.join(THEME_JSON);
         fs::rename(&written, &path).context(FileAction::Write, &path)?;
         if made_here {
