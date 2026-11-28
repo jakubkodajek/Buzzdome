@@ -379,8 +379,11 @@ fn install(read: &Package, folder: &Path, made_here: bool) -> Result<Outcome> {
         return Ok(Outcome::Kept);
     }
     // Nothing is copied for a place a copy set aside waits to take again (`Locked::save`).
-    if let Some(waiting) = waits {
-        return Err(ThemePackageError::PuttingBack(waiting));
+    if waits.is_some() {
+        // A change puts it back first (`Locked::tidy`), now its files may be free.
+        if let Some(waiting) = update(folder, |locked| Ok(locked.waiting_aside()))? {
+            return Err(ThemePackageError::PuttingBack(waiting));
+        }
     }
     if show_running(folder) {
         return Err(ThemePackageError::ShowRunning);
@@ -449,6 +452,11 @@ fn fresh_names(read: &Package, staged: &Staged) -> Result<String> {
     let mut names = Vec::new();
     for file in read.files.iter().filter(|file| named.contains(file)) {
         let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
+        // An extension too long to leave room for a token keeps its file's name.
+        if ext.len() + 18 > MAX_NAME_BYTES {
+            staged.write(file, MediaSource::File(&read.folder.join(file)))?;
+            continue;
+        }
         // The name an earlier `place` gave, without its token, so names do not grow.
         let stem = stem.rsplit_once('-').filter(|(_, token)| token.len() == 16 && token.bytes().all(|b| b.is_ascii_hexdigit())).map_or(stem, |(stem, _)| stem);
         names.push((file.clone(), staged.place(stem, ext, MediaSource::File(&read.folder.join(file)))?));
@@ -900,6 +908,14 @@ fn is_old(path: &Path) -> bool {
 /// is one, before anything is copied; the change checks again (`Locked::save`).
 pub fn has_room(folder: &Path, id: &str, bytes: u64) -> Result<()> {
     let _shared = FolderLock::shared(folder);
+    // Nor while a copy set aside waits to go back, as the change would then be refused (`Locked::save`).
+    if waiting_aside(folder).is_some() {
+        drop(_shared);
+        if let Some(waiting) = update(folder, |locked| Ok(locked.waiting_aside()))? {
+            return Err(ThemePackageError::PuttingBack(waiting));
+        }
+        return has_room(folder, id, bytes);
+    }
     check_room(folder, id, bytes)
 }
 
@@ -1369,6 +1385,20 @@ pub(crate) mod tests {
             locked.save(staged, &manifest_json("custom.sea-1", "1.0.0"), None, true)
         });
         assert!(matches!(outcome, Err(ThemePackageError::PuttingBack(_))), "{outcome:?}");
+    }
+
+    #[test]
+    fn installing_puts_back_a_copy_waiting_set_aside_first() {
+        let folder = temp("waits-install");
+        let mine = saved_as(&folder, "custom.forest-1", "1.0.0", true);
+        // Left so by a change that stopped between its two renames; its files are free again.
+        fs::rename(&mine, folder.join(aside_name(TRASH_PREFIX, "custom.forest-1~"))).unwrap();
+        let other = carrying(&saved(&temp("waits-install-other"), "custom.sea-1", "1.0.0"));
+        assert_eq!(install_carried(&other, Some("custom.sea-1"), &folder).unwrap(), Some(("custom.sea-1".into(), Outcome::Added)));
+        assert!(read_package(&mine).unwrap().made_here, "back in place");
+        fs::rename(&mine, folder.join(aside_name(TRASH_PREFIX, "custom.forest-1~"))).unwrap();
+        has_room(&folder, "", 1).unwrap();
+        assert!(mine.is_dir(), "put back before the room is looked at");
     }
 
     #[test]
