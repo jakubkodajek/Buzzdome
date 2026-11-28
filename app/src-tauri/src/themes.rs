@@ -54,6 +54,8 @@ pub struct Themes {
     /// then: not tried again until they change (`theme_package::adopt`).
     refused: Mutex<BTreeSet<(PathBuf, String)>>,
     current: Mutex<Vec<Theme>>,
+    /// The designs left out at the last reading, logged only when they change.
+    skipped: Mutex<Vec<String>>,
     /// Held while the themes are read again and the windows told, so they
     /// hear the themes in the order they were read.
     refreshing: Mutex<()>,
@@ -61,7 +63,7 @@ pub struct Themes {
 
 impl Themes {
     pub fn load(builtin: Vec<ThemeSource>, folder: PathBuf, packages: Option<Packages>) -> Themes {
-        let themes = Themes { builtin, folder, packages, refused: Mutex::new(BTreeSet::new()), current: Mutex::new(Vec::new()), refreshing: Mutex::new(()) };
+        let themes = Themes { builtin, folder, packages, refused: Mutex::new(BTreeSet::new()), current: Mutex::new(Vec::new()), skipped: Mutex::new(Vec::new()), refreshing: Mutex::new(()) };
         themes.rescan();
         themes
     }
@@ -82,8 +84,13 @@ impl Themes {
         let read = theme_package::installed_themes(&self.builtin, &self.folder);
         let themes = match read {
             Ok(installed) => {
-                for skipped in &installed.skipped {
-                    app_log::note(&format!("design left out: {skipped}"));
+                // Read again on every focus of a window: the log hears of each once.
+                let mut skipped = self.skipped.lock().unwrap();
+                if *skipped != installed.skipped {
+                    for left_out in installed.skipped.iter().filter(|left_out| !skipped.contains(left_out)) {
+                        app_log::note(&format!("design left out: {left_out}"));
+                    }
+                    *skipped = installed.skipped;
                 }
                 installed.themes
             }

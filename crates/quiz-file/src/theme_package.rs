@@ -109,6 +109,14 @@ pub struct Package {
     pub made_here: bool,
 }
 
+/// The text of the `theme.json` in `package`, read no further than a
+/// manifest may be long, so one longer is refused when parsed.
+fn theme_json_text(package: &Path) -> io::Result<String> {
+    let mut json = String::new();
+    File::open(package.join(THEME_JSON))?.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json)?;
+    Ok(json)
+}
+
 /// Reads the theme package in `folder` and checks its files.
 pub fn read_package(folder: &Path) -> Result<Package> {
     let path = folder.join(THEME_JSON);
@@ -116,10 +124,7 @@ pub fn read_package(folder: &Path) -> Result<Package> {
     if !leads_inside(&path, folder).unwrap_or(true) {
         return Err(ThemePackageError::LeadsOut(THEME_JSON.into()));
     }
-    let mut json = String::new();
-    File::open(&path)
-        .and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json))
-        .context(FileAction::Read, &path)?;
+    let json = theme_json_text(folder).context(FileAction::Read, &path)?;
     let (manifest, ignored) = ThemeManifest::from_json(&json)?;
     let mut files: Vec<String> = manifest.files().into_iter().map(str::to_owned).collect();
     let mut total = 0;
@@ -361,8 +366,7 @@ pub fn read_as_is(package: &Path) -> Option<Carried> {
     if carried(root).as_deref() != Some(package) {
         return None;
     }
-    let mut json = String::new();
-    File::open(package.join(THEME_JSON)).and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json)).ok()?;
+    let json = theme_json_text(package).ok()?;
     if json.len() > MAX_THEME_JSON_BYTES || !serde_json::from_str::<serde_json::Value>(&json).ok()?.is_object() {
         return None;
     }
@@ -393,15 +397,13 @@ pub fn read_as_is(package: &Path) -> Option<Carried> {
 
 /// The id a `theme.json` in `package` gives as JSON, though it may not read as a manifest here.
 fn raw_id(package: &Path) -> Option<String> {
-    let mut json = String::new();
-    File::open(package.join(THEME_JSON)).and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json)).ok()?;
+    let json = theme_json_text(package).ok()?;
     serde_json::from_str::<serde_json::Value>(&json).ok()?.get("id")?.as_str().map(str::to_owned)
 }
 
 /// The id the `theme.json` in `package` gives, if it reads as a manifest.
 fn carried_id(package: &Path) -> Option<String> {
-    let mut json = String::new();
-    File::open(package.join(THEME_JSON)).and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json)).ok()?;
+    let json = theme_json_text(package).ok()?;
     ThemeManifest::from_json(&json).ok().map(|(manifest, _)| manifest.id)
 }
 
@@ -778,9 +780,7 @@ impl Staged {
         })?;
         Ok(())
     }
-}
 
-impl Staged {
     /// Writes `source` as a new file of the package, named `stem`, a name
     /// no file of an earlier version has, and `extension`; returns its path
     /// in the package. A window showing the file before shows the new one
