@@ -162,11 +162,11 @@ const MAX_PACKAGE_FOLDERS: usize = 16;
 /// file in it is still open, is left for `prune`, and the package goes to
 /// `<hash>-1`, `<hash>-2`, ... instead.
 fn place_package(cache: &Path, hash: &str, incoming: &Path) -> Result<PathBuf> {
-    // The theme the quiz carries reads in the folder as it does in the file: none lost since.
-    let theme_reads = |root: &Path| theme_package::carried(root).map(|theme| theme_package::read_package(&theme).is_ok());
+    // The theme the quiz carries has in the folder every file it has in the file: none lost since.
+    let theme = theme_files(incoming);
     for n in 0..MAX_PACKAGE_FOLDERS {
         let root = if n == 0 { cache.join(hash) } else { cache.join(format!("{hash}-{n}")) };
-        if read_playable(&root).is_ok() && theme_reads(&root) == theme_reads(incoming) {
+        if read_playable(&root).is_ok() && theme_files(&root) == theme {
             remove_dir(incoming);
             return Ok(root);
         }
@@ -178,6 +178,25 @@ fn place_package(cache: &Path, hash: &str, incoming: &Path) -> Result<PathBuf> {
     }
     let root = cache.join(hash);
     Err(io::Error::from(io::ErrorKind::AlreadyExists)).context(FileAction::Move, &root)
+}
+
+/// Every file in the `theme` folder of the package in `root`, with its size,
+/// sorted: what was unpacked of the theme the quiz carries.
+fn theme_files(root: &Path) -> Vec<(PathBuf, u64)> {
+    let mut files = Vec::new();
+    let mut folders = vec![root.join(theme_package::QUIZ_THEME_FOLDER)];
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = fs::read_dir(&folder) else { continue };
+        for entry in entries.flatten() {
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => folders.push(entry.path()),
+                Ok(kind) if kind.is_file() => files.push((entry.path().strip_prefix(root).unwrap_or(&entry.path()).to_path_buf(), entry.metadata().map_or(0, |meta| meta.len()))),
+                _ => {}
+            }
+        }
+    }
+    files.sort();
+    files
 }
 
 /// A quiz opened for editing.

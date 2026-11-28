@@ -1,5 +1,5 @@
 //! A quiz saved again keeps the theme its file brought, though this app cannot read it.
-use quiz_file::theme_package::{carried, install_carried, package_for};
+use quiz_file::theme_package::{self, carried, install_carried, package_for, read_package};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -81,4 +81,50 @@ fn a_theme_too_large_to_keep_as_it_came_never_stops_a_save() {
     let theme = package_for(opened.quiz.theme.as_deref(), Some(&dir.join("themes")), &draft);
     assert_eq!(theme, None);
     quiz_file::save(&opened.quiz, &draft, &file, theme.as_deref()).unwrap();
+}
+
+/// A file of the theme a newer app's key names (TH-5) lost from an unpacked
+/// copy is noticed as a lost picture is: the copy is not used again.
+#[test]
+fn a_cache_folder_whose_theme_lost_a_file_a_newer_key_names_is_not_reused() {
+    let dir = scratch("cache-extra");
+    let file = dir.join("sea.quiz");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&file).unwrap());
+    let o = SimpleFileOptions::default();
+    zip.start_file("quiz.json", o).unwrap();
+    zip.write_all(serde_json::json!({"schemaVersion": quiz_core::SCHEMA_VERSION, "title": "T", "theme": "custom.sea-00000001",
+        "slides": [{"id": "b", "type": "billboard", "title": "x"}]}).to_string().as_bytes()).unwrap();
+    // A theme of format 1 with a key a newer app knows, naming a file of its own (TH-5).
+    zip.start_file("theme/theme.json", o).unwrap();
+    zip.write_all(br#"{"format":1,"id":"custom.sea-00000001","version":"1.0.0","name":{"cs":"More","en":"Sea"},"backgrounds":{"default":"backgrounds/default.png"},"sounds":{"buzz":"sounds/buzz.mp3"}}"#).unwrap();
+    zip.start_file("theme/backgrounds/default.png", o).unwrap();
+    zip.write_all(b"\x89PNG\r\n\x1a\n0000").unwrap();
+    zip.start_file("theme/sounds/buzz.mp3", o).unwrap();
+    zip.write_all(b"ID3 mp3").unwrap();
+    zip.finish().unwrap();
+
+    let cache = dir.join("cache");
+    let first = quiz_file::open(&file, &cache).unwrap();
+    let theme = carried(&first.root).unwrap();
+    assert!(read_package(&theme).unwrap().files.contains(&"sounds/buzz.mp3".to_string()));
+    // As a `prune` that stopped halfway leaves it.
+    fs::remove_file(theme.join("sounds/buzz.mp3")).unwrap();
+
+    let again = quiz_file::open(&file, &cache).unwrap();
+    assert!(carried(&again.root).unwrap().join("sounds/buzz.mp3").is_file(), "the folder was repaired");
+    let themes = dir.join("themes");
+    install_carried(&again.root, again.quiz.theme.as_deref(), &themes).unwrap();
+    let installed = theme_package::installed(&themes, "custom.sea-00000001").unwrap();
+    assert!(installed.join("sounds/buzz.mp3").is_file());
+
+    // Then Studio opens the same file (a fresh draft, which has the file) and saves it again.
+    let draft = dir.join("draft");
+    let opened = quiz_file::open_into(&file, &draft).unwrap();
+    assert!(carried(&draft).unwrap().join("sounds/buzz.mp3").is_file());
+    let theme = theme_package::package_for(opened.quiz.theme.as_deref(), Some(&themes), &draft);
+    let saved = dir.join("saved.quiz");
+    quiz_file::save(&opened.quiz, &draft, &saved, theme.as_deref()).unwrap();
+    let mut zip = zip::ZipArchive::new(fs::File::open(&saved).unwrap()).unwrap();
+    let has = zip.by_name("theme/sounds/buzz.mp3").is_ok();
+    assert!(has, "the quiz file saved again no longer carries theme/sounds/buzz.mp3 (cache folder {} was reused)", again.root.display());
 }
