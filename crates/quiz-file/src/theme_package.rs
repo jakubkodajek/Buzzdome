@@ -149,7 +149,7 @@ fn named_files(json: &str) -> Vec<String> {
     fn walk(value: &serde_json::Value, found: &mut Vec<String>) {
         match value {
             serde_json::Value::String(text) => {
-                if is_package_path(text) && text != THEME_JSON && !text.starts_with('.') && !extension(text).is_empty() && !found.contains(text) {
+                if is_package_file(text) && !extension(text).is_empty() && !found.contains(text) {
                     found.push(text.clone());
                 }
             }
@@ -173,7 +173,7 @@ pub fn folder_prefix(folder: &Path) -> String {
 /// Checks the file `file` of the package in `folder`: there, inside it, and
 /// not larger than files of its kind may be. Returns its size.
 fn check_file(folder: &Path, file: &str) -> Result<u64> {
-    if !is_package_path(file) {
+    if !is_package_file(file) {
         return Err(ThemePackageError::LeadsOut(file.into()));
     }
     let path = folder.join(file);
@@ -243,12 +243,24 @@ pub(crate) fn is_package_path(file: &str) -> bool {
     is_portable_path(file) && file.split('/').count() <= MAX_PATH_PARTS && file.split('/').all(|part| part.len() <= MAX_NAME_BYTES)
 }
 
+/// Whether `file` may be one of the files a package's `theme.json` names: a
+/// package path (`is_package_path`) that is not the manifest itself, in any
+/// letter case (one file where case is ignored, as on Windows and macOS),
+/// and has no hidden part, such as the app's own `.made-here`. So what
+/// reads as a package is what installs.
+fn is_package_file(file: &str) -> bool {
+    is_package_path(file) && !file.eq_ignore_ascii_case(THEME_JSON) && !file.split('/').any(|part| part.starts_with('.'))
+}
+
 /// Longest name of a folder or file in a theme package, in bytes: with a
 /// new name's token (17 bytes) it stays under the 255 systems allow.
 const MAX_NAME_BYTES: usize = 128;
 
 /// Most names in the path of a theme's file, such as `backgrounds/round/1.png`.
 const MAX_PATH_PARTS: usize = 4;
+
+/// The new `theme.json` of a package being saved, until it takes that name.
+const NEW_THEME_JSON: &str = ".theme.json.new";
 
 /// Whether the theme id `id` names a folder on every supported system: a
 /// theme id (`is_theme_id`) that is no Windows device name, such as `con.x`.
@@ -681,7 +693,7 @@ impl Staged {
     /// Writes `source` as the package's file `file`, refused once it grows
     /// past what a file of its kind may be (`size_limit`).
     pub fn write(&self, file: &str, source: MediaSource) -> Result<()> {
-        if !is_package_path(file) || file == THEME_JSON || file.starts_with('.') {
+        if !is_package_file(file) {
             return Err(ThemePackageError::LeadsOut(file.to_string()));
         }
         // A show that began meanwhile has the disk to itself: the copy stops.
@@ -788,9 +800,12 @@ impl Locked<'_> {
                 staged.write(&file, MediaSource::File(&source))?;
             }
         }
+        // Written beside and renamed over: never into a file linked from the installed package.
+        let written = staged.dir.join(NEW_THEME_JSON);
+        fs::write(&written, json).context(FileAction::Write, &written)?;
+        File::open(&written).and_then(|file| file.sync_all()).context(FileAction::Write, &written)?;
         let path = staged.dir.join(THEME_JSON);
-        fs::write(&path, json).context(FileAction::Write, &path)?;
-        File::open(&path).and_then(|file| file.sync_all()).context(FileAction::Write, &path)?;
+        fs::rename(&written, &path).context(FileAction::Write, &path)?;
         if made_here {
             let mark = staged.dir.join(MADE_HERE);
             fs::write(&mark, "").context(FileAction::Write, &mark)?;
@@ -1478,6 +1493,41 @@ pub(crate) mod tests {
         assert!(placed.rsplit('/').next().unwrap().len() <= MAX_NAME_BYTES, "{placed}");
         let long = format!("backgrounds/{}.png", "a".repeat(MAX_NAME_BYTES));
         assert!(matches!(staged.write(&long, MediaSource::Bytes { name: "a.png", bytes: PICTURE }), Err(ThemePackageError::LeadsOut(_))));
+    }
+
+    #[test]
+    fn what_reads_as_a_package_file_is_what_installs() {
+        // The manifest in another case is the manifest where case is ignored; a hidden name is the app's.
+        for file in ["theme.JSON", "Theme.Json", ".bg.png", "backgrounds/.bg.png", ".made-here"] {
+            assert!(!is_package_file(file), "{file}");
+        }
+        assert!(is_package_file("backgrounds/bg.png"));
+        let (from, to) = (temp("dot-from"), temp("dot-to"));
+        let package = saved(&from, "custom.dot-1", "1.0.0");
+        let mut json: serde_json::Value = serde_json::from_str(&manifest_json("custom.dot-1", "1.0.0")).unwrap();
+        json["backgrounds"]["default"] = ".bg.png".into();
+        fs::write(package.join(".bg.png"), PICTURE).unwrap();
+        fs::write(package.join(THEME_JSON), json.to_string()).unwrap();
+        assert!(matches!(read_package(&package), Err(ThemePackageError::LeadsOut(_))), "refused where it is read, not only where it installs");
+        let staged = Staged::new(&to).unwrap();
+        assert!(matches!(staged.write("theme.JSON", MediaSource::Bytes { name: "theme.JSON", bytes: b"{}" }), Err(ThemePackageError::LeadsOut(_))));
+    }
+
+    #[test]
+    fn a_saved_manifest_never_writes_into_a_file_of_the_installed_package() {
+        let folder = temp("manifest-link");
+        let installed = saved(&folder, "custom.link-1", "1.0.0");
+        let before = fs::read_to_string(installed.join(THEME_JSON)).unwrap();
+        // Another name of the installed manifest, to see it after the swap.
+        let kept = temp("manifest-link-kept").join("theme.json");
+        fs::hard_link(installed.join(THEME_JSON), &kept).unwrap();
+        // As linking the package's files from the installed one does with the manifest where case is ignored.
+        let staged = Staged::new(&folder).unwrap();
+        fs::hard_link(installed.join(THEME_JSON), staged.dir.join(THEME_JSON)).unwrap();
+        let from = read_package(&installed).unwrap();
+        update(&folder, |locked| locked.save(staged, &manifest_json("custom.link-1", "1.0.1"), Some(&from), false)).unwrap();
+        assert_eq!(read_package(&folder.join("custom.link-1")).unwrap().source.manifest.version, [1, 0, 1]);
+        assert_eq!(fs::read_to_string(&kept).unwrap(), before, "the installed manifest was written through a link");
     }
 
     #[test]
