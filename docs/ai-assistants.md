@@ -144,8 +144,9 @@ asking first:
 - A path must be absolute and without `..`, and it counts by where it
   really leads, once links are followed: a path through a link that leads
   out of the folder is refused.
-- In a quiz folder, `quiz.json`, the `media` folder and every media file
-  the quiz names must stay in the folder: a link or junction there that
+- In a quiz folder, `quiz.json`, the `media` folder, every media file
+  the quiz names, and the `theme` folder with its `theme.json` and files
+  must stay in the folder: a link or junction there that
   leads out of it is refused, so no tool reads, packs or writes through
   one.
 - Buzzdome's own data (the running show and its journal, editor drafts,

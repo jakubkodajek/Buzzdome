@@ -112,6 +112,10 @@ pub struct Package {
 /// Reads the theme package in `folder` and checks its files.
 pub fn read_package(folder: &Path) -> Result<Package> {
     let path = folder.join(THEME_JSON);
+    // Read only from the package itself, as its files are (`check_file`): never through a link out of it.
+    if !leads_inside(&path, folder).unwrap_or(true) {
+        return Err(ThemePackageError::LeadsOut(THEME_JSON.into()));
+    }
     let mut json = String::new();
     File::open(&path)
         .and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json))
@@ -295,7 +299,8 @@ fn installed_package(folder: &Path, id: &str) -> Option<Package> {
 /// one its `theme` folder leads out of `root` to, through a link.
 pub fn carried(root: &Path) -> Option<PathBuf> {
     let package = root.join(QUIZ_THEME_FOLDER);
-    (package.join(THEME_JSON).is_file() && leads_inside(&package, root).unwrap_or(false)).then_some(package)
+    let inside = |path: &Path| leads_inside(path, root).unwrap_or(false);
+    (package.join(THEME_JSON).is_file() && inside(&package) && inside(&package.join(THEME_JSON))).then_some(package)
 }
 
 /// The quiz's own theme `quiz_theme` the quiz unpacked into `root` carries,

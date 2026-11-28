@@ -113,7 +113,7 @@ pub fn check(path: &Path) -> Result<Check> {
 }
 
 /// Refuses the quiz folder `folder` when its `quiz.json`, its `media`
-/// folder or one of the media files `named` (references such as
+/// folder, its `theme` folder or `theme/theme.json`, or one of the media files `named` (references such as
 /// `media/x.png`) is a link or junction that leads out of it
 /// (`quiz_file::leads_inside`): the assistant may have been given the
 /// folder, not where its links go. What is not there is left to the caller.
@@ -121,7 +121,9 @@ fn stays_inside<'a>(folder: &Path, named: impl IntoIterator<Item = &'a str>) -> 
     let media = quiz_core::MEDIA_PREFIX.trim_end_matches('/');
     // Only safe references are joined to the folder, so none climbs out by its name.
     let named = named.into_iter().filter(|reference| quiz_core::is_safe_reference(reference));
-    for name in [quiz_file::QUIZ_JSON, media, quiz_file::theme_package::QUIZ_THEME_FOLDER].into_iter().chain(named) {
+    let theme = Path::new(quiz_file::theme_package::QUIZ_THEME_FOLDER);
+    let fixed = [Path::new(quiz_file::QUIZ_JSON), Path::new(media), theme, &theme.join(quiz_file::theme_package::THEME_JSON)].map(Path::to_path_buf);
+    for name in fixed.into_iter().chain(named.map(PathBuf::from)) {
         let path = folder.join(name);
         if fs::symlink_metadata(&path).is_ok() && !quiz_file::leads_inside(&path, folder).unwrap_or(false) {
             return Err(WorkError::LeadsOut(path));
@@ -512,6 +514,15 @@ pub(crate) mod tests {
         fs::write(outside.join("theme.json"), r#"{ "format": 1, "id": "custom.x-1", "version": "1.0.0", "name": { "cs": "X", "en": "X" }, "extra": "secret.png" }"#).unwrap();
         assert!(quiz_file::theme_package::carried(&linked_theme).is_none(), "a theme folder out of the quiz folder is none of the quiz's");
         assert!(matches!(pack(&linked_theme, &dir.join("theme.quiz"), false, None), Err(WorkError::LeadsOut(_))));
+        // Nor a theme.json in it that is such a link.
+        let linked_json = dir.join("linked-theme-json");
+        fs::create_dir_all(linked_json.join("media")).unwrap();
+        fs::create_dir_all(linked_json.join(quiz_file::theme_package::QUIZ_THEME_FOLDER)).unwrap();
+        fs::write(linked_json.join("media/a.png"), b"png").unwrap();
+        fs::write(linked_json.join(quiz_file::QUIZ_JSON), quiz_with_picture("media/a.png")).unwrap();
+        symlink(outside.join("theme.json"), linked_json.join("theme/theme.json")).unwrap();
+        assert!(quiz_file::theme_package::carried(&linked_json).is_none());
+        assert!(matches!(pack(&linked_json, &dir.join("theme-json.quiz"), false, None), Err(WorkError::LeadsOut(_))));
 
         // A link that stays inside the folder is fine.
         let inner = dir.join("inner");
