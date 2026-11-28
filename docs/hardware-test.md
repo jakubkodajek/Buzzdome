@@ -471,6 +471,11 @@ installer, then on the Mac, that nothing it should allow is blocked:
    Monitor (`perfmon /rel`): no "Buzzdome stopped working" entry for the
    voice process, and no Windows error dialog appeared at any point.
 
+7. On Windows with Claude Desktop, ask the assistant to make a design over
+   MCP (`save_theme`), then open Studio's Design gallery. Expected: the
+   design is there, and `buzzdome.log` says whether it was taken from a
+   packaged app's copy (`design custom.… from …\LocalCache\Local\…: Added`).
+
 A step that fails here and not in a dev build is the policy blocking it:
 note the step and attach `buzzdome.log`, where each window notes what the
 policy blocked ("the content security policy blocked …", at most five a

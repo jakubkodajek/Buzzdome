@@ -46,6 +46,9 @@ const BUILTIN: [(&str, &str); 12] = [
 pub struct Themes {
     builtin: Vec<ThemeSource>,
     folder: PathBuf,
+    /// Where Windows keeps the files of packaged apps (MSIX), each with its
+    /// own copy of the app's local data (`shadow_folders`); none elsewhere.
+    packages: Option<Packages>,
     current: Mutex<Vec<Theme>>,
     /// Held while the themes are read again and the windows told, so they
     /// hear the themes in the order they were read.
@@ -53,8 +56,8 @@ pub struct Themes {
 }
 
 impl Themes {
-    pub fn load(builtin: Vec<ThemeSource>, folder: PathBuf) -> Themes {
-        let themes = Themes { builtin, folder, current: Mutex::new(Vec::new()), refreshing: Mutex::new(()) };
+    pub fn load(builtin: Vec<ThemeSource>, folder: PathBuf, packages: Option<Packages>) -> Themes {
+        let themes = Themes { builtin, folder, packages, current: Mutex::new(Vec::new()), refreshing: Mutex::new(()) };
         themes.rescan();
         themes
     }
@@ -72,6 +75,7 @@ impl Themes {
     /// Reads the themes again; true when they changed. A design that cannot
     /// be used goes in the log.
     fn rescan(&self) -> bool {
+        self.adopt();
         let read = theme_package::installed_themes(&self.builtin, &self.folder);
         let themes = match read {
             Ok(installed) => {
@@ -92,6 +96,21 @@ impl Themes {
         changed
     }
 
+    /// Takes in the designs an AI app installed as a packaged app (MSIX)
+    /// saved into its own copy of the themes folder. During a show nothing
+    /// is taken (`theme_package::update`), so they wait for the next time.
+    fn adopt(&self) {
+        let Some(packages) = &self.packages else { return };
+        for shadow in packages.shadow_folders() {
+            for (id, outcome) in theme_package::adopt(&shadow, &self.folder) {
+                match outcome {
+                    Ok(outcome) => app_log::note(&format!("design {id} from {}: {outcome:?}", shadow.display())),
+                    Err(e) => app_log::note(&format!("design {id} not taken from {}: {e}", shadow.display())),
+                }
+            }
+        }
+    }
+
     /// Reads the themes again and tells every window, when they changed
     /// (`themes`).
     pub(crate) fn refresh(&self, app: &AppHandle) {
@@ -99,6 +118,35 @@ impl Themes {
         if self.rescan() {
             let _ = app.emit("themes", self.list());
         }
+    }
+}
+
+/// Where Windows keeps packaged apps' files: `%LOCALAPPDATA%\Packages`. An
+/// AI app installed as one (Claude Desktop from the Microsoft Store) runs
+/// the app's MCP server (`--mcp`) inside its package, and Windows puts the
+/// new files the server writes to the app's local data in the package's
+/// `LocalCache\Local` instead ("Understanding how packaged desktop apps run
+/// on Windows", learn.microsoft.com).
+pub struct Packages {
+    folder: PathBuf,
+    identifier: String,
+}
+
+impl Packages {
+    /// On Windows, the packages under `local_data`, the user's local data
+    /// folder, for the app `identifier`; elsewhere none.
+    pub fn of(local_data: &Path, identifier: &str) -> Option<Packages> {
+        cfg!(windows).then(|| Packages { folder: local_data.join("Packages"), identifier: identifier.to_string() })
+    }
+
+    /// Each package's copy of the app's themes folder that is there.
+    fn shadow_folders(&self) -> Vec<PathBuf> {
+        let Ok(entries) = std::fs::read_dir(&self.folder) else { return Vec::new() };
+        entries
+            .flatten()
+            .map(|entry| entry.path().join("LocalCache").join("Local").join(&self.identifier).join(theme_package::THEMES_FOLDER))
+            .filter(|shadow| shadow.is_dir())
+            .collect()
     }
 }
 
@@ -200,7 +248,7 @@ mod tests {
     fn a_theme_saved_meanwhile_shows_once_the_themes_are_read_again() {
         let folder = std::env::temp_dir().join(format!("buzzdome-themes-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
-        let themes = Themes::load(builtin_sources(on_disk).unwrap(), folder.clone());
+        let themes = Themes::load(builtin_sources(on_disk).unwrap(), folder.clone(), None);
         assert_eq!(themes.list().len(), BUILTIN.len());
         assert!(!themes.rescan(), "nothing changed");
         let json = r##"{ "format": 1, "id": "custom.sea-1", "version": "1.0.0", "name": { "cs": "Moře", "en": "Sea" }, "colors": { "accent": "#0088ff" } }"##;
@@ -213,6 +261,25 @@ mod tests {
         theme_package::remove(&folder, "custom.sea-1").unwrap();
         assert!(themes.rescan());
         assert_eq!(themes.list().len(), BUILTIN.len());
+    }
+
+    #[test]
+    fn a_design_a_packaged_ai_app_saved_in_its_own_copy_is_taken_in() {
+        let base = std::env::temp_dir().join(format!("buzzdome-packages-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let folder = base.join("app").join(theme_package::THEMES_FOLDER);
+        let packages = Packages { folder: base.join("Packages"), identifier: "cz.example.app".to_string() };
+        let shadow = packages.folder.join("Claude_abc").join("LocalCache").join("Local").join("cz.example.app").join(theme_package::THEMES_FOLDER);
+        std::fs::create_dir_all(packages.folder.join("Other_xyz")).unwrap();
+        let json = r##"{ "format": 1, "id": "custom.sea-1", "version": "1.0.0", "name": { "cs": "Moře", "en": "Sea" } }"##;
+        theme_package::update(&shadow, |locked| locked.save(theme_package::Staged::new(&shadow)?, json, None, true)).unwrap();
+        assert_eq!(packages.shadow_folders(), vec![shadow.clone()]);
+
+        let themes = Themes::load(builtin_sources(on_disk).unwrap(), folder.clone(), Some(packages));
+        assert_eq!(themes.list().last().unwrap().id, "custom.sea-1");
+        assert!(theme_package::installed(&folder, "custom.sea-1").is_some_and(|package| package.join(".made-here").is_file()));
+        assert!(!shadow.join("custom.sea-1").exists(), "taken out of the copy");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

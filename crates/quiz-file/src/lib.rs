@@ -162,9 +162,11 @@ const MAX_PACKAGE_FOLDERS: usize = 16;
 /// file in it is still open, is left for `prune`, and the package goes to
 /// `<hash>-1`, `<hash>-2`, ... instead.
 fn place_package(cache: &Path, hash: &str, incoming: &Path) -> Result<PathBuf> {
+    // The theme the quiz carries reads in the folder as it does in the file: none lost since.
+    let theme_reads = |root: &Path| theme_package::carried(root).map(|theme| theme_package::read_package(&theme).is_ok());
     for n in 0..MAX_PACKAGE_FOLDERS {
         let root = if n == 0 { cache.join(hash) } else { cache.join(format!("{hash}-{n}")) };
-        if read_playable(&root).is_ok() {
+        if read_playable(&root).is_ok() && theme_reads(&root) == theme_reads(incoming) {
             remove_dir(incoming);
             return Ok(root);
         }
@@ -740,11 +742,11 @@ fn same_contents(a: &Path, b: &Path) -> io::Result<bool> {
 /// is replaced only once the new one is complete.
 pub fn save(quiz: &Quiz, media_root: &Path, dest: &Path, theme: Option<&Path>) -> Result<()> {
     check(quiz, media_root)?;
-    // Held while the theme is copied, so a change to it meanwhile waits and the copy stays whole.
-    let _shared = theme.and_then(Path::parent).map(theme_package::FolderLock::shared);
+    // Held until the theme is copied, so a change to it meanwhile waits and the copy stays whole.
+    let hold = theme.and_then(Path::parent).map(theme_package::FolderLock::shared);
     // A theme that cannot be read is not carried: the quiz then shows the default theme where it is not installed.
     let theme = theme.and_then(|folder| theme_package::read_package(folder).ok());
-    replace_file(dest, |temp| write_zip(quiz, media_root, theme.as_ref(), temp, MAX_UNPACKED_BYTES))
+    replace_file(dest, |temp| write_zip(quiz, media_root, theme.as_ref().map(|theme| (theme, hold)), temp, MAX_UNPACKED_BYTES))
 }
 
 /// Deletes every package folder in `cache` except `keep`, and leftovers of
@@ -767,16 +769,20 @@ pub fn prune(cache: &Path, keep: &[&Path]) -> io::Result<()> {
     first_error.map_or(Ok(()), Err)
 }
 
-/// Writes the quiz file to `temp`. Refuses a quiz larger than `max_bytes`
-/// unpacked or with too many files, which no reader would open.
-fn write_zip(quiz: &Quiz, media_root: &Path, theme: Option<&theme_package::Package>, temp: &Path, max_bytes: u64) -> Result<()> {
+/// Writes the quiz file to `temp`, with the theme package `theme` if any,
+/// read under the hold on its folder that comes with it, which goes once
+/// the theme is written: the media may take long, and no change of a theme
+/// waits for them. Refuses a quiz larger than `max_bytes` unpacked or with
+/// too many files, which no reader would open.
+fn write_zip(quiz: &Quiz, media_root: &Path, theme: Option<(&theme_package::Package, Option<theme_package::FolderLock>)>, temp: &Path, max_bytes: u64) -> Result<()> {
+    let (theme, hold) = theme.map_or((None, None), |(theme, hold)| (Some(theme), hold));
     let media = quiz.media_files();
     // The theme's files, as (name in the quiz file, file on disk); its theme.json as read.
     let theme_files: Vec<(String, PathBuf)> = theme.map_or_else(Vec::new, |package| {
         package.files.iter().map(|file| (format!("{}/{file}", theme_package::QUIZ_THEME_FOLDER), package.folder.join(file))).collect()
     });
     let theme_json = theme.map(|package| (format!("{}/{}", theme_package::QUIZ_THEME_FOLDER, theme_package::THEME_JSON), package.json.as_str()));
-    if media.len() + theme_files.len() + 2 > MAX_ENTRIES {
+    if 1 + media.len() + usize::from(theme_json.is_some()) + theme_files.len() > MAX_ENTRIES {
         return Err(QuizFileError::TooManyFiles);
     }
     let json = quiz_json(quiz)?;
@@ -803,16 +809,23 @@ fn write_zip(quiz: &Quiz, media_root: &Path, theme: Option<&theme_package::Packa
         zip.start_file(name.as_str(), SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)).map_err(write_error)?;
         zip.write_all(json.as_bytes()).context(FileAction::Write, temp)?;
     }
-    let entries = media.into_iter().map(|reference| (reference.to_string(), media_root.join(reference))).chain(theme_files);
-    for (reference, path) in entries {
-        let mut file = File::open(&path).context(FileAction::Read, &path)?;
-        let size = file.metadata().context(FileAction::Read, &path)?.len();
-        // Pictures, sounds and videos are compressed already.
+    let mut add = |reference: &str, path: &Path| -> Result<()> {
+        let mut file = File::open(path).context(FileAction::Read, path)?;
+        let size = file.metadata().context(FileAction::Read, path)?.len();
+        // Pictures, sounds, videos and fonts are compressed already.
         let options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Stored)
             .large_file(size >= u64::from(u32::MAX));
-        zip.start_file(reference.as_str(), options).map_err(write_error)?;
-        copy(&mut file, &path, &mut zip, temp, |_| Ok(()))?;
+        zip.start_file(reference, options).map_err(write_error)?;
+        copy(&mut file, path, &mut zip, temp, |_| Ok(()))?;
+        Ok(())
+    };
+    for (reference, path) in &theme_files {
+        add(reference, path)?;
+    }
+    drop(hold);
+    for reference in media {
+        add(reference, &media_root.join(reference))?;
     }
     zip.finish().map_err(write_error)?.sync_all().context(FileAction::Write, temp)
 }
@@ -1089,6 +1102,42 @@ mod tests {
         let plain = temp("theme-plain").join("test.quiz");
         save(&quiz, &media, &plain, None).unwrap();
         assert_eq!(carried(&open(&plain, &temp("theme-plain-cache")).unwrap().root), None);
+    }
+
+    #[test]
+    fn opening_again_repairs_a_carried_theme_left_half_deleted() {
+        use theme_package::{carried, install_carried};
+        let mut quiz = quiz_with_picture("media/flag.png");
+        quiz.theme = Some("custom.forest-1".into());
+        let media = media_folder("theme-half-media", &[("media/flag.png", b"png bytes")]);
+        let package = theme_package::tests::saved(&theme_package::tests::temp("theme-half-mine"), "custom.forest-1", "1.0.0");
+        let file = temp("theme-half-out").join("test.quiz");
+        save(&quiz, &media, &file, Some(&package)).unwrap();
+        let cache = temp("theme-half-cache");
+        let show = open(&file, &cache).unwrap();
+        fs::remove_file(carried(&show.root).unwrap().join("backgrounds/forest.png")).unwrap();
+
+        let again = open(&file, &cache).unwrap();
+        assert!(carried(&again.root).unwrap().join("backgrounds/forest.png").is_file());
+        // The theme of another quiz, broken or not, is none of this quiz's business.
+        fs::remove_file(carried(&again.root).unwrap().join("backgrounds/forest.png")).unwrap();
+        assert_eq!(install_carried(&again.root, Some("custom.other-1"), &theme_package::tests::temp("theme-half-theirs")).unwrap(), None);
+        assert!(install_carried(&again.root, Some("custom.forest-1"), &theme_package::tests::temp("theme-half-theirs2")).is_err());
+    }
+
+    #[test]
+    fn a_quiz_with_as_many_entries_as_allowed_saves() {
+        let names: Vec<String> = (0..MAX_ENTRIES - 1).map(|n| format!("media/{n}.png")).collect();
+        let files: Vec<(&str, &[u8])> = names.iter().map(|name| (name.as_str(), b"x".as_slice())).collect();
+        let media = media_folder("entries-media", &files);
+        let slides = names.iter().enumerate().map(|(n, name)| {
+            let mut slide = Slide::new(format!("s{n}"), SlideContent::Billboard { title: "Round".into(), text: String::new() });
+            slide.picture = Some(name.clone());
+            slide
+        });
+        let quiz = Quiz::new("Test", slides.collect());
+        assert_eq!(quiz.media_files().len(), MAX_ENTRIES - 1);
+        save(&quiz, &media, &temp("entries-out").join("test.quiz"), None).unwrap();
     }
 
     #[test]

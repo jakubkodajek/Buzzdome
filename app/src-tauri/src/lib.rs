@@ -378,6 +378,13 @@ fn replace_show(inner: &mut Inner, game: Option<Game>, session: Option<Session>)
     noted(inner.driver.reset_lights(&lights));
 }
 
+/// Reads the themes as they are once a show holds them (`hold_themes`), so
+/// the windows draw what no AI app changes until it ends. Called by every
+/// start of a show, after the show state is let go.
+fn themes_for_show(app: &AppHandle) {
+    app.state::<themes::Themes>().refresh(app);
+}
+
 /// Holds the themes folder while a show runs, and lets it go when none does.
 fn hold_themes(inner: &mut Inner) {
     if inner.game.is_none() {
@@ -482,8 +489,7 @@ fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_ro
         inner.media_root = media_root.clone();
         begin_show(app, &mut inner, Game::new(quiz), Some(session))
     };
-    // The themes as they are now the show holds them, which no AI app changes until it ends.
-    app.state::<themes::Themes>().refresh(app);
+    themes_for_show(app);
     // Only the latest show can be resumed, so other unpacked quizzes can go,
     // also when the show runs without the names its journal refused. Not
     // while holding the show state: deleting a big quiz takes a while.
@@ -688,7 +694,10 @@ async fn editor_test_run(app: AppHandle, draft: String, quiz: Quiz, from: Option
         inner.media_root = Some(root);
         begin_show(&app, &mut inner, Game::new(quiz), None)?;
         // A slide of the quiz, from the welcome screen or the lobby: the jump is never refused.
-        from.map_or(Ok(()), |slide| execute_at(&app, &mut inner, Command::GoTo { slide }, now_ms()).map(drop))
+        let jumped = from.map_or(Ok(()), |slide| execute_at(&app, &mut inner, Command::GoTo { slide }, now_ms()).map(drop));
+        drop(inner);
+        themes_for_show(&app);
+        jumped
     })
     .await
 }
@@ -859,7 +868,7 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         send_effects(&app, &mut inner, show.effects);
         show_changed(&app, &inner);
         drop(inner);
-        app.state::<themes::Themes>().refresh(&app);
+        themes_for_show(&app);
         Ok(show.warnings)
     })
     .await
@@ -1056,7 +1065,8 @@ pub fn run() {
             }
             app.asset_protocol_scope().allow_directory(&designs, true)?;
             let builtin = themes::builtin_sources(|id| folder_prefix(&packages.join(id)))?;
-            app.manage(themes::Themes::load(builtin, designs.clone()));
+            let packages = themes::Packages::of(&app.path().local_data_dir()?, &app.config().identifier);
+            app.manage(themes::Themes::load(builtin, designs.clone(), packages));
             {
                 let mut inner = lock_show(app.handle());
                 inner.themes_folder = Some(designs);

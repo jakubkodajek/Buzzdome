@@ -42,13 +42,14 @@ pub fn app_data_dirs(identifier: &str) -> Vec<PathBuf> {
     bases.into_iter().flatten().map(|base| base.join(identifier)).collect()
 }
 
-/// The app's local data folder for `identifier` (Tauri's
-/// `app_local_data_dir`): on Windows the Local one, which a roaming profile
-/// does not take along; elsewhere the data folder. Large data lives there,
-/// such as the designs made on this computer.
+/// The app's local data folder for `identifier`, where Tauri's
+/// `app_local_data_dir` puts it: on Windows the Local one, which a roaming
+/// profile does not take along, found as the system names it, not by an
+/// environment an AI app may have trimmed; elsewhere the data folder.
+/// Large data lives there, such as the designs made on this computer. None
+/// when the system names none: never another folder in its place.
 pub fn local_app_data_dir(identifier: &str) -> Option<PathBuf> {
-    let base = if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(PathBuf::from) } else { None };
-    base.map(|base| base.join(identifier)).or_else(|| app_data_dirs(identifier).into_iter().next())
+    dirs::data_local_dir().map(|base| base.join(identifier))
 }
 
 /// `folder`, an existing folder, as the root it gives: its real path, once

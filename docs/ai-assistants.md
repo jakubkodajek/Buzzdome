@@ -172,7 +172,16 @@ asking first:
   at the same time and a slow copy never holds up the app. While the app
   runs a show it holds the folder (`.show`) and `save_theme` and
   `unpack_quiz_file` change no theme, so the projector keeps every file it
-  draws; the show takes the themes as they are when it begins. The
+  draws; the show takes the themes as they are when it begins. An AI app
+  installed as a packaged (MSIX) app, such as Claude Desktop from the
+  Microsoft Store, runs the server inside its package, and Windows puts
+  the new files it writes to the app's local data into the package's own
+  copy, `%LOCALAPPDATA%\Packages\<package>\LocalCache\Local\cz.kodajek.quizshow\themes`
+  (Microsoft, "Understanding how packaged desktop apps run on Windows").
+  Each time the app reads the themes, outside a show, it takes each design
+  from such a copy into its own folder (as with a quiz file: not over a
+  design as new, nor over one made here by one that was not) and deletes
+  it from the copy. The
   folder takes at most 200 themes and 4 GB of them. A design made here is
   marked so (`.made-here`, never carried), and a quiz file never replaces
   it, whatever version it says, nor does saving a quiz carry another copy

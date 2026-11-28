@@ -275,12 +275,23 @@ pub fn carried(root: &Path) -> Option<PathBuf> {
 /// read: none when it carries none, or another theme, or one of the app's.
 fn carried_package(root: &Path, quiz_theme: Option<&str>) -> Result<Option<Package>> {
     let Some(package) = carried(root) else { return Ok(None) };
+    // Another theme's package, or one of the app's, is no fault of the quiz's, broken or not.
+    if quiz_theme.is_none_or(|id| id.starts_with(BUILTIN_PREFIX)) || carried_id(&package).as_deref() != quiz_theme {
+        return Ok(None);
+    }
     let read = read_package(&package)?;
     let id = &read.source.manifest.id;
     if quiz_theme != Some(id.as_str()) || id.starts_with(BUILTIN_PREFIX) {
         return Ok(None);
     }
     Ok(Some(read))
+}
+
+/// The id the `theme.json` in `package` gives, if it reads as a manifest.
+fn carried_id(package: &Path) -> Option<String> {
+    let mut json = String::new();
+    File::open(package.join(THEME_JSON)).and_then(|file| file.take(MAX_THEME_JSON_BYTES as u64 + 1).read_to_string(&mut json)).ok()?;
+    ThemeManifest::from_json(&json).ok().map(|(manifest, _)| manifest.id)
 }
 
 /// The theme package a quiz file of a quiz in the theme `id` carries: the
@@ -423,9 +434,61 @@ const HOLD_TRIES: u32 = 100;
 
 /// Mends what an interrupted change left in the themes folder `folder`
 /// (`Locked::tidy`), as the app starts: a theme set aside by a change that
-/// stopped halfway is back before the gallery is read.
+/// stopped halfway is back before the gallery is read. It never waits: when
+/// another process holds the folder now, or a show runs, the next change
+/// mends it instead.
 pub fn mend(folder: &Path) -> Result<()> {
-    update(folder, |_| Ok(()))
+    fs::create_dir_all(folder).context(FileAction::CreateFolder, folder)?;
+    if show_running(folder) {
+        return Ok(());
+    }
+    if let Some(lock) = FolderLock::try_exclusive(folder)? {
+        Locked { folder, _lock: lock }.tidy();
+    }
+    Ok(())
+}
+
+/// Takes into `folder` the themes an AI app's server saved in `shadow`, a
+/// copy of the themes folder Windows keeps for a packaged app (MSIX), whose
+/// new files go there instead of where the server meant them ("Understanding
+/// how packaged desktop apps run on Windows", learn.microsoft.com): each is
+/// installed as it was made, unless the one installed is as new, or made
+/// here and this one not, and then deleted from the copy. Says what became
+/// of each, by id; a theme that cannot be taken stays for the next time.
+pub fn adopt(shadow: &Path, folder: &Path) -> Vec<(String, Result<Outcome>)> {
+    let mut adopted = Vec::new();
+    for name in package_folders(shadow) {
+        let Ok(read) = read_installed_package(shadow, &name) else { continue };
+        let outcome = adopt_one(&read, folder);
+        if outcome.is_ok() {
+            remove_dir(&read.folder);
+        }
+        adopted.push((name, outcome));
+    }
+    adopted
+}
+
+fn adopt_one(read: &Package, folder: &Path) -> Result<Outcome> {
+    let keeps = |installed: Option<Package>| {
+        installed.is_some_and(|installed| (installed.made_here && !read.made_here) || installed.source.manifest.version >= read.source.manifest.version)
+    };
+    let id = &read.source.manifest.id;
+    if keeps(installed(folder, id).and_then(|package| read_package(&package).ok())) {
+        return Ok(Outcome::Kept);
+    }
+    if show_running(folder) {
+        return Err(ThemePackageError::ShowRunning);
+    }
+    let staged = Staged::new(folder)?;
+    for file in &read.files {
+        staged.write(file, MediaSource::File(&read.folder.join(file)))?;
+    }
+    update(folder, |locked| {
+        if keeps(installed_package(folder, id)) {
+            return Ok(Outcome::Kept);
+        }
+        locked.save(staged, &read.json, None, read.made_here)
+    })
 }
 
 /// Changes the themes folder `folder` (made if missing) while holding its
@@ -661,6 +724,17 @@ impl FolderLock {
         let file = File::options().create(true).truncate(false).write(true).open(&path).context(FileAction::Write, &path)?;
         file.lock().context(FileAction::Write, &path)?;
         Ok(FolderLock { _held: Some(file) })
+    }
+
+    /// An exclusive hold, unless another holds the folder now (none).
+    fn try_exclusive(folder: &Path) -> Result<Option<FolderLock>> {
+        let path = folder.join(LOCK_FILE);
+        let file = File::options().create(true).truncate(false).write(true).open(&path).context(FileAction::Write, &path)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(FolderLock { _held: Some(file) })),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(e)) => Err(QuizFileError::Io { action: FileAction::Write, path, source: e }.into()),
+        }
     }
 
     /// A shared hold; none when the folder has no lock file, as no theme
@@ -953,6 +1027,35 @@ pub(crate) mod tests {
             drop(hold);
         });
         assert_eq!(read_package(&folder.join("custom.forest-1")).unwrap().source.manifest.version, [1, 0, 0]);
+    }
+
+    #[test]
+    fn themes_a_packaged_ai_app_saved_in_its_copy_are_taken() {
+        let (shadow, folder) = (temp("shadow"), temp("real"));
+        saved_as(&shadow, "custom.forest-1", "1.0.1", true);
+        saved(&shadow, "custom.sea-1", "1.0.0");
+        saved_as(&folder, "custom.sea-1", "1.0.0", true);
+        fs::create_dir_all(shadow.join("custom.broken-1")).unwrap();
+        let mut adopted: Vec<(String, Outcome)> = adopt(&shadow, &folder).into_iter().map(|(id, outcome)| (id, outcome.unwrap())).collect();
+        adopted.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(adopted, [("custom.forest-1".into(), Outcome::Added), ("custom.sea-1".into(), Outcome::Kept)]);
+        assert!(read_package(&folder.join("custom.forest-1")).unwrap().made_here, "made by the AI app's server here");
+        assert_eq!(listing(&shadow), [".lock", "custom.broken-1"], "what was taken is gone from the copy");
+        assert!(adopt(&shadow, &folder).is_empty());
+    }
+
+    #[test]
+    fn mending_never_waits_for_a_busy_folder() {
+        let folder = temp("mend-busy");
+        let package = saved(&folder, "custom.forest-1", "1.0.0");
+        fs::rename(&package, folder.join(aside_name(TRASH_PREFIX, "custom.forest-1~"))).unwrap();
+        let other = File::options().write(true).open(folder.join(LOCK_FILE)).unwrap();
+        other.lock().unwrap();
+        mend(&folder).unwrap();
+        assert!(!package.exists(), "left for the next change");
+        other.unlock().unwrap();
+        mend(&folder).unwrap();
+        assert!(package.exists());
     }
 
     #[test]
