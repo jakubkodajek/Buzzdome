@@ -556,14 +556,20 @@ impl MediaSource<'_> {
     }
 
     fn write_to(&self, root: &Path, reference: &str) -> Result<u64> {
+        self.write_within(root, reference, MAX_UNPACKED_BYTES)
+    }
+
+    /// Writes the file as `reference` under `root`, refusing it once it
+    /// grows past `budget` bytes (`QuizFileError::TooLarge`).
+    fn write_within(&self, root: &Path, reference: &str, budget: u64) -> Result<u64> {
         match *self {
             MediaSource::File(source) => {
                 let mut file = File::open(source).context(FileAction::Read, source)?;
-                write_file(root, reference, &mut file, source, MAX_UNPACKED_BYTES, &mut Sha256::new())
+                write_file(root, reference, &mut file, source, budget, &mut Sha256::new())
             }
             MediaSource::Bytes { mut bytes, .. } => {
                 let dest = root.join(reference);
-                write_file(root, reference, &mut bytes, &dest, MAX_UNPACKED_BYTES, &mut Sha256::new())
+                write_file(root, reference, &mut bytes, &dest, budget, &mut Sha256::new())
             }
         }
     }
@@ -734,6 +740,8 @@ fn same_contents(a: &Path, b: &Path) -> io::Result<bool> {
 /// is replaced only once the new one is complete.
 pub fn save(quiz: &Quiz, media_root: &Path, dest: &Path, theme: Option<&Path>) -> Result<()> {
     check(quiz, media_root)?;
+    // Held while the theme is copied, so a change to it meanwhile waits and the copy stays whole.
+    let _shared = theme.and_then(Path::parent).map(theme_package::FolderLock::shared);
     // A theme that cannot be read is not carried: the quiz then shows the default theme where it is not installed.
     let theme = theme.and_then(|folder| theme_package::read_package(folder).ok());
     replace_file(dest, |temp| write_zip(quiz, media_root, theme.as_ref(), temp, MAX_UNPACKED_BYTES))
@@ -763,16 +771,16 @@ pub fn prune(cache: &Path, keep: &[&Path]) -> io::Result<()> {
 /// unpacked or with too many files, which no reader would open.
 fn write_zip(quiz: &Quiz, media_root: &Path, theme: Option<&theme_package::Package>, temp: &Path, max_bytes: u64) -> Result<()> {
     let media = quiz.media_files();
-    // The theme's files, as (name in the quiz file, file on disk).
+    // The theme's files, as (name in the quiz file, file on disk); its theme.json as read.
     let theme_files: Vec<(String, PathBuf)> = theme.map_or_else(Vec::new, |package| {
-        let manifest = std::iter::once(theme_package::THEME_JSON).chain(package.source.manifest.files());
-        manifest.map(|file| (format!("{}/{file}", theme_package::QUIZ_THEME_FOLDER), package.folder.join(file))).collect()
+        package.files.iter().map(|file| (format!("{}/{file}", theme_package::QUIZ_THEME_FOLDER), package.folder.join(file))).collect()
     });
-    if media.len() + theme_files.len() + 1 > MAX_ENTRIES {
+    let theme_json = theme.map(|package| (format!("{}/{}", theme_package::QUIZ_THEME_FOLDER, theme_package::THEME_JSON), package.json.as_str()));
+    if media.len() + theme_files.len() + 2 > MAX_ENTRIES {
         return Err(QuizFileError::TooManyFiles);
     }
     let json = quiz_json(quiz)?;
-    let mut total = json.len() as u64;
+    let mut total = json.len() as u64 + theme_json.as_ref().map_or(0, |(_, json)| json.len() as u64);
     for path in media.iter().map(|reference| media_root.join(reference)).chain(theme_files.iter().map(|(_, path)| path.clone())) {
         total += fs::metadata(&path).context(FileAction::Read, &path)?.len();
     }
@@ -791,6 +799,10 @@ fn write_zip(quiz: &Quiz, media_root: &Path, theme: Option<&theme_package::Packa
     zip.start_file(QUIZ_JSON, SimpleFileOptions::default().compression_method(CompressionMethod::Deflated))
         .map_err(write_error)?;
     zip.write_all(json.as_bytes()).context(FileAction::Write, temp)?;
+    if let Some((name, json)) = theme_json {
+        zip.start_file(name.as_str(), SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)).map_err(write_error)?;
+        zip.write_all(json.as_bytes()).context(FileAction::Write, temp)?;
+    }
     let entries = media.into_iter().map(|reference| (reference.to_string(), media_root.join(reference))).chain(theme_files);
     for (reference, path) in entries {
         let mut file = File::open(&path).context(FileAction::Read, &path)?;

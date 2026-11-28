@@ -42,12 +42,14 @@ Rules for readers and writers (implemented in `crates/quiz-file`):
   read with `/` in their place.
 - A quiz whose `theme` is one made on the computer that saved it (not one
   of the app's own, `builtin.*`) carries that theme package in `theme/`:
-  its `theme.json` and the fonts and backgrounds it names, the format of
-  spec 5.2 (together at most 512 MB). Opening the file installs the theme
-  where it is missing, or replaces an installed one of the same id with a
-  lower `version`, so the quiz looks the same on another computer; one of
-  the same or a higher `version` stays as it is, even where the two were
-  changed apart. Only the quiz's own theme is installed: a `theme/` whose
+  its `theme.json` and the fonts and backgrounds it names (with any file a
+  key of a newer theme format names), the format of spec 5.2 (together at
+  most 512 MB). Opening the file installs the theme where it is missing,
+  or replaces an installed one of the same id with a lower `version`, so
+  the quiz looks the same on another computer; one of the same or a higher
+  `version` stays as it is, even where the two were changed apart, and so
+  does one made on this computer by an AI assistant, whatever the file's
+  `version`. Not while a show runs. Only the quiz's own theme is installed: a `theme/` whose
   id is not the quiz's `theme`, or is one of the app's own, is ignored.
   Saving the quiz again carries the theme as installed, else as the file
   brought it, so a quiz never loses its theme on a computer where it could

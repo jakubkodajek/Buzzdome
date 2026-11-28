@@ -120,11 +120,13 @@ pub fn builtin_sources(folder_of: impl Fn(&str) -> String) -> Result<Vec<ThemeSo
 }
 
 /// Installs the design the quiz in the theme `quiz_theme` unpacked into
-/// `root` carries, unless one as new is installed (TH-1), and tells the
-/// windows. A quiz brings only its own theme. A design that cannot be
-/// installed goes in the log: the quiz then shows the default theme, and the
-/// Design gallery says its theme is missing.
+/// `root` carries, unless one as new, or one made here, is installed (TH-1),
+/// and tells the windows. A quiz brings only its own theme. A design that
+/// cannot be installed goes in the log: the quiz then shows the default
+/// theme, and the Design gallery says its theme is missing. Not during a
+/// show: no show begins meanwhile (`DiskWork`).
 pub fn take_carried(app: &AppHandle, root: &Path, quiz_theme: Option<&str>) {
+    let Ok(_disk) = DiskWork::begin(app) else { return };
     let themes = app.state::<Themes>();
     match theme_package::install_carried(root, quiz_theme, themes.folder()) {
         Ok(None | Some((_, Outcome::Kept))) => {}
@@ -202,7 +204,7 @@ mod tests {
         assert_eq!(themes.list().len(), BUILTIN.len());
         assert!(!themes.rescan(), "nothing changed");
         let json = r##"{ "format": 1, "id": "custom.sea-1", "version": "1.0.0", "name": { "cs": "Moře", "en": "Sea" }, "colors": { "accent": "#0088ff" } }"##;
-        theme_package::update(&folder, |locked| locked.save(json, &[])).unwrap();
+        theme_package::update(&folder, |locked| locked.save(theme_package::Staged::new(&folder)?, json, None, false)).unwrap();
         assert!(themes.rescan());
         assert_eq!(themes.list().last().unwrap().id, "custom.sea-1");
         let draft = folder.join("no-draft");

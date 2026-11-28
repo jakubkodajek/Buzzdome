@@ -754,9 +754,10 @@ mod tests {
         let night = listed.iter().find(|theme| theme.id == "builtin.night").unwrap();
         assert_eq!((design.colors.accent.as_str(), design.corners), ("#e07a1f", quiz_core::Corners::Square));
         assert_eq!(design.colors.text, night.colors.text);
-        assert_eq!(design.backgrounds.question.path, "backgrounds/default-1.0.0.png");
-        assert_eq!(design.backgrounds.r#final.path, "backgrounds/final-1.0.0.svg");
-        assert_eq!(std::fs::read(themes.join(&id).join("backgrounds/default-1.0.0.png")).unwrap(), PNG);
+        let (default, drawn) = (design.backgrounds.question.path.clone(), design.backgrounds.r#final.path.clone());
+        assert!(default.starts_with("backgrounds/default-") && default.ends_with(".png"), "{default}");
+        assert!(drawn.starts_with("backgrounds/final-") && drawn.ends_with(".svg"), "{drawn}");
+        assert_eq!(std::fs::read(themes.join(&id).join(&default)).unwrap(), PNG);
 
         // A second design of that name is refused; the first is changed by its id, keeping the rest.
         let again = reply(2, json!({ "name": "Autumn forest" }));
@@ -767,13 +768,14 @@ mod tests {
         assert_eq!(design.colors.accent, "#e07a1f");
         assert_eq!(design.colors.answer_a, night.colors.answer_a);
         assert_eq!(design.headings, quiz_core::HeadingCase::Uppercase);
-        assert_eq!(design.backgrounds.r#final.path, "backgrounds/default-1.0.0.png", "final falls back to the design's own default");
-        // The design before keeps its files once more, for a projector still showing them.
-        assert!(themes.join(&id).join("backgrounds/final-1.0.0.svg").exists());
-        let again = reply(31, json!({ "id": id, "colors": { "accent": "#e07a20" } }));
-        assert_eq!(again["result"]["isError"], false, "{}", text(&again));
-        assert!(!themes.join(&id).join("backgrounds/final-1.0.0.svg").exists());
-        assert!(themes.join(&id).join("backgrounds/default-1.0.0.png").exists());
+        assert_eq!(design.backgrounds.r#final.path, default, "final falls back to the design's own default");
+        assert!(!themes.join(&id).join(&drawn).exists(), "a file no longer named goes");
+        // A new picture gets a new name, so no window shows the old one from its cache.
+        let replaced = reply(31, json!({ "id": id, "backgrounds": { "default": photo } }));
+        assert_eq!(replaced["result"]["isError"], false, "{}", text(&replaced));
+        let design = context.themes().into_iter().find(|theme| theme.id == id).unwrap();
+        assert_ne!(design.backgrounds.question.path, default);
+        assert!(!themes.join(&id).join(&default).exists());
 
         // A name is the design's own: not another design's, nor one of the app's, whatever the case.
         let other = reply(32, json!({ "name": "Sea" }));
@@ -810,6 +812,12 @@ mod tests {
         std::fs::write(dir.join("fake.png"), b"not a picture").unwrap();
         assert!(text(&reply(5, json!({ "name": "X", "backgrounds": { "default": dir.join("fake.png") } }))).contains("is not the png file"));
         assert_eq!(context.themes().len(), 5);
+
+        // Nothing changes while the app runs a show.
+        let hold = quiz_file::theme_package::hold_for_show(&themes).unwrap();
+        let refused = reply(7, json!({ "id": id, "colors": { "accent": "#000000" } }));
+        assert!(text(&refused).contains("a show is running"), "{}", text(&refused));
+        drop(hold);
 
         // There is no tool to delete a design.
         let tools = answer(&request(6, "tools/list", json!({})).to_string(), &context).unwrap();

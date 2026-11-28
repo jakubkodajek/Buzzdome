@@ -495,9 +495,40 @@ fn parse_version(version: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(parsed)
 }
 
+/// Whether two theme names read as one to the quizmaster in the gallery:
+/// the same letters and digits of any script, whatever their case, accents,
+/// spaces, punctuation and invisible characters. A name of none of them is
+/// compared as it is written, without case.
+pub fn same_theme_name(a: &str, b: &str) -> bool {
+    let key = |name: &str| -> String {
+        let letters: Vec<String> = name
+            .nfd()
+            .filter(|&c| !is_combining_mark(c) && !is_invisible(c))
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect();
+        if letters.is_empty() { name.trim().to_lowercase() } else { letters.join(" ") }
+    };
+    key(a) == key(b)
+}
+
+/// Whether a name or author shows nothing: only spaces and characters that
+/// take no room (`is_invisible`).
+pub fn is_blank_label(text: &str) -> bool {
+    text.chars().all(|c| c.is_whitespace() || is_invisible(c))
+}
+
+/// A character that takes no room in a name: a soft hyphen, a zero-width
+/// space or joiner, a direction mark, a word joiner, a byte order mark.
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{feff}')
+}
+
 /// `name` in plain letters: lower-case ASCII letters and digits without
-/// accents, words joined by `-`; empty when it has none. Two names with the
-/// same plain words read as one name to the quizmaster.
+/// accents, words joined by `-`; empty when it has none.
 fn plain_words(name: &str) -> String {
     let mut words = String::new();
     for c in name.nfd().filter(|&c| !is_combining_mark(c)).flat_map(char::to_lowercase) {
@@ -524,7 +555,7 @@ pub fn custom_theme_id(name: &str, tag: u32) -> String {
 
 /// A name or author: not blank, and short enough for the gallery.
 fn label(field: &str, text: String) -> Result<String, ThemeError> {
-    if text.trim().is_empty() || text.chars().count() > MAX_LABEL_CHARS {
+    if is_blank_label(&text) || text.chars().count() > MAX_LABEL_CHARS {
         return Err(bad(field, &text));
     }
     Ok(text)
@@ -998,6 +1029,17 @@ mod tests {
         assert_eq!(theme.next_version(), Some([1, 0, 1]));
         theme.version = [1, 0, u32::MAX];
         assert_eq!(theme.next_version(), None);
+    }
+
+    #[test]
+    fn names_that_read_as_one_are_the_same_name() {
+        for (a, b) in [("Moře", "MORE!"), ("Moře", "More\u{30c}"), ("Podzimní  les", "podzimni-les"), ("Sea", "S\u{200b}ea"), ("Ночь", "НОЧЬ"), ("...", "...")] {
+            assert!(same_theme_name(a, b), "{a} {b}");
+        }
+        assert!(is_blank_label(" \u{200b}\u{feff} ") && !is_blank_label(" a "));
+        for (a, b) in [("Moře", "Moře 2"), ("Ночь", "День"), ("...", "!!!"), ("Les", "Lesy")] {
+            assert!(!same_theme_name(a, b), "{a} {b}");
+        }
     }
 
     #[test]

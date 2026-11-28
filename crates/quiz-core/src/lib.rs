@@ -51,7 +51,7 @@ pub use style::{
 };
 pub use theme::{
     is_theme_id, resolve_themes, Corners, HeadingCase, Ignored, ResolvedThemes, ScreenKey, SkippedTheme, Theme, ThemeError, ThemeFile, ThemeManifest,
-    ThemeSource, BUILTIN_PREFIX, CUSTOM_PREFIX, DEFAULT_THEME_ID, FONT_EXTENSIONS, MAX_LABEL_CHARS, MAX_THEME_JSON_BYTES, custom_theme_id,
+    ThemeSource, BUILTIN_PREFIX, CUSTOM_PREFIX, DEFAULT_THEME_ID, FONT_EXTENSIONS, MAX_LABEL_CHARS, MAX_THEME_JSON_BYTES, custom_theme_id, is_blank_label, same_theme_name,
 };
 pub use results::{AskedQuestion, PlayerResult, ShowResults};
 pub use view::GameView;

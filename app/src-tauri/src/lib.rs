@@ -83,6 +83,11 @@ struct Inner {
     /// refused it. The windows show the show as replayed until it is; it is
     /// tried again before anything else is journaled (`recover`).
     recovery_due: bool,
+    /// The app's themes folder, known once the app has started, and the
+    /// hold on it while a show runs, so an AI app changes no theme the
+    /// projector draws (`theme_package::hold_for_show`).
+    themes_folder: Option<PathBuf>,
+    themes_hold: Option<quiz_file::theme_package::ShowHold>,
 }
 
 impl Inner {
@@ -102,6 +107,8 @@ impl Inner {
             voice_unpacking: 0,
             disk_work: 0,
             recovery_due: false,
+            themes_folder: None,
+            themes_hold: None,
         }
     }
 
@@ -366,8 +373,21 @@ fn replace_show(inner: &mut Inner, game: Option<Game>, session: Option<Session>)
     inner.began_ms = now_ms();
     // A close request left unanswered was about the show before.
     inner.close_request.forget();
+    hold_themes(inner);
     send_mode(inner);
     noted(inner.driver.reset_lights(&lights));
+}
+
+/// Holds the themes folder while a show runs, and lets it go when none does.
+fn hold_themes(inner: &mut Inner) {
+    if inner.game.is_none() {
+        inner.themes_hold = None;
+    } else if let (None, Some(folder)) = (&inner.themes_hold, &inner.themes_folder) {
+        match quiz_file::theme_package::hold_for_show(folder) {
+            Ok(hold) => inner.themes_hold = Some(hold),
+            Err(e) => app_log::note(&format!("themes not held for the show: {e}")),
+        }
+    }
 }
 
 /// Tells the buzzers what they take now (`Game::buzzer_mode`). With no show
@@ -626,12 +646,9 @@ async fn start_show_from_recent(app: AppHandle, recent: String) -> CmdResult<()>
                 quiz_file::open(&path, &quizzes_cache(&app)?)
             };
             let package = opened.map_err(|e| files.explain(&recent, e.into()))?;
+            themes::take_carried(&app, &package.root, package.quiz.theme.as_deref());
             files.remember(&recent);
-            let theme = package.quiz.theme.clone();
-            start_show(&app, package.quiz, Some(recent.clone()), Some(package.root.clone()))?;
-            // Once the show runs, so a design a quiz brings never changes another show's look.
-            themes::take_carried(&app, &package.root, theme.as_deref());
-            Ok(())
+            start_show(&app, package.quiz, Some(recent.clone()), Some(package.root))
         })
     })
     .await
@@ -829,7 +846,6 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         let root = sessions_root(&app)?;
         // Unpacking big media takes a moment: it runs before the show is locked.
         let edited = if take_edits { Some(open_edited(&app, &root)?) } else { None };
-        let carried = edited.as_ref().map(|package| (package.root.clone(), package.quiz.theme.clone()));
         // Locked first: the running show's journal must not be reopened.
         let mut inner = lock_for_new_show(&app)?;
         let show = resume_show(&root, now_ms(), &media_folders(&app)?, edited)?;
@@ -840,11 +856,6 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         inner.save_problem = show.save_problem;
         send_effects(&app, &mut inner, show.effects);
         show_changed(&app, &inner);
-        drop(inner);
-        // Once the show runs, as when a show starts (`start_show_from_recent`).
-        if let Some((root, theme)) = carried {
-            themes::take_carried(&app, &root, theme.as_deref());
-        }
         Ok(show.warnings)
     })
     .await
@@ -859,6 +870,7 @@ fn open_edited(app: &AppHandle, root: &Path) -> CmdResult<Package> {
         let _cache = QUIZZES_CACHE.lock().unwrap();
         quiz_file::open(Path::new(&source), &quizzes_cache(app)?)?
     };
+    themes::take_carried(app, &package.root, package.quiz.theme.as_deref());
     Ok(package)
 }
 
@@ -1036,7 +1048,12 @@ pub fn run() {
             std::fs::create_dir_all(&designs)?;
             app.asset_protocol_scope().allow_directory(&designs, true)?;
             let builtin = themes::builtin_sources(|id| folder_prefix(&packages.join(id)))?;
-            app.manage(themes::Themes::load(builtin, designs));
+            app.manage(themes::Themes::load(builtin, designs.clone()));
+            {
+                let mut inner = lock_show(app.handle());
+                inner.themes_folder = Some(designs);
+                hold_themes(&mut inner);
+            }
             if let Ok(path) = teams::teams_path(app.handle()) {
                 let mut inner = lock_show(app.handle());
                 let (teams, file) = teams::load(path);
@@ -1205,6 +1222,21 @@ mod tests {
         assert_eq!(inner.may_start_show(), Ok(()));
         inner.game = Some(Game::new(Quiz::new("Quiz", Vec::new())));
         assert_eq!(inner.may_start_show(), Err(AppError::ShowRunning));
+    }
+
+    #[test]
+    fn no_theme_changes_while_a_show_runs() {
+        use quiz_file::theme_package::show_running;
+        let folder = std::env::temp_dir().join(format!("buzzdome-show-themes-{}", std::process::id()));
+        let mut inner = Inner::new();
+        inner.themes_folder = Some(folder.clone());
+        replace_show(&mut inner, Some(Game::new(Quiz::new("Quiz", Vec::new()))), None);
+        assert!(show_running(&folder));
+        // Another show in its place keeps the hold.
+        replace_show(&mut inner, Some(Game::new(Quiz::new("Quiz", Vec::new()))), None);
+        assert!(show_running(&folder));
+        replace_show(&mut inner, None, None);
+        assert!(!show_running(&folder));
     }
 
     #[test]

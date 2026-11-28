@@ -8,7 +8,9 @@
 use crate::roots::Roots;
 use quiz_core::style::is_hex_color;
 use quiz_core::theme::{BuzzerColorKey, ColorKey, FontKey, LocalizedText, ScreenKey};
-use quiz_core::{custom_theme_id, HeadingCase, ThemeManifest, ThemeSource, BUILTIN_PREFIX, DEFAULT_THEME_ID, FONT_EXTENSIONS, MAX_LABEL_CHARS};
+use quiz_core::{
+    custom_theme_id, is_blank_label, same_theme_name, HeadingCase, ThemeManifest, ThemeSource, BUILTIN_PREFIX, DEFAULT_THEME_ID, FONT_EXTENSIONS, MAX_LABEL_CHARS,
+};
 use quiz_file::theme_package::{self, Outcome, ThemePackageError};
 use quiz_file::MediaSource;
 use serde::Serialize;
@@ -81,11 +83,16 @@ type Change = Option<(NewFile, String)>;
 /// `builtin` are the app's own themes, which a design starts from; `tag`
 /// tells a new design's id apart from others of its name (`custom_theme_id`).
 /// What is wrong with the request comes back worded for the assistant.
+/// Refused while the app runs a show, whose projector draws the themes as
+/// they were when it began.
 pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folder: &Path, tag: u32) -> Result<Saved, String> {
     let request = request.as_object().ok_or("give the design as an object")?;
     let unknown: Vec<&String> = request.keys().filter(|key| !SAVE_KEYS.contains(&key.as_str())).collect();
     if !unknown.is_empty() {
         return Err(format!("unknown fields {unknown:?}: a design has {SAVE_KEYS:?}"));
+    }
+    if theme_package::show_running(folder) {
+        return Err(ThemePackageError::ShowRunning.to_string());
     }
     let id = match request.get("id") {
         None | Some(Value::Null) => None,
@@ -96,6 +103,9 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
         return Err(format!("{id} is one of the app's own themes, which stay as they are: leave out id to make a new design with it as the parent"));
     }
     let given_name = request.get("name").map(name).transpose()?;
+    if id.is_none() && given_name.is_none() {
+        return Err("name is missing: a new design needs the quizmaster's name for it".into());
+    }
     let parent = match request.get("parent") {
         None => None,
         Some(parent) => {
@@ -113,10 +123,15 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
             if author.chars().count() > MAX_LABEL_CHARS {
                 return Err(format!("author is longer than {MAX_LABEL_CHARS} letters"));
             }
-            Some((!author.is_empty()).then(|| author.to_string()))
+            Some((!is_blank_label(author)).then(|| author.to_string()))
         }
     };
-    // The files the request names are checked before the themes folder is held.
+    let mut colors = BTreeMap::new();
+    let mut buzzer_colors = BTreeMap::new();
+    set_values(&mut colors, request.get("colors"), "colors", ColorKey::ALL, ColorKey::name)?;
+    set_values(&mut buzzer_colors, request.get("buzzerColors"), "buzzerColors", BuzzerColorKey::ALL, BuzzerColorKey::name)?;
+    let corners = choice(request.get("corners"), "corners")?;
+    let headings = choice::<HeadingCase>(request.get("headings"), "headings")?;
     let fonts = changes(request.get("fonts"), "fonts", FontKey::ALL, FontKey::name, |key, given| match given {
         Value::String(path) => {
             let path = roots.resolve(Path::new(path))?;
@@ -144,6 +159,37 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
         }
     }
 
+    // The new files are written before the themes folder is held, so a slow
+    // copy never keeps the app from reading its themes.
+    let staged = theme_package::Staged::new(folder).map_err(|e| e.to_string())?;
+    let mut placed: Vec<(PathBuf, String)> = Vec::new();
+    let mut place = |kind: &str, key: &str, change: &'_ Change| -> Result<Option<String>, ThemePackageError> {
+        let Some((file, extension)) = change else { return Ok(None) };
+        // One file given for two screens is kept once.
+        if let NewFile::Copied(from) = file {
+            if let Some((_, path)) = placed.iter().find(|(other, _)| other == from) {
+                return Ok(Some(path.clone()));
+            }
+        }
+        let source = match file {
+            NewFile::Copied(from) => MediaSource::File(from),
+            NewFile::Drawn(svg) => MediaSource::Bytes { name: key, bytes: svg.as_bytes() },
+        };
+        let path = staged.place(&format!("{kind}/{key}"), extension, source)?;
+        if let NewFile::Copied(from) = file {
+            placed.push((from.clone(), path.clone()));
+        }
+        Ok(Some(path))
+    };
+    let mut font_paths = BTreeMap::new();
+    for (key, change) in &fonts {
+        font_paths.insert(*key, place("fonts", key.name(), change).map_err(|e| e.to_string())?);
+    }
+    let mut background_paths = BTreeMap::new();
+    for (key, change) in &backgrounds {
+        background_paths.insert(*key, place("backgrounds", key.name(), change).map_err(|e| e.to_string())?);
+    }
+
     let saved = theme_package::update(folder, |locked| {
         let (mut manifest, old) = match id {
             Some(id) => {
@@ -160,7 +206,12 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
                 (manifest, Some(read))
             }
             None => {
-                let Some(name) = given_name.clone() else { return Ok(Err("name is missing: a new design needs the quizmaster's name for it".into())) };
+                let name = given_name.clone().unwrap_or_else(|| unreachable!("checked above"));
+                // A new design never takes the folder of another.
+                let mut tag = tag;
+                while locked.taken(&custom_theme_id(&name.en, tag)) {
+                    tag = tag.wrapping_add(1);
+                }
                 let manifest = ThemeManifest {
                     id: custom_theme_id(&name.en, tag),
                     version: [1, 0, 0],
@@ -177,13 +228,15 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
                 (manifest, None)
             }
         };
+        // A name given is the design's own; a change that keeps the name is never refused over it.
         if let Some(name) = &given_name {
+            let themes = locked.themes(builtin).map_err(ThemePackageError::Theme)?;
+            let taken = themes.themes.iter().find(|theme| theme.id != manifest.id && same_name(&theme.name, name));
+            if let Some(same) = taken {
+                let whose = if same.id.starts_with(BUILTIN_PREFIX) { "one of the app's own themes" } else { "a design" };
+                return Ok(Err(format!("{} is the name of {whose} already (id {}): give another name, or that design's id to change it", same.name.en, same.id)));
+            }
             manifest.name = name.clone();
-        }
-        let themes = locked.themes(builtin).map_err(ThemePackageError::Theme)?;
-        if let Some(same) = themes.themes.iter().find(|theme| theme.id != manifest.id && same_name(&theme.name, &manifest.name)) {
-            let whose = if same.id.starts_with(BUILTIN_PREFIX) { "one of the app's own themes" } else { "a design" };
-            return Ok(Err(format!("{} is the name of {whose} already (id {}): give another name, or that design's id to change it", same.name.en, same.id)));
         }
         if let Some(parent) = &parent {
             manifest.parent = Some(parent.clone());
@@ -191,86 +244,39 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
         if let Some(author) = &author {
             manifest.author = author.clone();
         }
-        let set = [
-            set_values(&mut manifest.colors, request.get("colors"), "colors", ColorKey::ALL, ColorKey::name),
-            set_values(&mut manifest.buzzer_colors, request.get("buzzerColors"), "buzzerColors", BuzzerColorKey::ALL, BuzzerColorKey::name),
-        ];
-        if let Some(Err(why)) = set.into_iter().find(Result::is_err) {
-            return Ok(Err(why));
+        apply(&mut manifest.colors, &colors);
+        apply(&mut manifest.buzzer_colors, &buzzer_colors);
+        if let Some(corners) = corners {
+            manifest.corners = corners;
         }
-        match (choice(request.get("corners"), "corners", manifest.corners), choice::<HeadingCase>(request.get("headings"), "headings", manifest.headings)) {
-            (Ok(corners), Ok(headings)) => (manifest.corners, manifest.headings) = (corners, headings),
-            (Err(why), _) | (_, Err(why)) => return Ok(Err(why)),
+        if let Some(headings) = headings {
+            manifest.headings = headings;
         }
-        Ok(Ok(write(locked, manifest, old, &fonts, &backgrounds)?))
+        apply(&mut manifest.fonts, &font_paths);
+        apply(&mut manifest.backgrounds, &background_paths);
+        let json = old.as_ref().map_or_else(|| manifest.to_json(), |old| manifest.to_json_keeping(&old.json));
+        let outcome = locked.save(staged, &json, old.as_ref(), true)?;
+        let version = manifest.version.map(|part| part.to_string()).join(".");
+        Ok(Ok(Saved { id: manifest.id, name: manifest.name, version, updated: outcome == Outcome::Updated }))
     });
     saved.map_err(|e| e.to_string())?
 }
 
-/// Writes the design `manifest`, changed from the package `old` if any, with
-/// the new `fonts` and `backgrounds`. New files are named by the version, so
-/// a window showing the old file shows the new one; the old design's files
-/// stay in the package too, for a projector that still shows them until it
-/// reads the themes again, and go with the next change.
-fn write(
-    locked: &theme_package::Locked,
-    mut manifest: ThemeManifest,
-    old: Option<theme_package::Package>,
-    fonts: &BTreeMap<FontKey, Change>,
-    backgrounds: &BTreeMap<ScreenKey, Change>,
-) -> Result<Saved, ThemePackageError> {
-    let version = manifest.version.map(|part| part.to_string()).join(".");
-    let mut files: Vec<(String, &NewFile)> = Vec::new();
-    for (key, change) in fonts {
-        match place(&mut files, &format!("fonts/{}-{version}", key.name()), change) {
-            Some(path) => manifest.fonts.insert(*key, path),
-            None => manifest.fonts.remove(key),
+/// Sets the values `changes` gives; none takes the parent's again.
+fn apply<K: Copy + Ord>(values: &mut BTreeMap<K, String>, changes: &BTreeMap<K, Option<String>>) {
+    for (key, value) in changes {
+        match value {
+            Some(value) => values.insert(*key, value.clone()),
+            None => values.remove(key),
         };
     }
-    for (key, change) in backgrounds {
-        match place(&mut files, &format!("backgrounds/{}-{version}", key.name()), change) {
-            Some(path) => manifest.backgrounds.insert(*key, path),
-            None => manifest.backgrounds.remove(key),
-        };
-    }
-    let json = old.as_ref().map_or_else(|| manifest.to_json(), |old| manifest.to_json_keeping(&old.json));
-    let kept: Vec<(String, PathBuf)> = old
-        .as_ref()
-        .map(|old| old.source.manifest.files().into_iter().filter(|path| !files.iter().any(|(new, _)| new == path)).map(|path| (path.to_string(), old.folder.join(path))).collect())
-        .unwrap_or_default();
-    let mut sources: Vec<(&str, MediaSource)> = kept.iter().map(|(path, from)| (path.as_str(), MediaSource::File(from))).collect();
-    sources.extend(files.iter().map(|(path, file)| {
-        let source = match file {
-            NewFile::Copied(from) => MediaSource::File(from),
-            NewFile::Drawn(svg) => MediaSource::Bytes { name: path, bytes: svg.as_bytes() },
-        };
-        (path.as_str(), source)
-    }));
-    let outcome = locked.save(&json, &sources)?;
-    Ok(Saved { id: manifest.id, name: manifest.name, version, updated: outcome == Outcome::Updated })
 }
 
-/// The path in the package of the file `change` gives, named `stem` and
-/// its extension, added to `files`; none when it takes the parent's again.
-/// One file given for two screens is kept once.
-fn place<'a>(files: &mut Vec<(String, &'a NewFile)>, stem: &str, change: &'a Change) -> Option<String> {
-    let (file, extension) = change.as_ref()?;
-    if let NewFile::Copied(from) = file {
-        if let Some((path, _)) = files.iter().find(|(_, other)| matches!(other, NewFile::Copied(other) if other == from)) {
-            return Some(path.clone());
-        }
-    }
-    let path = format!("{stem}.{extension}");
-    files.push((path.clone(), file));
-    Some(path)
-}
-
-/// Whether two names read the same in either language, whatever the case
-/// and spaces: the quizmaster could not tell the designs apart in the gallery.
+/// Whether two names read the same in either language
+/// (`quiz_core::same_theme_name`): the quizmaster could not tell the
+/// designs apart in the gallery.
 fn same_name(a: &LocalizedText, b: &LocalizedText) -> bool {
-    let plain = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
-    let (a, b) = ([plain(&a.cs), plain(&a.en)], [plain(&b.cs), plain(&b.en)]);
-    a.iter().any(|name| b.contains(name))
+    [&a.cs, &a.en].iter().any(|name| same_theme_name(name, &b.cs) || same_theme_name(name, &b.en))
 }
 
 /// The fonts or backgrounds the request gives in `section`, each read by
@@ -297,7 +303,7 @@ const SAVE_KEYS: [&str; 10] = ["id", "name", "parent", "colors", "corners", "hea
 /// A name as one text for both languages, or one text each.
 fn name(value: &Value) -> Result<LocalizedText, String> {
     let label = |text: Option<&str>| -> Result<String, String> {
-        let text = text.map(str::trim).filter(|text| !text.is_empty()).ok_or("name is empty")?;
+        let text = text.map(str::trim).filter(|text| !is_blank_label(text)).ok_or("name is empty")?;
         if text.chars().count() > MAX_LABEL_CHARS {
             return Err(format!("name is longer than {MAX_LABEL_CHARS} letters"));
         }
@@ -325,20 +331,15 @@ fn entries<'a, K: Copy>(given: Option<&'a Value>, section: &str, all: &[K], name
         .collect()
 }
 
-/// Sets the values the request gives in a section; `"default"` takes the parent's again.
-fn set_values<K: Copy + Ord>(
-    values: &mut BTreeMap<K, String>,
-    given: Option<&Value>,
-    section: &str,
-    all: &[K],
-    name: fn(K) -> &'static str,
-) -> Result<(), String> {
+/// The values the request gives in a section, into `values`; `"default"`
+/// (none) takes the parent's again.
+fn set_values<K: Copy + Ord>(values: &mut BTreeMap<K, Option<String>>, given: Option<&Value>, section: &str, all: &[K], name: fn(K) -> &'static str) -> Result<(), String> {
     for (key, value) in entries(given, section, all, name)? {
         let value = value.as_str().ok_or_else(|| format!("{section}.{} is not a text", name(key)))?;
         if value == INHERIT {
-            values.remove(&key);
+            values.insert(key, None);
         } else if is_hex_color(value) {
-            values.insert(key, value.to_string());
+            values.insert(key, Some(value.to_string()));
         } else {
             return Err(format!("{section}.{} = {value:?} is not #rrggbb or #rrggbbaa", name(key)));
         }
@@ -346,12 +347,13 @@ fn set_values<K: Copy + Ord>(
     Ok(())
 }
 
-/// `corners` or `headings` as the request sets it: unchanged when it does not.
-fn choice<T: serde::de::DeserializeOwned>(given: Option<&Value>, field: &str, current: Option<T>) -> Result<Option<T>, String> {
+/// `corners` or `headings` as the request sets it: none when it does not,
+/// `Some(None)` for `"default"`.
+fn choice<T: serde::de::DeserializeOwned>(given: Option<&Value>, field: &str) -> Result<Option<Option<T>>, String> {
     match given {
-        None => Ok(current),
-        Some(Value::String(text)) if text == INHERIT => Ok(None),
-        Some(value) => serde_json::from_value(value.clone()).map(Some).map_err(|_| format!("{field} = {value} is not one of its values")),
+        None => Ok(None),
+        Some(Value::String(text)) if text == INHERIT => Ok(Some(None)),
+        Some(value) => serde_json::from_value(value.clone()).map(|value| Some(Some(value))).map_err(|_| format!("{field} = {value} is not one of its values")),
     }
 }
 
@@ -385,8 +387,11 @@ fn file_extension(path: &Path) -> String {
 fn check_copied(from: &Path, extension: &str) -> Result<(), String> {
     use std::io::Read;
     let limit = theme_package::size_limit(&format!("x.{extension}"));
-    let size = std::fs::metadata(from).map_err(|e| format!("{} cannot be read: {e}", from.display()))?.len();
-    if size > limit {
+    let meta = std::fs::metadata(from).map_err(|e| format!("{} cannot be read: {e}", from.display()))?;
+    if !meta.is_file() {
+        return Err(format!("{} is not a file", from.display()));
+    }
+    if meta.len() > limit {
         return Err(format!("{} is larger than {} MB, the most a design's {extension} file may be", from.display(), limit >> 20));
     }
     let mut start = Vec::new();
