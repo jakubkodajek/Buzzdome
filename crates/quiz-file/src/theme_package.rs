@@ -1132,6 +1132,22 @@ pub(crate) mod tests {
         root
     }
 
+    /// Makes the folder `folder` look last changed `age` ago. Windows opens
+    /// a folder only for backup, and changes its times only through a handle
+    /// that may write its attributes.
+    fn aged(folder: &Path, age: Duration) {
+        #[cfg(windows)]
+        let handle = {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
+            const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+            File::options().access_mode(FILE_WRITE_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(folder).unwrap()
+        };
+        #[cfg(not(windows))]
+        let handle = File::open(folder).unwrap();
+        handle.set_modified(SystemTime::now() - age).unwrap();
+    }
+
     /// The names in `folder`, sorted.
     fn listing(folder: &Path) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
@@ -1304,7 +1320,7 @@ pub(crate) mod tests {
         let writing = Staged::new(&folder).unwrap();
         let left = folder.join(aside_name(INCOMING_PREFIX, ""));
         fs::create_dir_all(&left).unwrap();
-        File::open(&left).unwrap().set_modified(SystemTime::now() - 2 * LEFTOVER_AGE).unwrap();
+        aged(&left, 2 * LEFTOVER_AGE);
         assert_eq!(installed_themes(&builtin(), &folder).unwrap().themes.len(), 1, "a reader sees it missing until the folder is mended");
         mend(&folder).unwrap();
         assert_eq!(installed_themes(&builtin(), &folder).unwrap().themes.len(), 2);
