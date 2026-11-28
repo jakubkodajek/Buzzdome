@@ -291,10 +291,11 @@ fn installed_package(folder: &Path, id: &str) -> Option<Package> {
     read_installed_package(folder, id).ok()
 }
 
-/// The theme package a quiz unpacked into `root` carries, if any.
+/// The theme package a quiz unpacked into `root` carries, if any: never
+/// one its `theme` folder leads out of `root` to, through a link.
 pub fn carried(root: &Path) -> Option<PathBuf> {
     let package = root.join(QUIZ_THEME_FOLDER);
-    package.join(THEME_JSON).is_file().then_some(package)
+    (package.join(THEME_JSON).is_file() && leads_inside(&package, root).unwrap_or(false)).then_some(package)
 }
 
 /// The quiz's own theme `quiz_theme` the quiz unpacked into `root` carries,
@@ -1399,6 +1400,28 @@ pub(crate) mod tests {
         fs::rename(&mine, folder.join(aside_name(TRASH_PREFIX, "custom.forest-1~"))).unwrap();
         has_room(&folder, "", 1).unwrap();
         assert!(mine.is_dir(), "put back before the room is looked at");
+    }
+
+    #[test]
+    fn a_file_whose_extension_leaves_no_room_for_a_token_keeps_its_name() {
+        let ext = "x".repeat(MAX_NAME_BYTES - 17);
+        let odd = format!("data/a.{ext}");
+        let package_of = |version: &str| {
+            let from = temp("long-ext");
+            let mut json: serde_json::Value = serde_json::from_str(&manifest_json("custom.forest-1", version)).unwrap();
+            json["data"] = odd.clone().into();
+            let staged = Staged::new(&from).unwrap();
+            staged.write("backgrounds/forest.png", MediaSource::Bytes { name: "forest.png", bytes: PICTURE }).unwrap();
+            staged.write(&odd, MediaSource::Bytes { name: "a", bytes: b"data" }).unwrap();
+            update(&from, |locked| locked.save(staged, &json.to_string(), None, false)).unwrap();
+            carrying(&from.join("custom.forest-1"))
+        };
+        let folder = temp("long-ext-installed");
+        install_carried(&package_of("1.0.0"), Some("custom.forest-1"), &folder).unwrap();
+        assert_eq!(install_carried(&package_of("1.0.1"), Some("custom.forest-1"), &folder).unwrap(), Some(("custom.forest-1".into(), Outcome::Updated)));
+        let installed = read_package(&folder.join("custom.forest-1")).unwrap();
+        assert!(installed.files.contains(&odd), "{:?}", installed.files);
+        assert!(installed.files.iter().any(|file| file.starts_with("backgrounds/forest-")), "{:?}", installed.files);
     }
 
     #[test]

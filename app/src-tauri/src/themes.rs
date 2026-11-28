@@ -184,13 +184,13 @@ pub fn take_carried(app: &AppHandle, root: &Path, quiz_theme: Option<&str>) {
     let Ok(_disk) = DiskWork::begin(app) else { return };
     let themes = app.state::<Themes>();
     match theme_package::install_carried(root, quiz_theme, themes.folder()) {
-        Ok(None | Some((_, Outcome::Kept))) => {}
-        Ok(Some((id, outcome))) => {
-            app_log::note(&format!("design {id} from a quiz file: {outcome:?}"));
-            themes.refresh(app);
-        }
+        Ok(None) => return,
+        Ok(Some((_, Outcome::Kept))) => {}
+        Ok(Some((id, outcome))) => app_log::note(&format!("design {id} from a quiz file: {outcome:?}")),
         Err(e) => app_log::note(&format!("the design a quiz file carries was not installed: {e}")),
     }
+    // Also when it stays: installing may have put back a design set aside (`theme_package::install`).
+    themes.refresh(app);
 }
 
 /// The package a quiz file of the quiz in the theme `id`, whose draft is in
