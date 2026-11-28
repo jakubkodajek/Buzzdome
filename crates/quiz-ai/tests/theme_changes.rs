@@ -63,7 +63,7 @@ fn a_compact_manifest_near_its_limit_can_still_be_changed() {
     let dir = scratch("compact");
     let themes = dir.join("themes");
     let rows: Vec<Value> = (0..2500).map(|n| json!([n % 10, 1, 2])).collect();
-    let mut theme = json!({"format":1,"id":"custom.wide-00000001","version":"1.0.0","name":{"cs":"Wide","en":"Wide"},
+    let theme = json!({"format":1,"id":"custom.wide-00000001","version":"1.0.0","name":{"cs":"Wide","en":"Wide"},
         "backgrounds":{"default":"backgrounds/default.png"}, "layoutGrid": rows});
     let compact = serde_json::to_string(&theme).unwrap();
     assert!(serde_json::to_string_pretty(&theme).unwrap().len() > quiz_core::MAX_THEME_JSON_BYTES);
