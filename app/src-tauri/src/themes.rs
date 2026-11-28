@@ -50,8 +50,8 @@ pub struct Themes {
     /// Where Windows keeps the files of packaged apps (MSIX), each with its
     /// own copy of the app's local data (`shadow_folders`); none elsewhere.
     packages: Option<Packages>,
-    /// The designs in those copies that could not be taken, as they were
-    /// then: not tried again until they change (`theme_package::adopt`).
+    /// The designs in those copies at fault themselves, as they were then:
+    /// not tried again until they change (`theme_package::adopt`).
     refused: Mutex<BTreeSet<(PathBuf, String)>>,
     current: Mutex<Vec<Theme>>,
     /// Held while the themes are read again and the windows told, so they
@@ -209,7 +209,10 @@ pub async fn list_themes(app: AppHandle) -> CmdResult<Vec<Theme>> {
     off_ui(move || {
         let themes = app.state::<Themes>();
         if crate::refuse_during_show(&app).is_ok() {
-            themes.adopt();
+            // No show begins while a design is copied in (`DiskWork`).
+            if let Ok(_disk) = DiskWork::begin(&app) {
+                themes.adopt();
+            }
             themes.refresh(&app);
         }
         Ok(themes.list())

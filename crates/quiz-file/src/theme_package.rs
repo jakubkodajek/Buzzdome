@@ -359,7 +359,8 @@ pub fn install_carried(root: &Path, quiz_theme: Option<&str>, folder: &Path) -> 
 /// `made_here`, unless the installed one stays (`replaces`). In the
 /// place of one installed, its files get new names (`fresh_names`), so a
 /// window that showed the old one shows the new files, never ones it had
-/// cached by name; else its `theme.json` is copied as it is.
+/// cached by name, unless the names would take its `theme.json` past its
+/// limit; else its `theme.json` is copied as it is.
 fn install(read: &Package, folder: &Path, made_here: bool) -> Result<Outcome> {
     let id = read.source.manifest.id.as_str();
     // Most quizzes bring a theme that is there already: nothing is copied then.
@@ -425,20 +426,25 @@ fn fresh_names(read: &Package, staged: &Staged) -> Result<String> {
             _ => {}
         }
     }
+    let mut json: serde_json::Value = serde_json::from_str(&read.json).map_err(|e| ThemeError::Json(e.to_string()))?;
+    // What says which theme it is never names a file, whatever files the package has.
+    let identity = |key: &str| matches!(key, "format" | "id" | "version" | "parent" | "name" | "author");
+    let mut named = Vec::new();
+    if let serde_json::Value::Object(fields) = &json {
+        for (_, value) in fields.iter().filter(|(key, _)| !identity(key)) {
+            named.extend(named_files(&value.to_string()));
+        }
+    }
     let mut names = Vec::new();
-    for file in &read.files {
+    for file in read.files.iter().filter(|file| named.contains(file)) {
         let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
         // The name an earlier `place` gave, without its token, so names do not grow.
         let stem = stem.rsplit_once('-').filter(|(_, token)| token.len() == 16 && token.bytes().all(|b| b.is_ascii_hexdigit())).map_or(stem, |(stem, _)| stem);
         names.push((file.clone(), staged.place(stem, ext, MediaSource::File(&read.folder.join(file)))?));
     }
-    let mut json: serde_json::Value = serde_json::from_str(&read.json).map_err(|e| ThemeError::Json(e.to_string()))?;
-    // What says which theme it is never names a file, whatever files the package has.
     if let serde_json::Value::Object(fields) = &mut json {
-        for (key, value) in fields.iter_mut() {
-            if !matches!(key.as_str(), "format" | "id" | "version" | "parent" | "name" | "author") {
-                rename(value, &names);
-            }
+        for (_, value) in fields.iter_mut().filter(|(key, _)| !identity(key)) {
+            rename(value, &names);
         }
     }
     let json = serde_json::to_string(&json).expect("a theme manifest serializes");
@@ -449,13 +455,16 @@ fn fresh_names(read: &Package, staged: &Staged) -> Result<String> {
     if json.len() <= MAX_THEME_JSON_BYTES && same_theme {
         return Ok(json);
     }
-    // Longer names would make a manifest near its limit too large: it keeps its own then.
+    // Longer names would make a manifest near its limit too large: it keeps its own then, and all its files.
     for (old, new) in &names {
         let (old, new) = (staged.dir.join(old), staged.dir.join(new));
         if let Some(parent) = old.parent() {
             fs::create_dir_all(parent).context(FileAction::CreateFolder, parent)?;
         }
         fs::rename(&new, &old).context(FileAction::Move, &new)?;
+    }
+    for file in read.files.iter().filter(|file| !named.contains(file)) {
+        staged.write(file, MediaSource::File(&read.folder.join(file)))?;
     }
     Ok(read.json.clone())
 }
@@ -582,8 +591,9 @@ pub fn mend(folder: &Path) -> Result<()> {
 /// how packaged desktop apps run on Windows", learn.microsoft.com): each is
 /// installed as it was made, unless the one installed is as new, or made
 /// here and this one not, and then deleted from the copy. Says what became
-/// of each, by id; a theme that cannot be taken stays for the next time,
-/// and is not tried again while it is as it was (`refused`). The copy is
+/// of each, by id; a theme that cannot be taken stays for the next time.
+/// One at fault itself is not tried again while it is as it was
+/// (`refused`); one refused for room, a show or the disk is. The copy is
 /// held meanwhile (its `.lock`), and skipped when its server is changing it;
 /// a theme the server saved again since it was read stays in it.
 pub fn adopt(shadow: &Path, folder: &Path, refused: &mut BTreeSet<(PathBuf, String)>) -> Vec<(String, Result<Outcome>)> {
@@ -647,6 +657,10 @@ impl Staged {
     pub fn write(&self, file: &str, source: MediaSource) -> Result<()> {
         if !is_package_path(file) || file == THEME_JSON || file.starts_with('.') {
             return Err(ThemePackageError::LeadsOut(file.to_string()));
+        }
+        // A show that began meanwhile has the disk to itself: the copy stops.
+        if self.dir.parent().is_some_and(show_running) {
+            return Err(ThemePackageError::ShowRunning);
         }
         let limit = size_limit(file);
         source.write_within(&self.dir, file, limit).map_err(|e| match e {
@@ -814,6 +828,8 @@ impl Locked<'_> {
         }
         for (name, path) in self.entries() {
             match () {
+                // One that could not go back now (on Windows, a file in it is open) is tried again next time.
+                _ if set_aside_id(&name).is_some_and(|id| !self.taken(&id)) && read_package(&path).is_ok() => {}
                 _ if name.starts_with(TRASH_PREFIX) => remove_dir(&path),
                 _ if name.starts_with(INCOMING_PREFIX) && is_old(&path) => remove_dir(&path),
                 _ => {}
@@ -825,6 +841,14 @@ impl Locked<'_> {
 /// Whether `path` was last changed longer ago than `LEFTOVER_AGE`.
 fn is_old(path: &Path) -> bool {
     fs::metadata(path).and_then(|meta| meta.modified()).is_ok_and(|at| SystemTime::now().duration_since(at).is_ok_and(|age| age > LEFTOVER_AGE))
+}
+
+/// Whether the themes folder `folder` has room for the theme `id` (empty
+/// for a new one) of `bytes`, in the place of the one of that id if there
+/// is one, before anything is copied; the change checks again (`Locked::save`).
+pub fn has_room(folder: &Path, id: &str, bytes: u64) -> Result<()> {
+    let _shared = FolderLock::shared(folder);
+    check_room(folder, id, bytes)
 }
 
 /// Whether the themes folder `folder` has room for the theme `id` of
@@ -1143,6 +1167,9 @@ pub(crate) mod tests {
         assert!(matches!(remove(&folder, "custom.forest-1"), Err(ThemePackageError::ShowRunning)));
         assert!(matches!(install_carried(&root, Some("custom.forest-1"), &folder), Err(ThemePackageError::ShowRunning)));
         assert!(installed(&folder, "custom.forest-1").is_some(), "reading goes on");
+        let staged = Staged::new(&folder).unwrap();
+        assert!(matches!(staged.write("backgrounds/x.png", MediaSource::Bytes { name: "x.png", bytes: PICTURE }), Err(ThemePackageError::ShowRunning)), "a copy stops once a show begins");
+        drop(staged);
         drop(hold);
         assert!(!show_running(&folder));
         assert_eq!(install_carried(&root, Some("custom.forest-1"), &folder).unwrap().unwrap().1, Outcome::Updated);
@@ -1284,6 +1311,7 @@ pub(crate) mod tests {
         assert_eq!(new.files.len(), 1);
         assert_ne!(new.files, old.files, "a window that cached the old file by name shows the new one");
         assert_eq!(listing(&folder), [".lock", "custom.forest-1"]);
+        assert!(!new.folder.join("custom.forest-1").exists() && listing(&new.folder).len() == 2, "a file only the id names is left behind");
         assert!(new.files[0].starts_with("backgrounds/forest-") && new.files[0].ends_with(".png"), "{:?}", new.files);
         assert_eq!(fs::read(new.folder.join(&new.files[0])).unwrap(), PICTURE);
         // Installed again elsewhere, the name keeps one token, not one more each time.

@@ -153,11 +153,25 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
         }
         _ => Err(format!("backgrounds.{} is neither a path nor {{\"svg\": ...}}", key.name())),
     })?;
+    let mut new_bytes = 0;
+    let mut counted: Vec<&Path> = Vec::new();
     for (file, extension) in fonts.values().chain(backgrounds.values()).flatten() {
-        if let NewFile::Copied(from) = file {
-            check_copied(from, extension)?;
+        match file {
+            NewFile::Copied(from) => {
+                check_copied(from, extension)?;
+                if !counted.contains(&from.as_path()) {
+                    counted.push(from);
+                    new_bytes += std::fs::metadata(from).map_or(0, |meta| meta.len());
+                }
+            }
+            NewFile::Drawn(svg) => new_bytes += svg.len() as u64,
         }
     }
+    // Nothing is copied that the design or the folder would not take.
+    if new_bytes > theme_package::MAX_PACKAGE_BYTES {
+        return Err(ThemePackageError::PackageTooLarge.to_string());
+    }
+    theme_package::has_room(folder, id.unwrap_or_default(), new_bytes).map_err(|e| e.to_string())?;
 
     // The new files are written before the themes folder is held, so a slow
     // copy never keeps the app from reading its themes.
