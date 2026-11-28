@@ -250,7 +250,7 @@ fn theme_choices(themes: &[quiz_core::Theme]) -> Vec<Value> {
                 "id": theme.id,
                 "name": theme.name,
                 "default": index == 0,
-                "madeHere": !theme.id.starts_with(quiz_core::BUILTIN_PREFIX),
+                "custom": !theme.id.starts_with(quiz_core::BUILTIN_PREFIX),
                 "colors": theme.colors,
                 "corners": theme.corners,
                 "headings": theme.headings,
@@ -328,7 +328,7 @@ const TOOLS: [Tool; 13] = [
         name: "list_themes",
         title: "List themes",
         description: "The themes (designs) this Buzzdome has for a quiz's theme field: id, name in Czech and English, colours, \
-                      corners and heading case, and madeHere for the designs made on this computer, which save_theme can change. \
+                      corners and heading case, and custom for the designs made with save_theme or brought by quiz files, which save_theme can change. \
                       The default comes first; a quiz without a theme shows it.",
         read_only: true,
         input: || object(json!({}), &[]),
@@ -777,6 +777,15 @@ mod tests {
         assert_ne!(design.backgrounds.question.path, default);
         assert!(!themes.join(&id).join(&default).exists());
 
+        // "default" takes the parent's again, also over a value only a newer app knows.
+        let manifest = themes.join(&id).join("theme.json");
+        let mut newer: Value = serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+        newer["corners"] = json!("pill");
+        std::fs::write(&manifest, newer.to_string()).unwrap();
+        assert_eq!(reply(37, json!({ "id": id, "corners": "default" }))["result"]["isError"], false);
+        let written: Value = serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+        assert_eq!(written.get("corners"), None, "{written}");
+
         // A name is the design's own: not another design's, nor one of the app's, whatever the case.
         let other = reply(32, json!({ "name": "Sea" }));
         assert_eq!(other["result"]["isError"], false, "{}", text(&other));
@@ -878,7 +887,7 @@ mod tests {
         assert_eq!(listed[0]["id"], "builtin.classic");
         assert_eq!(listed[0]["name"]["cs"], "Klasický");
         assert_eq!(listed[0]["default"], true);
-        assert_eq!(listed[0]["madeHere"], false);
+        assert_eq!(listed[0]["custom"], false);
         assert!(listed[0]["colors"]["accent"].is_string() && listed[0].get("backgrounds").is_none(), "{listed}");
         let note = "theme builtin.gone is not one this app has";
         quiz["theme"] = json!("builtin.classic");

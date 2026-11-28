@@ -9,9 +9,9 @@ my-quiz.quiz
 │   ├── flag.png
 │   ├── round-2/intro.mp4
 │   └── song.mp3
-└── theme/             only when the quiz's theme was made on the computer that saved it
+└── theme/             only when the quiz's theme is not one of the app's own
     ├── theme.json
-    └── backgrounds/default-1.0.0.png
+    └── backgrounds/default-18ec42420e57a7ec.png
 ```
 
 The app writes this file from the quiz editor. A plain `quiz.json` with a
@@ -40,8 +40,8 @@ Rules for readers and writers (implemented in `crates/quiz-file`):
   editor opens the used one under a numbered name (`flag-2.png`).
 - ZIP entry names written with backslashes (some Windows tools do that) are
   read with `/` in their place.
-- A quiz whose `theme` is one made on the computer that saved it (not one
-  of the app's own, `builtin.*`) carries that theme package in `theme/`:
+- A quiz whose `theme` is installed on the computer that saved it and
+  not one of the app's own (`builtin.*`) carries that theme package in `theme/`:
   its `theme.json` and the fonts and backgrounds it names (with any file a
   key of a newer theme format names), the format of spec 5.2 (together at
   most 512 MB). Opening the file installs the theme where it is missing,
@@ -51,8 +51,9 @@ Rules for readers and writers (implemented in `crates/quiz-file`):
   does one made on this computer by an AI assistant, whatever the file's
   `version`. Not while a show runs. Only the quiz's own theme is installed: a `theme/` whose
   id is not the quiz's `theme`, or is one of the app's own, is ignored.
-  Saving the quiz again carries the theme as installed, else as the file
-  brought it, so a quiz never loses its theme on a computer where it could
+  Saving the quiz again carries the theme as installed, or as the file
+  brought it when that copy is newer than an installed one not made
+  there by an AI assistant, so a quiz never loses its theme on a computer where it could
   not be installed. A file without `theme/`, or
   one opened by an app that does not know it, shows the default theme
   where the quiz's theme is not installed. An AI assistant makes such

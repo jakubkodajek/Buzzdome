@@ -161,7 +161,7 @@ asking first:
 - `look_at_picture` sends the assistant's model only a file that is a PNG,
   JPEG, GIF or WebP picture by its contents, not just by its name.
 - `save_theme` writes only into the app's own themes folder
-  (`<app data>/themes/<id>/`, TH-6), only a package it checked (colours,
+  (`themes/<id>/` in the app's local data, TH-6), only a package it checked (colours,
   file types by their contents, sizes, paths inside the package), and
   never over one of the app's own themes. It reads pictures, videos and
   fonts only inside the folder, regular files only. A design's name is
@@ -172,11 +172,12 @@ asking first:
   at the same time and a slow copy never holds up the app. While the app
   runs a show it holds the folder (`.show`) and `save_theme` and
   `unpack_quiz_file` change no theme, so the projector keeps every file it
-  draws. The folder takes at most 200 themes and 4 GB of them. A design
-  made here is marked so (`.made-here`, never carried), and a quiz file
-  never replaces it, whatever version it says: an attacker's quiz cannot
-  repaint the quizmaster's design. `save_quiz_file` may carry any design
-  made here into a quiz in it; its files came from the folders or from
+  draws; the show takes the themes as they are when it begins. The
+  folder takes at most 200 themes and 4 GB of them. A design made here is
+  marked so (`.made-here`, never carried), and a quiz file never replaces
+  it, whatever version it says, nor does saving a quiz carry another copy
+  in its place: an attacker's quiz cannot repaint the quizmaster's design.
+  `save_quiz_file` may carry any installed design into a quiz in it; its files came from the folders or from
   quiz files opened before, so it shows the assistant nothing new.
   There is no tool that deletes a theme:
   the quizmaster deletes one in Studio (Design, right-click its tile),
@@ -192,7 +193,7 @@ a `.quiz` file.
 | Tool | What it does |
 | --- | --- |
 | `quiz_format` | The quizmaster's instructions, then the format guide and the JSON Schema of `quiz.json`. |
-| `list_themes` | The themes for a quiz's `theme`: id, names, colours, corners, heading case, and `madeHere` for those made on this computer. Read again at every call. |
+| `list_themes` | The themes for a quiz's `theme`: id, names, colours, corners, heading case, and `custom` for the designs (not the app's own themes), which `save_theme` can change. Read again at every call. |
 | `save_theme` | Makes a new named theme or changes one made before (by `id`): it starts from one of the app's own themes (`parent`) and sets colours, corners, heading case, buzzer colours, a background per screen (a picture or video from the folder, such as a photo, or an SVG the assistant draws) and fonts (font files from the folder). A change keeps what it leaves out; `"default"` takes the parent's value again. Each save raises the patch version, and new files get new names so a window shows them at once. The theme shows in Studio's Design gallery once its window is active again; while a show runs it is refused, and a quiz in it carries it in its `.quiz` file. |
 | `list_fonts` | The fonts installed on this computer, which a slide's or category's style can name. |
 | `list_media_files` | The pictures, sounds and videos in a folder and the folders in it (4 deep, the nearest 1000 files; folders it cannot read are passed over). |

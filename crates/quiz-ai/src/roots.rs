@@ -42,6 +42,15 @@ pub fn app_data_dirs(identifier: &str) -> Vec<PathBuf> {
     bases.into_iter().flatten().map(|base| base.join(identifier)).collect()
 }
 
+/// The app's local data folder for `identifier` (Tauri's
+/// `app_local_data_dir`): on Windows the Local one, which a roaming profile
+/// does not take along; elsewhere the data folder. Large data lives there,
+/// such as the designs made on this computer.
+pub fn local_app_data_dir(identifier: &str) -> Option<PathBuf> {
+    let base = if cfg!(windows) { std::env::var_os("LOCALAPPDATA").map(PathBuf::from) } else { None };
+    base.map(|base| base.join(identifier)).or_else(|| app_data_dirs(identifier).into_iter().next())
+}
+
 /// `folder`, an existing folder, as the root it gives: its real path, once
 /// links are followed (`canonicalize`, which on Windows starts with `\\?\`).
 /// Refused when it holds or is inside one of `app_data`.

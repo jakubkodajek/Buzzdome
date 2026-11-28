@@ -2113,7 +2113,7 @@ them.
   packages that `quiz_core::theme` reads and resolves. Round and quiz
   backgrounds join the slide background in front of the theme's (slide >
   round > quiz > theme > built-in). Installed theme packages unpack into
-  `<app data>/themes/<id>/`, go through the same `ThemeManifest::from_json`
+  `themes/<id>/` of the app's local data, go through the same `ThemeManifest::from_json`
   and `resolve_themes` as the built-in ones, and are served to the web view
   through Tauri's asset protocol, limited to that folder. Quiz files copy
   used backgrounds into their `media/` folder on save.

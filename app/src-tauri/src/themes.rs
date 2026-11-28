@@ -1,6 +1,6 @@
 //! The themes (spec 5.2): the built-in theme packages in
 //! `app/src-tauri/themes/<id>/`, shipped with the app as resources, and the
-//! designs made on this computer, installed in the app data's `themes/<id>/`
+//! designs made on this computer, installed in the app's local data, `themes/<id>/`
 //! (TH-6) by an AI assistant (MCP `save_theme`) or by a quiz file that
 //! carries one. The built-in `theme.json` files are also compiled in, so the
 //! app always has its complete default theme; the packages' pictures and
@@ -94,7 +94,7 @@ impl Themes {
 
     /// Reads the themes again and tells every window, when they changed
     /// (`themes`).
-    fn refresh(&self, app: &AppHandle) {
+    pub(crate) fn refresh(&self, app: &AppHandle) {
         let _refreshing = self.refreshing.lock().unwrap();
         if self.rescan() {
             let _ = app.emit("themes", self.list());

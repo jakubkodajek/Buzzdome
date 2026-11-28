@@ -482,6 +482,8 @@ fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_ro
         inner.media_root = media_root.clone();
         begin_show(app, &mut inner, Game::new(quiz), Some(session))
     };
+    // The themes as they are now the show holds them, which no AI app changes until it ends.
+    app.state::<themes::Themes>().refresh(app);
     // Only the latest show can be resumed, so other unpacked quizzes can go,
     // also when the show runs without the names its journal refused. Not
     // while holding the show state: deleting a big quiz takes a while.
@@ -856,6 +858,8 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         inner.save_problem = show.save_problem;
         send_effects(&app, &mut inner, show.effects);
         show_changed(&app, &inner);
+        drop(inner);
+        app.state::<themes::Themes>().refresh(&app);
         Ok(show.warnings)
     })
     .await
@@ -1043,9 +1047,13 @@ pub fn run() {
             for folder in media_folders(app.handle())? {
                 app.asset_protocol_scope().allow_directory(&folder, true)?;
             }
-            // And the designs made on this computer (TH-6).
-            let designs = app_data(app.handle(), quiz_file::theme_package::THEMES_FOLDER)?;
+            // And the designs made on this computer (TH-6), which can be large: not in a roaming profile.
+            let designs = app_local_data(app.handle(), quiz_file::theme_package::THEMES_FOLDER)?;
             std::fs::create_dir_all(&designs)?;
+            // A change an AI app's server stopped halfway is undone before the gallery is read.
+            if let Err(e) = quiz_file::theme_package::mend(&designs) {
+                app_log::note(&format!("themes folder not mended: {e}"));
+            }
             app.asset_protocol_scope().allow_directory(&designs, true)?;
             let builtin = themes::builtin_sources(|id| folder_prefix(&packages.join(id)))?;
             app.manage(themes::Themes::load(builtin, designs.clone()));

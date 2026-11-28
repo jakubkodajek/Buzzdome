@@ -285,7 +285,8 @@ fn carried_package(root: &Path, quiz_theme: Option<&str>) -> Result<Option<Packa
 
 /// The theme package a quiz file of a quiz in the theme `id` carries: the
 /// one installed in `folder`, or the one the quiz brought, unpacked in
-/// `root`, when it is that theme, reads and is newer (its install failed).
+/// `root`, when it is that theme, reads and is newer (its install failed)
+/// than an installed one not made here.
 /// So saving a quiz again never drops the theme it came with, even where it
 /// is not installed.
 pub fn package_for(id: Option<&str>, folder: Option<&Path>, root: &Path) -> Option<PathBuf> {
@@ -293,6 +294,8 @@ pub fn package_for(id: Option<&str>, folder: Option<&Path>, root: &Path) -> Opti
     let installed = folder.and_then(|folder| installed_package(folder, id?));
     let brought = carried_package(root, id).ok().flatten();
     match (installed, brought) {
+        // A design made here is the one this computer shows: a quiz never brings another in its place (`install_carried`).
+        (Some(installed), _) if installed.made_here => Some(installed.folder),
         (Some(installed), Some(brought)) if brought.source.manifest.version > installed.source.manifest.version => Some(brought.folder),
         (Some(installed), _) => Some(installed.folder),
         (None, brought) => brought.map(|brought| brought.folder),
@@ -323,6 +326,9 @@ pub fn install_carried(root: &Path, quiz_theme: Option<&str>, folder: &Path) -> 
     // Most quizzes bring a theme that is there already: nothing is copied then.
     if keeps(installed(folder, &id).and_then(|package| read_package(&package).ok())) {
         return Ok(Some((id, Outcome::Kept)));
+    }
+    if show_running(folder) {
+        return Err(ThemePackageError::ShowRunning);
     }
     let staged = Staged::new(folder)?;
     for file in &read.files {
@@ -388,16 +394,38 @@ pub struct ShowHold {
     _file: File,
 }
 
-/// Holds the themes folder `folder` for a show.
+/// Holds the themes folder `folder` for a show, once a change already
+/// putting a theme in place is done: no other begins after it.
 pub fn hold_for_show(folder: &Path) -> Result<ShowHold> {
     fs::create_dir_all(folder).context(FileAction::CreateFolder, folder)?;
     let path = folder.join(SHOW_FILE);
     let file = File::options().create(true).truncate(false).write(true).open(&path).context(FileAction::Write, &path)?;
-    match file.try_lock() {
-        Ok(()) => Ok(ShowHold { _file: file }),
-        Err(TryLockError::WouldBlock) => Err(ThemePackageError::ShowRunning),
-        Err(TryLockError::Error(e)) => Err(QuizFileError::Io { action: FileAction::Write, path, source: e }.into()),
+    // Another process may be looking whether a show runs (`show_running`), which takes a moment.
+    let mut tries = 0;
+    loop {
+        match file.try_lock() {
+            Ok(()) => break,
+            Err(TryLockError::WouldBlock) if tries < HOLD_TRIES => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(TryLockError::WouldBlock) => return Err(ThemePackageError::ShowRunning),
+            Err(TryLockError::Error(e)) => return Err(QuizFileError::Io { action: FileAction::Write, path, source: e }.into()),
+        }
     }
+    // A change that holds the folder now looked before the show began: it ends before the show draws a theme.
+    drop(FolderLock::shared(folder));
+    Ok(ShowHold { _file: file })
+}
+
+/// How often `hold_for_show` tries again, 10 ms apart.
+const HOLD_TRIES: u32 = 100;
+
+/// Mends what an interrupted change left in the themes folder `folder`
+/// (`Locked::tidy`), as the app starts: a theme set aside by a change that
+/// stopped halfway is back before the gallery is read.
+pub fn mend(folder: &Path) -> Result<()> {
+    update(folder, |_| Ok(()))
 }
 
 /// Changes the themes folder `folder` (made if missing) while holding its
@@ -409,6 +437,10 @@ pub fn update<T>(folder: &Path, change: impl FnOnce(&Locked) -> Result<T>) -> Re
         return Err(ThemePackageError::ShowRunning);
     }
     let lock = FolderLock::exclusive(folder)?;
+    // A show may have begun while this change waited for the folder.
+    if show_running(folder) {
+        return Err(ThemePackageError::ShowRunning);
+    }
     let locked = Locked { folder, _lock: lock };
     locked.tidy();
     change(&locked)
@@ -871,7 +903,9 @@ pub(crate) mod tests {
         let left = folder.join(aside_name(INCOMING_PREFIX, ""));
         fs::create_dir_all(&left).unwrap();
         File::open(&left).unwrap().set_modified(SystemTime::now() - 2 * LEFTOVER_AGE).unwrap();
-        assert_eq!(installed_themes(&builtin(), &folder).unwrap().themes.len(), 1, "a reader sees it missing until the next change");
+        assert_eq!(installed_themes(&builtin(), &folder).unwrap().themes.len(), 1, "a reader sees it missing until the folder is mended");
+        mend(&folder).unwrap();
+        assert_eq!(installed_themes(&builtin(), &folder).unwrap().themes.len(), 2);
         saved(&folder, "custom.sea-1", "1.0.0");
         assert_eq!(installed_themes(&builtin(), &folder).unwrap().themes.len(), 3);
         assert!(writing.dir.is_dir());
@@ -895,6 +929,30 @@ pub(crate) mod tests {
         assert!(!show_running(&folder));
         assert_eq!(install_carried(&root, Some("custom.forest-1"), &folder).unwrap().unwrap().1, Outcome::Updated);
         assert!(package.join("backgrounds/forest.png").is_file());
+    }
+
+    #[test]
+    fn a_change_waiting_for_the_folder_while_a_show_begins_is_refused() {
+        let folder = temp("show-race");
+        saved(&folder, "custom.forest-1", "1.0.0");
+        let reader = File::open(folder.join(LOCK_FILE)).unwrap();
+        reader.lock_shared().unwrap();
+        let (looked, has_looked) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let change = scope.spawn(|| {
+                let staged = Staged::new(&folder).unwrap();
+                staged.write("backgrounds/forest.png", MediaSource::Bytes { name: "forest.png", bytes: PICTURE }).unwrap();
+                looked.send(()).unwrap();
+                update(&folder, |locked| locked.save(staged, &manifest_json("custom.forest-1", "1.0.1"), None, true))
+            });
+            has_looked.recv().unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+            let hold = hold_for_show(&folder).unwrap();
+            reader.unlock().unwrap();
+            assert!(matches!(change.join().unwrap(), Err(ThemePackageError::ShowRunning)));
+            drop(hold);
+        });
+        assert_eq!(read_package(&folder.join("custom.forest-1")).unwrap().source.manifest.version, [1, 0, 0]);
     }
 
     #[test]
@@ -923,8 +981,11 @@ pub(crate) mod tests {
         let older = saved(&folder, "custom.forest-1", "1.0.2");
         assert_eq!(package_for(Some("custom.forest-1"), Some(&folder), &root), Some(root.join(QUIZ_THEME_FOLDER)));
         saved(&folder, "custom.forest-1", "1.0.3");
-        assert_eq!(package_for(Some("custom.forest-1"), Some(&folder), &root), Some(older));
+        assert_eq!(package_for(Some("custom.forest-1"), Some(&folder), &root), Some(older.clone()));
         assert_eq!(package_for(None, Some(&folder), &root), None);
+        // A design made here is the one carried, as it is the one this computer shows.
+        saved_as(&folder, "custom.forest-1", "1.0.1", true);
+        assert_eq!(package_for(Some("custom.forest-1"), Some(&folder), &root), Some(older));
     }
 
     #[test]

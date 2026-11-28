@@ -497,12 +497,12 @@ fn parse_version(version: &str) -> Option<[u32; 3]> {
 
 /// Whether two theme names read as one to the quizmaster in the gallery:
 /// the same letters and digits of any script, whatever their case, accents,
-/// spaces, punctuation and invisible characters. A name of none of them is
+/// width, ligatures, spaces, punctuation and invisible characters. A name of none of them is
 /// compared as it is written, without case.
 pub fn same_theme_name(a: &str, b: &str) -> bool {
     let key = |name: &str| -> String {
         let letters: Vec<String> = name
-            .nfd()
+            .nfkd()
             .filter(|&c| !is_combining_mark(c) && !is_invisible(c))
             .flat_map(char::to_lowercase)
             .collect::<String>()
@@ -1033,7 +1033,7 @@ mod tests {
 
     #[test]
     fn names_that_read_as_one_are_the_same_name() {
-        for (a, b) in [("Moře", "MORE!"), ("Moře", "More\u{30c}"), ("Podzimní  les", "podzimni-les"), ("Sea", "S\u{200b}ea"), ("Ночь", "НОЧЬ"), ("...", "...")] {
+        for (a, b) in [("Moře", "MORE!"), ("Moře", "More\u{30c}"), ("Podzimní  les", "podzimni-les"), ("Sea", "S\u{200b}ea"), ("Ночь", "НОЧЬ"), ("...", "..."), ("\u{fb01}re", "fire"), ("ＦＵＬＬ", "full")] {
             assert!(same_theme_name(a, b), "{a} {b}");
         }
         assert!(is_blank_label(" \u{200b}\u{feff} ") && !is_blank_label(" a "));

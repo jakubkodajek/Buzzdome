@@ -254,7 +254,19 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
         }
         apply(&mut manifest.fonts, &font_paths);
         apply(&mut manifest.backgrounds, &background_paths);
-        let json = old.as_ref().map_or_else(|| manifest.to_json(), |old| manifest.to_json_keeping(&old.json));
+        let mut json = old.as_ref().map_or_else(|| manifest.to_json(), |old| manifest.to_json_keeping(&old.json));
+        // "default" takes the parent's again, also over a newer app's value that `to_json_keeping` keeps.
+        let inherited: Vec<&str> = [("corners", corners.is_some_and(|c| c.is_none())), ("headings", headings.is_some_and(|h| h.is_none()))]
+            .into_iter()
+            .filter_map(|(key, inherit)| inherit.then_some(key))
+            .collect();
+        if !inherited.is_empty() {
+            let mut value: Value = serde_json::from_str(&json).expect("a theme manifest is JSON");
+            if let Some(fields) = value.as_object_mut() {
+                inherited.iter().for_each(|key| drop(fields.remove(*key)));
+            }
+            json = serde_json::to_string_pretty(&value).expect("JSON writes");
+        }
         let outcome = locked.save(staged, &json, old.as_ref(), true)?;
         let version = manifest.version.map(|part| part.to_string()).join(".");
         Ok(Ok(Saved { id: manifest.id, name: manifest.name, version, updated: outcome == Outcome::Updated }))
