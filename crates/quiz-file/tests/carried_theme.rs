@@ -58,3 +58,27 @@ fn a_newer_theme_format_is_kept_as_it_came() {
 fn a_theme_that_does_not_read_here_is_kept_as_it_came() {
     check("version4", r#"{"format":1,"id":"custom.sea-00000001","version":"1.0.0.1","name":{"cs":"More","en":"Sea"},"backgrounds":{"default":"backgrounds/default.png"}}"#);
 }
+
+/// A theme that cannot go as it came either, here too many files, never keeps the quiz from being saved.
+#[test]
+fn a_theme_too_large_to_keep_as_it_came_never_stops_a_save() {
+    let dir = scratch("too-many");
+    let file = dir.join("many.quiz");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&file).unwrap());
+    let o = SimpleFileOptions::default();
+    zip.start_file("quiz.json", o).unwrap();
+    zip.write_all(quiz_json().as_bytes()).unwrap();
+    zip.start_file("theme/theme.json", o).unwrap();
+    zip.write_all(br#"{"format":2,"id":"custom.sea-00000001","version":"1.0.0","name":{"cs":"More","en":"Sea"}}"#).unwrap();
+    for n in 0..1001 {
+        zip.start_file(format!("theme/frames/{n}.png"), o).unwrap();
+        zip.write_all(b"\x89PNG\r\n\x1a\n0000").unwrap();
+    }
+    zip.finish().unwrap();
+    let draft = dir.join("draft");
+    let opened = quiz_file::open_into(&file, &draft).unwrap();
+    assert!(carried(&draft).is_some());
+    let theme = package_for(opened.quiz.theme.as_deref(), Some(&dir.join("themes")), &draft);
+    assert_eq!(theme, None);
+    quiz_file::save(&opened.quiz, &draft, &file, theme.as_deref()).unwrap();
+}

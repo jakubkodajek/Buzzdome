@@ -371,7 +371,8 @@ pub fn read_as_is(package: &Path) -> Option<Carried> {
     let mut folders = vec![(package.to_path_buf(), String::new())];
     while let Some((folder, prefix)) = folders.pop() {
         for entry in fs::read_dir(&folder).ok()?.flatten() {
-            let name = entry.file_name().to_str()?.to_string();
+            // A name no package may have, such as a hidden one or one not in Unicode, is none of the package's.
+            let Some(name) = entry.file_name().to_str().filter(|name| !name.starts_with('.')).map(str::to_owned) else { continue };
             let file = format!("{prefix}{name}");
             match entry.file_type().ok()? {
                 kind if kind.is_dir() && file.split('/').count() < MAX_PATH_PARTS => folders.push((entry.path(), format!("{file}/"))),
@@ -422,7 +423,8 @@ pub fn package_for(id: Option<&str>, folder: Option<&Path>, root: &Path) -> Opti
         (Some(installed), _) => Some(installed.folder),
         (None, Some(brought)) => Some(brought.folder),
         // One this app cannot read goes as it came (`read_as_is`), never one of the app's.
-        (None, None) => carried(root).filter(|package| id.is_some_and(|id| !id.starts_with(BUILTIN_PREFIX)) && raw_id(package).as_deref() == id),
+        (None, None) => carried(root)
+            .filter(|package| id.is_some_and(|id| !id.starts_with(BUILTIN_PREFIX)) && raw_id(package).as_deref() == id && read_as_is(package).is_some()),
     }
 }
 
