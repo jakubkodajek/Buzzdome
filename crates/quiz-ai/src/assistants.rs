@@ -235,6 +235,12 @@ fn windows_claude_configs(roaming: Option<&Path>, local: Option<&Path>) -> Vec<P
     real.into_iter().chain(copies).chain(data).collect()
 }
 
+/// The folders in `packages`, Windows' `%LOCALAPPDATA%\Packages`, of the
+/// packaged AI apps the app connects: Claude Desktop's.
+pub fn packaged_apps(packages: &Path) -> Vec<PathBuf> {
+    packaged_claude_folders(packages)
+}
+
 /// The folders in `parent` named after a packaged Claude Desktop, whose
 /// names start with `PACKAGE_PREFIX` in any case, in order of name.
 fn packaged_claude_folders(parent: &Path) -> Vec<PathBuf> {

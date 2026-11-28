@@ -744,8 +744,15 @@ pub fn save(quiz: &Quiz, media_root: &Path, dest: &Path, theme: Option<&Path>) -
     check(quiz, media_root)?;
     // Held until the theme is copied, so a change to it meanwhile waits and the copy stays whole.
     let hold = theme.and_then(Path::parent).map(theme_package::FolderLock::shared);
-    // A theme that cannot be read is not carried: the quiz then shows the default theme where it is not installed.
-    let theme = theme.and_then(|folder| theme_package::read_package(folder).ok());
+    // The theme read a moment ago (`theme_package::package_for`) may have changed since: the save says so rather than leave it out.
+    let theme = theme
+        .map(|folder| {
+            theme_package::read_package(folder).map_err(|e| match e {
+                theme_package::ThemePackageError::File(e) => e,
+                e => QuizFileError::Io { action: FileAction::Read, path: folder.to_path_buf(), source: io::Error::other(e.to_string()) },
+            })
+        })
+        .transpose()?;
     replace_file(dest, |temp| write_zip(quiz, media_root, theme.as_ref().map(|theme| (theme, hold)), temp, MAX_UNPACKED_BYTES))
 }
 
@@ -893,7 +900,7 @@ fn unpack_zip(path: &Path, dest: &Path) -> Result<Unpacked> {
 
 /// Whether the entry `name` is a file of the theme a quiz file carries.
 fn is_theme_entry(name: &str) -> bool {
-    name.strip_prefix(theme_package::QUIZ_THEME_FOLDER).and_then(|rest| rest.strip_prefix('/')).is_some_and(quiz_core::is_portable_path)
+    name.strip_prefix(theme_package::QUIZ_THEME_FOLDER).and_then(|rest| rest.strip_prefix('/')).is_some_and(theme_package::is_package_path)
 }
 
 /// Opens the ZIP file `path` within the limits on its entries.

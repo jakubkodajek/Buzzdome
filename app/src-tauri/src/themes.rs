@@ -10,6 +10,7 @@ use crate::error::{AppError, CmdResult};
 use crate::{app_log, off_ui, DiskWork};
 use quiz_core::{Theme, ThemeError, ThemeManifest, ThemeSource};
 use quiz_file::theme_package::{self, Outcome};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -49,6 +50,9 @@ pub struct Themes {
     /// Where Windows keeps the files of packaged apps (MSIX), each with its
     /// own copy of the app's local data (`shadow_folders`); none elsewhere.
     packages: Option<Packages>,
+    /// The designs in those copies that could not be taken, as they were
+    /// then: not tried again until they change (`theme_package::adopt`).
+    refused: Mutex<BTreeSet<(PathBuf, String)>>,
     current: Mutex<Vec<Theme>>,
     /// Held while the themes are read again and the windows told, so they
     /// hear the themes in the order they were read.
@@ -57,7 +61,7 @@ pub struct Themes {
 
 impl Themes {
     pub fn load(builtin: Vec<ThemeSource>, folder: PathBuf, packages: Option<Packages>) -> Themes {
-        let themes = Themes { builtin, folder, packages, current: Mutex::new(Vec::new()), refreshing: Mutex::new(()) };
+        let themes = Themes { builtin, folder, packages, refused: Mutex::new(BTreeSet::new()), current: Mutex::new(Vec::new()), refreshing: Mutex::new(()) };
         themes.rescan();
         themes
     }
@@ -75,7 +79,6 @@ impl Themes {
     /// Reads the themes again; true when they changed. A design that cannot
     /// be used goes in the log.
     fn rescan(&self) -> bool {
-        self.adopt();
         let read = theme_package::installed_themes(&self.builtin, &self.folder);
         let themes = match read {
             Ok(installed) => {
@@ -97,12 +100,15 @@ impl Themes {
     }
 
     /// Takes in the designs an AI app installed as a packaged app (MSIX)
-    /// saved into its own copy of the themes folder. During a show nothing
-    /// is taken (`theme_package::update`), so they wait for the next time.
+    /// saved into its own copy of the themes folder, when the Director asks
+    /// for the themes (`list_themes`): never as the app starts, nor as a
+    /// show begins, since a design can take a while to copy. During a show
+    /// nothing is taken (`theme_package::update`), so they wait.
     fn adopt(&self) {
         let Some(packages) = &self.packages else { return };
+        let mut refused = self.refused.lock().unwrap();
         for shadow in packages.shadow_folders() {
-            for (id, outcome) in theme_package::adopt(&shadow, &self.folder) {
+            for (id, outcome) in theme_package::adopt(&shadow, &self.folder, &mut refused) {
                 match outcome {
                     Ok(outcome) => app_log::note(&format!("design {id} from {}: {outcome:?}", shadow.display())),
                     Err(e) => app_log::note(&format!("design {id} not taken from {}: {e}", shadow.display())),
@@ -122,7 +128,7 @@ impl Themes {
 }
 
 /// Where Windows keeps packaged apps' files: `%LOCALAPPDATA%\Packages`. An
-/// AI app installed as one (Claude Desktop from the Microsoft Store) runs
+/// AI app installed as one (the packaged Claude Desktop) runs
 /// the app's MCP server (`--mcp`) inside its package, and Windows puts the
 /// new files the server writes to the app's local data in the package's
 /// `LocalCache\Local` instead ("Understanding how packaged desktop apps run
@@ -139,12 +145,13 @@ impl Packages {
         cfg!(windows).then(|| Packages { folder: local_data.join("Packages"), identifier: identifier.to_string() })
     }
 
-    /// Each package's copy of the app's themes folder that is there.
+    /// The copies of the app's themes folder that are there, of the packaged
+    /// AI apps the app connects (`assistants::packaged_apps`) only: no other
+    /// app's package can bring a design in.
     fn shadow_folders(&self) -> Vec<PathBuf> {
-        let Ok(entries) = std::fs::read_dir(&self.folder) else { return Vec::new() };
-        entries
-            .flatten()
-            .map(|entry| entry.path().join("LocalCache").join("Local").join(&self.identifier).join(theme_package::THEMES_FOLDER))
+        quiz_ai::assistants::packaged_apps(&self.folder)
+            .into_iter()
+            .map(|package| package.join("LocalCache").join("Local").join(&self.identifier).join(theme_package::THEMES_FOLDER))
             .filter(|shadow| shadow.is_dir())
             .collect()
     }
@@ -202,6 +209,7 @@ pub async fn list_themes(app: AppHandle) -> CmdResult<Vec<Theme>> {
     off_ui(move || {
         let themes = app.state::<Themes>();
         if crate::refuse_during_show(&app).is_ok() {
+            themes.adopt();
             themes.refresh(&app);
         }
         Ok(themes.list())
@@ -269,13 +277,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
         let folder = base.join("app").join(theme_package::THEMES_FOLDER);
         let packages = Packages { folder: base.join("Packages"), identifier: "cz.example.app".to_string() };
-        let shadow = packages.folder.join("Claude_abc").join("LocalCache").join("Local").join("cz.example.app").join(theme_package::THEMES_FOLDER);
-        std::fs::create_dir_all(packages.folder.join("Other_xyz")).unwrap();
+        let shadow = packages.folder.join("Claude_pzs8sxrjxfjjc").join("LocalCache").join("Local").join("cz.example.app").join(theme_package::THEMES_FOLDER);
         let json = r##"{ "format": 1, "id": "custom.sea-1", "version": "1.0.0", "name": { "cs": "Moře", "en": "Sea" } }"##;
         theme_package::update(&shadow, |locked| locked.save(theme_package::Staged::new(&shadow)?, json, None, true)).unwrap();
-        assert_eq!(packages.shadow_folders(), vec![shadow.clone()]);
+
+        let other = packages.folder.join("Other_xyz").join("LocalCache").join("Local").join("cz.example.app").join(theme_package::THEMES_FOLDER);
+        let json_other = json.replace("custom.sea-1", "custom.other-1");
+        theme_package::update(&other, |locked| locked.save(theme_package::Staged::new(&other)?, &json_other, None, true)).unwrap();
+        assert_eq!(packages.shadow_folders(), vec![shadow.clone()], "only the AI apps' packages");
 
         let themes = Themes::load(builtin_sources(on_disk).unwrap(), folder.clone(), Some(packages));
+        assert_eq!(themes.list().len(), BUILTIN.len(), "nothing is taken as the app starts");
+        themes.adopt();
+        assert!(themes.rescan());
         assert_eq!(themes.list().last().unwrap().id, "custom.sea-1");
         assert!(theme_package::installed(&folder, "custom.sea-1").is_some_and(|package| package.join(".made-here").is_file()));
         assert!(!shadow.join("custom.sea-1").exists(), "taken out of the copy");

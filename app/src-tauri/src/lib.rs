@@ -391,7 +391,12 @@ fn hold_themes(inner: &mut Inner) {
         inner.themes_hold = None;
     } else if let (None, Some(folder)) = (&inner.themes_hold, &inner.themes_folder) {
         match quiz_file::theme_package::hold_for_show(folder) {
-            Ok(hold) => inner.themes_hold = Some(hold),
+            Ok(hold) => {
+                if hold.change_running {
+                    app_log::note("a design was still being saved as the show began");
+                }
+                inner.themes_hold = Some(hold);
+            }
             Err(e) => app_log::note(&format!("themes not held for the show: {e}")),
         }
     }
