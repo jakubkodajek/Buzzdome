@@ -50,8 +50,9 @@ pub struct Themes {
     /// Where Windows keeps the files of packaged apps (MSIX), each with its
     /// own copy of the app's local data (`shadow_folders`); none elsewhere.
     packages: Option<Packages>,
-    /// The designs in those copies at fault themselves, as they were then:
-    /// not tried again until they change (`theme_package::adopt`).
+    /// The designs in those copies refused for what they are, as they were
+    /// then, or for room: not tried again until they or the themes change
+    /// (`theme_package::adopt`).
     refused: Mutex<BTreeSet<(PathBuf, String)>>,
     current: Mutex<Vec<Theme>>,
     /// Held while the themes are read again and the windows told, so they

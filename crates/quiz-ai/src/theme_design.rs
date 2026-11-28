@@ -171,7 +171,7 @@ pub fn save_theme(request: &Value, roots: &Roots, builtin: &[ThemeSource], folde
     if new_bytes > theme_package::MAX_PACKAGE_BYTES {
         return Err(ThemePackageError::PackageTooLarge.to_string());
     }
-    theme_package::has_room(folder, id.unwrap_or_default(), new_bytes).map_err(|e| e.to_string())?;
+    theme_package::has_room(folder, id.unwrap_or_default(), new_bytes + quiz_core::MAX_THEME_JSON_BYTES as u64).map_err(|e| e.to_string())?;
 
     // The new files are written before the themes folder is held, so a slow
     // copy never keeps the app from reading its themes.
