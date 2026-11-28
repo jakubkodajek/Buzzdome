@@ -230,9 +230,6 @@ fn read_installed(builtin: &[ThemeSource], folder: &Path) -> std::result::Result
     Ok(Installed { themes: resolved.themes, skipped })
 }
 
-/// The package installed as `folder/<id>`, checked, with `id` as its id.
-/// Whether the theme id `id` names a folder on every supported system: a
-/// theme id (`is_theme_id`) that is no Windows device name, such as `con.x`.
 /// Whether `file` can be a file of a theme package: a portable path
 /// (`is_portable_path`) of at most `MAX_PATH_PARTS` names.
 pub(crate) fn is_package_path(file: &str) -> bool {
@@ -242,10 +239,13 @@ pub(crate) fn is_package_path(file: &str) -> bool {
 /// Most names in the path of a theme's file, such as `backgrounds/round/1.png`.
 const MAX_PATH_PARTS: usize = 4;
 
+/// Whether the theme id `id` names a folder on every supported system: a
+/// theme id (`is_theme_id`) that is no Windows device name, such as `con.x`.
 fn is_folder_id(id: &str) -> bool {
     is_theme_id(id) && is_portable_path(id)
 }
 
+/// The package installed as `folder/<id>`, checked, with `id` as its id.
 fn read_installed_package(folder: &Path, id: &str) -> Result<Package> {
     let read = read_package(&folder.join(id))?;
     if read.source.manifest.id != id {
@@ -433,8 +433,31 @@ fn fresh_names(read: &Package, staged: &Staged) -> Result<String> {
         names.push((file.clone(), staged.place(stem, ext, MediaSource::File(&read.folder.join(file)))?));
     }
     let mut json: serde_json::Value = serde_json::from_str(&read.json).map_err(|e| ThemeError::Json(e.to_string()))?;
-    rename(&mut json, &names);
-    Ok(serde_json::to_string_pretty(&json).expect("a theme manifest serializes"))
+    // What says which theme it is never names a file, whatever files the package has.
+    if let serde_json::Value::Object(fields) = &mut json {
+        for (key, value) in fields.iter_mut() {
+            if !matches!(key.as_str(), "format" | "id" | "version" | "parent" | "name" | "author") {
+                rename(value, &names);
+            }
+        }
+    }
+    let json = serde_json::to_string(&json).expect("a theme manifest serializes");
+    let same_theme = ThemeManifest::from_json(&json).is_ok_and(|(manifest, _)| {
+        let read = &read.source.manifest;
+        (&manifest.id, manifest.version, &manifest.parent) == (&read.id, read.version, &read.parent)
+    });
+    if json.len() <= MAX_THEME_JSON_BYTES && same_theme {
+        return Ok(json);
+    }
+    // Longer names would make a manifest near its limit too large: it keeps its own then.
+    for (old, new) in &names {
+        let (old, new) = (staged.dir.join(old), staged.dir.join(new));
+        if let Some(parent) = old.parent() {
+            fs::create_dir_all(parent).context(FileAction::CreateFolder, parent)?;
+        }
+        fs::rename(&new, &old).context(FileAction::Move, &new)?;
+    }
+    Ok(read.json.clone())
 }
 
 /// Deletes the theme `id` installed in `folder`, even one that no longer
@@ -451,19 +474,19 @@ pub fn remove(folder: &Path, id: &str) -> Result<()> {
         if fs::symlink_metadata(&package).is_err() {
             return Err(ThemePackageError::NotInstalled(id.to_string()));
         }
-        // Moved aside first, so a file still open on Windows leaves no half theme in the gallery.
-        let trash = locked.aside(TRASH_PREFIX, "");
-        fs::rename(&package, &trash).context(FileAction::Move, &package)?;
-        remove_dir(&trash);
-        // An old copy of it set aside earlier must not come back (`Locked::tidy`).
+        // An old copy of it set aside earlier must not come back (`Locked::tidy`). One that cannot lose
+        // its id's name now (on Windows, a file in it is open) would: the deletion waits, the theme as it was.
         for (name, path) in locked.entries() {
             if set_aside_id(&name).as_deref() == Some(id) {
-                // One that cannot lose its id's name now (on Windows, a file in it is open) would come back: the deletion waits.
                 let untagged = locked.aside(TRASH_PREFIX, "");
                 fs::rename(&path, &untagged).context(FileAction::Move, &path)?;
                 remove_dir(&untagged);
             }
         }
+        // Moved aside first, so a file still open on Windows leaves no half theme in the gallery.
+        let trash = locked.aside(TRASH_PREFIX, "");
+        fs::rename(&package, &trash).context(FileAction::Move, &package)?;
+        remove_dir(&trash);
         Ok(sync_dir(folder)?)
     })
 }
@@ -575,10 +598,12 @@ pub fn adopt(shadow: &Path, folder: &Path, refused: &mut BTreeSet<(PathBuf, Stri
         let outcome = install(&read, folder, read.made_here);
         match &outcome {
             Ok(_) if read_package(&read.folder).is_ok_and(|now| now.json == read.json) => remove_dir(&read.folder),
-            Ok(_) | Err(ThemePackageError::ShowRunning) => {}
-            Err(_) => {
+            // What the design itself is decides only these: room and the disk may change.
+            Err(ThemePackageError::Theme(_) | ThemePackageError::MissingFile(_) | ThemePackageError::LeadsOut(_))
+            | Err(ThemePackageError::TooLarge { .. } | ThemePackageError::PackageTooLarge { .. } | ThemePackageError::Misplaced { .. }) => {
                 refused.insert(key);
             }
+            Ok(_) | Err(_) => {}
         }
         adopted.push((name, outcome));
     }
@@ -773,12 +798,22 @@ impl Locked<'_> {
     /// so is a package being written that is old enough not to be a
     /// writer's at work (`LEFTOVER_AGE`).
     fn tidy(&self) {
+        // Only a whole copy comes back, one half deleted is no theme; of two, the newer.
+        let mut back: Vec<(String, [u32; 3], PathBuf)> = Vec::new();
         for (name, path) in self.entries() {
-            match set_aside_id(&name) {
-                // Only a whole copy comes back: one half deleted is no theme.
-                Some(id) if !self.taken(&id) && read_package(&path).is_ok() => {
-                    let _ = fs::rename(&path, self.folder.join(&id));
-                }
+            let Some(id) = set_aside_id(&name).filter(|id| !self.taken(id)) else { continue };
+            let Ok(read) = read_package(&path) else { continue };
+            match back.iter_mut().find(|(other, ..)| *other == id) {
+                Some(newest) if newest.1 >= read.source.manifest.version => {}
+                Some(newest) => *newest = (id, read.source.manifest.version, path),
+                None => back.push((id, read.source.manifest.version, path)),
+            }
+        }
+        for (id, _, path) in back {
+            let _ = fs::rename(&path, self.folder.join(&id));
+        }
+        for (name, path) in self.entries() {
+            match () {
                 _ if name.starts_with(TRASH_PREFIX) => remove_dir(&path),
                 _ if name.starts_with(INCOMING_PREFIX) && is_old(&path) => remove_dir(&path),
                 _ => {}
@@ -1161,7 +1196,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_design_that_does_not_fit_is_not_copied_nor_tried_again_unchanged() {
+    fn a_design_that_does_not_fit_is_not_copied_and_is_taken_once_there_is_room() {
         let (shadow, folder) = (temp("shadow-full"), temp("real-full"));
         for n in 0..MAX_THEMES {
             let id = format!("custom.t{n}-1");
@@ -1172,8 +1207,11 @@ pub(crate) mod tests {
         let adopted = adopt(&shadow, &folder, &mut refused);
         assert!(matches!(adopted.as_slice(), [(_, Err(ThemePackageError::TooManyThemes))]), "{adopted:?}");
         assert!(listing(&folder).iter().all(|name| !name.starts_with(INCOMING_PREFIX)));
-        assert!(adopt(&shadow, &folder, &mut refused).is_empty(), "not tried again while it is as it was");
         assert!(shadow.join("custom.forest-1").is_dir(), "it stays for when there is room");
+        remove(&folder, "custom.t0-1").unwrap();
+        let adopted = adopt(&shadow, &folder, &mut refused);
+        assert!(matches!(adopted.as_slice(), [(_, Ok(Outcome::Added))]), "{adopted:?}");
+        assert!(refused.is_empty());
     }
 
     #[test]
@@ -1186,6 +1224,40 @@ pub(crate) mod tests {
         assert!(read_package(&mine).unwrap().made_here, "still the quizmaster's own");
         let newer = carrying(&saved(&temp("theirs-newest"), "custom.forest-1", "9.0.0"));
         assert_eq!(install_carried(&newer, Some("custom.forest-1"), &folder).unwrap(), Some(("custom.forest-1".into(), Outcome::Kept)));
+    }
+
+    #[test]
+    fn of_two_copies_set_aside_the_newer_comes_back() {
+        for n in 0..8 {
+            let folder = temp("two-aside");
+            for version in ["2.0.0", "1.0.0"] {
+                let package = saved(&temp("two-aside-from"), "custom.forest-1", version);
+                fs::rename(&package, folder.join(aside_name(TRASH_PREFIX, "custom.forest-1~"))).unwrap();
+            }
+            mend(&folder).unwrap();
+            assert_eq!(read_package(&folder.join("custom.forest-1")).unwrap().source.manifest.version, [2, 0, 0], "round {n}");
+            assert_eq!(listing(&folder), [".lock", "custom.forest-1"]);
+        }
+    }
+
+    #[test]
+    fn a_manifest_near_its_limit_keeps_its_names_in_the_place_of_one_installed() {
+        let folder = temp("near-limit");
+        saved(&folder, "custom.forest-1", "1.0.0");
+        let mut json: serde_json::Value = serde_json::from_str(&manifest_json("custom.forest-1", "1.0.1")).unwrap();
+        json["notes"] = "".into();
+        // A few bytes short of the limit: the names a replacing package gets would take it past.
+        let room = MAX_THEME_JSON_BYTES - json.to_string().len() - 5;
+        json["notes"] = "x".repeat(room).into();
+        let theirs = temp("near-limit-theirs");
+        let staged = Staged::new(&theirs).unwrap();
+        staged.write("backgrounds/forest.png", MediaSource::Bytes { name: "forest.png", bytes: PICTURE }).unwrap();
+        update(&theirs, |locked| locked.save(staged, &json.to_string(), None, false)).unwrap();
+        let root = carrying(&theirs.join("custom.forest-1"));
+        assert_eq!(install_carried(&root, Some("custom.forest-1"), &folder).unwrap(), Some(("custom.forest-1".into(), Outcome::Updated)));
+        let installed = read_package(&folder.join("custom.forest-1")).unwrap();
+        assert_eq!(installed.source.manifest.version, [1, 0, 1]);
+        assert_eq!(installed.files, ["backgrounds/forest.png"]);
     }
 
     #[test]
@@ -1205,10 +1277,13 @@ pub(crate) mod tests {
         let folder = temp("fresh-names");
         let old = read_package(&saved(&folder, "custom.forest-1", "1.0.0")).unwrap();
         let root = carrying(&saved(&temp("fresh-theirs"), "custom.forest-1", "1.0.1"));
+        // A file named as the theme's id leaves the id as it is.
+        fs::write(root.join(QUIZ_THEME_FOLDER).join("custom.forest-1"), "junk").unwrap();
         assert_eq!(install_carried(&root, Some("custom.forest-1"), &folder).unwrap(), Some(("custom.forest-1".into(), Outcome::Updated)));
         let new = read_package(&folder.join("custom.forest-1")).unwrap();
         assert_eq!(new.files.len(), 1);
         assert_ne!(new.files, old.files, "a window that cached the old file by name shows the new one");
+        assert_eq!(listing(&folder), [".lock", "custom.forest-1"]);
         assert!(new.files[0].starts_with("backgrounds/forest-") && new.files[0].ends_with(".png"), "{:?}", new.files);
         assert_eq!(fs::read(new.folder.join(&new.files[0])).unwrap(), PICTURE);
         // Installed again elsewhere, the name keeps one token, not one more each time.

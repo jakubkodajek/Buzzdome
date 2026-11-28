@@ -477,6 +477,9 @@ installer, then on the Mac, that nothing it should allow is blocked:
    packaged app's copy (`design custom.… from …\LocalCache\Local\…: Added`).
    Then ask it to change that design by its id (another colour), and open
    the gallery again. Expected: the change shows (`Updated` in the log).
+   With Process Monitor (Sysinternals), filtered on `.lock`, note which
+   themes `.lock` the packaged server opens while it saves, the real
+   folder's or its copy's in `LocalCache`, and send it back with the log.
    Start a show and ask it to save a design meanwhile. Expected: the
    assistant is told that a show is running, and the projector does not
    change.

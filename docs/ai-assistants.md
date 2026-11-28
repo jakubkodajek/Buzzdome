@@ -182,9 +182,11 @@ asking first:
   design from the copy of Claude Desktop's package (no other package's)
   into its own folder, as with a quiz file: not over a design as new, nor
   over one made here by one that was not, and not into a folder without
-  room. It holds the copy meanwhile (its `.lock`), skipping it while the
-  server changes it, deletes from it only what is as it was read, and does
-  not try a design again that it could not take until it changes. The
+  room. It holds the copy meanwhile (its `.lock`), meant to skip it while
+  the server changes it (that the packaged server locks that file, not the
+  real folder's, is not yet checked on Windows: `docs/hardware-test.md` §8),
+  deletes from it only what is as it was read, and does not try a design
+  again that is at fault itself until it changes. The
   folder takes at most 200 themes and 4 GB of them. A design made here is
   marked so (`.made-here`, never carried), and a quiz file never replaces
   it, whatever version it says, nor does saving a quiz carry another copy

@@ -183,8 +183,9 @@ draws slides without a show.
   puts a design in place, and `.show`, the app's hold while a show runs)
   are files other processes take too, so they are never waited on under
   the show state without a bound: a show that begins takes `.show` under
-  it (`hold_themes`) and waits at most 2 s for a design being put in
-  place, then begins all the same and notes it in the log.
+  it (`hold_themes`), waiting at most about 3 s (1 s for `.show`, 2 s for
+  a design being put in place), then begins all the same and notes it in
+  the log.
   Every command that writes a file, or lists the USB devices (slow on
   Windows), runs off the windows' thread too: the app's files are in its
   data folder with the journal, so a disk that does not answer holds both.
