@@ -25,7 +25,7 @@ pub const CUSTOM_PREFIX: &str = "custom.";
 /// Longest theme id, in bytes.
 pub const MAX_THEME_ID_LEN: usize = 100;
 /// Longest theme name or author, in characters.
-const MAX_LABEL_CHARS: usize = 100;
+pub const MAX_LABEL_CHARS: usize = 100;
 /// Largest `theme.json` read, in bytes: the built-in ones are under 1 KB,
 /// and a package's file is read no further.
 pub const MAX_THEME_JSON_BYTES: usize = 64 << 10;
@@ -419,6 +419,45 @@ impl ThemeManifest {
         serde_json::to_string_pretty(&json).expect("a theme manifest serializes")
     }
 
+    /// `to_json`, keeping what `old`, the `theme.json` this manifest was read
+    /// from and changed, has that this app does not know (TH-5): keys and
+    /// values of a newer format version, which an app that knows them reads.
+    pub fn to_json_keeping(&self, old: &str) -> String {
+        let (Ok((_, ignored)), Ok(serde_json::Value::Object(old))) = (ThemeManifest::from_json(old), serde_json::from_str::<serde_json::Value>(old)) else {
+            return self.to_json();
+        };
+        let mut json: serde_json::Value = serde_json::from_str(&self.to_json()).expect("to_json writes JSON");
+        let fields = json.as_object_mut().expect("to_json writes an object");
+        for Ignored { section, key, value } in ignored {
+            match (section, value) {
+                (None, None) => {
+                    if let Some(kept) = old.get(&key) {
+                        fields.insert(key, kept.clone());
+                    }
+                }
+                // A value this app does not know is kept while the theme sets none of its own there.
+                (None, Some(value)) => {
+                    fields.entry(key).or_insert(value.into());
+                }
+                (Some(section), _) => {
+                    if let Some(kept) = old.get(section).and_then(|values| values.get(&key)) {
+                        let values = fields.entry(section).or_insert_with(|| serde_json::json!({}));
+                        if let Some(values) = values.as_object_mut() {
+                            values.insert(key, kept.clone());
+                        }
+                    }
+                }
+            }
+        }
+        serde_json::to_string_pretty(&json).expect("a theme manifest serializes")
+    }
+
+    /// The version after this one's: its patch raised; none past the largest.
+    pub fn next_version(&self) -> Option<[u32; 3]> {
+        let [major, minor, patch] = self.version;
+        Some([major, minor, patch.checked_add(1)?])
+    }
+
     /// The paths of the files the theme's own package holds: its fonts and
     /// backgrounds, each once.
     pub fn files(&self) -> Vec<&str> {
@@ -456,10 +495,10 @@ fn parse_version(version: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(parsed)
 }
 
-/// The id of a new theme named `name`: `custom.` and the name in plain
-/// letters, then `tag` in hex, which keeps two themes of one name made on
-/// different computers apart when a quiz brings one to the other (TH-1).
-pub fn custom_theme_id(name: &str, tag: u32) -> String {
+/// `name` in plain letters: lower-case ASCII letters and digits without
+/// accents, words joined by `-`; empty when it has none. Two names with the
+/// same plain words read as one name to the quizmaster.
+fn plain_words(name: &str) -> String {
     let mut words = String::new();
     for c in name.nfd().filter(|&c| !is_combining_mark(c)).flat_map(char::to_lowercase) {
         if c.is_ascii_lowercase() || c.is_ascii_digit() {
@@ -468,8 +507,16 @@ pub fn custom_theme_id(name: &str, tag: u32) -> String {
             words.push('-');
         }
     }
+    words.trim_end_matches('-').to_string()
+}
+
+/// The id of a new theme named `name`: `custom.` and the name in plain
+/// letters (`plain_words`), then `tag` in hex, which keeps two themes of one
+/// name made on different computers apart when a quiz brings one to the
+/// other (TH-1).
+pub fn custom_theme_id(name: &str, tag: u32) -> String {
     // Room for the prefix and the tag within `MAX_THEME_ID_LEN`.
-    let words: String = words.chars().take(MAX_THEME_ID_LEN - CUSTOM_PREFIX.len() - 10).collect();
+    let words: String = plain_words(name).chars().take(MAX_THEME_ID_LEN - CUSTOM_PREFIX.len() - 10).collect();
     let words = words.trim_matches('-');
     let words = if words.is_empty() { "theme" } else { words };
     format!("{CUSTOM_PREFIX}{words}-{tag:08x}")
@@ -923,5 +970,40 @@ mod tests {
         for name in ["Podzimní les", "", "...", "Ünïcödé ß"] {
             assert!(is_theme_id(&custom_theme_id(name, 3)), "{name}");
         }
+    }
+
+    #[test]
+    fn a_changed_manifest_keeps_what_a_newer_app_wrote() {
+        let mut json = root_json();
+        json["id"] = "cz.example.newer".into();
+        json["sounds"] = serde_json::json!({ "buzz": "sounds/buzz.mp3" });
+        json["colors"]["halo"] = "#ffffff".into();
+        json["corners"] = "blob".into();
+        let old = json.to_string();
+        let mut changed = ThemeManifest::from_json(&old).unwrap().0;
+        changed.colors.insert(ColorKey::Accent, "#ff0000".into());
+        let written: serde_json::Value = serde_json::from_str(&changed.to_json_keeping(&old)).unwrap();
+        assert_eq!(written["sounds"], json["sounds"]);
+        assert_eq!(written["colors"]["halo"], "#ffffff");
+        assert_eq!(written["colors"]["accent"], "#ff0000");
+        assert_eq!(written["corners"], "blob", "the parent's corners are used here, and a newer app's stay");
+        let (read, ignored) = ThemeManifest::from_json(&written.to_string()).unwrap();
+        assert_eq!(read, changed);
+        assert_eq!(ignored.len(), 3, "{ignored:?}");
+    }
+
+    #[test]
+    fn the_next_version_raises_the_patch_until_it_cannot() {
+        let mut theme = manifest(root_json());
+        assert_eq!(theme.next_version(), Some([1, 0, 1]));
+        theme.version = [1, 0, u32::MAX];
+        assert_eq!(theme.next_version(), None);
+    }
+
+    #[test]
+    fn plain_words_are_lower_case_letters_digits_and_dashes() {
+        assert_eq!(plain_words("  Moře "), plain_words("MORE"));
+        assert_eq!(plain_words("Podzimní les!"), "podzimni-les");
+        assert_eq!(plain_words("..."), "");
     }
 }

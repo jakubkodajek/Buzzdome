@@ -626,9 +626,12 @@ async fn start_show_from_recent(app: AppHandle, recent: String) -> CmdResult<()>
                 quiz_file::open(&path, &quizzes_cache(&app)?)
             };
             let package = opened.map_err(|e| files.explain(&recent, e.into()))?;
-            themes::take_carried(&app, &package.root);
             files.remember(&recent);
-            start_show(&app, package.quiz, Some(recent.clone()), Some(package.root))
+            let theme = package.quiz.theme.clone();
+            start_show(&app, package.quiz, Some(recent.clone()), Some(package.root.clone()))?;
+            // Once the show runs, so a design a quiz brings never changes another show's look.
+            themes::take_carried(&app, &package.root, theme.as_deref());
+            Ok(())
         })
     })
     .await
@@ -826,6 +829,7 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         let root = sessions_root(&app)?;
         // Unpacking big media takes a moment: it runs before the show is locked.
         let edited = if take_edits { Some(open_edited(&app, &root)?) } else { None };
+        let carried = edited.as_ref().map(|package| (package.root.clone(), package.quiz.theme.clone()));
         // Locked first: the running show's journal must not be reopened.
         let mut inner = lock_for_new_show(&app)?;
         let show = resume_show(&root, now_ms(), &media_folders(&app)?, edited)?;
@@ -836,6 +840,11 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         inner.save_problem = show.save_problem;
         send_effects(&app, &mut inner, show.effects);
         show_changed(&app, &inner);
+        drop(inner);
+        // Once the show runs, as when a show starts (`start_show_from_recent`).
+        if let Some((root, theme)) = carried {
+            themes::take_carried(&app, &root, theme.as_deref());
+        }
         Ok(show.warnings)
     })
     .await
@@ -850,7 +859,6 @@ fn open_edited(app: &AppHandle, root: &Path) -> CmdResult<Package> {
         let _cache = QUIZZES_CACHE.lock().unwrap();
         quiz_file::open(Path::new(&source), &quizzes_cache(app)?)?
     };
-    themes::take_carried(app, &package.root);
     Ok(package)
 }
 

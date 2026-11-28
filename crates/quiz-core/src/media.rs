@@ -54,7 +54,7 @@ pub fn is_portable_path(path: &str) -> bool {
 
 /// The extension of the file a `/`-separated path names, in lower case;
 /// empty when it has none.
-pub(crate) fn extension(path: &str) -> String {
+pub fn extension(path: &str) -> String {
     let file = path.rsplit('/').next().unwrap_or(path);
     file.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).unwrap_or_default()
 }

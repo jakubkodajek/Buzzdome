@@ -200,11 +200,13 @@ pub fn add_media(folder: &Path, files: &[PathBuf]) -> Result<Vec<Added>> {
 }
 
 /// Makes the quiz file `dest` (`.quiz`) of the quiz folder `folder`, with
-/// the media its slides use and the theme package `theme`, the quiz's
-/// design made on this computer (`quiz_file::save`); over a file of that
-/// name only when `replace`. A quiz with problems is refused: they are
-/// listed, and the file is not written.
-pub fn pack(folder: &Path, dest: &Path, replace: bool, theme: Option<&Path>) -> Result<Check> {
+/// the media its slides use and the quiz's design when it is not one of the
+/// app's own: as installed in `themes`, the app's themes folder, else as
+/// the quiz file it was unpacked from carried it
+/// (`quiz_file::theme_package::package_for`); over a file of that name only
+/// when `replace`. A quiz with problems is refused: they are listed, and the
+/// file is not written.
+pub fn pack(folder: &Path, dest: &Path, replace: bool, themes: Option<&Path>) -> Result<Check> {
     if !dest.extension().is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION)) {
         return Err(WorkError::NotQuizFile(dest.to_path_buf()));
     }
@@ -212,14 +214,16 @@ pub fn pack(folder: &Path, dest: &Path, replace: bool, theme: Option<&Path>) -> 
         return Err(WorkError::Exists(dest.to_path_buf()));
     }
     let read = read_inside(folder)?;
-    quiz_file::save(&read.quiz, folder, dest, theme)?;
+    let theme = quiz_file::theme_package::package_for(read.quiz.theme.as_deref(), themes, folder);
+    quiz_file::save(&read.quiz, folder, dest, theme.as_deref())?;
     Ok(Check::of(&read, folder))
 }
 
 /// Unpacks the quiz file `file` into the folder `folder` to work on it.
 /// The folder must not exist yet: nothing is ever unpacked over a quiz.
-/// The design the file carries is installed into `themes`, the app's themes
-/// folder, unless one as new is there (TH-1). What the file has that the
+/// The quiz's design the file carries is installed into `themes`, the app's
+/// themes folder, unless one as new is there (TH-1), and stays in the
+/// folder's `theme/` too, so `pack` keeps it where it is not installed. What the file has that the
 /// format cannot keep is said in `left_out`: the folder's quiz.json is
 /// already written without it, so a quiz packed from the folder over the
 /// file loses it.
@@ -228,16 +232,8 @@ pub fn unpack(file: &Path, folder: &Path, themes: Option<&Path>) -> Result<Check
         return Err(WorkError::Exists(folder.to_path_buf()));
     }
     let opened = quiz_file::open_into(file, folder)?;
-    let carried = quiz_file::theme_package::carried(folder);
-    let mut installed = None;
-    if let (Some(package), Some(themes)) = (&carried, themes) {
-        // A design that cannot be installed leaves the quiz in the default one, which `noted` tells.
-        installed = quiz_file::theme_package::install(package, themes, quiz_file::theme_package::Replace::IfNewer).err();
-    }
-    if let Some(package) = carried {
-        // The folder is the quiz's: the design lives in the app's themes folder.
-        let _ = fs::remove_dir_all(package);
-    }
+    // A design that cannot be installed leaves the quiz in the default one, which `noted` tells.
+    let installed = themes.and_then(|themes| quiz_file::theme_package::install_carried(folder, opened.quiz.theme.as_deref(), themes).err());
     let mut check = Check::of(&ReadQuiz { quiz: opened.quiz, dropped: opened.dropped }, folder);
     if let Some(e) = installed {
         check.left_out.push(format!("the quiz's design could not be installed: {e}"));

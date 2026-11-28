@@ -9,7 +9,7 @@
 use crate::error::{AppError, CmdResult};
 use crate::{app_log, off_ui, DiskWork};
 use quiz_core::{Theme, ThemeError, ThemeManifest, ThemeSource};
-use quiz_file::theme_package::{self, Outcome, Replace};
+use quiz_file::theme_package::{self, Outcome};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
@@ -47,11 +47,14 @@ pub struct Themes {
     builtin: Vec<ThemeSource>,
     folder: PathBuf,
     current: Mutex<Vec<Theme>>,
+    /// Held while the themes are read again and the windows told, so they
+    /// hear the themes in the order they were read.
+    refreshing: Mutex<()>,
 }
 
 impl Themes {
     pub fn load(builtin: Vec<ThemeSource>, folder: PathBuf) -> Themes {
-        let themes = Themes { builtin, folder, current: Mutex::new(Vec::new()) };
+        let themes = Themes { builtin, folder, current: Mutex::new(Vec::new()), refreshing: Mutex::new(()) };
         themes.rescan();
         themes
     }
@@ -89,10 +92,13 @@ impl Themes {
         changed
     }
 
-    /// The package of the design `id` made on this computer, which a quiz
-    /// file of a quiz in that design carries (`quiz_file::save`).
-    pub fn package_of(&self, id: Option<&str>) -> Option<PathBuf> {
-        theme_package::installed(&self.folder, id?)
+    /// Reads the themes again and tells every window, when they changed
+    /// (`themes`).
+    fn refresh(&self, app: &AppHandle) {
+        let _refreshing = self.refreshing.lock().unwrap();
+        if self.rescan() {
+            let _ = app.emit("themes", self.list());
+        }
     }
 }
 
@@ -113,38 +119,41 @@ pub fn builtin_sources(folder_of: impl Fn(&str) -> String) -> Result<Vec<ThemeSo
         .collect()
 }
 
-/// Tells every window the themes, when they changed.
-fn told(app: &AppHandle, changed: bool) {
-    if changed {
-        let _ = app.emit("themes", app.state::<Themes>().list());
-    }
-}
-
-/// Installs the design the quiz unpacked into `root` carries, unless one as
-/// new is installed (TH-1), and tells the windows. A design that cannot be
+/// Installs the design the quiz in the theme `quiz_theme` unpacked into
+/// `root` carries, unless one as new is installed (TH-1), and tells the
+/// windows. A quiz brings only its own theme. A design that cannot be
 /// installed goes in the log: the quiz then shows the default theme, and the
 /// Design gallery says its theme is missing.
-pub fn take_carried(app: &AppHandle, root: &Path) {
-    let Some(package) = theme_package::carried(root) else { return };
+pub fn take_carried(app: &AppHandle, root: &Path, quiz_theme: Option<&str>) {
     let themes = app.state::<Themes>();
-    match theme_package::install(&package, themes.folder(), Replace::IfNewer) {
-        Ok((_, Outcome::Kept)) => {}
-        Ok((id, outcome)) => {
+    match theme_package::install_carried(root, quiz_theme, themes.folder()) {
+        Ok(None | Some((_, Outcome::Kept))) => {}
+        Ok(Some((id, outcome))) => {
             app_log::note(&format!("design {id} from a quiz file: {outcome:?}"));
-            told(app, themes.rescan());
+            themes.refresh(app);
         }
         Err(e) => app_log::note(&format!("the design a quiz file carries was not installed: {e}")),
     }
 }
 
+/// The package a quiz file of the quiz in the theme `id`, whose draft is in
+/// `root`, carries: the design as made on this computer, else as the quiz
+/// file it was opened from brought it.
+pub fn package_for(app: &AppHandle, id: Option<&str>, root: &Path) -> Option<PathBuf> {
+    theme_package::package_for(id, Some(app.state::<Themes>().folder()), root)
+}
+
 /// Every theme, the default first (`DEFAULT_THEME_ID`), read again: a
 /// design an AI app saved since shows. When they changed, every window is
-/// told (`themes`).
+/// told (`themes`). During a show they are not read again, so the
+/// projector's look changes only as the show does.
 #[tauri::command]
 pub async fn list_themes(app: AppHandle) -> CmdResult<Vec<Theme>> {
     off_ui(move || {
         let themes = app.state::<Themes>();
-        told(&app, themes.rescan());
+        if crate::refuse_during_show(&app).is_ok() {
+            themes.refresh(&app);
+        }
         Ok(themes.list())
     })
     .await
@@ -162,7 +171,7 @@ pub async fn delete_theme(app: AppHandle, id: String) -> CmdResult<()> {
             theme_package::ThemePackageError::File(e) => AppError::from(e),
             _ => AppError::NoSuchTheme { id: id.clone() },
         })?;
-        told(&app, themes.rescan());
+        themes.refresh(&app);
         Ok(())
     })
     .await
@@ -193,12 +202,12 @@ mod tests {
         assert_eq!(themes.list().len(), BUILTIN.len());
         assert!(!themes.rescan(), "nothing changed");
         let json = r##"{ "format": 1, "id": "custom.sea-1", "version": "1.0.0", "name": { "cs": "Moře", "en": "Sea" }, "colors": { "accent": "#0088ff" } }"##;
-        let manifest = ThemeManifest::from_json(json).unwrap().0;
-        theme_package::save_package(&folder, &manifest, &[]).unwrap();
+        theme_package::update(&folder, |locked| locked.save(json, &[])).unwrap();
         assert!(themes.rescan());
         assert_eq!(themes.list().last().unwrap().id, "custom.sea-1");
-        assert_eq!(themes.package_of(Some("custom.sea-1")), Some(folder.join("custom.sea-1")));
-        assert_eq!(themes.package_of(Some(DEFAULT_THEME_ID)), None, "the app's own themes are never carried");
+        let draft = folder.join("no-draft");
+        assert_eq!(theme_package::package_for(Some("custom.sea-1"), Some(themes.folder()), &draft), Some(folder.join("custom.sea-1")));
+        assert_eq!(theme_package::package_for(Some(DEFAULT_THEME_ID), Some(themes.folder()), &draft), None, "the app's own themes are never carried");
         theme_package::remove(&folder, "custom.sea-1").unwrap();
         assert!(themes.rescan());
         assert_eq!(themes.list().len(), BUILTIN.len());

@@ -78,12 +78,6 @@ impl Context {
         };
         installed.unwrap_or_default()
     }
-
-    /// The package of the design `id` made on this computer, which a quiz
-    /// file of a quiz in that design carries.
-    fn theme_package(&self, id: Option<&str>) -> Option<PathBuf> {
-        quiz_file::theme_package::installed(self.themes_folder.as_deref()?, id?)
-    }
 }
 
 /// JSON-RPC error codes.
@@ -512,9 +506,7 @@ const TOOLS: [Tool; 13] = [
         run: |args| {
             let file = args.path("file")?;
             let replace = args.get("replace").and_then(Value::as_bool).unwrap_or(false);
-            let folder = args.path("folder")?;
-            let theme = workbench::read_quiz(&folder).ok().and_then(|json| Quiz::read_json(&json).ok()).and_then(|read| read.quiz.theme);
-            let check = workbench::pack(&folder, &file, replace, args.context.theme_package(theme.as_deref()).as_deref()).map_err(worded)?;
+            let check = workbench::pack(&args.path("folder")?, &file, replace, args.context.themes_folder.as_deref()).map_err(worded)?;
             let mut content = json_block(&noted(check, args.context));
             content.push(text_block(&format!("Saved {}.", file.display())));
             Ok(content)
@@ -523,7 +515,8 @@ const TOOLS: [Tool; 13] = [
     Tool {
         name: "unpack_quiz_file",
         title: "Unpack a quiz file",
-        description: "Unpacks a .quiz file into a new quiz folder to change it; the folder must not exist yet. It lists what keeps \
+        description: "Unpacks a .quiz file into a new quiz folder to change it; the folder must not exist yet. The quiz's own \
+                      design, if it brings one, is added to the designs made on this computer unless one as new is there. It lists what keeps \
                       the quiz from being played, and what the file has that does not fit the format: the folder's quiz.json \
                       is written without it, so saving the quiz over the file loses it.",
         read_only: false,
@@ -775,7 +768,28 @@ mod tests {
         assert_eq!(design.colors.answer_a, night.colors.answer_a);
         assert_eq!(design.headings, quiz_core::HeadingCase::Uppercase);
         assert_eq!(design.backgrounds.r#final.path, "backgrounds/default-1.0.0.png", "final falls back to the design's own default");
+        // The design before keeps its files once more, for a projector still showing them.
+        assert!(themes.join(&id).join("backgrounds/final-1.0.0.svg").exists());
+        let again = reply(31, json!({ "id": id, "colors": { "accent": "#e07a20" } }));
+        assert_eq!(again["result"]["isError"], false, "{}", text(&again));
         assert!(!themes.join(&id).join("backgrounds/final-1.0.0.svg").exists());
+        assert!(themes.join(&id).join("backgrounds/default-1.0.0.png").exists());
+
+        // A name is the design's own: not another design's, nor one of the app's, whatever the case.
+        let other = reply(32, json!({ "name": "Sea" }));
+        assert_eq!(other["result"]["isError"], false, "{}", text(&other));
+        let other_id = serde_json::from_str::<Value>(text(&other).split("\nSaved").next().unwrap()).unwrap()["id"].as_str().unwrap().to_string();
+        for (bad, says) in [
+            (json!({ "id": other_id, "name": "AUTUMN  forest" }), "name of a design"),
+            (json!({ "name": { "cs": "Noc", "en": "night" } }), "app's own themes"),
+        ] {
+            let refused = reply(33, bad.clone());
+            assert_eq!(refused["result"]["isError"], true, "{bad}");
+            assert!(text(&refused).contains(says), "{bad}: {}", text(&refused));
+        }
+        assert_eq!(reply(34, json!({ "id": other_id, "name": "sea", "id2": null }))["result"]["isError"], true, "unknown fields are refused");
+        assert_eq!(reply(35, json!({ "id": other_id, "name": "sea" }))["result"]["isError"], false, "a design may keep its own name in other case");
+        assert_eq!(reply(36, json!({ "id": null, "name": "Lake" }))["result"]["isError"], false, "an id of null makes a new design");
 
         // Wrong requests are told, and change nothing.
         for (bad, says) in [
@@ -795,7 +809,7 @@ mod tests {
         }
         std::fs::write(dir.join("fake.png"), b"not a picture").unwrap();
         assert!(text(&reply(5, json!({ "name": "X", "backgrounds": { "default": dir.join("fake.png") } }))).contains("is not the png file"));
-        assert_eq!(context.themes().len(), 3);
+        assert_eq!(context.themes().len(), 5);
 
         // There is no tool to delete a design.
         let tools = answer(&request(6, "tools/list", json!({})).to_string(), &context).unwrap();
@@ -832,7 +846,15 @@ mod tests {
         let unpacked = reply(6, "unpack_quiz_file", json!({ "file": file, "folder": dir.join("copy") }), &theirs);
         assert!(!text(&unpacked).contains("is not one this app has"), "{}", text(&unpacked));
         assert!(theirs.themes().iter().any(|theme| theme.id == id));
-        assert!(!dir.join("copy").join(quiz_file::theme_package::QUIZ_THEME_FOLDER).exists(), "the quiz folder keeps only the quiz");
+
+        // Saved again where the design is not installed, the quiz file still brings it.
+        let mut nowhere = theirs;
+        nowhere.themes_folder = None;
+        let again = dir.join("Again.quiz");
+        assert_eq!(reply(7, "save_quiz_file", json!({ "folder": dir.join("copy"), "file": again }), &nowhere)["result"]["isError"], false);
+        nowhere.themes_folder = Some(dir.join("third"));
+        reply(8, "unpack_quiz_file", json!({ "file": again, "folder": dir.join("copy-again") }), &nowhere);
+        assert!(nowhere.themes().iter().any(|theme| theme.id == id));
     }
 
     #[test]

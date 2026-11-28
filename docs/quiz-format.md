@@ -43,9 +43,15 @@ Rules for readers and writers (implemented in `crates/quiz-file`):
 - A quiz whose `theme` is one made on the computer that saved it (not one
   of the app's own, `builtin.*`) carries that theme package in `theme/`:
   its `theme.json` and the fonts and backgrounds it names, the format of
-  spec 5.2. Opening the file installs the theme where it is missing, or
-  replaces an installed one of the same id with a lower `version`, so the
-  quiz looks the same on another computer. A file without `theme/`, or
+  spec 5.2 (together at most 512 MB). Opening the file installs the theme
+  where it is missing, or replaces an installed one of the same id with a
+  lower `version`, so the quiz looks the same on another computer; one of
+  the same or a higher `version` stays as it is, even where the two were
+  changed apart. Only the quiz's own theme is installed: a `theme/` whose
+  id is not the quiz's `theme`, or is one of the app's own, is ignored.
+  Saving the quiz again carries the theme as installed, else as the file
+  brought it, so a quiz never loses its theme on a computer where it could
+  not be installed. A file without `theme/`, or
   one opened by an app that does not know it, shows the default theme
   where the quiz's theme is not installed. An AI assistant makes such
   themes with the MCP tool `save_theme` (docs/ai-assistants.md).

@@ -242,7 +242,15 @@ fn unpack(path: &Path, dest: &Path) -> Result<Unpacked> {
 
 fn incoming_dir(parent: &Path) -> Result<PathBuf> {
     fs::create_dir_all(parent).context(FileAction::CreateFolder, parent)?;
-    Ok(parent.join(format!("{INCOMING_PREFIX}{}-{}", std::process::id(), unique_suffix())))
+    Ok(parent.join(aside_name(INCOMING_PREFIX, "")))
+}
+
+/// A name for a folder being written (`INCOMING_PREFIX`) or set aside
+/// (`TRASH_PREFIX`) that no other process or call takes: `prefix`, `tag`,
+/// then this process and a time.
+fn aside_name(prefix: &str, tag: &str) -> String {
+    static NAMED: AtomicU64 = AtomicU64::new(0);
+    format!("{prefix}{tag}{}-{}-{}", std::process::id(), NAMED.fetch_add(1, Ordering::Relaxed), unique_suffix())
 }
 
 /// Moves the stale folder `dir` out of the way into `cache`, then deletes
@@ -253,7 +261,7 @@ fn set_aside(dir: &Path, cache: &Path) {
     if fs::symlink_metadata(dir).is_err() {
         return;
     }
-    let trash = cache.join(format!("{TRASH_PREFIX}{}-{}", std::process::id(), unique_suffix()));
+    let trash = cache.join(aside_name(TRASH_PREFIX, ""));
     match fs::rename(dir, &trash) {
         Ok(()) => remove_dir(&trash),
         Err(_) => remove_dir(dir),
@@ -1042,7 +1050,7 @@ mod tests {
 
     #[test]
     fn a_quiz_file_carries_its_theme_to_another_computer() {
-        use theme_package::{carried, install, installed_themes, Outcome, Replace};
+        use theme_package::{carried, install_carried, installed_themes, Outcome};
         let mut quiz = quiz_with_picture("media/flag.png");
         quiz.theme = Some("custom.forest-1".into());
         let media = media_folder("theme-media", &[("media/flag.png", b"png bytes")]);
@@ -1061,7 +1069,7 @@ mod tests {
             assert!(brought.join("backgrounds/forest.png").is_file());
             assert!(!brought.join("notes.txt").exists());
             let theirs = theme_package::tests::temp("theme-theirs");
-            assert_eq!(install(&brought, &theirs, Replace::IfNewer).unwrap(), ("custom.forest-1".into(), Outcome::Added));
+            assert_eq!(install_carried(root, Some("custom.forest-1"), &theirs).unwrap(), Some(("custom.forest-1".into(), Outcome::Added)));
             let ids: Vec<String> = installed_themes(&theme_package::tests::builtin(), &theirs).unwrap().themes.into_iter().map(|theme| theme.id).collect();
             assert_eq!(ids, ["builtin.classic", "custom.forest-1"]);
         }

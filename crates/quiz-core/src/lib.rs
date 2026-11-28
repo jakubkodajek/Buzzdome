@@ -25,7 +25,7 @@ pub use game::{
     Response, ShowPosition, Stamped, MAX_NAME_CHARS, MAX_TEAMS, MAX_TEAM_FILE_KB, PRESS_GRACE_MS, REPLAYS_AS_PLAYED_FROM, RULES_VERSION,
 };
 pub use media::{
-    is_portable_path, is_safe_reference, portable_name, portable_reference, Background, MediaIssue, MediaKind, Playback, Replay, SoundClip, SoundStart, Span,
+    extension, is_portable_path, is_safe_reference, portable_name, portable_reference, Background, MediaIssue, MediaKind, Playback, Replay, SoundClip, SoundStart, Span,
     VideoClip, VideoEffect, MAX_GAIN_DB, MAX_INTRO_PAUSE_MS, MAX_REPLAY_DELAY_MS, MAX_VIDEO_SPEED, MEDIA_PREFIX, MIN_GAIN_DB, MIN_VIDEO_SPEED,
     NEW_VIDEO_INTRO_PAUSE_MS,
 };
@@ -51,7 +51,7 @@ pub use style::{
 };
 pub use theme::{
     is_theme_id, resolve_themes, Corners, HeadingCase, Ignored, ResolvedThemes, ScreenKey, SkippedTheme, Theme, ThemeError, ThemeFile, ThemeManifest,
-    ThemeSource, BUILTIN_PREFIX, CUSTOM_PREFIX, DEFAULT_THEME_ID, FONT_EXTENSIONS, MAX_THEME_JSON_BYTES, custom_theme_id,
+    ThemeSource, BUILTIN_PREFIX, CUSTOM_PREFIX, DEFAULT_THEME_ID, FONT_EXTENSIONS, MAX_LABEL_CHARS, MAX_THEME_JSON_BYTES, custom_theme_id,
 };
 pub use results::{AskedQuestion, PlayerResult, ShowResults};
 pub use view::GameView;
