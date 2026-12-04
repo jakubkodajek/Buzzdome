@@ -537,7 +537,7 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  width: 220px;
+  width: 252px;
   padding-top: 1px;
 }
 
@@ -556,8 +556,15 @@
   height: 24px;
 }
 
+/* The colour: its swatch and a code box wide enough for its placeholder (the theme's colour) in either language. */
 .ribbon-font-line .ribbon-font-part:first-child {
-  flex: 0 0 100px;
+  flex: 0 0 132px;
+  min-width: 0;
+}
+
+.ribbon-font-line .hex-field {
+  flex: 1;
+  width: auto;
   min-width: 0;
 }
 
