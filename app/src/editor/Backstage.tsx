@@ -1,5 +1,5 @@
 import { useApp, useRun } from "../app-context";
-import { useVoiceGain, useVoiceModel, useVoicePreview, useVoiceSample, voiceLine, voiceName, VOICE_SPEEDS, VOICES } from "../audio/read-aloud";
+import { READ_ALOUD_CHOICES, READ_ALOUD_LABEL, useVoiceGain, useVoiceModel, useVoicePreview, useVoiceSample, voiceLine, voiceName, VOICE_SPEEDS, VOICES } from "../audio/read-aloud";
 import { welcomePreviewView } from "../host/preview";
 import { SlideScreen } from "../host/SlideScreen";
 import { Stage } from "../host/Stage";
@@ -265,9 +265,6 @@ function SettingsPage({ open, onSettings, onSounds, onWelcome, onPickMedia }: Ba
   );
 }
 
-/** What of a question can be read out. */
-const READ_ALOUD_LABEL: Record<ReadAloud, StringKey> = { off: "readAloudOff", question: "readAloudQuestion", questionAndAnswers: "readAloudQuestionAndAnswers" };
-
 /** Reading questions aloud (spec SN-10): what is read, in which language, by which voice. */
 function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: QuizSettings; set: (change: Partial<QuizSettings>) => void }) {
   const { t } = useApp();
@@ -276,7 +273,7 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
   const preview = useVoicePreview();
   const sample = useVoiceSample();
   const gain = useVoiceGain(quiz);
-  const reads = (Object.keys(READ_ALOUD_LABEL) as ReadAloud[]).map((value): [ReadAloud, string] => [value, t(READ_ALOUD_LABEL[value])]);
+  const reads = READ_ALOUD_CHOICES.map((value): [ReadAloud, string] => [value, t(READ_ALOUD_LABEL[value])]);
   const languages = QUIZ_LANGUAGES.map((value): [QuizLanguage, string] => [value, t(LANGUAGE_LABEL[value])]);
   const voices = VOICES.map((value): [number, string] => [value, voiceName(t, value)]);
   const speeds = VOICE_SPEEDS.map((value): [number, string] => [value, t("percent", { n: value })]);

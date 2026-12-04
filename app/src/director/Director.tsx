@@ -3,7 +3,7 @@ import { api } from "../api";
 import { AppProvider, useApp, useDispatch, useRun, useStepShown } from "../app-context";
 import { otherSoundPlays, useShowSounds } from "../audio/show-sounds";
 import { useSlideSound, type SlideSound } from "../audio/slide-sound";
-import { usePrepareVoice, useReadAloud, useVoiceSpeaks, type ReadAloudControl } from "../audio/read-aloud";
+import { usePrepareVoice, useReadAloud, useReadAloudSwitch, useVoiceSpeaks, type ReadAloudControl, type ReadAloudSwitch } from "../audio/read-aloud";
 import { clockSeconds } from "../format";
 import { EditorScreen } from "../editor/EditorScreen";
 import { ErrorBoundary, RenderFailed } from "../error-boundary";
@@ -46,7 +46,8 @@ import { slideContext } from "../quiz";
 import { RecentFileList } from "../recent-files";
 import { ThemeContext, ThemesProvider, useResolvedTheme, useThemes } from "../theme/context";
 import { isThemeMissing } from "../theme/themes";
-import type { AutoStepView, GameView, Quiz } from "../types";
+import type { StringKey } from "../i18n";
+import type { AutoStepView, GameView, Quiz, ReadAloud } from "../types";
 import { openDialogs } from "../confirm";
 import { useStore } from "../store";
 import { useHardwareStatus, type HardwareChip } from "./hardware-status";
@@ -177,6 +178,8 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
   // And the questions read out, with each one's clip rendered beforehand.
   usePrepareVoice(quiz, view);
   const voice = useReadAloud(view, quiz);
+  // The quizmaster's switch of reading out, for this show only.
+  const reading = useReadAloudSwitch(view);
   const voiceSpeaks = useVoiceSpeaks();
   useShowSounds(view, quiz, otherSoundPlays(view, sound.playing || voiceSpeaks, player.now));
   const showStart = useShowStart();
@@ -196,7 +199,7 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
   return (
     // `data-step`: the step on screen, which the E2E tests wait for before a step press (StepGuard.shown).
     <div className={look.dark ? "director dark" : "director"} data-step={view?.stepNo}>
-      <CommandPanel view={view} projector={projector} sound={sound} voice={voice} showStart={showStart} testRun={testRun} onEditor={onEditor} />
+      <CommandPanel view={view} projector={projector} sound={sound} voice={voice} reading={reading} showStart={showStart} testRun={testRun} onEditor={onEditor} />
       <div className="workspace">
         <nav className="tabs" role="tablist">
           {tabs.map(([id, label]) => (
@@ -207,7 +210,7 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
         </nav>
         <ShowNotSaved />
         <LearnBanner />
-        {view && beforeSlides(view.phase) && launch.on && <LaunchCheck view={view} quiz={quiz} projector={projector} onTab={setTab} />}
+        {view && reading && beforeSlides(view.phase) && launch.on && <LaunchCheck view={view} quiz={quiz} projector={projector} reading={reading} onTab={setTab} />}
         <UpdateBanner showRunning={view !== null} />
         <div className="tab-body" role="tabpanel">
           <ThemeContext value={theme}>
@@ -222,6 +225,7 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
                 launch={launch}
                 player={player}
                 sound={sound}
+                reading={reading}
                 showStart={showStart}
                 onEditor={onEditor}
               />
@@ -278,13 +282,14 @@ interface TabBodyProps {
   launch: LaunchCheckSetting;
   player: MediaPlayer;
   sound: SlideSound;
+  reading: ReadAloudSwitch | null;
   showStart: ShowStart;
   onEditor: (ask: boolean) => void;
 }
 
-function TabBody({ tab, view, quiz, projector, look, launch, player, sound, showStart, onEditor }: TabBodyProps) {
+function TabBody({ tab, view, quiz, projector, look, launch, player, sound, reading, showStart, onEditor }: TabBodyProps) {
   // Setup tabs work without a show; the others need one.
-  if (tab === "settings") return <SettingsTab projector={projector} look={look} launch={launch} showRunning={view !== null} />;
+  if (tab === "settings") return <SettingsTab projector={projector} look={look} launch={launch} reading={reading} />;
   if (tab === "receiver") return <ReceiverTab />;
   if (tab === "lights") return <LightsTab />;
   // Team names can be prepared before a show, and the media player plays without one.
@@ -386,12 +391,13 @@ function CommandPanel(props: {
   projector: ProjectorSettings;
   sound: SlideSound;
   voice: ReadAloudControl;
+  reading: ReadAloudSwitch | null;
   showStart: ShowStart;
   testRun: boolean;
   /** Opens the quiz editor; `ask`: asking first what to work on. */
   onEditor: (ask: boolean) => void;
 }) {
-  const { view, projector, sound, voice, showStart, testRun, onEditor } = props;
+  const { view, projector, sound, voice, reading, showStart, testRun, onEditor } = props;
   const { t, lang, notify, caution } = useApp();
   const dispatch = useDispatch();
   const run = useRun();
@@ -426,7 +432,7 @@ function CommandPanel(props: {
   };
 
   return (
-    // The commands scroll in a short window; the projector and the way out stay at the bottom.
+    // The commands scroll in a short window; the reading switch, the projector and the way out stay at the bottom.
     <aside className="command-panel">
       <div className="command-list">
         {!view ? (
@@ -474,6 +480,16 @@ function CommandPanel(props: {
         )}
       </div>
       <div className="command-footer">
+        {/* Here, always in reach whatever the list holds: reading switched for this show at any moment. */}
+        {reading && (
+          <CommandButton
+            icon={<SpeakIcon />}
+            label={t("readAloudSwitch")}
+            hint={t(READING_NOW[reading.what])}
+            pressed={reading.what !== "off"}
+            onClick={reading.toggle}
+          />
+        )}
         <CommandButton
           icon={<ScreenIcon />}
           label={t(projector.isOpen ? "closeProjectorWindow" : "openProjectorWindow")}
@@ -495,6 +511,9 @@ function CommandPanel(props: {
     </aside>
   );
 }
+
+/** What the show reads out, under the switch's name. */
+const READING_NOW: Record<ReadAloud, StringKey> = { off: "readingNowOff", question: "readingNowQuestion", questionAndAnswers: "readingNowQuestionAndAnswers" };
 
 /**
  * The step commands, each in its place whether the step offers it or not:

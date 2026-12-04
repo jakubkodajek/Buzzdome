@@ -63,10 +63,11 @@ describe("launchCheck", () => {
       ["buzzers", "ok", []],
       ["projector", "ok", []],
       ["sound", "ok", ["playSound"]],
+      ["voice", "ok", ["readAloudOn"]],
       ["disk", "ok", []],
     ]);
     expect(items[1].text).toBe("Every team has a buzzer. Buzzers registered: 2.");
-    expect(items[4].text).toBe("50.0 GB free on the disk.");
+    expect(items[5].text).toBe("50.0 GB free on the disk.");
   });
 
   it("warns that only the keyboard plays without a ready receiver, and calls a receiver error a problem", () => {
@@ -128,15 +129,20 @@ describe("launchCheck", () => {
     expect(item("disk", { freeDiskBytes: null })).toBeUndefined();
   });
 
-  it("leaves reading out when the quiz does not read, and tells how far the clips are", () => {
+  it("offers to switch reading out on when the show does not read", () => {
+    expect(item("voice", {})).toEqual({ part: "voice", state: "ok", text: "Off: the questions are not read aloud.", fixes: ["readAloudOn"] });
+  });
+
+  it("tells how far the clips are when the show reads, and offers to switch it off", () => {
+    const reading = { ...ready.view, readAloud: "question" } as const;
     const voice = (preparing: LaunchFacts["voice"]["preparing"], ...system: [string | null | undefined] | []) =>
-      item("voice", { voice: { preparing, systemVoice: system.length > 0 ? system[0] : "Microsoft Jakub", language: "Czech" } });
-    expect(voice({ state: "off" })).toBeUndefined();
+      item("voice", { view: reading, voice: { preparing, systemVoice: system.length > 0 ? system[0] : "Microsoft Jakub", language: "Czech" } });
+    expect(voice({ state: "off" })).toMatchObject({ state: "todo", fixes: ["readAloudOff"] });
     expect(voice({ state: "rendering", done: 3, total: 20 })).toMatchObject({ state: "todo", text: "Preparing the questions to be read: 3 of 20." });
     expect(voice({ state: "ready", total: 20 })?.state).toBe("ok");
     expect(voice({ state: "failed", failed: 3, total: 20 })?.state).toBe("warn");
-    expect(voice({ state: "noModel" })).toMatchObject({ state: "warn", fixes: [] });
-    expect(voice({ state: "noModel" }, null)).toMatchObject({ state: "problem", fixes: [] });
+    expect(voice({ state: "noModel" })).toMatchObject({ state: "warn", fixes: ["readAloudOff"] });
+    expect(voice({ state: "noModel" }, null)).toMatchObject({ state: "problem", fixes: ["readAloudOff"] });
     expect(voice({ state: "noModel" }, undefined)?.state).toBe("problem");
   });
 });

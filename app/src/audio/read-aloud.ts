@@ -12,7 +12,7 @@ import { useLatest, usePlayerVolume } from "../hooks";
 import { fileUrl } from "../media";
 import { settingsOf, soundsOf } from "../quiz";
 import { createStore, useStore } from "../store";
-import type { Translate } from "../i18n";
+import type { StringKey, Translate } from "../i18n";
 import type { AppError, GameView, Quiz, QuizLanguage, QuizSettings, ReadAloud, Slide, VoiceLine, VoiceModel } from "../types";
 import { ClipPlayer, linearGain, playerLevel } from "./clip-player";
 import { playBundled } from "./show-audio";
@@ -63,12 +63,12 @@ export function voiceLine(slide: Slide | null | undefined, settings: QuizSetting
   return { question, answers, language: settings.language, voice: settings.voice, speed: settings.voiceSpeed };
 }
 
-/** Every line the quiz's questions are read with, each once, in slide order. */
-export function questionLines(quiz: Quiz): VoiceLine[] {
+/** Every line the quiz's questions are read with (reading as `what`), each once, in slide order. */
+export function questionLines(quiz: Quiz, what: ReadAloud = settingsOf(quiz).readAloud): VoiceLine[] {
   const settings = settingsOf(quiz);
   const seen = new Set<string>();
   return quiz.slides.flatMap((slide) => {
-    const line = voiceLine(slide, settings);
+    const line = voiceLine(slide, settings, what);
     const key = line && JSON.stringify([line.question, line.answers]);
     if (!line || !key || seen.has(key)) return [];
     seen.add(key);
@@ -171,13 +171,15 @@ export function usePreparing(): Preparing {
 
 /**
  * Renders the clip of each of `quiz`'s questions that is not kept yet,
- * one after another, while the show with `quiz` runs. A clip that cannot
- * be rendered is read by the system voice.
+ * one after another, while the show with `quiz` runs and reads them out
+ * (`GameView.readAloud`). A clip that cannot be rendered is read by the
+ * system voice.
  */
 export function usePrepareVoice(quiz: Quiz | null, view: GameView | null) {
   const model = useVoiceModel();
-  const on = quiz !== null && settingsOf(quiz).readAloud !== "off";
-  const lines = useMemo(() => (on && quiz ? questionLines(quiz) : []), [on, quiz]);
+  const what = view?.readAloud ?? "off";
+  const on = quiz !== null && what !== "off";
+  const lines = useMemo(() => (on && quiz ? questionLines(quiz, what) : []), [on, quiz, what]);
   const installed = model?.installed ?? null;
   // Rendering takes CPU the show needs while a question is asked: it waits until the question is over.
   const step = view?.phase.phase === "question" ? view.phase.step : null;
@@ -357,18 +359,19 @@ export function soundsItself(slide: Slide): boolean {
 }
 
 /**
- * Reads the question on screen out when it comes on, as the quiz's
- * settings say, as loud as the show's effects; a buzz, the question's end
- * or its answer stops it, and so does leaving the slide. The settings come
- * with the view (`GameView.settings`), as `controls.readingDone` does: the
- * quiz itself loads after a resumed show's first view, and only gives the
- * effects' volume.
+ * Reads the question on screen out when it comes on, as the show reads
+ * (`GameView.readAloud`: the quiz's settings, or the quizmaster's switch),
+ * as loud as the show's effects; a buzz, the question's end or its answer
+ * stops it, and so does leaving the slide. The settings come with the view
+ * (`GameView.settings`), as `controls.readingDone` does: the quiz itself
+ * loads after a resumed show's first view, and only gives the effects'
+ * volume.
  */
 export function useReadAloud(view: GameView | null, quiz: Quiz | null): ReadAloudControl {
   const settings = view?.settings ?? null;
-  const what = settings?.readAloud ?? "off";
+  const what = view?.readAloud ?? "off";
   const slide = view?.slide ?? null;
-  const line = settings ? voiceLine(slide, settings) : null;
+  const line = settings ? voiceLine(slide, settings, what) : null;
   const system = useSystemVoice(settings?.language ?? DEFAULT_QUIZ_SETTINGS.language);
   const gain = useVoiceGain(quiz);
   const step = view?.phase.phase === "question" ? view.phase.step : null;
@@ -412,14 +415,52 @@ export function useReadAloud(view: GameView | null, quiz: Quiz | null): ReadAlou
     dispatch({ type: "readingDone", slide: slideIndex });
   }, [waiting, slideIndex, speaking, dispatch]);
 
-  // A buzz, the question's end or its answer ends the reading.
+  // A buzz, the question's end or its answer ends the reading, and so does switching it off.
   useEffect(() => {
-    if (!asking) stop();
-  }, [asking, stop]);
+    if (!asking || what === "off") stop();
+  }, [asking, what, stop]);
 
   useEffect(() => stop, [stop]);
 
   return { available, speaking, read, stop };
+}
+
+/** What of a question can be read out, in words. */
+export const READ_ALOUD_LABEL: Record<ReadAloud, StringKey> = { off: "readAloudOff", question: "readAloudQuestion", questionAndAnswers: "readAloudQuestionAndAnswers" };
+
+/** Every choice of what to read out, in the order the pickers list them. */
+export const READ_ALOUD_CHOICES = Object.keys(READ_ALOUD_LABEL) as ReadAloud[];
+
+/**
+ * What switching reading on reads: what the quiz reads (`quiz`), or the
+ * question alone when the quiz reads nothing, the shorter wait for the
+ * hall.
+ */
+export function readingSwitchedOn(quiz: ReadAloud): ReadAloud {
+  return quiz === "off" ? "question" : quiz;
+}
+
+/** The quizmaster's switch of reading out in the running show (`Command::SetReadAloud`). */
+export interface ReadAloudSwitch {
+  /** What the show reads now. */
+  what: ReadAloud;
+  /** What the quiz's settings read, which each new show starts with. */
+  quiz: ReadAloud;
+  set: (what: ReadAloud) => void;
+  /** Off, or on as `readingSwitchedOn` reads. */
+  toggle: () => void;
+}
+
+/** The switch of reading out in `view`'s show; null while no show runs. */
+export function useReadAloudSwitch(view: GameView | null): ReadAloudSwitch | null {
+  const dispatch = useDispatch();
+  if (!view) return null;
+  const { readAloud: what } = view;
+  const quiz = view.settings.readAloud;
+  const set = (readAloud: ReadAloud) => {
+    if (readAloud !== what) dispatch({ type: "setReadAloud", readAloud });
+  };
+  return { what, quiz, set, toggle: () => set(what === "off" ? readingSwitchedOn(quiz) : "off") };
 }
 
 /** How loud the voice reads: as the quiz's effects, at the player's volume. */

@@ -18,6 +18,7 @@ import type {
   Background,
   BoardChange,
   Checked,
+  Command,
   GameView,
   HostProblem,
   IconColor,
@@ -246,6 +247,7 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     stepNo: 0,
     autoStep: null,
     settings: DEFAULT_QUIZ_SETTINGS,
+    readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,
     welcome: null,
     ...partial,
@@ -400,6 +402,7 @@ const SCENES: Record<string, GameView | null> = {
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, playVideo: true, restartQuestion: true },
     autoStep: { action: "reveal", inMs: 3000, totalMs: 5000 },
     settings: { ...DEFAULT_QUIZ_SETTINGS, readAloud: "question" },
+    readAloud: "question",
   }, "endQuestion"),
   // Two winners share first place and two teams third (1, 1, 3, 3): no second place.
   finalShared: view({
@@ -588,7 +591,7 @@ function previewResults(shown: GameView, asked: Quiz): ShowResults {
 
 // The quiz as the scene's view shows it (scenes may add media to a slide).
 const found = SCENES[scene] ?? null;
-const current = found && timer && found.slide ? { ...found, slide: { ...found.slide, style: { ...found.slide.style, timer } } } : found;
+let current = found && timer && found.slide ? { ...found, slide: { ...found.slide, style: { ...found.slide.style, timer } } } : found;
 const sceneQuiz: Quiz = {
   ...quiz,
   theme,
@@ -828,9 +831,16 @@ const forgetRecent = (path: string) => {
 mockIPC(
   (cmd, payload) => {
     switch (cmd) {
-      case "dispatch":
-        dispatched.push((payload as { command: unknown }).command);
+      case "dispatch": {
+        const { command } = payload as { command: Command };
+        dispatched.push(command);
+        // The quick switch of reading out shows in the Director as a show would switch it.
+        if (command.type === "setReadAloud" && current) {
+          current = { ...current, readAloud: command.readAloud };
+          void emit("game-state", current);
+        }
         return null;
+      }
       case "add_teams":
       case "add_team_file":
       case "remove_team":
