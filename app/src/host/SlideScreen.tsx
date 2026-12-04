@@ -353,10 +353,19 @@ function Waiting({ buzzers }: { buzzers: number[] }) {
   return (
     <div className={`responders rows-${rows}`} style={{ "--columns": columns } as CSSProperties}>
       {buzzers.slice(0, shown).map((buzzer) => (
-        <span key={buzzer}>{buzzer}</span>
+        <WaitingCell key={buzzer} text={String(buzzer)} />
       ))}
-      {more > 0 && <span className="more">{t("respondersMore", { n: more })}</span>}
+      {more > 0 && <WaitingCell className="more" text={t("respondersMore", { n: more })} />}
     </div>
+  );
+}
+
+/** A cell of the waiting strip; its length lets slide.css fit a longer text (`+12`, `100`) in the same cell. */
+function WaitingCell({ text, className }: { text: string; className?: string }) {
+  return (
+    <span className={className} style={{ "--chars": text.length } as CSSProperties}>
+      {text}
+    </span>
   );
 }
 

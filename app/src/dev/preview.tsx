@@ -505,6 +505,16 @@ const SCENES: Record<string, GameView | null> = {
     answeredCount: 0,
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
   }, "endQuestion"),
+  // A big show on the bar clock, which leaves the strip the least room: 70 teams on buzzers 60 to 129, so cells of three digits and one counting the rest.
+  crowdBar: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
+    slide: { ...quiz.slides[1], style: { timer: "bar" } },
+    players: crowd(70).map((player) => ({ ...player, buzzer: player.buzzer + 59 })),
+    enabledCount: 70,
+    answeredCount: 0,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
   // A question with its own answer style, revealed: the wrong answers fade on the slide's own fill.
   styledRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: STYLE } }, "nextSlide"),
   // Answers in a text colour of the slide's own on the theme's fill, revealed: the wrong ones keep that colour under a light veil.

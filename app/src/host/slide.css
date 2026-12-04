@@ -391,7 +391,8 @@
    wider strip (crowd.ts). A cell is --cell-max wide, narrower only when the
    strip's --columns would not fit beside the clock and the counts (100cqw
    of .info-middle, less the strip's padding and borders), and its number
-   is drawn as large as the cell allows, up to --cell-font. */
+   is drawn as large as the cell allows for its --chars (two or more
+   characters), up to --cell-font. */
 .responders {
   --cell-max: 62px;
   --cell-h: 54px;
@@ -425,7 +426,8 @@
   width: var(--cell-w);
   display: grid;
   place-items: center;
-  font-size: min(var(--cell-font), var(--cell-w) * 0.72);
+  font-size: min(var(--cell-font), var(--cell-w) * 1.44 / max(2, var(--chars, 2)));
+  white-space: nowrap;
   font-weight: 700;
   border-radius: calc(6px * var(--theme-roundness));
   background: rgba(0, 0, 0, 0.3);
