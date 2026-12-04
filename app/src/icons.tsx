@@ -247,6 +247,16 @@ export function RedoIcon(props: IconProps) {
   );
 }
 
+/** Two panes side by side, or one above the other (`vertical`): the layout of the Questions tab. */
+export function LayoutIcon({ vertical, ...props }: IconProps & { vertical: boolean }) {
+  return (
+    <LineIcon {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="1" />
+      {vertical ? <path d="M3 12h18" /> : <path d="M12 4v16" />}
+    </LineIcon>
+  );
+}
+
 export function SlideAddIcon(props: IconProps) {
   return (
     <LineIcon {...props}>
