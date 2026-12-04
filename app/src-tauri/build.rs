@@ -56,6 +56,7 @@ const COMMANDS: &[&str] = &[
     "recent_files",
     "forget_recent_file",
     "editor_update",
+    "editor_pending",
     "editor_save",
     "editor_add_media",
     "editor_category_name",

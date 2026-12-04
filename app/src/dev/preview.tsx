@@ -1005,6 +1005,8 @@ mockIPC(
         if (!path) return null;
         return { id: `draft-${++drafts}`, quiz: editorQuiz, sourcePath: path, savesInPlace: path.endsWith(".quiz"), unsaved: true, mediaRoot: "/src/dev/", problems: [], warnings: [], dropped };
       }
+      case "editor_pending":
+        return null;
       case "editor_update":
         called.push({ cmd, ...(payload as object) });
         if (draft === "failing") return Promise.reject({ code: "file", action: "write", path: "C:\\Users\\q\\AppData\\Local\\cz.kodajek.quizshow\\editor\\draft-1\\quiz.json", reason: "diskFull", detail: "No space left on device (os error 28)" });

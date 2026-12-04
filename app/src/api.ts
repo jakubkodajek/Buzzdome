@@ -259,8 +259,10 @@ export const api = {
   editorNew: (title: string) => invoke<EditorDraft>("editor_new", { title }),
   /** Opens `recent`, a file in `recentFiles`, or a quiz file the quizmaster picks; null when they cancel. */
   editorOpen: (recent: string | null, picker: Picker) => invoke<EditorDraft | null>("editor_open", { recent, picker }),
-  /** Stores the edited quiz; returns what keeps it from being played. */
-  editorUpdate: (draft: string, quiz: Quiz, unsaved: boolean) => invoke<Checked>("editor_update", { draft, quiz, unsaved }),
+  /** Stores the edited quiz, its write numbered `edit`; returns what keeps it from being played. */
+  editorUpdate: (draft: string, quiz: Quiz, unsaved: boolean, edit: number) => invoke<Checked>("editor_update", { draft, quiz, unsaved, edit }),
+  /** An unsaved edit numbered `edit` waits for a file operation to end: closing the app asks until its write arrives. */
+  editorPending: (draft: string, edit: number) => invoke<void>("editor_pending", { draft, edit }),
   /** Saves over the quiz file the draft came from, unless `saveAs`, else where the quizmaster picks; returns the path, null when they cancel. */
   editorSave: (draft: string, quiz: Quiz, saveAs: boolean, picker: Picker) => invoke<SavedDraft | null>("editor_save", { draft, quiz, saveAs, picker }),
   /** Copies a media file of `kinds` the quizmaster picks into the draft; returns its reference (`media/...`), null when they cancel. */

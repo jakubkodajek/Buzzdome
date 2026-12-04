@@ -15,6 +15,7 @@ export type DraftApi = Pick<
   | "editorOpen"
   | "editorClose"
   | "editorUpdate"
+  | "editorPending"
   | "editorSave"
   | "editorAddMedia"
   | "editorImportSheet"
@@ -42,6 +43,8 @@ interface Write {
   draft: string;
   quiz: Quiz;
   unsaved: boolean;
+  /** Numbers the write; a later one has a higher number (`editor_pending`). */
+  edit: number;
   checked: (checked: Checked) => void;
 }
 
@@ -75,10 +78,17 @@ export class DraftSession {
   /** The draft the editor has open: the one it loaded, or the one that replaced it. */
   private open: string | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * The next write's number. Counted from the time the session began, so a
+   * reloaded window never numbers below what the backend holds.
+   */
+  private nextEdit: number;
 
-  constructor(draftApi: DraftApi, retryAfterMs = RETRY_AFTER_MS) {
+  // eslint-disable-next-line no-restricted-properties -- a number that grows across reloads of the window, not the show clock
+  constructor(draftApi: DraftApi, retryAfterMs = RETRY_AFTER_MS, firstEdit = Date.now()) {
     this.api = draftApi;
     this.retryAfterMs = retryAfterMs;
+    this.nextEdit = firstEdit;
     this.queue = new DraftQueue((write) => this.store(write));
   }
 
@@ -151,11 +161,16 @@ export class DraftSession {
    * the quiz from being played. A write that fails is tried again until it
    * or a later one works; one for a draft that another has replaced is let
    * go, but not one for the open draft: its change is not in the draft.
+   * An unsaved change that waits behind a file operation is told to the
+   * backend at once, so closing the app meanwhile asks.
    */
   write(draft: string, quiz: Quiz, unsaved: boolean, checked: (checked: Checked) => void): void {
     this.cancelRetry();
-    const write = { draft, quiz, unsaved, checked };
+    const write = { draft, quiz, unsaved, edit: this.nextEdit++, checked };
     this.latest = write;
+    if (unsaved && this.status.busy !== null) {
+      void this.api.editorPending(draft, write.edit).catch(() => undefined);
+    }
     this.queue.push(write);
   }
 
@@ -174,7 +189,7 @@ export class DraftSession {
 
   private async store(write: Write): Promise<void> {
     try {
-      write.checked(await this.api.editorUpdate(write.draft, write.quiz, write.unsaved));
+      write.checked(await this.api.editorUpdate(write.draft, write.quiz, write.unsaved, write.edit));
       if (write === this.latest) this.update({ notWritten: null });
     } catch (error) {
       // A later write follows anyway, and a replaced draft's quiz is gone.

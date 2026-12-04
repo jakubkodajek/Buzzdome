@@ -28,6 +28,7 @@ function fakeApi(start = "draft-1") {
     editorClose: vi.fn(async () => {
       current = null;
     }),
+    editorPending: vi.fn(async () => undefined),
     editorUpdate: vi.fn(async (id: string, written: Quiz) => {
       calls.push(`update ${id} ${written.title}`);
       if (current === null) throw { code: "noDraft" };
@@ -128,7 +129,7 @@ describe("DraftSession", () => {
       // The failed write is not in `calls`; the retry gives way to the write as saved.
       expect(calls).toEqual(["save draft-1 A", "update draft-1 A"]);
       expect(draftApi.editorUpdate).toHaveBeenCalledTimes(2);
-      expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", a, false);
+      expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", a, false, expect.any(Number));
       expect(session.getStatus().notWritten).toBe(null);
     }
   });
@@ -145,7 +146,7 @@ describe("DraftSession", () => {
       session.saved("draft-1", quiz("A"));
     });
     await vi.advanceTimersByTimeAsync(5000);
-    expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", b, true);
+    expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", b, true, expect.any(Number));
   });
 
   it("lets go of a write for a draft another has replaced, and of the old draft's failing changes", async () => {
@@ -239,6 +240,40 @@ describe("DraftSession", () => {
     // The retry was of the old draft, refused once it was replaced.
     expect(calls).toEqual(["update draft-1 A"]);
     expect(session.getStatus().notWritten).toBe(null);
+  });
+
+  it("tells the backend at once of an unsaved edit held back by a file operation, so closing asks", async () => {
+    const { draftApi } = fakeApi();
+    const session = new DraftSession(draftApi, 1000, 100);
+    const saving = deferred<void>();
+    const save = session.exclusive("save", () => saving.promise);
+    session.write("draft-1", quiz("Typed"), true, () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draftApi.editorPending).toHaveBeenCalledTimes(1);
+    const [held, edit] = draftApi.editorPending.mock.calls[0] as unknown as [string, number];
+    expect(held).toBe("draft-1");
+    expect(draftApi.editorUpdate).not.toHaveBeenCalled();
+    saving.resolve();
+    await save;
+    await vi.advanceTimersByTimeAsync(0);
+    const written = draftApi.editorUpdate.mock.calls[0] as unknown as [string, Quiz, boolean, number];
+    expect(written[3]).toBeGreaterThanOrEqual(edit);
+  });
+
+  it("does not tell the backend of an edit when nothing holds it back or it is the file's quiz", async () => {
+    const { draftApi } = fakeApi();
+    const session = new DraftSession(draftApi, 1000, 100);
+    session.write("draft-1", quiz("A"), true, () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    const saving = deferred<void>();
+    const save = session.exclusive("save", () => saving.promise);
+    session.write("draft-1", quiz("Saved"), false, () => undefined);
+    saving.resolve();
+    await save;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draftApi.editorPending).not.toHaveBeenCalled();
+    // Each write has a number of its own, counted up from the one given.
+    expect(draftApi.editorUpdate.mock.calls.map((call) => (call as unknown as unknown[])[3])).toEqual([100, 101]);
   });
 
   it("keeps edits only while no other draft is taking the open one's place", async () => {

@@ -39,10 +39,12 @@ const FOLDER_PREFIX: &str = "draft-";
 pub struct EditorLock(Mutex<()>);
 
 /// Changes the editor gave (`editor_update`) that may be in neither the
-/// draft nor its file: a write of unsaved changes under way, or one that
+/// draft nor its file: a write of unsaved changes under way, one that
 /// failed (a full disk, a file another program holds) until a later write
-/// of the draft works. In memory only: the pointer on disk says saved
-/// meanwhile, and closing the app must still ask (`has_unsaved_draft`).
+/// of the draft works, or one the editor holds back until a file operation
+/// (a save, an import) ends (`editor_pending`). In memory only: the pointer
+/// on disk says saved meanwhile, and closing the app must still ask
+/// (`has_unsaved_draft`).
 #[derive(Default)]
 pub struct UnkeptEdits(Mutex<BTreeMap<String, Unkept>>);
 
@@ -53,14 +55,29 @@ struct Unkept {
     writing: usize,
     /// The last write of unsaved changes failed.
     failed: bool,
+    /// An edit the editor holds until a file operation ends, by its number.
+    waiting: Option<u64>,
 }
 
 impl UnkeptEdits {
-    /// A write of the draft `draft` begins; `unsaved`: its quiz differs from the file.
-    fn begin(&self, draft: &str, unsaved: bool) {
-        if unsaved {
-            self.0.lock().unwrap().entry(draft.to_owned()).or_default().writing += 1;
-        }
+    /// The write of the draft `draft` numbered `edit` begins; `unsaved`: its
+    /// quiz differs from the file. It carries every edit given before it, so
+    /// an edit held back (`wait`) with a number up to `edit` is in it.
+    fn begin(&self, draft: &str, unsaved: bool, edit: u64) {
+        self.change(draft, |unkept| {
+            if unsaved {
+                unkept.writing += 1;
+            }
+            if unkept.waiting.is_some_and(|waiting| edit >= waiting) {
+                unkept.waiting = None;
+            }
+        });
+    }
+
+    /// The editor holds the edit numbered `edit` of the draft `draft` until
+    /// a file operation ends; its write (`begin`) follows.
+    fn wait(&self, draft: &str, edit: u64) {
+        self.change(draft, |unkept| unkept.waiting = Some(unkept.waiting.map_or(edit, |waiting| waiting.max(edit))));
     }
 
     /// The write `begin` began ended, `kept` or not. One that worked holds
@@ -399,10 +416,11 @@ pub async fn editor_open(app: AppHandle, window: Window, recent: Option<String>,
 /// from being played, and its warnings (`checked`). `unsaved` tells whether it differs from the saved
 /// file; the pointer says so before the quiz is written (`keep_edit`), and
 /// until such a change is written, closing the app asks (`UnkeptEdits`).
+/// `edit` numbers the write (`editor_pending`).
 #[tauri::command]
-pub async fn editor_update(app: AppHandle, draft: String, quiz: Quiz, unsaved: bool) -> CmdResult<Checked> {
+pub async fn editor_update(app: AppHandle, draft: String, quiz: Quiz, unsaved: bool, edit: u64) -> CmdResult<Checked> {
     let unkept = app.state::<UnkeptEdits>();
-    unkept.begin(&draft, unsaved);
+    unkept.begin(&draft, unsaved, edit);
     let written = on_draft(app.clone(), draft.clone(), move |_, dir, root, pointer| {
         keep_edit(dir, &root, pointer, &quiz, unsaved)?;
         Ok(checked(&quiz, &root))
@@ -410,6 +428,15 @@ pub async fn editor_update(app: AppHandle, draft: String, quiz: Quiz, unsaved: b
     .await;
     unkept.end(&draft, unsaved, written.is_ok());
     written
+}
+
+/// The editor holds an unsaved edit of the draft `draft`, numbered `edit`,
+/// until a file operation ends (a save, an import): closing the app asks
+/// until a write numbered at least as high arrives (`UnkeptEdits`). Takes
+/// no editor lock (the file operation holds it) and touches no file.
+#[tauri::command]
+pub fn editor_pending(app: AppHandle, draft: String, edit: u64) {
+    app.state::<UnkeptEdits>().wait(&draft, edit);
 }
 
 /// Writes the edited `quiz` into the draft folder `root` and, when the flag
@@ -630,42 +657,42 @@ mod tests {
         let unkept = UnkeptEdits::default();
         assert!(!unkept.has("draft-1"));
         // Under way.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 1);
         assert!(unkept.has("draft-1"));
         unkept.end("draft-1", true, true);
         assert!(!unkept.has("draft-1"), "kept: the pointer says it");
         // Failed, then tried again and failed, then kept.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 2);
         unkept.end("draft-1", true, false);
         assert!(unkept.has("draft-1"), "the change is in neither the draft nor the file");
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 3);
         unkept.end("draft-1", true, false);
         assert!(unkept.has("draft-1"));
         assert!(!unkept.has("draft-2"), "another draft has nothing unkept");
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 4);
         unkept.end("draft-1", true, true);
         assert!(!unkept.has("draft-1"));
         // A quiz the file has (undone back to it, say) loses nothing, kept or not.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 5);
         unkept.end("draft-1", true, false);
-        unkept.begin("draft-1", false);
+        unkept.begin("draft-1", false, 6);
         assert!(unkept.has("draft-1"), "not kept yet");
         unkept.end("draft-1", false, false);
         assert!(!unkept.has("draft-1"));
         // Two writes under way, the first one ends.
-        unkept.begin("draft-1", true);
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 7);
+        unkept.begin("draft-1", true, 8);
         unkept.end("draft-1", true, true);
         assert!(unkept.has("draft-1"), "the second is still under way");
         unkept.end("draft-1", true, true);
         assert!(!unkept.has("draft-1"));
         // A failed write, then the quiz is saved: its changes are in the file.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 9);
         unkept.end("draft-1", true, false);
         unkept.saved("draft-1");
         assert!(!unkept.has("draft-1"), "saved");
         // A write under way when the save ends still counts.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 10);
         unkept.saved("draft-1");
         assert!(unkept.has("draft-1"), "still under way");
         unkept.end("draft-1", true, true);
@@ -697,6 +724,34 @@ mod tests {
             assert_eq!(quiz_file::read_quiz_json(&dir.join("draft-1")).unwrap().title, "Edited");
         }
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_edit_held_back_by_a_file_operation_counts_as_unsaved_until_its_write_arrives() {
+        let unkept = UnkeptEdits::default();
+        unkept.wait("d", 5);
+        assert!(unkept.has("d"), "the editor holds an edit");
+        // A write given before the held edit does not carry it.
+        unkept.begin("d", true, 4);
+        unkept.end("d", true, true);
+        assert!(unkept.has("d"));
+        // The held edit's write carries it, even one of the file's quiz.
+        unkept.begin("d", false, 5);
+        unkept.end("d", false, true);
+        assert!(!unkept.has("d"));
+        // Another draft's held edit is its own.
+        unkept.wait("other", 3);
+        assert!(!unkept.has("d"));
+        assert!(unkept.has("other"));
+        // The latest held edit counts.
+        unkept.wait("d", 9);
+        unkept.wait("d", 7);
+        unkept.begin("d", true, 8);
+        unkept.end("d", true, true);
+        assert!(unkept.has("d"), "edit 9 has not arrived");
+        unkept.begin("d", true, 9);
+        unkept.end("d", true, true);
+        assert!(!unkept.has("d"));
     }
 
     #[test]

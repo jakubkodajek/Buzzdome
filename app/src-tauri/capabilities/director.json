@@ -62,6 +62,7 @@
     "allow-recent-files",
     "allow-forget-recent-file",
     "allow-editor-update",
+    "allow-editor-pending",
     "allow-editor-save",
     "allow-editor-add-media",
     "allow-editor-category-name",

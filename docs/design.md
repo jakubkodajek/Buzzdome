@@ -553,7 +553,13 @@ table view toggle. It edits a quiz; it never touches a running show.
   given meanwhile, such as Ctrl+S while a big quiz opens, does not run, and
   while another quiz takes the open one's place the editor takes no edits.
   A write that fails is tried again every 2 s until it or a later one
-  works, with a banner meanwhile; one for a replaced draft is let go. The
+  works, with a banner meanwhile; one for a replaced draft is let go.
+  Edits stay allowed during a save, media, import, export or test run;
+  each write carries a number, and an unsaved one that waits behind such
+  an operation is told to the backend at once (`editor_pending`, no lock),
+  so `UnkeptEdits` and closing the app count it as unsaved until a write
+  with that number or a higher one arrives. `draft.json` is marked unsaved
+  before the edited `quiz.json` is written and saved only after it. The
   slide clipboard and a copied property value belong to their draft, so
   a slide never brings a media name into another quiz. A test run holds
   the draft folder it plays from: switching drafts keeps it.

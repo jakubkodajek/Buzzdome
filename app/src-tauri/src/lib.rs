@@ -1151,6 +1151,7 @@ pub fn run() {
             recent_files::recent_files,
             recent_files::forget_recent_file,
             editor::editor_update,
+            editor::editor_pending,
             editor::editor_save,
             editor::editor_add_media,
             editor::editor_category_name,
