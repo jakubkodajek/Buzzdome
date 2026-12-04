@@ -177,7 +177,8 @@ pub struct EditorDraft {
     pub unsaved: bool,
     /// That file changed since the draft was opened from it or saved to it
     /// (`source_changed`), so Save asks before writing over it. False for
-    /// a file on a network or device path, which is not looked at to tell.
+    /// a plain JSON quiz, which Save does not write over, and for a file on
+    /// a network or device path, which is not looked at to tell.
     pub source_changed: bool,
     /// Folder of the draft's media, ending with a path separator.
     pub media_root: String,
@@ -376,14 +377,16 @@ fn checked(quiz: &Quiz, root: &Path) -> Checked {
 
 /// Describes the draft in `root` for the editor.
 fn describe(root: &Path, pointer: Pointer, quiz: Quiz) -> EditorDraft {
-    let source = pointer.source_path.as_deref().filter(|source| !quiz_file::network_or_device(source));
+    let saves_in_place = pointer.source_path.as_deref().is_some_and(|source| is_quiz_file(Path::new(source)));
+    // Only a file Save writes over is looked at: a plain JSON quiz is saved as a new quiz file.
+    let source = pointer.source_path.as_deref().filter(|source| saves_in_place && !quiz_file::network_or_device(source));
     let source_changed = source.is_some_and(|source| source_changed(&pointer, stamp_now(Path::new(source))));
     EditorDraft {
         source_changed,
         checked: checked(&quiz, root),
         id: pointer.folder,
         quiz,
-        saves_in_place: pointer.source_path.as_deref().is_some_and(|source| is_quiz_file(Path::new(source))),
+        saves_in_place,
         source_path: pointer.source_path,
         unsaved: pointer.unsaved,
         media_root: folder_prefix(root),
@@ -927,7 +930,16 @@ mod tests {
         assert!(describe(&dir, pointer.clone(), quiz.clone()).source_changed);
         // A network path is not looked at to tell.
         let network = Pointer { source_path: Some(r"\\server\share\final.quiz".into()), ..pointer };
-        assert!(!describe(&dir, network, quiz).source_changed);
+        assert!(!describe(&dir, network, quiz.clone()).source_changed);
+        // A plain JSON quiz is never written over by Save, so its changes are not told.
+        let json = dir.join("final.json");
+        fs::write(&json, b"{}").unwrap();
+        let opened = stamped(&json);
+        fs::write(&json, b"{\"title\": \"changed\"}").unwrap();
+        assert!(source_changed(&opened, stamp_now(&json)), "the file did change");
+        let described = describe(&dir, opened, quiz);
+        assert!(!described.saves_in_place);
+        assert!(!described.source_changed);
         fs::remove_dir_all(&dir).unwrap();
     }
 
