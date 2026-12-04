@@ -5,7 +5,7 @@ import { useApp, useDispatch, useReport, useRun } from "../app-context";
 import { MAX_NAME_CHARS } from "../bindings/Constants";
 import { confirmAction } from "../confirm";
 import { seconds, signed } from "../format";
-import { useLatest, usePreparedTeams, useTeamsLost } from "../hooks";
+import { usePreparedTeams, useTeamsLost } from "../hooks";
 import { playerName } from "../i18n";
 import { CrossIcon } from "../icons";
 import { isPlainKey } from "../keyboard";
@@ -13,7 +13,7 @@ import { settingsLostNotice } from "../messages";
 import { NoticeBox } from "../notice";
 import type { BuzzerId, Command, GameView, SettingsLost } from "../types";
 import { BuzzerChip, TeamList } from "./TeamList";
-import { nameAfterRename } from "./rename";
+import { draftAfterRename } from "./rename";
 import { clickSelection, typedBuzzer, typedDelta } from "./team-selection";
 
 /**
@@ -35,31 +35,23 @@ export function TeamsTab({ view }: { view: GameView | null }) {
 }
 
 /**
- * A team's name, renamed as it loses focus. It shows what the show has
- * after every try (`nameAfterRename`), so a refused rename does not stay
- * typed as if applied.
+ * A team's name, renamed as it loses focus. Once the show answers, it
+ * shows the show's name again (`draftAfterRename`), so a refused rename
+ * does not stay typed as if applied.
  */
 function NameCell({ buzzer, name }: { buzzer: BuzzerId; name: string }) {
   const { t } = useApp();
   const report = useReport();
-  const nameNow = useLatest(name);
   /** What the cell shows while it differs from `name`: typed, or kept until the show's answer. */
   const [draft, setDraft] = useState<string | null>(null);
-  const [draftFor, setDraftFor] = useState(name);
-  if (draftFor !== name) {
-    setDraftFor(name);
-    setDraft(null);
-  }
   const rename = () => {
     if (draft === null || draft === name) return setDraft(null);
-    const before = name;
-    api.dispatch({ type: "renamePlayer", buzzer, name: draft }, null).then(
-      () => setDraft(nameAfterRename({ taken: true, nameNow: nameNow.current }, before)),
-      (error: unknown) => {
-        setDraft(nameAfterRename({ taken: false }, before));
-        report(error);
-      },
-    );
+    const sent = draft;
+    const answered = () => setDraft((now) => draftAfterRename(now, sent));
+    api.dispatch({ type: "renamePlayer", buzzer, name: sent }, null).then(answered, (error: unknown) => {
+      answered();
+      report(error);
+    });
   };
   return (
     <input

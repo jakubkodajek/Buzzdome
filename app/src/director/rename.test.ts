@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { nameAfterRename } from "./rename";
+import { draftAfterRename } from "./rename";
 
-describe("nameAfterRename", () => {
-  it("shows the old name again when the show refused the rename", () => {
-    expect(nameAfterRename({ taken: false }, "Sovy")).toBe("Sovy");
+describe("draftAfterRename", () => {
+  it("shows the show's name once the answer came back, taken or refused", () => {
+    expect(draftAfterRename("Výři", "Výři")).toBeNull();
   });
 
-  it("shows the old name when the show took the rename but kept the name", () => {
-    expect(nameAfterRename({ taken: true, nameNow: "Sovy" }, "Sovy")).toBe("Sovy");
+  it("keeps what the quizmaster typed again while the answer was on its way", () => {
+    expect(draftAfterRename("Výři a sovy", "Výři")).toBe("Výři a sovy");
   });
 
-  it("shows the new name once the show took it", () => {
-    expect(nameAfterRename({ taken: true, nameNow: "Výři" }, "Sovy")).toBe("Výři");
+  it("keeps nothing typed as nothing", () => {
+    expect(draftAfterRename(null, "Výři")).toBeNull();
   });
 });
