@@ -39,8 +39,9 @@ pub struct Welcome {
     #[schemars(with = "Option<String>", pattern(crate::media::MEDIA_PATTERN))]
     #[ts(as = "Option<String>")]
     pub logo: Option<String>,
-    /// A picture, or a video that plays over and over without its sound,
-    /// in the middle of the screen, `media/<name>`.
+    /// A picture, or a video that plays over and over (with its own sound
+    /// when `intro_sound` is on, else muted), in the middle of the screen,
+    /// `media/<name>`.
     #[serde(with = "crate::style::lenient")]
     #[schemars(with = "Option<String>", pattern(crate::media::MEDIA_PATTERN))]
     #[ts(as = "Option<String>")]
