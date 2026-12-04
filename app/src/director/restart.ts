@@ -12,6 +12,17 @@ export type RestartOutcome = { command: Command } | { notice: StringKey; tone: "
 export type RestartAsked = { slideIndex: number; pausedClock: boolean };
 
 /**
+ * The pause that asking "Restart the question?" gives first, so time cannot
+ * run out while the quizmaster decides; null while the clock does not run.
+ * It goes past the window's step guard, which would drop it right after
+ * another step, so it carries the step it was meant for (`seen`): the
+ * backend drops it once the show has taken another step since.
+ */
+export function restartPause(view: GameView): { command: Command; seen: number } | null {
+  return view.controls.pauseClock ? { command: { type: "pauseClock" }, seen: view.stepNo } : null;
+}
+
+/**
  * What the quizmaster's answer to "Restart the question?" does, decided
  * from the show as it is once they answer (`now`): it may have moved on
  * while the dialog was open, also to another question (the projector's

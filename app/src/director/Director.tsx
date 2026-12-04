@@ -68,7 +68,7 @@ import { TeamsTab } from "./TeamsTab";
 import { UpdateBanner } from "./UpdateBanner";
 import { confirmAction } from "../confirm";
 import { useMediaPlayer, type MediaPlayer } from "./useMediaPlayer";
-import { restartOutcome } from "./restart";
+import { restartOutcome, restartPause } from "./restart";
 import { autoStepBar, type AutoStepBar } from "./auto-step";
 import { resumeInfo, staleFile, useShowStart, type ShowStart } from "./show-start";
 import { ToastStack, useToasts } from "./Toasts";
@@ -265,7 +265,7 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
             </ErrorBoundary>
           </ThemeContext>
         </div>
-        <QuietPart>
+        <QuietPart resetOn={view?.stepNo}>
           <StatusBar view={view} quiz={quiz} testRun={testRun} projectorOpen={projector.isOpen} hardware={hardware} onTab={setTab} />
         </QuietPart>
       </div>
@@ -490,9 +490,10 @@ function CommandPanel(props: {
   // then (`restartOutcome`).
   const restartQuestion = () => {
     if (!view) return;
-    const asked = { slideIndex: view.slideIndex, pausedClock: view.controls.pauseClock };
-    // Past the step guard, which would drop it right after another step: the clock must stop before the question is asked.
-    if (asked.pausedClock) run(api.dispatch({ type: "pauseClock" }, null));
+    // The clock stops before the question is asked: past the window's step guard, for the step shown (`restartPause`).
+    const pause = restartPause(view);
+    const asked = { slideIndex: view.slideIndex, pausedClock: pause !== null };
+    if (pause) run(api.dispatch(pause.command, pause.seen));
     const answered = (yes: boolean) => {
       const outcome = restartOutcome(yes, asked, latestView.current);
       if (outcome && "command" in outcome) dispatch(outcome.command);
