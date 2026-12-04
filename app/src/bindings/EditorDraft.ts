@@ -25,6 +25,12 @@ savesInPlace: boolean,
  */
 unsaved: boolean, 
 /**
+ * That file changed since the draft was opened from it or saved to it
+ * (`source_changed`), so Save asks before writing over it. False for
+ * a file on a network or device path, which is not looked at to tell.
+ */
+sourceChanged: boolean, 
+/**
  * Folder of the draft's media, ending with a path separator.
  */
 mediaRoot: string, 

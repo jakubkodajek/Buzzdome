@@ -143,6 +143,11 @@ pub enum AppError {
     /// the recent list.
     #[error("the quiz file {name} is no longer there")]
     QuizFileGone { name: String },
+    /// The editor's quiz file `name` was changed by another program since
+    /// the draft was opened from it or saved to it, so Save does not write
+    /// over it unless the quizmaster chooses to (`editor_save`).
+    #[error("the quiz file {name} has changed since it was opened in the editor")]
+    QuizFileChanged { name: String },
     /// The recent quiz file `name` cannot be found, nor its folder `folder`:
     /// it may be on a drive that is not plugged in. It stays on the list.
     #[error("the quiz file {name} cannot be found, nor its folder {folder}")]

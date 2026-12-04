@@ -9,6 +9,7 @@ const draft = (unsaved: boolean, dropped: ValidationError[] = []): EditorDraft =
   sourcePath: "/q.quiz",
   savesInPlace: true,
   unsaved,
+  sourceChanged: false,
   mediaRoot: "/d/",
   problems: [],
   warnings: [],

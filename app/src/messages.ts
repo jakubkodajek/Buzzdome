@@ -81,6 +81,7 @@ const ERROR_KEYS: Record<Exclude<AppError["code"], WordedApart>, StringKey> = {
   noDraft: "errNoDraft",
   notRecent: "errNotRecent",
   quizFileGone: "errQuizFileGone",
+  quizFileChanged: "errQuizFileChanged",
   quizFileUnreachable: "errQuizFileUnreachable",
   draftChanged: "errDraftChanged",
   draftNotRead: "errDraftNotRead",

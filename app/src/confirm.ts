@@ -83,3 +83,22 @@ const EDITS_CHOICES: Record<Pressed, EditsChoice> = { yes: "edits", no: "asBegun
 export async function confirmEdits(t: Translate, question: string): Promise<EditsChoice> {
   return EDITS_CHOICES[await askThreeWay(question, { yes: t("resumeWithEdits"), no: t("resumeAsBegun"), cancel: t("cancel") })];
 }
+
+/** What Save does with a quiz file another program changed since the editor opened it. */
+export type ChangedChoice = "saveAs" | "overwrite" | "cancel";
+
+const CHANGED_CHOICES: Record<Pressed, ChangedChoice> = { yes: "saveAs", no: "overwrite", cancel: "cancel" };
+
+/**
+ * Asks, in the system's own dialog, what to do with the quiz file `name`
+ * that changed since the editor opened it: Save as (the safe choice,
+ * first), Overwrite or Cancel. Closing the dialog cancels.
+ */
+export async function confirmChanged(t: Translate, name: string): Promise<ChangedChoice> {
+  return CHANGED_CHOICES[await askThreeWay(t("sourceChangedAsk", { name }), { yes: t("saveQuizAs"), no: t("overwriteFile"), cancel: t("cancel") })];
+}
+
+/** The choice for `confirmChanged`'s answer `pressed`, given its button `labels`. */
+export function changedChoice(pressed: string, labels: { yes: string; no: string }): ChangedChoice {
+  return CHANGED_CHOICES[pressedButton(pressed, labels)];
+}

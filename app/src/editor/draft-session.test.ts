@@ -3,7 +3,7 @@ import type { EditorDraft, Quiz } from "../types";
 import { BUSY, DraftSession, heldIn, type DraftApi } from "./draft-session";
 
 const quiz = (title: string): Quiz => ({ schemaVersion: 1, title, theme: null, slides: [] });
-const draft = (id: string, title = id): EditorDraft => ({ id, quiz: quiz(title), sourcePath: null, savesInPlace: false, unsaved: false, mediaRoot: "/d/", problems: [], warnings: [], dropped: [] });
+const draft = (id: string, title = id): EditorDraft => ({ id, quiz: quiz(title), sourcePath: null, savesInPlace: false, unsaved: false, sourceChanged: false, mediaRoot: "/d/", problems: [], warnings: [], dropped: [] });
 const FULL_DISK = { code: "file", action: "write", path: "/d/quiz.json", detail: "No space left on device" };
 
 /** A promise with its resolver, to finish a backend call when a test says so. */
@@ -61,7 +61,7 @@ describe("DraftSession", () => {
     draftApi.editorOpen.mockImplementationOnce(() => opening.promise);
     const open = session.exclusive("open", (api) => api.editorOpen(BIG, PICKER));
     expect(session.getStatus().busy).toBe("open");
-    expect(await session.exclusive("save", (api) => api.editorSave("draft-1", quiz("Old"), false, PICKER))).toBe(BUSY);
+    expect(await session.exclusive("save", (api) => api.editorSave("draft-1", quiz("Old"), false, false, PICKER))).toBe(BUSY);
     opening.resolve(draft("draft-big"));
     expect(await open).toEqual(draft("draft-big"));
     expect(session.getStatus().busy).toBe(null);
@@ -73,7 +73,7 @@ describe("DraftSession", () => {
     const session = new DraftSession(draftApi);
     session.write("draft-1", quiz("A"), true, () => undefined);
     session.write("draft-1", quiz("B"), true, () => undefined);
-    await session.exclusive("save", (api) => api.editorSave("draft-1", quiz("B"), true, PICKER));
+    await session.exclusive("save", (api) => api.editorSave("draft-1", quiz("B"), true, false, PICKER));
     // Writes still waiting collapse into the latest.
     expect(calls).toEqual(["update draft-1 B", "save draft-1 B as"]);
     await expect(session.exclusive("save", async () => Promise.reject(FULL_DISK))).rejects.toBe(FULL_DISK);
@@ -119,7 +119,7 @@ describe("DraftSession", () => {
       session.write("draft-1", a, true, () => undefined);
       await vi.advanceTimersByTimeAsync(0);
       const save = session.exclusive("save", async (api) => {
-        const saved = await api.editorSave("draft-1", a, false, PICKER);
+        const saved = await api.editorSave("draft-1", a, false, false, PICKER);
         await vi.advanceTimersByTimeAsync(saveMs);
         session.saved("draft-1", a);
         return saved;
@@ -142,7 +142,7 @@ describe("DraftSession", () => {
     session.write("draft-1", b, true, () => undefined);
     await vi.advanceTimersByTimeAsync(0);
     await session.exclusive("save", async (api) => {
-      await api.editorSave("draft-1", quiz("A"), false, PICKER);
+      await api.editorSave("draft-1", quiz("A"), false, false, PICKER);
       session.saved("draft-1", quiz("A"));
     });
     await vi.advanceTimersByTimeAsync(5000);

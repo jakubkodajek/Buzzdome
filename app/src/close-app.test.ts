@@ -18,6 +18,7 @@ function deps(answers: Partial<CloseDeps> = {}) {
     closeDeclined: vi.fn(async () => undefined),
     confirm: vi.fn(async () => true),
     confirmSave: vi.fn(async () => "save" as const),
+    confirmChanged: vi.fn(async () => "cancel" as const),
     failed: vi.fn(async () => undefined),
     ...answers,
   };
@@ -43,7 +44,7 @@ describe("answerClose", () => {
     const d = deps();
     await answerClose(t, reason(false, true), d);
     expect(d.confirmSave).toHaveBeenCalledWith(t("quitSaveQuiz", { title: "Pub quiz" }));
-    expect(d.editorSave).toHaveBeenCalledWith("draft-1", draft.quiz, false, expect.objectContaining({ fileName: "Pub quiz" }));
+    expect(d.editorSave).toHaveBeenCalledWith("draft-1", draft.quiz, false, false, expect.objectContaining({ fileName: "Pub quiz" }));
     expect(d.quitApp).toHaveBeenCalled();
   });
 
@@ -62,6 +63,24 @@ describe("answerClose", () => {
       expect(d.quitApp).not.toHaveBeenCalled();
       expect(d.closeDeclined).toHaveBeenCalled();
     }
+  });
+
+  it("asks about a quiz file that changed on disk, and Cancel keeps the app open with nothing written", async () => {
+    const d = deps({ editorSave: vi.fn(async () => Promise.reject({ code: "quizFileChanged", name: "pub.quiz" })) });
+    await answerClose(t, reason(false, true), d);
+    expect(d.confirmChanged).toHaveBeenCalledWith("pub.quiz");
+    expect(d.editorSave).toHaveBeenCalledTimes(1);
+    expect(d.failed).not.toHaveBeenCalled();
+    expect(d.quitApp).not.toHaveBeenCalled();
+    expect(d.closeDeclined).toHaveBeenCalled();
+  });
+
+  it("writes over a changed quiz file when the quizmaster chooses so, then closes", async () => {
+    const editorSave = vi.fn().mockRejectedValueOnce({ code: "quizFileChanged", name: "pub.quiz" }).mockResolvedValueOnce({ path: "/q/pub.quiz", savesInPlace: true });
+    const d = deps({ editorSave, confirmChanged: vi.fn(async () => "overwrite" as const) });
+    await answerClose(t, reason(false, true), d);
+    expect(editorSave).toHaveBeenLastCalledWith("draft-1", draft.quiz, false, true, expect.objectContaining({ fileName: "Pub quiz" }));
+    expect(d.quitApp).toHaveBeenCalled();
   });
 
   it("shows why a save failed", async () => {

@@ -263,8 +263,12 @@ export const api = {
   editorUpdate: (draft: string, quiz: Quiz, unsaved: boolean, edit: number) => invoke<Checked>("editor_update", { draft, quiz, unsaved, edit }),
   /** An unsaved edit numbered `edit` waits for a file operation to end: closing the app asks until its write arrives. */
   editorPending: (draft: string, edit: number) => invoke<void>("editor_pending", { draft, edit }),
-  /** Saves over the quiz file the draft came from, unless `saveAs`, else where the quizmaster picks; returns the path, null when they cancel. */
-  editorSave: (draft: string, quiz: Quiz, saveAs: boolean, picker: Picker) => invoke<SavedDraft | null>("editor_save", { draft, quiz, saveAs, picker }),
+  /**
+   * Saves over the quiz file the draft came from, unless `saveAs`, else where the quizmaster picks; returns the path, null when they cancel.
+   * Saving over that file is refused with `quizFileChanged` when another program changed it since, unless `overwrite` (`editor/save-draft.ts`).
+   */
+  editorSave: (draft: string, quiz: Quiz, saveAs: boolean, overwrite: boolean, picker: Picker) =>
+    invoke<SavedDraft | null>("editor_save", { draft, quiz, saveAs, overwrite, picker }),
   /** Copies a media file of `kinds` the quizmaster picks into the draft; returns its reference (`media/...`), null when they cancel. */
   editorAddMedia: (draft: string, kinds: MediaKind[], picker: Picker) => invoke<string | null>("editor_add_media", { draft, kinds, picker }),
   /** A name for a new category, "`base` 2" or so, that none of `categories` has. */

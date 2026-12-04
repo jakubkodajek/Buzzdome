@@ -38,6 +38,13 @@ describe("errorText", () => {
     expect(errorText(en, { code: "quizFileUnreachable", name: "Hospoda.quiz", folder: "E:\\Quizzes" })).toContain("nor its folder E:\\Quizzes can be found.");
   });
 
+  it("says a quiz file changed on disk was not saved over, naming the file", () => {
+    expect(errorText(cs, { code: "quizFileChanged", name: "final.quiz" })).toBe(
+      "Soubor final.quiz se od otevření v editoru změnil, a tak se přes něj neuložil. Uložte kvíz jako jiný soubor, nebo potvrďte přepsání.",
+    );
+    expect(errorText(en, { code: "quizFileChanged", name: "final.quiz" })).toContain("The file final.quiz has changed since it was opened in the editor");
+  });
+
   it("names the button that resumes a show as the Director labels it", () => {
     expect(errorText(cs, { code: "journalBroken" })).toContain("tlačítkem Pokračovat v poslední show;");
     expect(errorText(en, { code: "journalBroken" })).toContain("with Resume last show;");

@@ -75,8 +75,10 @@ const timer = params.get("timer") as TimerDesign | null;
 const resume = params.get("resume");
 /** `full`: the running show's journal refuses writes, as on a full disk; `broken`: it cannot be repaired; `hangs`: a write does not finish. */
 const saving = params.get("saving");
-/** `unreadable`: the editor's draft does not read; `failing`: writing it fails, as on a full disk; `busy`: a sheet import does not finish; `unsaved`: it has changes its quiz file does not have. */
+/** `unreadable`: the editor's draft does not read; `failing`: writing it fails, as on a full disk; `busy`: a sheet import does not finish; `unsaved`: it has changes its quiz file does not have; `changed`: it has, and its quiz file changed on disk since, so Save asks until a save renews it. */
 const draft = params.get("draft");
+/** Whether the draft's changed quiz file (`draft=changed`) was saved over or away from, so Save no longer asks. */
+let changedFileSaved = false;
 /** The AI assistant's model: `none` is not chosen yet; `offline`: its server does not answer; `slow`: asking it never ends; `fail`: its answer is not changes; `webpartly`: some web pages could not be read. */
 const aiModel = params.get("ai");
 /** `found=none|empty|one`: the model servers the AI settings find on this computer (default: Ollama with three models and LM Studio with one). */
@@ -966,7 +968,7 @@ mockIPC(
         return { meta: { quizTitle: quiz.title, sourcePath: null, startedMs: Date.now() - 3_600_000 }, commandCount: 57, position: { at: "question", number: 7, count: 20 } };
       case "editor_load":
         if (draft === "unreadable") return Promise.reject({ code: "draftNotRead", detail: "expected value at line 1 column 1" });
-        return { id: "draft-1", quiz: firstDraft?.quiz ?? editorQuiz, sourcePath: "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true, unsaved: firstDraft?.unsaved ?? draft === "unsaved", mediaRoot: "/src/dev/", ...editorProblems(), dropped: [] };
+        return { id: "draft-1", quiz: firstDraft?.quiz ?? editorQuiz, sourcePath: "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true, unsaved: firstDraft?.unsaved ?? (draft === "unsaved" || draft === "changed"), sourceChanged: draft === "changed" && !changedFileSaved, mediaRoot: "/src/dev/", ...editorProblems(), dropped: [] };
       case "editor_new":
         return { id: `draft-${++drafts}`, quiz: { ...editorQuiz, title: (payload as { title: string }).title, slides: [], welcome: { ...DEFAULT_WELCOME, on: true } }, sourcePath: null, savesInPlace: false, unsaved: false, mediaRoot: "/src/dev/", problems: [], warnings: [], dropped: [] };
       case "recent_files":
@@ -1016,9 +1018,13 @@ mockIPC(
           if (written.draft === "draft-1") firstDraft = { quiz: JSON.parse(JSON.stringify(written.quiz)) as Quiz, unsaved: written.unsaved };
         }
         return editorProblems();
-      case "editor_save":
+      case "editor_save": {
         called.push({ cmd, ...(payload as object) });
-        return { path: "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true };
+        const { saveAs, overwrite } = payload as { saveAs: boolean; overwrite: boolean };
+        if (draft === "changed" && !changedFileSaved && !saveAs && !overwrite) return Promise.reject({ code: "quizFileChanged", name: "hospodsky-kviz.quiz" });
+        if (draft === "changed") changedFileSaved = true;
+        return { path: saveAs && draft === "changed" ? "C:\\Kvizy\\hospodsky-kviz 2.quiz" : "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true };
+      }
       case "plugin:dialog|message": {
         // "Yes" is the first button and "No" the second, which the app words itself.
         const { buttons } = payload as { buttons?: { OkCancelCustom?: [string, string]; YesNoCancelCustom?: [string, string, string] } };
