@@ -618,8 +618,10 @@ impl Show {
                     }
                 }
             }
-            _ => match rng.between(0, 3) {
+            _ => match rng.between(0, 4) {
                 0 => Command::ShowLeaderboard { visible: rng.chance(50) },
+                // The quizmaster's quick switch of reading out, also while a question waits for its reading.
+                3 => Command::SetReadAloud { read_aloud: *rng.pick(&[ReadAloud::Off, ReadAloud::Question, ReadAloud::QuestionAndAnswers]) },
                 1 => Command::PlayVideo,
                 // A reading that ended late, for any slide.
                 2 => Command::ReadingDone { slide: rng.index(game.quiz().slides.len() + 1) },

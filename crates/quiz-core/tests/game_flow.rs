@@ -2727,6 +2727,43 @@ fn a_question_read_out_can_start_its_clock_once_the_reading_ends() {
 }
 
 #[test]
+fn the_quizmaster_switches_reading_out_for_the_show_alone() {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let mut quiz = Quiz::new("Test", slides);
+    quiz.settings.clock_after_reading = true;
+    let mut show = Show { game: Game::new(quiz.clone()), journal: Vec::new() };
+    assert_eq!(show.game.read_aloud(), ReadAloud::Off, "as the quiz says");
+
+    // Switched on, a question waits for its reading as the quiz's own setting would have it.
+    assert_eq!(show.run(0, Command::SetReadAloud { read_aloud: ReadAloud::QuestionAndAnswers }).unwrap(), []);
+    assert_eq!(show.game.view(0).read_aloud, ReadAloud::QuestionAndAnswers);
+    assert_eq!(show.game.view(0).settings.read_aloud, ReadAloud::Off, "the quiz's settings stay as they are");
+    assert!(show.game.waits_for_reading());
+    show.run(1_000, Command::Next).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Ready, "it waits for the reading");
+
+    // Switched off while it waits, nothing will read it: its clock starts at once.
+    let effects = show.run(2_000, Command::SetReadAloud { read_aloud: ReadAloud::Off }).unwrap();
+    assert!(effects.contains(&Effect::Sound { cue: Cue::ClockStart }));
+    assert_eq!(show.game.view(2_000).clock.map(|clock| clock.remaining_ms), Some(Some(10_000)));
+    assert!(!show.game.waits_for_reading());
+
+    // The next question starts as shown, as the show reads nothing.
+    show.run(3_000, Command::CloseQuestion).unwrap();
+    show.run(4_000, Command::Next).unwrap();
+    show.run(5_000, Command::Next).unwrap();
+    assert_eq!(show.game.slide_index(), 1);
+    assert!(matches!(step(&show.game), QuestionStep::Running { .. }));
+    // Switching while a question runs changes nothing in its step.
+    assert_eq!(show.run(6_000, Command::SetReadAloud { read_aloud: ReadAloud::Question }).unwrap(), []);
+    assert!(matches!(step(&show.game), QuestionStep::Running { .. }));
+    assert_eq!(Game::replay(quiz.clone(), &show.journal, RULES_VERSION), show.game, "the switch is journaled");
+
+    // A new show of the quiz reads as the quiz says again.
+    assert_eq!(Game::new(quiz).read_aloud(), ReadAloud::Off);
+}
+
+#[test]
 fn a_joker_is_played_between_questions_for_the_next_one() {
     let slides = vec![billboard("announce"), question("q1", AnswerMode::Everyone), billboard("between"), question("q2", AnswerMode::Everyone)];
     let mut quiz = Quiz::new("Test", slides);

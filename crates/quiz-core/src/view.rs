@@ -2,7 +2,7 @@
 
 use crate::game::{same_name, Buzz, BuzzerId, Button, Controls, Game, Phase, QuestionEnd, QuestionStep, Response};
 use crate::model::{AnswerMode, Slide};
-use crate::settings::{AutoStep, QuizSettings};
+use crate::settings::{AutoStep, QuizSettings, ReadAloud};
 use crate::sounds::SoundSlot;
 use crate::welcome::Welcome;
 use serde::Serialize;
@@ -71,6 +71,9 @@ pub struct GameView {
     /// The quiz's settings, for what the windows show: the projector hides
     /// what they say it hides.
     pub settings: QuizSettings,
+    /// What the Director reads out in this show (`Game::read_aloud`): the
+    /// quiz's `settings.read_aloud` unless the quizmaster switched it.
+    pub read_aloud: ReadAloud,
     /// The music the show's moment takes (`Game::music`).
     pub music: Option<SoundSlot>,
     /// What the welcome screen shows, while the show is on it (`Phase::Welcome`).
@@ -335,6 +338,7 @@ impl Game {
                 total_ms,
             }),
             settings: self.quiz().settings,
+            read_aloud: self.read_aloud(),
             music: self.music(),
             welcome: (self.phase() == &Phase::Welcome).then(|| self.quiz().welcome.clone()),
             teams: self

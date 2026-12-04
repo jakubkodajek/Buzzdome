@@ -5,7 +5,7 @@
 //! clock inside this module: each command carries its own `at_ms`.
 
 use crate::model::{AnswerMode, Question, Quiz, ShapeChange, Slide, SlideContent};
-use crate::settings::AutoStep;
+use crate::settings::{AutoStep, ReadAloud};
 use crate::text::{composed, name_key};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -268,6 +268,13 @@ pub enum Command {
     /// when Next started it first or the show left the slide.
     #[serde(rename_all = "camelCase")]
     ReadingDone { slide: usize },
+    /// What the Director reads out from now on in this show, in place of
+    /// what the quiz's settings say (`QuizSettings::read_aloud`): the
+    /// quizmaster's quick switch. A later show starts as the quiz says
+    /// again. Switched off while a question waits for its reading
+    /// (`Controls::reading_done`), its clock starts.
+    #[serde(rename_all = "camelCase")]
+    SetReadAloud { read_aloud: ReadAloud },
     JudgeRight,
     JudgeWrong,
     #[serde(rename_all = "camelCase")]
@@ -756,6 +763,9 @@ pub struct Game {
     /// The question on screen was shown waiting for the Director to read it
     /// out before its clock starts (`Command::ReadingDone`).
     awaiting_reading: bool,
+    /// What the quizmaster switched reading out to in this show
+    /// (`Command::SetReadAloud`); None while it reads as the quiz says.
+    read_aloud: Option<ReadAloud>,
     /// How many steps the show has taken (`same_step`). A window sends the
     /// one it shows with a command meant for it, which is dropped once the
     /// show has taken another: one step per press, also when the show took
@@ -792,6 +802,7 @@ impl Game {
             video_plays: 0,
             askings: 0,
             awaiting_reading: false,
+            read_aloud: None,
             step_no: 0,
             rules_version: RULES_VERSION,
         }
@@ -1487,6 +1498,14 @@ impl Game {
                 // Its buzzers went dark as it was shown, so they turn ready in a change of their own.
                 Ok(self.start_clock(now))
             }
+            Command::SetReadAloud { read_aloud } => {
+                self.read_aloud = Some(*read_aloud);
+                // Nothing is read out any more, so nothing to wait for: it starts as `ReadingDone` starts it.
+                if self.awaiting_reading && *read_aloud == ReadAloud::Off {
+                    return Ok(self.start_clock(now));
+                }
+                Ok(vec![])
+            }
             Command::JudgeRight => self.judge(true, now),
             Command::JudgeWrong => self.judge(false, now),
             Command::AddPlayer { buzzer, name } => {
@@ -1921,11 +1940,17 @@ impl Game {
     }
 
     /// Whether a question that starts as shown first waits for the Director
-    /// to read it out (`QuizSettings::clock_after_reading`), when the quiz
-    /// reads questions out.
+    /// to read it out (`QuizSettings::clock_after_reading`), when the show
+    /// reads questions out (`read_aloud`).
     pub fn waits_for_reading(&self) -> bool {
-        let settings = &self.quiz.settings;
-        self.starts_as_shown() && settings.clock_after_reading && settings.read_aloud != crate::ReadAloud::Off
+        self.starts_as_shown() && self.quiz.settings.clock_after_reading && self.read_aloud() != ReadAloud::Off
+    }
+
+    /// What the Director reads out of a question as it comes on: what the
+    /// quizmaster switched it to in this show (`Command::SetReadAloud`),
+    /// else what the quiz's settings say.
+    pub fn read_aloud(&self) -> ReadAloud {
+        self.read_aloud.unwrap_or(self.quiz.settings.read_aloud)
     }
 
     /// Whether a question's clock starts as Next or a jump shows it, from
