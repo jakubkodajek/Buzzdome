@@ -338,7 +338,7 @@ const TOOLS: [Tool; 13] = [
         name: "save_theme",
         title: "Save a design",
         description: "Makes a new named design (theme) for the quizmaster's quizzes, or changes one made before (give its id), and saves \
-                      it in Buzzdome, where Studio's Design gallery offers it. A design starts from one of the app's own themes (parent) \
+                      it in Buzzdome, where the quiz editor's Design gallery offers it. A design starts from one of the app's own themes (parent) \
                       and sets only what it changes: colours, corners, how headings are written, buzzer light colours, a background \
                       for each screen (default is every screen without its own) and fonts. A background is a picture or video from the \
                       folders, such as the quizmaster's photo, or an SVG picture you draw; from photos, look at them (look_at_picture) and \
@@ -354,7 +354,7 @@ const TOOLS: [Tool; 13] = [
             let saved = crate::theme_design::save_theme(&args.values, &args.context.roots, &args.context.builtin_themes, folder, tag)?;
             let mut content = json_block(&saved);
             content.push(text_block(&format!(
-                "Saved the design {}. Set a quiz's theme to \"{}\" to use it; Buzzdome shows it in Studio's Design gallery once its window is active again.",
+                "Saved the design {}. Set a quiz's theme to \"{}\" to use it; Buzzdome shows it in the quiz editor's Design gallery once its window is active again.",
                 saved.name.en, saved.id
             )));
             Ok(content)
