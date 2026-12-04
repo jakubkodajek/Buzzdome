@@ -28,12 +28,22 @@ describe("overflowsBox", () => {
   it("does not count a single line's glyphs reaching past its line box", () => {
     expect(overflowsBox({ scrollHeight: 92, clientHeight: 88, fontSizePx: 80 })).toBe(false);
     expect(overflowsBox({ scrollHeight: 55, clientHeight: 53, fontSizePx: 48 })).toBe(false);
+    // Fonts with taller letters reach further: Sunset's title by 20px at 80px.
+    expect(overflowsBox({ scrollHeight: 108, clientHeight: 88, fontSizePx: 80 })).toBe(false);
     expect(overflowsBox({ scrollHeight: 88, clientHeight: 88, fontSizePx: 80 })).toBe(false);
   });
 
   it("counts a line that wrapped below the box", () => {
     expect(overflowsBox({ scrollHeight: 180, clientHeight: 88, fontSizePx: 80 })).toBe(true);
     expect(overflowsBox({ scrollHeight: 130, clientHeight: 88, fontSizePx: 80 })).toBe(true);
+  });
+
+  it("counts a part of the box reaching past its top or bottom, as a tile's text centred in it does", () => {
+    const tile = { scrollHeight: 150, clientHeight: 140, fontSizePx: 52 };
+    // Three lines of 62px centred in a 140px tile reach 23px past both its edges.
+    expect(overflowsBox(tile, [{ top: -23, bottom: 163 }])).toBe(true);
+    expect(overflowsBox(tile, [{ top: 8, bottom: 132 }])).toBe(false);
+    expect(overflowsBox(tile, [{ top: -0.5, bottom: 140.5 }])).toBe(false);
   });
 
   it("leaves a one-line title at its size", () => {
