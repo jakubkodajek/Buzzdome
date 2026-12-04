@@ -49,7 +49,7 @@ import { menuItems, type MenuContext, type MenuTarget } from "./menus";
 import { AiPanel } from "./AiPanel";
 import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPanel";
 import { slideProperties, type SlideEditing } from "./properties";
-import { selectionPages } from "./property-pages";
+import { lookPartOf, selectionPages } from "./property-pages";
 import type { CopiedValue } from "./property-rows";
 import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
 import { fixedItemStatus, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel, type FixedItem } from "./fixed-items";
@@ -58,7 +58,7 @@ import { SlideScreen } from "../host/SlideScreen";
 import { Stage } from "../host/Stage";
 import { Ribbon, type RibbonTab } from "./Ribbon";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
-import { fontRows, lookTitle, styledPartOf, styleProperties } from "./style-properties";
+import { fontRows, lookTitle, styleProperties } from "./style-properties";
 import { TableView } from "./TableView";
 import { Thumbnails } from "./Thumbnails";
 import { useCategories } from "./useCategories";
@@ -452,8 +452,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   // The picture, video or sound tab shows only while one is selected, and goes back to HOME once none is.
   const ribbonElement = view === "categories" ? categories.element : element;
   const mediaShown = isMediaElement(ribbonElement);
-  // HOME's font group sets the look of the selected text, the slide's headline when the slide itself is selected.
-  const fontPart = view === "categories" ? null : ribbonElement === "slide" ? "headline" : styledPartOf(ribbonElement);
+  // HOME's font group sets the look of the selected text, the slide's headline when the slide itself is selected: a look the slide draws.
+  const fontPart = view === "categories" || !slide ? null : lookPartOf(slide, ribbonElement);
   const font = slide && style && fontPart ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) } : null;
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
