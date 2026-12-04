@@ -844,7 +844,7 @@ const strings = {
     aiPanel: "AI asistent",
     aiPanelClose: "Zavřít AI asistenta",
     aiPanelWelcome: "Co v kvízu připravíme?",
-    aiPanelHint: "Popište, co v kvízu vytvořit nebo změnit, a přes + přidejte obrázky, videa, zvuky nebo text. Model vidí celý kvíz a umí přidat, upravit, smazat i přesunout snímky všech typů a změnit název, motiv, nastavení, zvuky, úvodní obrazovku a kategorie. Návrh spolu doladíte a Provést změny ho v kvízu udělá; jedno Zpět ho celé vrátí.",
+    aiPanelHint: "Popište, co v kvízu vytvořit nebo změnit, a přes + přidejte obrázky, videa, zvuky nebo text. Model vidí celý kvíz a umí přidat, upravit, smazat i přesunout snímky všech typů a změnit název, motiv, nastavení, zvuky, uvítací obrazovku a kategorie. Návrh spolu doladíte a Provést změny ho v kvízu udělá; jedno Zpět ho celé vrátí.",
     aiPanelConversation: "Konverzace s AI",
     aiPanelNewChat: "Nová konverzace",
     aiPanelMessage: "Zpráva pro AI",
