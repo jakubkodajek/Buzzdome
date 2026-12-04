@@ -46,7 +46,9 @@ pub type BuzzerId = u16;
 /// 9: the welcome screen holds the buzzers back (`Game::welcome_holds_buzzers`):
 /// a press there registers nobody and does nothing, so players handed
 /// their buzzers early cannot join before the quizmaster opens the
-/// registration.
+/// registration. `StartOver` is refused before the slides and `GoToFinal`
+/// in the final ranking, where they only skipped the welcome screen or
+/// entered the final again (`Controls::start_over`, `Controls::go_to_final`).
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -391,9 +393,15 @@ pub struct Controls {
     pub resume_clock: bool,
     pub close_question: bool,
     pub play_video: bool,
-    /// `GoTo`, `GoToFinal`, `StartOver` and `ResetScores`: not while a
-    /// question is in play, whose score changes would go with it.
+    /// `GoTo` and `ResetScores`: not while a question is in play, whose
+    /// score changes would go with it.
     pub go_to: bool,
+    /// `GoToFinal`: as `go_to`, and from rules version 9 not in the final
+    /// ranking, which it would only enter again from its start.
+    pub go_to_final: bool,
+    /// `StartOver`: as `go_to`, and from rules version 9 not on the welcome
+    /// screen or in the lobby, before the slides began.
+    pub start_over: bool,
     /// `RestartQuestion`: while a question is in play, the way to leave it
     /// without scoring it and ask it again. Not once it closed, as its
     /// results are on screen; a show begun before rules version 4 also
@@ -1138,6 +1146,8 @@ impl Game {
             close_question: running.is_some(),
             play_video: self.shows_video(),
             go_to: self.can_jump(),
+            go_to_final: self.can_go_to_final(),
+            start_over: self.can_start_over(),
             restart_question: self.question_restartable(),
             set_joker: self.open_joker_slide().is_some(),
             reading_done: self.awaiting_reading,
@@ -1461,9 +1471,14 @@ impl Game {
                 }
                 self.jump_to(*slide, now)
             }
-            Command::GoToFinal => self.jump_to(self.final_index(), now),
+            Command::GoToFinal => {
+                if !self.can_go_to_final() {
+                    return Err(GameError::NotNow);
+                }
+                self.jump_to(self.final_index(), now)
+            }
             Command::StartOver => {
-                if !self.can_jump() {
+                if !self.can_start_over() {
                     return Err(GameError::NotNow);
                 }
                 self.reset_scores();
@@ -2015,6 +2030,19 @@ impl Game {
     /// while a question is in play.
     fn can_jump(&self) -> bool {
         self.jumps_out_of_a_question() || !self.question_in_play()
+    }
+
+    /// Whether `GoToFinal` applies: as `can_jump`, and from rules version 9
+    /// not in the final ranking, which it would enter again from its start.
+    /// The show's own step past the last slide comes from a question.
+    fn can_go_to_final(&self) -> bool {
+        self.can_jump() && !(self.rules_version >= 9 && matches!(self.phase, Phase::Final { .. }))
+    }
+
+    /// Whether `StartOver` applies: as `can_jump`, and from rules version 9
+    /// not before the slides, where it would only skip the welcome screen.
+    fn can_start_over(&self) -> bool {
+        self.can_jump() && !(self.rules_version >= 9 && self.before_slides())
     }
 
     /// Whether a jump may leave a question in play, as before rules version

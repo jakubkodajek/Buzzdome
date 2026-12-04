@@ -254,7 +254,15 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     ...partial,
   };
   // What Next does, as `Game::controls` says it for the scene (`Game::next_step`); none where Next is not offered.
-  const controls = { ...shown.controls, nextStep: shown.controls.next ? nextStep : null };
+  // Go to final and Start over as `Game::controls` gives them in the scene's phase (mock data, not a rule the UI uses).
+  const phase = shown.phase.phase;
+  const before = phase === "welcome" || phase === "lobby";
+  const controls = {
+    ...shown.controls,
+    goToFinal: shown.controls.goTo && phase !== "final",
+    startOver: shown.controls.goTo && !before,
+    nextStep: shown.controls.next ? nextStep : null,
+  };
   return { ...shown, controls, answerShares: answerShares(shown.slide) };
 }
 

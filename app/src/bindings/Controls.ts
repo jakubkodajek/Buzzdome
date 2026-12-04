@@ -23,10 +23,20 @@ judge: boolean,
  */
 pauseClock: boolean, resumeClock: boolean, closeQuestion: boolean, playVideo: boolean, 
 /**
- * `GoTo`, `GoToFinal`, `StartOver` and `ResetScores`: not while a
- * question is in play, whose score changes would go with it.
+ * `GoTo` and `ResetScores`: not while a question is in play, whose
+ * score changes would go with it.
  */
 goTo: boolean, 
+/**
+ * `GoToFinal`: as `go_to`, and from rules version 9 not in the final
+ * ranking, which it would only enter again from its start.
+ */
+goToFinal: boolean, 
+/**
+ * `StartOver`: as `go_to`, and from rules version 9 not on the welcome
+ * screen or in the lobby, before the slides began.
+ */
+startOver: boolean, 
 /**
  * `RestartQuestion`: while a question is in play, the way to leave it
  * without scoring it and ask it again. Not once it closed, as its

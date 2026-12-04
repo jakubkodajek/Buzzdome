@@ -869,8 +869,8 @@ fn assert_controls_match_apply(game: &Game, at_ms: u64) {
         (controls.close_question, Command::CloseQuestion),
         (controls.play_video, Command::PlayVideo),
         (controls.go_to, Command::GoTo { slide: 0 }),
-        (controls.go_to, Command::GoToFinal),
-        (controls.go_to, Command::StartOver),
+        (controls.go_to_final, Command::GoToFinal),
+        (controls.start_over, Command::StartOver),
         (controls.go_to, Command::ResetScores),
         (controls.restart_question, Command::RestartQuestion),
     ];
@@ -1458,6 +1458,67 @@ fn the_music_follows_the_shows_moment() {
     }
     assert_eq!(show.game.phase(), &Phase::Final { step: 3 });
     assert_eq!(music(&show), Some(SoundSlot::WinnerMusic));
+}
+
+#[test]
+fn start_over_is_refused_before_the_slides_and_go_to_final_in_the_final() {
+    let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone), final_slide("end")]);
+    with_welcome.welcome.on = true;
+    let taken = |game: &Game, command: Command| game.clone().apply(&Stamped { at_ms: 1_000, command });
+    let mut show = Show { game: Game::new(with_welcome.clone()), journal: Vec::new() };
+    // On the welcome screen and in the lobby nothing is there to start over.
+    for phase in [Phase::Welcome, Phase::Lobby] {
+        assert_eq!(show.game.phase(), &phase);
+        let controls = show.game.controls();
+        assert!(!controls.start_over && controls.go_to && controls.go_to_final, "{phase:?}");
+        assert_eq!(taken(&show.game, Command::StartOver), Err(GameError::NotNow), "{phase:?}");
+        for command in [Command::GoTo { slide: 0 }, Command::GoToFinal, Command::ResetScores] {
+            assert!(taken(&show.game, command.clone()).is_ok(), "{command:?} in {phase:?}");
+        }
+        show.run(500, Command::Next).unwrap();
+    }
+    // In the final, Go to final would only enter it again from its start.
+    show.run(2_000, Command::GoToFinal).unwrap();
+    show.run(2_500, Command::Next).unwrap();
+    assert_eq!(show.game.phase(), &Phase::Final { step: 1 });
+    let refuses_go_to_final = |game: &Game| {
+        let controls = game.controls();
+        assert!(!controls.go_to_final && controls.start_over && controls.go_to, "{:?}", game.phase());
+        assert_eq!(taken(game, Command::GoToFinal), Err(GameError::NotNow));
+        assert!(taken(game, Command::StartOver).is_ok() && taken(game, Command::GoTo { slide: 0 }).is_ok());
+    };
+    refuses_go_to_final(&show.game);
+    // Past the last slide of a quiz without a final slide, too.
+    let mut without = Show::new(vec![question("q1", AnswerMode::Everyone)]);
+    without.run(0, Command::GoToFinal).unwrap();
+    assert_eq!(without.game.phase(), &Phase::Final { step: 0 });
+    refuses_go_to_final(&without.game);
+
+    // A show begun before rules version 9 takes both as it did.
+    let mut old = Show { game: Game::replay(with_welcome, &[], 8), journal: Vec::new() };
+    for _ in 0..2 {
+        let controls = old.game.controls();
+        assert!(controls.start_over && controls.go_to_final, "{:?}", old.game.phase());
+        assert!(taken(&old.game, Command::StartOver).is_ok() && taken(&old.game, Command::GoToFinal).is_ok());
+        old.run(500, Command::Next).unwrap();
+    }
+    old.run(2_000, Command::GoToFinal).unwrap();
+    let controls = old.game.controls();
+    assert!(controls.go_to_final && controls.start_over);
+    old.run(2_500, Command::Next).unwrap();
+    assert_eq!(old.run(3_000, Command::GoToFinal).map(|_| old.game.phase().clone()), Ok(Phase::Final { step: 0 }));
+}
+
+#[test]
+fn the_show_goes_on_to_the_final_ranking_by_itself_past_the_last_slide() {
+    // The step the show takes by itself is a Go to final from a question, never refused.
+    let mut show = running(show_with(vec![question("q1", AnswerMode::Everyone)], AllAnswered::NextSlide, 0));
+    show.press(3_000, 1, Button::B);
+    show.press(3_000, 2, Button::B);
+    assert_eq!(show.game.due_command(3_000), Some(Command::GoToFinal));
+    assert!(matches!(show.game.phase(), Phase::Question(_)) && show.game.controls().go_to_final);
+    run_due(&mut show, 3_000);
+    assert_eq!(show.game.phase(), &Phase::Final { step: 0 });
 }
 
 fn final_slide(id: &str) -> Slide {

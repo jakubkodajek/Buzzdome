@@ -990,7 +990,13 @@ packages users will install are read the same way.
   a new show. Both are refused while a question is in play, as the jumps
   are (`Controls::go_to`), so no question's score changes are split by
   them. They only exist in shows played since, so no rules version is
-  needed. The Director's buttons for them ask first.
+  needed. The Director's buttons for them ask first. From rules version 9
+  `StartOver` is also refused before the slides (welcome screen and
+  lobby, where it would only skip the welcome screen) and `GoToFinal` in
+  the final ranking (where it would only enter it again from its start);
+  `Controls::start_over` and `Controls::go_to_final` say so, and the
+  Director's buttons read them. The show's own step past the last slide
+  is a `GoToFinal` from a question, so it is never refused.
 - **Welcome screen (SF-3).** A quiz with `welcome.on` starts its show in
   `Phase::Welcome` (`Game::new`), and Next enters `Phase::Lobby`; nothing
   else leads there, so Start over goes to the registration. The welcome

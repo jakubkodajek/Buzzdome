@@ -258,7 +258,9 @@ fn offered(game: &Game, command: &Command) -> Option<bool> {
         // Not a button: the Director sends it whenever a reading ends, and the show ignores one it does not wait for.
         Command::ReadingDone { slide } => return (c.reading_done && *slide == game.slide_index()).then_some(true),
         Command::PlayVideo => c.play_video,
-        Command::GoToFinal | Command::StartOver | Command::ResetScores => c.go_to,
+        Command::GoToFinal => c.go_to_final,
+        Command::StartOver => c.start_over,
+        Command::ResetScores => c.go_to,
         Command::GoTo { slide } => c.go_to && *slide < game.quiz().slides.len(),
         Command::SetJoker { buzzer, on } => c.set_joker && game.can_set_joker(*buzzer, *on),
         _ => return None,

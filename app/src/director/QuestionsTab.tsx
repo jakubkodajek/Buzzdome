@@ -9,7 +9,7 @@ import { SlideThumbnail } from "../host/SlideThumbnail";
 import type { StringKey } from "../i18n";
 import { NextIcon, TrophyIcon, UndoIcon } from "../icons";
 import { mediaFileName } from "../media";
-import { beforeSlides, currentSlide, phaseLabel } from "../phase";
+import { currentSlide, phaseLabel } from "../phase";
 import { readPreference, writePreference } from "../preferences";
 import { rightAnswers, shareOf, SLIDE_TYPE_LABEL, slideContexts, slideTitle, type SlideContext } from "../quiz";
 import { SlideMedia } from "../slide-media";
@@ -68,10 +68,10 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
         <ToolButton icon={<NextIcon />} title={noJumps} disabled={!jumps || !looksAhead} onClick={() => selected !== null && goTo(selected)}>
           {t("goToSelected")}
         </ToolButton>
-        <ToolButton icon={<TrophyIcon />} title={noJumps} disabled={!jumps || view.phase.phase === "final"} onClick={goToFinal}>
+        <ToolButton icon={<TrophyIcon />} title={noJumps} disabled={!view.controls.goToFinal} onClick={goToFinal}>
           {t("goToFinal")}
         </ToolButton>
-        <ToolButton icon={<UndoIcon />} title={noJumps} disabled={!jumps || beforeSlides(view.phase)} onClick={startOver}>
+        <ToolButton icon={<UndoIcon />} title={noJumps} disabled={!view.controls.startOver} onClick={startOver}>
           {t("startOver")}
         </ToolButton>
         <span className="toolbar-separator" />
