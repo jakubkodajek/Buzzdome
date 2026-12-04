@@ -37,7 +37,7 @@ function downloadStopped(error: unknown): boolean {
  */
 export function VoicesSettings({ reading }: { reading: ReadAloudSwitch | null }) {
   const showRunning = reading !== null;
-  const { t, caution } = useApp();
+  const { t, lang, caution } = useApp();
   const run = useRun();
   const model = useVoiceModel();
   const sample = useVoiceSample();
@@ -64,12 +64,12 @@ export function VoicesSettings({ reading }: { reading: ReadAloudSwitch | null })
     <fieldset className="voices">
       <legend>{t("voices")}</legend>
       <ShowReading reading={reading} />
-      <p className="muted">{t("voicesHint", { size: diskSize(model?.bytes ?? 0) })}</p>
+      <p className="muted">{t("voicesHint", { size: diskSize(model?.bytes ?? 0, lang) })}</p>
       <div className="row">
-        <span role="status">{voicesStatus(t, now, model)}</span>
+        <span role="status">{voicesStatus(t, lang, now, model)}</span>
         {model && !model.installed && (
           <button disabled={busy} onClick={install}>
-            {t("voicesDownload")} ({diskSize(model.bytes)})
+            {t("voicesDownload")} ({diskSize(model.bytes, lang)})
           </button>
         )}
         {cancellable(now) && (

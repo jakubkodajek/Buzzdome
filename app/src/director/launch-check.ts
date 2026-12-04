@@ -5,7 +5,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { diskSize } from "../format";
-import type { Translate } from "../i18n";
+import type { Lang, Translate } from "../i18n";
 import { receiverStatusText } from "../messages";
 import { readPreference, writePreference } from "../preferences";
 import type { Preparing } from "../audio/read-aloud";
@@ -70,14 +70,14 @@ export const DISK_WARN_BYTES = 1024 * MB;
 const LISTED_TEAMS = 5;
 
 /** Every part of the check, in the order the Director lists them. A part the system says nothing about is left out. */
-export function launchCheck(t: Translate, facts: LaunchFacts): CheckItem[] {
+export function launchCheck(t: Translate, lang: Lang, facts: LaunchFacts): CheckItem[] {
   const parts = [
     receiverCheck(t, facts.receiver),
     buzzersCheck(t, facts.view),
     projectorCheck(t, facts.projector),
     soundCheck(t, facts.muted, facts.sound),
     voiceCheck(t, facts.view.readAloud, facts.voice),
-    diskCheck(t, facts.freeDiskBytes),
+    diskCheck(t, lang, facts.freeDiskBytes),
   ];
   return parts.filter((item) => item !== null);
 }
@@ -167,10 +167,10 @@ function voiceCheck(t: Translate, reading: ReadAloud, { preparing, systemVoice, 
   }
 }
 
-function diskCheck(t: Translate, bytes: number | null | undefined): CheckItem | null {
+function diskCheck(t: Translate, lang: Lang, bytes: number | null | undefined): CheckItem | null {
   if (bytes === undefined) return checking(t, "disk");
   if (bytes === null) return null;
-  const size = diskSize(bytes);
+  const size = diskSize(bytes, lang);
   if (bytes < DISK_PROBLEM_BYTES) return { part: "disk", state: "problem", text: t("launchDiskFull", { size }), fixes: [] };
   if (bytes < DISK_WARN_BYTES) return { part: "disk", state: "warn", text: t("launchDiskLow", { size }), fixes: [] };
   return { part: "disk", state: "ok", text: t("launchDiskFree", { size }), fixes: [] };

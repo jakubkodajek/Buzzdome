@@ -90,7 +90,7 @@ interface LaunchItems {
 }
 
 function useLaunchItems(view: GameView, quiz: Quiz | null): LaunchItems {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const receiver = useReceiverInfo();
   const projectorWindow = useProjectorWindow();
   const freeDiskBytes = useShowDiskSpace();
@@ -105,7 +105,7 @@ function useLaunchItems(view: GameView, quiz: Quiz | null): LaunchItems {
   const language = quiz ? settingsOf(quiz).language : DEFAULT_QUIZ_SETTINGS.language;
   const systemVoice = useSystemVoice(language);
   const voice = { preparing, systemVoice: systemVoice && systemVoice.name, language: t(LANGUAGE_LABEL[language]) };
-  const items = launchCheck(t, { receiver, view, projector: projectorWindow, muted, sound, freeDiskBytes, voice });
+  const items = launchCheck(t, lang, { receiver, view, projector: projectorWindow, muted, sound, freeDiskBytes, voice });
   // The app's own sound, so a quiz whose sound for the moment is missing still tests the speakers.
   return { items, setSound, playTestSound: () => preview.play("correct", defaultChoice("correct")) };
 }
