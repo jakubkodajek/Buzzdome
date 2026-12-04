@@ -434,7 +434,8 @@ function CommandPanel(props: {
   const restartQuestion = () => {
     if (!view) return;
     const asked = { slideIndex: view.slideIndex, pausedClock: view.controls.pauseClock };
-    if (asked.pausedClock) dispatch({ type: "pauseClock" });
+    // Past the step guard, which would drop it right after another step: the clock must stop before the question is asked.
+    if (asked.pausedClock) run(api.dispatch({ type: "pauseClock" }, null));
     const answered = (yes: boolean) => {
       const outcome = restartOutcome(yes, asked, latestView.current);
       if (outcome && "command" in outcome) dispatch(outcome.command);
