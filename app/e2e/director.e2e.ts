@@ -225,12 +225,16 @@ describe("the Director", () => {
     await app.tab("tabSettings");
     const choose = (lang: string) => chooseSetting(lang, "cs", "en");
     await choose("en");
-    const en = translator("en");
-    // A legend of the Settings page: the setup tabs hide their names in a narrow window (the Windows runner's).
-    await app.seeText(en("language"));
-    await waitFor("English buttons", () => app.hasButton("next").then((czech) => !czech || t("next") === en("next")));
-    await app.assertHealthy();
-    await choose("cs");
+    try {
+      const en = translator("en");
+      // A legend of the Settings page: the setup tabs hide their names in a narrow window (the Windows runner's).
+      await app.seeText(en("language"));
+      await waitFor("English buttons", () => app.hasButton("next").then((czech) => !czech || t("next") === en("next")));
+      await app.assertHealthy();
+    } finally {
+      // Back in Czech even when a check failed, so the tests after it find their texts.
+      await choose("cs");
+    }
     await app.seeText(t("language"));
   });
 
