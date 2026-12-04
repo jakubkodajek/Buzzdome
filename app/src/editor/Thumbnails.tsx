@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent, type RefObject } from "react";
 import { useApp } from "../app-context";
-import { registrationPreviewView, welcomePreviewView } from "../host/preview";
-import { SlideScreen } from "../host/SlideScreen";
-import { SlideThumbnail } from "../host/SlideThumbnail";
-import { Stage } from "../host/Stage";
-import { AddIcon, ExclamationIcon, PeopleIcon, ScreenIcon } from "../icons";
-import { NO_CONTEXT, welcomeOf, type SlideContext } from "../quiz";
+import { ScreenThumbnail, SlideThumbnail } from "../host/SlideThumbnail";
+import { AddIcon, ExclamationIcon } from "../icons";
+import { welcomeOf, type SlideContext } from "../quiz";
 import type { GameView, Quiz } from "../types";
 import { tooltip, type Action } from "./actions";
-import { FIXED_ITEMS, type FixedItem, type ProblemLevel } from "./fixed-items";
+import { FIXED_ITEM_LOOK, FIXED_ITEMS, fixedItemView, type FixedItem, type ProblemLevel } from "./fixed-items";
 
 interface ThumbnailsProps {
   quiz: Quiz;
@@ -38,17 +35,27 @@ interface ThumbnailsProps {
   onFixed: (item: FixedItem) => void;
 }
 
+/** What each item of a list takes from `useCurrentItem`. */
+export interface CurrentItemProps {
+  ref: RefObject<HTMLLIElement | null> | undefined;
+  tabIndex: number;
+  onFocus: (e: FocusEvent<HTMLLIElement>) => void;
+  onBlur: (e: FocusEvent<HTMLLIElement>) => void;
+}
+
 /**
- * A list's current item (a slide, a category) in sight and its one Tab stop
- * (a roving tab stop); while the list has the focus, the focus goes with it
- * as the arrow keys move it, so the menu key and Enter act on it. An item
- * deleted with the focus leaves it on the page, so the current item after
- * it takes the focus then too.
+ * A list's current item (a slide, a category, a fixed item) in sight and
+ * its one Tab stop (a roving tab stop); while the list has the focus, the
+ * focus goes with it as the arrow keys move it, so the menu key and Enter
+ * act on it. An item deleted with the focus leaves it on the page, so the
+ * current item after it takes the focus then too. The list is the
+ * `.thumbnails` box around the items (its parts, such as the fixed items
+ * and the slides, are one list), else the items' parent.
  */
-export function useCurrentItem(current: number) {
+export function useCurrentItem<K extends string | number>(current: K | null): (key: K) => CurrentItemProps {
   const currentItem = useRef<HTMLLIElement>(null);
   // The current item as last shown, to act once each time it changes.
-  const shown = useRef<{ element: HTMLLIElement; current: number } | null>(null);
+  const shown = useRef<{ element: HTMLLIElement; current: K | null } | null>(null);
   // The item that had the focus last, until the focus went to another control.
   const focusedItem = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
@@ -57,14 +64,17 @@ export function useCurrentItem(current: number) {
     shown.current = { element, current };
     element.scrollIntoView({ block: "nearest" });
     const focused = document.activeElement;
-    const inList = focused instanceof HTMLLIElement && element.parentElement?.contains(focused);
+    const list = element.closest(".thumbnails") ?? element.parentElement;
+    const inList = focused instanceof HTMLLIElement && list?.contains(focused);
     const lostWithItem = focused === document.body && focusedItem.current !== null && !focusedItem.current.isConnected;
     if (focused !== element && (inList || lostWithItem)) element.focus();
   });
-  return (i: number) => ({
-    ref: i === current ? currentItem : undefined,
-    tabIndex: i === current ? 0 : -1,
-    onFocus: (e: FocusEvent<HTMLLIElement>) => (focusedItem.current = e.currentTarget),
+  return (key: K) => ({
+    ref: key === current ? currentItem : undefined,
+    tabIndex: key === current ? 0 : -1,
+    onFocus: (e: FocusEvent<HTMLLIElement>) => {
+      focusedItem.current = e.currentTarget;
+    },
     onBlur: (e: FocusEvent<HTMLLIElement>) => {
       if (e.relatedTarget) focusedItem.current = null;
     },
@@ -76,7 +86,8 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
   const { t } = useApp();
   // While dragging: the slide dragged and the gap (0..count) it would drop into.
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
-  const item = useCurrentItem(current);
+  // One Tab stop over the fixed items and the slides, which the arrow keys go through in this order.
+  const item = useCurrentItem<FixedItem | number>(fixed ?? current);
   // Gaps next to a slide dragged alone would leave it where it is: no marker.
   const alone = drag !== null && !(selected.size > 1 && selected.has(quiz.slides[drag.from]?.id ?? ""));
   const gap = drag && !(alone && (drag.gap === drag.from || drag.gap === drag.from + 1)) ? drag.gap : null;
@@ -97,7 +108,7 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
         onMenu(e, null);
       }}
     >
-      <FixedItems quiz={quiz} selected={fixed} onSelect={onFixed} welcomeProblems={welcomeProblems} />
+      <FixedItems quiz={quiz} selected={fixed} onSelect={onFixed} welcomeProblems={welcomeProblems} item={item} />
       <ol>
         {quiz.slides.map((slide, i) => (
           <li
@@ -172,8 +183,6 @@ function ProblemBadge({ level, title }: { level: ProblemLevel; title: string }) 
   );
 }
 
-const FIXED_ICON: Record<FixedItem, ReactNode> = { welcome: <ScreenIcon />, registration: <PeopleIcon /> };
-
 /**
  * The welcome screen and the registration above the slides, which every
  * show opens on: a click shows one on the canvas and its properties. The
@@ -184,19 +193,19 @@ function FixedItems({
   selected,
   onSelect,
   welcomeProblems,
+  item: itemProps,
 }: {
   quiz: Quiz;
   selected: FixedItem | null;
   onSelect: (item: FixedItem) => void;
   welcomeProblems: ProblemLevel | null;
+  /** The list's roving Tab stop (`useCurrentItem`), shared with the slides. */
+  item: (key: FixedItem) => CurrentItemProps;
 }) {
   const { t } = useApp();
   const welcome = welcomeOf(quiz);
-  const views: Record<FixedItem, GameView> = {
-    welcome: welcomePreviewView(welcome, quiz.title, quiz.slides.length),
-    registration: registrationPreviewView(quiz.title, quiz.slides.length),
-  };
-  const titles: Record<FixedItem, string> = { welcome: t("welcomeThumbnail"), registration: t("registrationThumbnail") };
+  // Built again only as the quiz changes, so the thumbnails are drawn again only then.
+  const views = useMemo(() => Object.fromEntries(FIXED_ITEMS.map((item) => [item, fixedItemView(item, quiz)])) as Record<FixedItem, GameView>, [quiz]);
   return (
     <ol className="fixed-items" aria-label={t("showStartScreens")}>
       {FIXED_ITEMS.map((item) => {
@@ -204,27 +213,20 @@ function FixedItems({
         return (
           <li
             key={item}
-            tabIndex={0}
-            title={titles[item]}
+            {...itemProps(item)}
+            title={t(FIXED_ITEM_LOOK[item].tooltip)}
             aria-selected={selected === item}
             className={["thumbnail", selected === item ? "selected" : "", off ? "off" : ""].join(" ")}
             onClick={() => onSelect(item)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
-              e.preventDefault();
-              onSelect(item);
-            }}
             onContextMenu={(e) => {
               // No slide menu here: it is no slide.
               e.preventDefault();
               e.stopPropagation();
             }}
           >
-            <span className="fixed-item-icon">{FIXED_ICON[item]}</span>
+            <span className="fixed-item-icon">{FIXED_ITEM_LOOK[item].icon}</span>
             <div className="thumbnail-frame">
-              <Stage className="thumbnail-stage" screen="welcome" slide={null} mode="thumbnail">
-                <SlideScreen view={views[item]} context={NO_CONTEXT} clock={null} mode="thumbnail" />
-              </Stage>
+              <ScreenThumbnail className="thumbnail-stage" view={views[item]} />
               {off && <span className="thumbnail-chip">{t("welcomeOff")}</span>}
               {item === "welcome" && welcomeProblems && (
                 <ProblemBadge level={welcomeProblems} title={t(welcomeProblems === "problem" ? "welcomeHasProblems" : "welcomeHasWarnings")} />

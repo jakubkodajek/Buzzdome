@@ -5,7 +5,7 @@ import type { Category, QuestionSlide, Slide, SlideType } from "../types";
 import { sampleSlide } from "./categories";
 import type { ElementId } from "./elements";
 import type { SlideEditing } from "./properties";
-import { categoryPages, selectionPages, type Page } from "./property-pages";
+import { categoryPages, lookPartOf, selectionPages, type Page } from "./property-pages";
 import { newSlide, setTimer } from "./slides";
 
 const t = translator("en");
@@ -173,5 +173,15 @@ describe("categories in the pages", () => {
     ]);
     expect(pages("answer-2")).toEqual([{ design: [{ sectionAnswersLook: look("answers") }] }]);
     expect(pages("timer")).toEqual([{ design: [{ sectionTimer: ["timer"] }] }]);
+  });
+});
+
+describe("the look a selected part has", () => {
+  it("is the headline's for the slide itself, an explanation's text, and none for a part the slide does not style", () => {
+    expect(lookPartOf(newSlide("explanation", "e"), "slide")).toBe("text");
+    expect(lookPartOf(newSlide("question", "q"), "slide")).toBe("headline");
+    expect(lookPartOf(newSlide("question", "q"), "answer-0")).toBe("answers");
+    expect(lookPartOf(newSlide("endOfRound", "r"), "text")).toBeNull();
+    expect(lookPartOf(newSlide("question", "q"), "picture")).toBeNull();
   });
 });

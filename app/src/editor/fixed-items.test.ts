@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_WELCOME } from "../bindings/Constants";
 import { translator } from "../i18n";
-import type { ValidationError, Welcome } from "../types";
-import { fixedItemStatus, registrationPages, welcomePages, welcomeProblemLevel } from "./fixed-items";
+import type { Quiz, ValidationError, Welcome } from "../types";
+import { newSlide } from "./slides";
+import { fixedItemStatus, fixedItemView, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel } from "./fixed-items";
 import type { PropertyRow } from "./property-rows";
 
 const t = translator("en");
@@ -47,6 +48,21 @@ describe("the fixed items of the slide list", () => {
   });
 });
 
+describe("the fixed items' panel headers", () => {
+  it("say when the projector shows the registration, as the show opens on the welcome screen or not", () => {
+    const after = registrationHeader(t, { ...DEFAULT_WELCOME, on: true });
+    const first = registrationHeader(t, { ...DEFAULT_WELCOME, on: false });
+    expect(after.subtitle).toBe(t("registrationItemHint"));
+    expect(first.subtitle).toBe(t("registrationItemHintFirst"));
+    expect(first.subtitle).not.toBe(after.subtitle);
+  });
+
+  it("let their sentence wrap, as a slide's header does not", () => {
+    expect(registrationHeader(t, DEFAULT_WELCOME).wraps).toBe(true);
+    expect(welcomeHeader(t, DEFAULT_WELCOME).wraps).toBe(true);
+  });
+});
+
 describe("the welcome item's badge", () => {
   const welcomeLogo: ValidationError = { slideId: null, welcome: true, problem: { code: "welcomeMedia", place: "logo", file: "media/logo.mp4", issue: { type: "wrongType", expected: ["image"] } } };
   const onSlide: ValidationError = { slideId: "s1", welcome: false, problem: { code: "questionTextEmpty" } };
@@ -56,5 +72,21 @@ describe("the welcome item's badge", () => {
     expect(welcomeProblemLevel([ofQuiz], [{ ...welcomeLogo }])).toBe("warning");
     expect(welcomeProblemLevel([welcomeLogo], [welcomeLogo])).toBe("problem");
     expect(welcomeProblemLevel([onSlide, ofQuiz], [onSlide])).toBeNull();
+  });
+});
+
+describe("what a fixed item draws", () => {
+  const welcome: Welcome = { ...DEFAULT_WELCOME, on: true, heading: "Pub quiz", footer: "Good luck" };
+  const quiz: Quiz = { schemaVersion: 4, title: "Quiz night", theme: null, slides: [newSlide("question", "q"), newSlide("final", "f")], welcome };
+
+  it("is the welcome screen with the quiz's texts, or the registration, before any slide", () => {
+    const shown = fixedItemView("welcome", quiz);
+    expect(shown.phase.phase).toBe("welcome");
+    expect(shown.welcome).toEqual(welcome);
+    expect(shown.quizTitle).toBe("Quiz night");
+    expect(shown.slide).toBeNull();
+    const registration = fixedItemView("registration", quiz);
+    expect(registration.phase.phase).toBe("lobby");
+    expect(registration.slideCount).toBe(2);
   });
 });

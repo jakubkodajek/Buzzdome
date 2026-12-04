@@ -53,14 +53,14 @@ interface RibbonProps {
   categoryView: CategoryActions | null;
   /** The categories DESIGN offers to apply to the selected slides. */
   categoryGallery: CategoryGalleryProps;
+  /** Whether the contextual QUESTION tab is offered: for a question, and in the Categories view (which says why it has none). */
+  questionTab: boolean;
 }
 
 /** The tabbed command area at the top, as in an office suite. */
-export function Ribbon({ tab, onTab, actions, onGallery, slide, element, properties, timer, font, mixed, themeChoice, categoryView, categoryGallery }: RibbonProps) {
+export function Ribbon({ tab, onTab, actions, onGallery, slide, element, properties, timer, font, mixed, themeChoice, categoryView, categoryGallery, questionTab }: RibbonProps) {
   const { t } = useApp();
   const mediaTab = MEDIA_TAB[element];
-  // QUESTION is contextual too: only for a question (and in the Categories view, which says why it has none).
-  const questionTab = categoryView !== null || slide?.type === "question";
   const shown = (tab === "media" && !mediaTab) || (tab === "question" && !questionTab) ? "home" : tab;
   const newSlide = <BigButton action={actions.newSlide} onClick={(e) => onGallery(e.currentTarget.getBoundingClientRect())} />;
 

@@ -10,10 +10,12 @@ export interface CategoryGalleryProps {
   current: string | null;
   /** Gives the selected slides the look of the category `id`. */
   apply: (id: string) => void;
+  /** No slide is selected (a fixed item is): nothing to format. */
+  disabled?: boolean;
 }
 
 /** The categories on the DESIGN tab, as an office suite's gallery: a click formats the selected slides like one (spec QZ-10). */
-export function CategoryGallery({ categories, current, apply }: CategoryGalleryProps) {
+export function CategoryGallery({ categories, current, apply, disabled }: CategoryGalleryProps) {
   const { t } = useApp();
   if (categories.length === 0) return <p className="theme-missing">{t("noCategories")}</p>;
   return (
@@ -25,6 +27,7 @@ export function CategoryGallery({ categories, current, apply }: CategoryGalleryP
           className="theme-tile"
           title={t("applyCategory", { name: categoryName(t, category) })}
           aria-pressed={category.id === current}
+          disabled={disabled}
           onClick={() => apply(category.id)}
         >
           <SlideThumbnail className="theme-thumbnail" slide={sampleSlide(category)} index={0} count={1} context={NO_CONTEXT} />
