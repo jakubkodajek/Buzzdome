@@ -504,7 +504,13 @@ checks every show by id before it journals the quiz (`take_edited`). The quizmas
 the edits, Without them, or Cancel; edits it cannot take are said and the
 show resumes without them. With the edits, the file is unpacked as for a
 new show, and after the recovery the show journals `TakeQuiz` with the
-whole edited quiz, so the journal replays without the file. That quiz is
+whole edited quiz, so the journal replays without the file. Then the
+recovery runs once more (`hold_after_edits`): settings that switch on a
+step the show takes by itself (`allAnswered`, `nextAfterReveal`) would
+count its wait from the run before, so it would come at once; it is held
+(`PauseClock`, journaled) and waits for Next, and the Director says so
+once (`autoStepHeld`). A hold the journal refuses is tried again as a
+refused recovery is. That quiz is
 read as a quiz file is (`Quiz::read_value`, migrated from an older schema
 version), so a migration must read journals too (`docs/quiz-format.md`).
 `meta.json` then names the new media folder and title. What the show did

@@ -141,7 +141,7 @@ fn drill(seed: u64, root: &Path) {
             } else {
                 leave_tail(root, tail, &Stamped { at_ms: sim.now + 1, command: Command::Next });
             }
-            let told = crash(app, &mut sim);
+            let mut told = crash(app, &mut sim);
             // Now and then the quizmaster resumes with the quiz as saved since the show began.
             let edited = rng.chance(30).then(|| Package { quiz: edited_quiz(sim.game.quiz(), &mut rng), root: edited_root.clone() });
             let mut edit_told = Vec::new();
@@ -166,6 +166,15 @@ fn drill(seed: u64, root: &Path) {
                         }
                         media = Some(package.root.clone());
                         edit_told.extend(kept_out.map(|slide| AppError::EditedSlideKept { slide }));
+                        // A step the taken quiz switched on is held as the recovery holds one (`hold_after_edits`).
+                        if let Some(command) = sim.game.recovery_command() {
+                            assert_eq!(command, Command::PauseClock, "only a hold can follow an edited quiz");
+                            assert!(sim.apply(command).result.is_ok());
+                            if !told.contains(&AppError::AutoStepHeld) {
+                                told.push(AppError::AutoStepHeld);
+                            }
+                        }
+                        assert_eq!(sim.game.view(sim.now).auto_step, None, "a step comes by itself right after a resume with the edits");
                     }
                     Err(quiz_core::GameError::OtherShape(change)) => edit_told.push(AppError::EditsNotTaken { change: Some(change) }),
                     Err(e) => panic!("an edited quiz was refused for another reason: {e:?}"),

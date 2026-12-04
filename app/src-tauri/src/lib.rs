@@ -785,7 +785,8 @@ struct ResumedShow {
 /// the journal takes the restart. When it refuses it (a full disk), the
 /// show resumes as it was journaled, and the restart is tried again
 /// (`recover`). With the `edited` quiz, opened from the show's file, the
-/// show then goes on with it (`take_edited`). Its media are served only
+/// show then goes on with it (`take_edited`), a step its settings switch
+/// on held (`hold_after_edits`). Its media are served only
 /// from the `media_folders`.
 fn resume_show(root: &Path, at_ms: u64, media_folders: &[PathBuf], edited: Option<Package>) -> CmdResult<ResumedShow> {
     let resumed = Session::resume_latest(root)?.ok_or(AppError::NoShowToResume)?;
@@ -797,7 +798,7 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
     let Resumed { mut session, quiz, journal, mut meta, not_cut } = resumed;
     let game = Game::replay(quiz, &journal, meta.rules_version);
     let recovery = game.recovery_command();
-    let (game, effects, refused) = recover_resumed(game, &mut session, at_ms)?;
+    let (game, mut effects, mut refused) = recover_resumed(game, &mut session, at_ms)?;
     let mut warnings = Vec::new();
     // Said once it is journaled: until then the stopped question stays on
     // screen, and the Director shows that the show is not saved.
@@ -805,7 +806,12 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
         warnings.extend(recovery.and_then(|command| recovery_warning(&command, game.slide_index())));
     }
     let (game, edit_warnings) = match edited {
-        Some(package) if refused.is_none() => take_edited(game, &mut session, &mut meta, package, at_ms),
+        Some(package) if refused.is_none() => {
+            let (game, edit_warnings) = take_edited(game, &mut session, &mut meta, package, at_ms);
+            let (game, hold_refused) = hold_after_edits(game, &mut session, at_ms, &mut effects, &mut warnings)?;
+            refused = hold_refused;
+            (game, edit_warnings)
+        }
         Some(_) => (game, vec![AppError::EditsNotTaken { change: None }]),
         None => (game, Vec::new()),
     };
@@ -824,6 +830,28 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
         app_log::note(&format!("the resumed show is not saved: {problem}"));
     }
     Ok(ResumedShow { game, session, media_root: media_root.filter(|root| root.is_dir()), effects, warnings, recovery_due, save_problem })
+}
+
+/// The resumed `game`'s recovery once more, after it took the edited quiz
+/// (`take_edited`), journaled at `at_ms`: the taken quiz's settings may
+/// switch on a step the show takes by itself, whose wait counts from the
+/// run before and so is over at once (`Game::pending_step`); it is held
+/// as the first recovery holds one, for the quizmaster to take. Adds its
+/// effects to `effects` and what the quizmaster is told to `warnings`,
+/// unless the first recovery said it already. Gives the show and why the
+/// journal refused the hold, if it did: then it is tried again as a
+/// refused recovery is (`Inner::recovery_due`).
+fn hold_after_edits(game: Game, session: &mut Session, at_ms: u64, effects: &mut Vec<Effect>, warnings: &mut Vec<AppError>) -> CmdResult<(Game, Option<AppError>)> {
+    let hold = game.recovery_command();
+    let (game, held, refused) = recover_resumed(game, session, at_ms)?;
+    effects.extend(held);
+    if refused.is_none() {
+        let told = hold.and_then(|command| recovery_warning(&command, game.slide_index()));
+        if let Some(warning) = told.filter(|warning| !warnings.contains(warning)) {
+            warnings.push(warning);
+        }
+    }
+    Ok((game, refused))
 }
 
 /// The resumed `game` goes on with the quiz of `edited`, its file as
@@ -1748,6 +1776,109 @@ mod tests {
             assert_eq!(resumed.game.current_slide().map(|slide| slide.id.as_str()), Some("q-river"));
             fs::remove_dir_all(&base).unwrap();
         }
+    }
+
+    /// The demo show, its first question answered by both teams (closed
+    /// for that) and then `more`, saved as a file and stopped as by a
+    /// crash; the file is then saved with `settings`. Resumes it with the
+    /// edits a few minutes later, at `RESUMED_AT`. Gives the show, what is on disk and the sessions folder's base.
+    fn resumed_with_settings(name: &str, more: Vec<Command>, settings: quiz_core::QuizSettings) -> (ResumedShow, Resumed, PathBuf) {
+        let base = sessions_dir(name);
+        let (source, cache) = (base.join("quiz.json"), base.join("quizzes"));
+        let quiz = Quiz::from_json(DEMO_QUIZ).unwrap();
+        let mut commands = up_to_the_first_question();
+        commands.push(Command::Press { buzzer: 2, button: quiz_core::Button::C });
+        commands.extend(more);
+        let root = show_of_a_file(&base, &source, &quiz, commands);
+        let before = Session::resume_latest(&root).unwrap().unwrap();
+        let game = Game::replay(before.quiz, &before.journal, before.meta.rules_version);
+        assert_eq!((game.recovery_command(), game.view(RESUMED_AT).auto_step), (None, None), "no step was on its way");
+        fs::write(&source, serde_json::to_string(&Quiz { settings, ..quiz }).unwrap()).unwrap();
+        let package = quiz_file::open(&source, &cache).unwrap();
+        let resumed = resume_show(&root, RESUMED_AT, &[cache], Some(package)).unwrap();
+        let on_disk = Session::resume_latest(&root).unwrap().unwrap();
+        (resumed, on_disk, base)
+    }
+
+    const RESUMED_AT: u64 = 600_000;
+
+    /// The resumed show took the edited quiz and then held the step its
+    /// settings switched on: nothing comes by itself, the journal ends with
+    /// the quiz and the hold, and the quizmaster is told once.
+    fn assert_edits_taken_and_step_held(resumed: &ResumedShow, on_disk: &Resumed) {
+        assert_eq!(resumed.game.due_command(RESUMED_AT + 50), None, "a step comes by itself at the first tick");
+        assert_eq!(resumed.game.view(RESUMED_AT).auto_step, None);
+        let last: Vec<_> = on_disk.journal.iter().rev().take(2).rev().map(|stamped| &stamped.command).collect();
+        assert!(matches!(last[..], [Command::TakeQuiz { .. }, Command::PauseClock]), "{last:?}");
+        assert_eq!(on_disk.journal.last().map(|stamped| stamped.at_ms), Some(RESUMED_AT));
+        assert_eq!(resumed.warnings.iter().filter(|&warning| *warning == AppError::AutoStepHeld).count(), 1, "{:?}", resumed.warnings);
+        assert_eq!(Game::replay(on_disk.quiz.clone(), &on_disk.journal, on_disk.meta.rules_version), resumed.game);
+        assert!(!resumed.recovery_due && resumed.save_problem.is_none());
+    }
+
+    #[test]
+    fn a_show_resumed_on_an_answer_with_next_after_reveal_switched_on_in_the_edits_waits_for_the_quizmaster() {
+        let settings = quiz_core::QuizSettings { next_after_reveal: true, next_after_reveal_delay_s: 5, ..Default::default() };
+        let (resumed, on_disk, base) = resumed_with_settings("edited-after-reveal", vec![Command::Next], settings);
+        assert_edits_taken_and_step_held(&resumed, &on_disk);
+        assert!(matches!(resumed.game.phase(), quiz_core::Phase::Question(quiz_core::QuestionStep::Revealed { .. })));
+        // Next still goes on.
+        assert!(resumed.game.controls().next);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_show_resumed_on_a_question_everyone_answered_with_all_answered_switched_on_in_the_edits_waits_for_the_quizmaster() {
+        let settings = quiz_core::QuizSettings { all_answered: quiz_core::AllAnswered::Reveal, all_answered_delay_s: 3, ..Default::default() };
+        let (resumed, on_disk, base) = resumed_with_settings("edited-all-answered", vec![], settings);
+        assert_edits_taken_and_step_held(&resumed, &on_disk);
+        assert_eq!(resumed.game.phase(), &quiz_core::Phase::Question(quiz_core::QuestionStep::Closed));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_show_resumed_with_next_after_reveal_switched_on_does_not_start_the_next_question_by_itself() {
+        // The quiz's clocks start as a question is shown (the default), so the step would start the next one's clock.
+        let settings = quiz_core::QuizSettings { next_after_reveal: true, ..Default::default() };
+        assert!(!settings.start_on_next);
+        let (resumed, on_disk, base) = resumed_with_settings("edited-next-clock", vec![Command::Next], settings);
+        assert_edits_taken_and_step_held(&resumed, &on_disk);
+        let slide = resumed.game.slide_index();
+        assert_eq!(resumed.game.due_command(RESUMED_AT + 3_600_000), None, "nothing is due however long the quizmaster waits");
+        assert_eq!(resumed.game.slide_index(), slide);
+        assert!(resumed.game.clock().is_none_or(|clock| !clock.is_running()));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_hold_after_the_edits_that_the_journal_refuses_is_tried_again_as_the_recovery_is() {
+        let root = sessions_dir("edited-hold-refused");
+        let mut commands = up_to_the_first_question();
+        commands.extend([Command::Press { buzzer: 2, button: quiz_core::Button::C }, Command::Next]);
+        let mut inner = journaled_show(&root, commands);
+        // The edited quiz switched on the step after the answer, and is journaled; then the disk is full.
+        let mut quiz = inner.game.as_ref().unwrap().quiz().clone();
+        quiz.settings.next_after_reveal = true;
+        apply_journaled(&mut inner, Command::TakeQuiz { quiz: Box::new(quiz) }, RESUMED_AT).unwrap();
+        let game = inner.game.take().unwrap();
+        assert_eq!(game.recovery_command(), Some(Command::PauseClock));
+        let session = inner.session.as_mut().unwrap();
+        session.break_for_test();
+        let (mut effects, mut warnings) = (Vec::new(), Vec::new());
+        let (game, refused) = hold_after_edits(game, session, RESUMED_AT, &mut effects, &mut warnings).unwrap();
+        assert_eq!(refused, Some(AppError::JournalBroken));
+        assert_eq!(warnings, [], "the hold is not made yet");
+        // As a refused recovery: the show takes nothing else first, and the show thread tries it again.
+        inner.game = Some(game);
+        inner.recovery_due = true;
+        inner.save_problem = refused;
+        assert!(apply_journaled(&mut inner, Command::Next, RESUMED_AT + 100).is_err());
+        inner.session.as_mut().unwrap().repair_for_test();
+        assert!(recover(&mut inner, RESUMED_AT + 200).unwrap().is_some());
+        assert_eq!(inner.game.as_ref().unwrap().due_command(RESUMED_AT + 60_000), None);
+        let on_disk = Session::resume_latest(&root).unwrap().unwrap();
+        assert_eq!(on_disk.journal.last(), Some(&Stamped { at_ms: RESUMED_AT + 200, command: Command::PauseClock }));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

@@ -176,8 +176,9 @@ fn random_question(rng: &mut Rng, n: usize) -> Question {
 
 /// `quiz` as its writer may have saved it while a show of it ran: texts,
 /// points, clocks and right answers changed, the slides kept, and now and
-/// then its reading (`read_aloud`, `clock_after_reading`) and
-/// `start_on_next` changed too; now and then with a slide more or less,
+/// then its reading (`read_aloud`, `clock_after_reading`),
+/// `start_on_next` and the steps taken by themselves (`all_answered`,
+/// `next_after_reveal` and their waits) changed too; now and then with a slide more or less,
 /// or with slides moved, or one removed and another added, keeping each
 /// place's shape, which a show refuses (`Quiz::shape_change`).
 pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
@@ -215,6 +216,15 @@ pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
     }
     if rng.chance(20) {
         edited.settings.start_on_next = !edited.settings.start_on_next;
+    }
+    // The steps the show takes by itself, which a resume with the edits holds (`resume_show`).
+    if rng.chance(20) {
+        edited.settings.all_answered = *rng.pick(&[AllAnswered::Wait, AllAnswered::Reveal, AllAnswered::NextSlide]);
+        edited.settings.all_answered_delay_s = rng.between(0, u64::from(MAX_ALL_ANSWERED_DELAY_S)) as u8;
+    }
+    if rng.chance(20) {
+        edited.settings.next_after_reveal = !edited.settings.next_after_reveal;
+        edited.settings.next_after_reveal_delay_s = rng.between(0, u64::from(MAX_AFTER_REVEAL_DELAY_S)) as u8;
     }
     edited
 }
