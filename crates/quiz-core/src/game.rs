@@ -51,7 +51,9 @@ pub type BuzzerId = u16;
 /// entered the final again (`Controls::start_over`, `Controls::go_to_final`).
 /// An edited quiz whose slides moved is refused (`Command::TakeQuiz`).
 /// The quizmaster's pause stands after a buzz judged wrong or a judged
-/// player switched off (`Game::runs_after_buzz`).
+/// player switched off (`Game::runs_after_buzz`), and a paused question
+/// that closes for having nobody left to answer holds its step
+/// (`QuizSettings::all_answered`) for the quizmaster's Next.
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -1804,8 +1806,12 @@ impl Game {
 
     /// Closes the running question at `now` for having nobody left to
     /// answer it, for the step the quiz's settings then take (`pending_step`).
+    /// From rules version 9 a question whose clock the quizmaster paused
+    /// holds that step, as `PauseClock` would: it waits for their Next. A
+    /// running question's clock stands still only by their pause.
     fn close_answered(&mut self, now: u64) -> Vec<Effect> {
-        self.auto_step_from = Some(now);
+        let paused = self.rules_version >= 9 && self.clock().is_some_and(|clock| !clock.is_running());
+        self.auto_step_from = (!paused).then_some(now);
         self.close_question(now)
     }
 

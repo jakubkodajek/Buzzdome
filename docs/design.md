@@ -940,6 +940,10 @@ packages users will install are read the same way.
   the quizmaster has taken over, and a show resumed after a crash holds it
   (`recovery_command`), so the quizmaster first sees where it stands. A question closed by
   time up or by the quizmaster has no `auto_step_from` and always waits.
+  From rules version 9 so does one that closes for having nobody left to
+  answer while the quizmaster has its clock paused (answers still count
+  during a pause): the pause holds the step as Hold would
+  (`Game::close_answered`).
   With `settings.nextAfterReveal` the reveal starts the same count
   (`Game::reveal`, also for a fastest finger judged right): after
   `nextAfterRevealDelayS` the show takes the next slide's step the same

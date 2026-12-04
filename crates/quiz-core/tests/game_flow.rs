@@ -2178,6 +2178,64 @@ fn once_everyone_answered_the_show_goes_on_without_the_answer() {
     assert_eq!(show.game.phase(), &Phase::Final { step: 0 });
 }
 
+/// Two players in `show`'s running question: team 1 answers at 3 000, the
+/// quizmaster pauses the clock at 3 500 (if `paused`), and team 2 answers
+/// last at 4 000, which closes the question.
+fn everyone_answered_while(mut show: Show, paused: bool) -> Show {
+    show.press(3_000, 1, Button::B);
+    if paused {
+        show.run(3_500, Command::PauseClock).unwrap();
+    }
+    show.press(4_000, 2, Button::A);
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    show
+}
+
+#[test]
+fn a_question_the_quizmaster_paused_waits_for_next_once_everyone_answered() {
+    for all_answered in [AllAnswered::Reveal, AllAnswered::NextSlide] {
+        let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+        let mut show = everyone_answered_while(running(show_with(slides, all_answered, 3)), true);
+        assert_eq!(show.game.due_command(4_000 + 3_000 + 1), None, "{all_answered:?} came by itself");
+        assert_eq!(show.game.due_command(600_000), None);
+        assert_eq!(show.game.view(5_000).auto_step, None);
+        // Next still takes the step.
+        assert_eq!(show.game.controls().next_step, Some(NextStep::ShowAnswer));
+        show.run(8_000, Command::Next).unwrap();
+        assert_eq!((show.game.slide_index(), step(&show.game)), (0, QuestionStep::Revealed { winner: None }));
+    }
+}
+
+#[test]
+fn a_question_switched_off_to_nobody_left_while_paused_waits_for_next() {
+    let mut show = running(show_with(vec![question("q1", AnswerMode::Everyone)], AllAnswered::Reveal, 3));
+    show.press(3_000, 1, Button::B);
+    show.run(3_500, Command::PauseClock).unwrap();
+    show.run(4_000, Command::SetPlayerEnabled { buzzer: 2, enabled: false }).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert_eq!(show.game.due_command(600_000), None);
+}
+
+#[test]
+fn a_question_everyone_answered_without_a_pause_takes_its_step_after_the_wait() {
+    for all_answered in [AllAnswered::Reveal, AllAnswered::NextSlide] {
+        let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+        let show = everyone_answered_while(running(show_with(slides, all_answered, 3)), false);
+        assert!(show.game.due_command(7_000).is_some(), "{all_answered:?}");
+    }
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_takes_the_all_answered_step_of_a_paused_question() {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let settings = QuizSettings { all_answered: AllAnswered::NextSlide, all_answered_delay_s: 3, ..stepped() };
+    let quiz = Quiz { settings, ..quiz(slides) };
+    let older = Show { game: Game::replay(quiz.clone(), &[], 8), journal: Vec::new() };
+    let show = everyone_answered_while(running(older), true);
+    assert_eq!(show.game.due_command(7_000), Some(Command::GoTo { slide: 1 }));
+    assert_eq!(Game::replay(quiz, &show.journal, 8), show.game);
+}
+
 #[test]
 fn the_quizmaster_can_step_in_or_hold_the_step_while_it_waits() {
     let answered = |show: &mut Show| {
