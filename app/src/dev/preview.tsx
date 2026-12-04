@@ -13,7 +13,7 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME, TEXT_LIMITS } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
@@ -630,10 +630,15 @@ function editorProblems(): Checked {
   if (quizChecks !== "warnings" && quizChecks !== "both") return { problems: [], warnings: [] };
   const [, second, third] = editorQuiz.slides;
   const warnings: ValidationError[] = [
-    { slideId: second.id, problem: { code: "questionTextEmpty" } },
-    { slideId: third.id, problem: { code: "answerEmpty", answer: 2 } },
+    { slideId: second.id, welcome: false, problem: { code: "questionTextEmpty" } },
+    { slideId: third.id, welcome: false, problem: { code: "answerEmpty", answer: 2 } },
   ];
-  return { problems: quizChecks === "both" ? [{ slideId: third.id, problem: { code: "noCorrectAnswer" } }] : [], warnings };
+  // The welcome screen's problem is badged on its item and linked from File › Info.
+  const problems: ValidationError[] = [
+    { slideId: third.id, welcome: false, problem: { code: "noCorrectAnswer" } },
+    { slideId: null, welcome: true, problem: { code: "textTooLong", text: "welcomeHeading", max: TEXT_LIMITS.welcomeHeading } },
+  ];
+  return { problems: quizChecks === "both" ? problems : [], warnings };
 }
 
 clearMocks();
@@ -989,8 +994,8 @@ mockIPC(
         // As a file from an older version opens: what this one leaves out is listed.
         const [first, , third] = editorQuiz.slides;
         const dropped = [
-          { slideId: first.id, problem: { code: "styleUnread", path: "style.headline.color" } },
-          { slideId: third.id, problem: { code: "mediaOnRanking" } },
+          { slideId: first.id, welcome: false, problem: { code: "styleUnread", path: "style.headline.color" } },
+          { slideId: third.id, welcome: false, problem: { code: "mediaOnRanking" } },
         ];
         // A recent file, else the file picked (see `dialogAnswer`).
         const recent = (payload as { recent: string | null }).recent;

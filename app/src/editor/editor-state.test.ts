@@ -70,15 +70,15 @@ describe("editor state", () => {
     let state = editorReducer(LOADING, { type: "loaded", draft: draft(false) });
     const before = opened(state).history.present;
     state = editorReducer(state, { type: "edit", edit: { type: "setTitle", title: "New" }, at: 0 });
-    const problem: ValidationError[] = [{ slideId: null, problem: { code: "duplicateSlideId" } }];
-    const warning: ValidationError[] = [{ slideId: null, problem: { code: "noSlides" } }];
+    const problem: ValidationError[] = [{ slideId: null, welcome: false, problem: { code: "duplicateSlideId" } }];
+    const warning: ValidationError[] = [{ slideId: null, welcome: false, problem: { code: "noSlides" } }];
     expect(editorReducer(state, { type: "checked", quiz: before, problems: problem, warnings: warning })).toBe(state);
     state = editorReducer(state, { type: "checked", quiz: opened(state).history.present, problems: problem, warnings: warning });
     expect(opened(state)).toMatchObject({ problems: problem, warnings: warning });
   });
 
   it("tells what opening left out until the quiz is saved without it", () => {
-    const dropped: ValidationError[] = [{ slideId: "e", problem: { code: "mediaOnRanking" } }];
+    const dropped: ValidationError[] = [{ slideId: "e", welcome: false, problem: { code: "mediaOnRanking" } }];
     let state = editorReducer(LOADING, { type: "loaded", draft: draft(true, dropped) });
     expect(opened(state).dropped).toEqual(dropped);
     expect(needsInfo(opened(state))).toBe(true);
@@ -94,7 +94,7 @@ describe("editor state", () => {
     left = editorReducer(left, { type: "edit", edit: { type: "setTitle", title: "New" }, at: 0 });
     const kept = opened(left);
     // The backend gives the quiz back as JSON: another object, with nulls for what was left out.
-    const back = { ...draft(true), quiz: { ...JSON.parse(JSON.stringify(kept.history.present)), theme: null }, problems: [{ slideId: null, problem: { code: "duplicateSlideId" } }] } as EditorDraft;
+    const back = { ...draft(true), quiz: { ...JSON.parse(JSON.stringify(kept.history.present)), theme: null }, problems: [{ slideId: null, welcome: false, problem: { code: "duplicateSlideId" } }] } as EditorDraft;
     let state = editorReducer(LOADING, { type: "loaded", draft: back, kept });
     expect(opened(state).history).toBe(kept.history);
     expect(opened(state).problems).toEqual(back.problems);
@@ -131,7 +131,7 @@ describe("editor state", () => {
 });
 
 describe("needsInfo", () => {
-  const noCorrect: ValidationError = { slideId: "q", problem: { code: "noCorrectAnswer" } };
+  const noCorrect: ValidationError = { slideId: "q", welcome: false, problem: { code: "noCorrectAnswer" } };
 
   // Which are warnings the backend tells apart (`editor::checked`): the editor only reads its two lists.
   it("opens File › Info for problems to fix, not for warnings only", () => {

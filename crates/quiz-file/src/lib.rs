@@ -249,7 +249,7 @@ struct Unpacked {
 /// finds the earlier file, which is another picture or sound, or none.
 fn clashing_media(quiz: &Quiz, clashes: &BTreeMap<String, String>) -> Vec<ValidationError> {
     let clash = |file: &str| clashes.get(file).map(|other| Problem::MediaNameClash { file: file.to_string(), other: other.clone() });
-    quiz.media_files().into_iter().filter_map(clash).map(|problem| ValidationError { slide_id: None, problem }).collect()
+    quiz.media_files().into_iter().filter_map(clash).map(ValidationError::of_quiz).collect()
 }
 
 /// Unpacks a quiz file into `dest` without checking the quiz.
@@ -420,21 +420,21 @@ fn problems_where(quiz: &Quiz, has: impl Fn(&str) -> bool, counts: impl Fn(&Prob
     let slides = quiz.slides.iter().flat_map(|slide| {
         slide.media().into_iter().map(move |(file, _)| {
             let problem = Problem::Media { file: file.to_string(), issue: MediaIssue::Missing };
-            (file, ValidationError { slide_id: Some(slide.id.clone()), problem })
+            (file, ValidationError::on_slide(slide.id.clone(), problem))
         })
     });
     let categories = quiz.categories.iter().filter_map(|category| {
         let file = category.media()?;
         let problem = Problem::CategoryMedia { name: category.name.clone(), file: file.to_string(), issue: MediaIssue::Missing };
-        Some((file, ValidationError { slide_id: None, problem }))
+        Some((file, ValidationError::of_quiz(problem)))
     });
     let sounds = quiz.sounds.files().map(|(slot, file)| {
         let problem = Problem::SoundMedia { slot, file: file.to_string(), issue: MediaIssue::Missing };
-        (file, ValidationError { slide_id: None, problem })
+        (file, ValidationError::of_quiz(problem))
     });
     let welcome = quiz.welcome.files().map(|(place, file)| {
         let problem = Problem::WelcomeMedia { place, file: file.to_string(), issue: MediaIssue::Missing };
-        (file, ValidationError { slide_id: None, problem })
+        (file, ValidationError::of_quiz(problem))
     });
     // Only the references that count are known to be safe paths now, so
     // only they are looked up, which keeps a join to a folder inside it.
@@ -1064,7 +1064,7 @@ mod tests {
     /// The problem `check` reports when the quiz's flag picture is missing.
     fn flag_missing() -> Vec<ValidationError> {
         let problem = Problem::Media { file: "media/flag.png".into(), issue: MediaIssue::Missing };
-        vec![ValidationError { slide_id: Some("intro".into()), problem }]
+        vec![ValidationError::on_slide("intro", problem)]
     }
 
     /// A fresh, empty folder for one test.
@@ -1412,7 +1412,7 @@ mod tests {
         assert_eq!((&opened, changed, dropped), (&quiz, false, vec![]));
         assert!(!draft.join("media").exists());
         let problem = Problem::Media { file: "media/../../secret.png".into(), issue: MediaIssue::BadName };
-        assert_eq!(problems(&opened, &draft), [ValidationError { slide_id: Some("intro".into()), problem }]);
+        assert_eq!(problems(&opened, &draft), [ValidationError::on_slide("intro", problem)]);
     }
 
     #[cfg(unix)]
@@ -1519,7 +1519,7 @@ mod tests {
         let draft = temp("left-out-draft").join("draft");
         let Opened { quiz: opened, changed, dropped } = open_into(&file, &draft).unwrap();
         assert_eq!((&opened, changed), (&quiz, true));
-        assert_eq!(dropped, [ValidationError { slide_id: Some("end".into()), problem: Problem::MediaOnRanking }]);
+        assert_eq!(dropped, [ValidationError::on_slide("end", Problem::MediaOnRanking)]);
         assert_eq!(read_quiz_json(&draft).unwrap(), opened);
         assert_eq!(read_quiz(&draft).unwrap().dropped, []);
     }
@@ -1737,7 +1737,7 @@ mod tests {
 
         fs::remove_file(package.root.join("media/stadium.mp4")).unwrap();
         let problem = Problem::CategoryMedia { name: "Sport".into(), file: "media/stadium.mp4".into(), issue: MediaIssue::Missing };
-        assert_eq!(problems(&package.quiz, &package.root), [ValidationError { slide_id: None, problem }]);
+        assert_eq!(problems(&package.quiz, &package.root), [ValidationError::of_quiz(problem)]);
         // A show reads no categories, so it plays without their problems.
         let mut quiz = package.quiz;
         quiz.categories.push(Category::new("c2", " "));
@@ -1748,7 +1748,7 @@ mod tests {
         assert!(check_playable(&quiz, &package.root).is_ok());
         fs::remove_file(package.root.join("media/flag.png")).unwrap();
         let missing = Problem::Media { file: "media/flag.png".into(), issue: MediaIssue::Missing };
-        assert!(matches!(check_playable(&quiz, &package.root), Err(QuizFileError::Invalid(found)) if found == [ValidationError { slide_id: Some("intro".into()), problem: missing }]));
+        assert!(matches!(check_playable(&quiz, &package.root), Err(QuizFileError::Invalid(found)) if found == [ValidationError::on_slide("intro", missing)]));
     }
 
     #[test]
@@ -1764,7 +1764,7 @@ mod tests {
 
         fs::remove_file(package.root.join("media/intro.mp3")).unwrap();
         let problem = Problem::SoundMedia { slot: SoundSlot::LobbyMusic, file: "media/intro.mp3".into(), issue: MediaIssue::Missing };
-        assert_eq!(problems(&package.quiz, &package.root), [ValidationError { slide_id: None, problem }]);
+        assert_eq!(problems(&package.quiz, &package.root), [ValidationError::of_quiz(problem)]);
         assert!(check_playable(&package.quiz, &package.root).is_err());
     }
 
@@ -1782,7 +1782,9 @@ mod tests {
 
         fs::remove_file(package.root.join("media/intro.mp4")).unwrap();
         let problem = Problem::WelcomeMedia { place: WelcomeFile::Intro, file: "media/intro.mp4".into(), issue: MediaIssue::Missing };
-        assert_eq!(problems(&package.quiz, &package.root), [ValidationError { slide_id: None, problem }]);
+        let found = problems(&package.quiz, &package.root);
+        assert_eq!(found, [ValidationError::of_quiz(problem)]);
+        assert!(found[0].welcome, "the editor shows the welcome screen for it");
         assert!(check_playable(&package.quiz, &package.root).is_err());
     }
 

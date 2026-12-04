@@ -349,7 +349,7 @@ mod tests {
         assert_eq!(Quiz::from_json(&serde_json::to_string(&quiz).unwrap()).unwrap().sounds, quiz.sounds);
         assert_eq!(quiz.media_files().into_iter().collect::<Vec<_>>(), ["media/buzz.png", "media/intro.mp3"]);
         let problems = quiz.validate().unwrap_err();
-        assert!(matches!(&problems[..], [ValidationError { slide_id: None, problem: Problem::SoundMedia { slot: SoundSlot::Buzz, .. } }]));
+        assert!(matches!(&problems[..], [ValidationError { slide_id: None, problem: Problem::SoundMedia { slot: SoundSlot::Buzz, .. }, .. }]));
         let unread = r#"{ "schemaVersion": 5, "title": "Q", "theme": null, "slides": [], "sounds": "loud" }"#;
         assert_eq!(Quiz::from_json(unread).unwrap().sounds, QuizSounds::default());
     }

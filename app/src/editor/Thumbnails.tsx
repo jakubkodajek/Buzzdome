@@ -8,7 +8,7 @@ import { AddIcon, ExclamationIcon, PeopleIcon, ScreenIcon } from "../icons";
 import { NO_CONTEXT, welcomeOf, type SlideContext } from "../quiz";
 import type { GameView, Quiz } from "../types";
 import { tooltip, type Action } from "./actions";
-import { FIXED_ITEMS, type FixedItem } from "./fixed-items";
+import { FIXED_ITEMS, type FixedItem, type ProblemLevel } from "./fixed-items";
 
 interface ThumbnailsProps {
   quiz: Quiz;
@@ -22,6 +22,8 @@ interface ThumbnailsProps {
   problems: ReadonlySet<string>;
   /** Slide ids with warnings only (`Checked::warnings`), badged more mildly. */
   warnings: ReadonlySet<string>;
+  /** The welcome item's badge (`welcomeProblemLevel`). */
+  welcomeProblems: ProblemLevel | null;
   /** A click on a slide, with Ctrl (Cmd) or Shift held or not. */
   onSelect: (index: number, keys: { ctrl: boolean; shift: boolean }) => void;
   onOpen: (index: number) => void;
@@ -70,7 +72,7 @@ export function useCurrentItem(current: number) {
 }
 
 /** The slides down the left side: click to select (Ctrl or Shift for several), drag to reorder. */
-export function Thumbnails({ quiz, contexts, current, selected, problems, warnings, onSelect, onOpen, onMenu, onMove, add, fixed, onFixed }: ThumbnailsProps) {
+export function Thumbnails({ quiz, contexts, current, selected, problems, warnings, welcomeProblems, onSelect, onOpen, onMenu, onMove, add, fixed, onFixed }: ThumbnailsProps) {
   const { t } = useApp();
   // While dragging: the slide dragged and the gap (0..count) it would drop into.
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
@@ -95,7 +97,7 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
         onMenu(e, null);
       }}
     >
-      <FixedItems quiz={quiz} selected={fixed} onSelect={onFixed} />
+      <FixedItems quiz={quiz} selected={fixed} onSelect={onFixed} welcomeProblems={welcomeProblems} />
       <ol>
         {quiz.slides.map((slide, i) => (
           <li
@@ -146,15 +148,9 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
                 context={contexts[i]}
               />
               {problems.has(slide.id) ? (
-                <span className="thumbnail-problem" title={t("slideHasProblems")}>
-                  <ExclamationIcon />
-                </span>
+                <ProblemBadge level="problem" title={t("slideHasProblems")} />
               ) : (
-                warnings.has(slide.id) && (
-                  <span className="thumbnail-problem warning" title={t("slideHasWarnings")}>
-                    <ExclamationIcon />
-                  </span>
-                )
+                warnings.has(slide.id) && <ProblemBadge level="warning" title={t("slideHasWarnings")} />
               )}
             </div>
           </li>
@@ -167,6 +163,15 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
   );
 }
 
+/** The badge of a list item with problems to fix or warnings only. */
+function ProblemBadge({ level, title }: { level: ProblemLevel; title: string }) {
+  return (
+    <span className={level === "warning" ? "thumbnail-problem warning" : "thumbnail-problem"} title={title}>
+      <ExclamationIcon />
+    </span>
+  );
+}
+
 const FIXED_ICON: Record<FixedItem, ReactNode> = { welcome: <ScreenIcon />, registration: <PeopleIcon /> };
 
 /**
@@ -174,7 +179,17 @@ const FIXED_ICON: Record<FixedItem, ReactNode> = { welcome: <ScreenIcon />, regi
  * show opens on: a click shows one on the canvas and its properties. The
  * welcome screen is greyed out while the quiz does not open on it.
  */
-function FixedItems({ quiz, selected, onSelect }: { quiz: Quiz; selected: FixedItem | null; onSelect: (item: FixedItem) => void }) {
+function FixedItems({
+  quiz,
+  selected,
+  onSelect,
+  welcomeProblems,
+}: {
+  quiz: Quiz;
+  selected: FixedItem | null;
+  onSelect: (item: FixedItem) => void;
+  welcomeProblems: ProblemLevel | null;
+}) {
   const { t } = useApp();
   const welcome = welcomeOf(quiz);
   const views: Record<FixedItem, GameView> = {
@@ -211,6 +226,9 @@ function FixedItems({ quiz, selected, onSelect }: { quiz: Quiz; selected: FixedI
                 <SlideScreen view={views[item]} context={NO_CONTEXT} clock={null} mode="thumbnail" />
               </Stage>
               {off && <span className="thumbnail-chip">{t("welcomeOff")}</span>}
+              {item === "welcome" && welcomeProblems && (
+                <ProblemBadge level={welcomeProblems} title={t(welcomeProblems === "problem" ? "welcomeHasProblems" : "welcomeHasWarnings")} />
+              )}
             </div>
           </li>
         );

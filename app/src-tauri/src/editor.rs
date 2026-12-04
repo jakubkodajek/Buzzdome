@@ -702,7 +702,7 @@ mod tests {
     #[test]
     fn a_left_out_value_another_build_named_does_not_refuse_the_draft() {
         let dir = editor_dir("dropped-unknown");
-        let known = ValidationError { slide_id: None, problem: quiz_core::Problem::ThemeUnread };
+        let known = ValidationError::of_quiz(quiz_core::Problem::ThemeUnread);
         let pointer = serde_json::json!({
             "folder": "draft-1",
             "sourcePath": null,
@@ -712,6 +712,10 @@ mod tests {
         fs::write(dir.join(POINTER_FILE), pointer.to_string()).unwrap();
         let read = read_pointer(&dir).unwrap().unwrap();
         assert_eq!((read.folder.as_str(), read.unsaved, read.dropped), ("draft-1", true, vec![known]));
+        // An entry an older build wrote, before problems said whether they are on the welcome screen.
+        let older = serde_json::json!({ "folder": "draft-1", "sourcePath": null, "unsaved": true, "dropped": [{ "slideId": null, "problem": { "code": "themeUnread" } }] });
+        fs::write(dir.join(POINTER_FILE), older.to_string()).unwrap();
+        assert_eq!(read_pointer(&dir).unwrap().unwrap().dropped, [ValidationError::of_quiz(quiz_core::Problem::ThemeUnread)]);
         fs::remove_dir_all(&dir).unwrap();
     }
 }

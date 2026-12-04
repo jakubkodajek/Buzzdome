@@ -74,6 +74,20 @@ impl TextField {
         }
     }
 
+    /// Whether the text is on the welcome screen (`Problem::on_welcome`).
+    pub fn on_welcome(self) -> bool {
+        match self {
+            TextField::WelcomeHeading | TextField::WelcomeFooter => true,
+            TextField::QuizTitle
+            | TextField::Question
+            | TextField::Answer
+            | TextField::ReadAs
+            | TextField::Title
+            | TextField::Text
+            | TextField::Notes => false,
+        }
+    }
+
     /// The text as logs and AI assistants are told of it, with the quiz
     /// file's name for it.
     pub fn label(self) -> &'static str {

@@ -121,7 +121,7 @@ impl Welcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Problem, Quiz, ValidationError};
+    use crate::{Problem, Quiz, Slide, SlideContent, TextField, ValidationError};
 
     #[test]
     fn a_welcome_screen_reads_each_value_on_its_own_and_is_left_out_while_it_is_the_default() {
@@ -173,5 +173,30 @@ mod tests {
             ]
         );
         assert!(problems.iter().all(|problem| problem.slide_id.is_none() && problem.problem.keeps_from_playing()));
+    }
+
+    #[test]
+    fn the_welcome_screens_problems_say_they_are_on_it() {
+        let long = |text: TextField| "x".repeat(text.max_chars() + 1);
+        let billboard = SlideContent::Billboard { title: long(TextField::Title), text: String::new() };
+        let mut quiz = Quiz::new(long(TextField::QuizTitle), vec![Slide::new("s1", billboard)]);
+        quiz.welcome.heading = long(TextField::WelcomeHeading);
+        quiz.welcome.footer = long(TextField::WelcomeFooter);
+        quiz.welcome.logo = Some("media/logo.mp4".into());
+        let problems = quiz.validate().unwrap_err();
+        let on_welcome = |problem: &ValidationError| (problem.slide_id.clone(), problem.problem.clone(), problem.welcome);
+        let too_long = |text: TextField| Problem::TextTooLong { text, max: text.max_chars() };
+        let logo = Problem::WelcomeMedia { place: WelcomeFile::Logo, file: "media/logo.mp4".into(), issue: MediaIssue::WrongType { expected: vec![MediaKind::Image] } };
+        assert_eq!(
+            problems.iter().map(on_welcome).collect::<Vec<_>>(),
+            [
+                (Some("s1".into()), too_long(TextField::Title), false),
+                (None, too_long(TextField::QuizTitle), false),
+                (None, too_long(TextField::WelcomeHeading), true),
+                (None, too_long(TextField::WelcomeFooter), true),
+                (None, logo, true),
+            ]
+        );
+        assert!(TextField::ALL.iter().filter(|text| text.on_welcome()).eq(&[TextField::WelcomeHeading, TextField::WelcomeFooter]));
     }
 }

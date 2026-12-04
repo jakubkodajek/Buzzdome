@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_WELCOME } from "../bindings/Constants";
 import { translator } from "../i18n";
-import type { Welcome } from "../types";
-import { fixedItemStatus, registrationPages, welcomePages } from "./fixed-items";
+import type { ValidationError, Welcome } from "../types";
+import { fixedItemStatus, registrationPages, welcomePages, welcomeProblemLevel } from "./fixed-items";
 import type { PropertyRow } from "./property-rows";
 
 const t = translator("en");
@@ -44,5 +44,17 @@ describe("the fixed items of the slide list", () => {
     expect(fixedItemStatus(t, "registration", DEFAULT_WELCOME)).toBe(t("lobby"));
     expect(fixedItemStatus(t, "welcome", DEFAULT_WELCOME)).toBe(`${t("welcomeScreen")} · ${t("welcomeOff")}`);
     expect(fixedItemStatus(t, "welcome", { ...DEFAULT_WELCOME, on: true })).toBe(t("welcomeScreen"));
+  });
+});
+
+describe("the welcome item's badge", () => {
+  const welcomeLogo: ValidationError = { slideId: null, welcome: true, problem: { code: "welcomeMedia", place: "logo", file: "media/logo.mp4", issue: { type: "wrongType", expected: ["image"] } } };
+  const onSlide: ValidationError = { slideId: "s1", welcome: false, problem: { code: "questionTextEmpty" } };
+  const ofQuiz: ValidationError = { slideId: null, welcome: false, problem: { code: "noSlides" } };
+  it("goes by what the core says is on the welcome screen", () => {
+    expect(welcomeProblemLevel([welcomeLogo], [])).toBe("problem");
+    expect(welcomeProblemLevel([ofQuiz], [{ ...welcomeLogo }])).toBe("warning");
+    expect(welcomeProblemLevel([welcomeLogo], [welcomeLogo])).toBe("problem");
+    expect(welcomeProblemLevel([onSlide, ofQuiz], [onSlide])).toBeNull();
   });
 });

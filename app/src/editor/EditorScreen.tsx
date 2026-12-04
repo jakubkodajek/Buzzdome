@@ -52,7 +52,7 @@ import { slideProperties, type SlideEditing } from "./properties";
 import { selectionPages } from "./property-pages";
 import type { CopiedValue } from "./property-rows";
 import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
-import { fixedItemStatus, registrationHeader, registrationPages, welcomeHeader, welcomePages, type FixedItem } from "./fixed-items";
+import { fixedItemStatus, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel, type FixedItem } from "./fixed-items";
 import { registrationPreviewView, welcomePreviewView } from "../host/preview";
 import { SlideScreen } from "../host/SlideScreen";
 import { Stage } from "../host/Stage";
@@ -550,6 +550,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                         selected={new Set(selected)}
                         problems={slideIds(problems)}
                         warnings={slideIds(warnings)}
+                        welcomeProblems={welcomeProblemLevel(problems, warnings)}
                         onSelect={(i, keys) => {
                           list.setSelection(clickSlide(list.selection, slides, i, keys));
                         }}

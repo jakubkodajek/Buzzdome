@@ -8,7 +8,7 @@ import type { Translate } from "../i18n";
 import { PeopleIcon, ScreenIcon } from "../icons";
 import { keyHint, KEYS } from "../keyboard";
 import { isVideo, mediaKindOf, type MediaKind } from "../media";
-import type { TextField, Welcome } from "../types";
+import type { TextField, ValidationError, Welcome } from "../types";
 import { MediaPicker, TextCount } from "./controls";
 import type { PanelHeader } from "./PropertiesPanel";
 import type { Page } from "./property-pages";
@@ -19,6 +19,15 @@ import { rowBuilders } from "./row-builders";
 export type FixedItem = "welcome" | "registration";
 
 export const FIXED_ITEMS: readonly FixedItem[] = ["welcome", "registration"];
+
+/** How a list item is badged: problems to fix, or warnings only. */
+export type ProblemLevel = "problem" | "warning";
+
+/** The welcome item's badge, from the problems the core says are on the welcome screen (`ValidationError.welcome`). */
+export function welcomeProblemLevel(problems: ValidationError[], warnings: ValidationError[]): ProblemLevel | null {
+  if (problems.some((p) => p.welcome)) return "problem";
+  return warnings.some((p) => p.welcome) ? "warning" : null;
+}
 
 export interface WelcomeEditing {
   welcome: Welcome;
