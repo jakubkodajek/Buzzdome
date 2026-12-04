@@ -9,7 +9,7 @@ import { keyHint, KEYS } from "../keyboard";
 import { problemText } from "../messages";
 import { DEFAULT_POINTS, DEFAULT_TIME_LIMIT_S, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_JOKERS, QUIZ_LANGUAGES, SHEET_WORDS, TEXT_LIMITS } from "../bindings/Constants";
 import type { StringKey } from "../i18n";
-import type { MediaKind } from "../media";
+import { isVideo, type MediaKind } from "../media";
 import { LANGUAGE_LABEL, NO_CONTEXT, questionCount, settingsOf, soundsOf, welcomeOf } from "../quiz";
 import { RecentFileList } from "../recent-files";
 import type { AllAnswered, Quiz, QuizLanguage, QuizSettings, QuizSounds, ReadAloud, TextField, ValidationError, Welcome } from "../types";
@@ -375,7 +375,11 @@ function WelcomeSettings({ quiz, onWelcome, onPickMedia }: { quiz: Quiz; onWelco
         {file(t("welcomeIntro"), welcome.intro, ["image", "video"], (intro) => ({ intro }))}
         {text(t("welcomeFooter"), "welcomeFooter", welcome.footer, (footer) => ({ footer }))}
       </div>
-      <p className="backstage-hint">{t("welcomeIntroHint")}</p>
+      {welcome.intro !== null && isVideo(welcome.intro) ? (
+        <SettingSwitch label={t("welcomeIntroSound")} hint={t("welcomeIntroSoundHint")} checked={welcome.introSound} onChange={(introSound) => set({ introSound })} />
+      ) : (
+        <p className="backstage-hint">{t("welcomeIntroHint")}</p>
+      )}
       <Stage className="thumbnail-stage welcome-preview" screen="welcome" slide={null} mode="thumbnail">
         <SlideScreen view={view} context={NO_CONTEXT} clock={null} mode="thumbnail" />
       </Stage>
