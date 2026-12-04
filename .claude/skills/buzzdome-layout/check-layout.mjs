@@ -10,6 +10,9 @@
 //   bar          a pinned bar is not at its edge or not fully on screen
 //   covered      a visible control is drawn under something else
 //   off-screen   a control lies outside the window with no way to scroll to it
+//   stage        (projector scenes) a text reaches past the 1920x1080 stage,
+//                is cut off by a box it lies in, or spills out of its own box
+//                (an answer's text out of its tile, the seconds out of the clock)
 //
 // Usage (from the repo root, with `cd app && npm run dev` running):
 //   node .claude/skills/buzzdome-layout/check-layout.mjs [--url http://localhost:5173] [--only director|editor|host] [--lang cs|en] [--size WxH] [--shots <dir>]
@@ -163,8 +166,86 @@ function inspect(bars) {
   return [...new Set(found)];
 }
 
+/**
+ * Runs in the page: what of the projector's stage is drawn wrong, as short
+ * strings. Every text is measured as drawn (the line boxes of its own text,
+ * not its children's), in stage pixels: past the stage; cut off by a box
+ * that clips it (unless that box ends it on purpose, with an ellipsis or a
+ * line clamp); or past the sides of its own box, or an answer's text past
+ * its tile, where another part or the tile's edge covers it.
+ */
+function inspectStage() {
+  const found = [];
+  const stage = document.querySelector(".stage");
+  if (!stage) return found;
+  const sr = stage.getBoundingClientRect();
+  const k = sr.width / 1920 || 1;
+  const px = (v) => Math.round(v / k);
+  const at = (r) => `${px(r.left - sr.left)},${px(r.top - sr.top)}-${px(r.right - sr.left)},${px(r.bottom - sr.top)}`;
+  const tolerance = 2 * k;
+  const outside = (r, box, slack = tolerance) => r.left < box.left - slack || r.top < box.top - slack || r.right > box.right + slack || r.bottom > box.bottom + slack;
+  // A box that ends its text on purpose: an ellipsis, or a line clamp.
+  const endsOnPurpose = (box) => {
+    const style = getComputedStyle(box);
+    return style.textOverflow === "ellipsis" || (style.webkitLineClamp && style.webkitLineClamp !== "none");
+  };
+  for (const e of stage.querySelectorAll("*")) {
+    if (e.closest("svg")) continue;
+    const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+    if (own.length === 0) continue;
+    const style = getComputedStyle(e);
+    if (style.visibility === "hidden" || style.display === "none" || e.closest("[hidden], [aria-hidden=true]")) continue;
+    const rects = own.map((n) => {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return range.getBoundingClientRect();
+    });
+    const tr = {
+      left: Math.min(...rects.map((r) => r.left)),
+      top: Math.min(...rects.map((r) => r.top)),
+      right: Math.max(...rects.map((r) => r.right)),
+      bottom: Math.max(...rects.map((r) => r.bottom)),
+    };
+    if (tr.right - tr.left < 1 || tr.bottom - tr.top < 1) continue;
+    const text = e.textContent.trim().replace(/\s+/g, " ").slice(0, 30);
+    const cls = typeof e.className === "string" && e.className.trim() ? `.${e.className.trim().split(/\s+/).join(".")}` : "";
+    const what = `${e.tagName.toLowerCase()}${cls} "${text}"`;
+    // What the boxes that clip it let show of it.
+    let shown = { ...tr };
+    let cut = null;
+    let onPurpose = false;
+    for (let a = e; a && a !== stage; a = a.parentElement) {
+      const as = getComputedStyle(a);
+      if (as.overflowX === "visible" && as.overflowY === "visible") continue;
+      const ar = a.getBoundingClientRect();
+      if (outside(tr, ar)) {
+        if (endsOnPurpose(a)) onPurpose = true;
+        else cut ??= a;
+      }
+      shown = { left: Math.max(shown.left, ar.left), top: Math.max(shown.top, ar.top), right: Math.min(shown.right, ar.right), bottom: Math.min(shown.bottom, ar.bottom) };
+    }
+    if (outside(shown, sr)) {
+      found.push(`stage: ${what} reaches past the stage (${at(shown)})`);
+      continue;
+    }
+    if (cut && !onPurpose) {
+      found.push(`stage: ${what} is cut off by ${cut.tagName.toLowerCase()}.${[...cut.classList].join(".")} (${at(tr)})`);
+      continue;
+    }
+    if (onPurpose) continue;
+    // Its own box at the sides; an answer's text in its tile, also at the top and bottom (by more than its letters' overhang).
+    const tile = e.closest(".answer");
+    const box = (tile ?? e).getBoundingClientRect();
+    const overhang = tile ? 0.15 * parseFloat(style.fontSize) * k : Infinity;
+    if (tr.left < box.left - tolerance || tr.right > box.right + tolerance || tr.top < box.top - overhang || tr.bottom > box.bottom + overhang) {
+      found.push(`stage: ${what} spills out of its ${tile ? "tile" : "box"} (${at(tr)} in ${at(box)})`);
+    }
+  }
+  return [...new Set(found)];
+}
+
 const browser = await chromium.launch();
-async function check(label, url, size, lang, steps = async () => {}) {
+async function check(label, url, size, lang, steps = async () => {}, stage = false) {
   label = `${label} ${lang}`;
   const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale });
   // The UI's language is a preference (`i18n.ts`), read before the first render.
@@ -179,6 +260,7 @@ async function check(label, url, size, lang, steps = async () => {}) {
     await page.waitForTimeout(250);
     const where = `${label} ${what} @${size.width}x${size.height}${size.scale === 1 ? "" : `x${size.scale}`}`;
     for (const p of await page.evaluate(inspect, BARS)) problems.push(`${where}: ${p}`);
+    if (stage) for (const p of await page.evaluate(inspectStage)) problems.push(`${where}: ${p}`);
     if (shots) await page.screenshot({ path: join(shots, `${where.replace(/[^\w@.-]+/g, "_")}.png`) });
   };
   return { page, visit, errors, close: () => page.close() };
@@ -224,7 +306,7 @@ for (const size of SIZES) {
     }
     if ((!only || only === "host") && lang === LANGS[0]) {
       for (const scene of scenes) {
-        const { visit, errors, close } = await check(`host scene=${scene}`, `/preview.html?window=host&scene=${scene}`, size, lang);
+        const { visit, errors, close } = await check(`host scene=${scene}`, `/preview.html?window=host&scene=${scene}`, size, lang, undefined, true);
         await visit("");
         for (const e of errors) problems.push(`host scene=${scene}: page error: ${e}`);
         await close();
