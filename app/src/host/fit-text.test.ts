@@ -46,6 +46,23 @@ describe("overflowsBox", () => {
     expect(overflowsBox(tile, [{ top: -0.5, bottom: 140.5 }])).toBe(false);
   });
 
+  it("counts a box whose content is wider than it, as one long word that does not wrap is", () => {
+    // An 80-character word at 110px in a title 1640px wide.
+    expect(overflowsBox({ scrollHeight: 121, clientHeight: 121, fontSizePx: 110, scrollWidth: 4700, clientWidth: 1640 })).toBe(true);
+    // An italic letter's overhang is not a word that does not fit.
+    expect(overflowsBox({ scrollHeight: 121, clientHeight: 121, fontSizePx: 110, scrollWidth: 1644, clientWidth: 1640 })).toBe(false);
+    expect(overflowsBox({ scrollHeight: 121, clientHeight: 121, fontSizePx: 110, scrollWidth: 1640, clientWidth: 1640 })).toBe(false);
+  });
+
+  it("counts a part of the box reaching past its padding at either side, as an answer's long word does", () => {
+    // A tile 868px wide with its text between 110px and 798px (its padding keeps the letter and the tick clear).
+    const tile = { scrollHeight: 170, clientHeight: 170, fontSizePx: 52, clientWidth: 868, paddingLeft: 110, paddingRight: 70 };
+    expect(overflowsBox(tile, [{ top: 50, bottom: 120, left: 110, right: 2380 }])).toBe(true);
+    expect(overflowsBox(tile, [{ top: 50, bottom: 120, left: 110, right: 798 }])).toBe(false);
+    expect(overflowsBox(tile, [{ top: 50, bottom: 120, left: 300, right: 600 }])).toBe(false);
+    expect(overflowsBox(tile, [{ top: 50, bottom: 120, left: 40, right: 600 }])).toBe(true);
+  });
+
   it("leaves a one-line title at its size", () => {
     // The title's box and content both grow with the scale; the glyphs overflow by about 4% of the font size.
     const title = (scale: number) => ({ scrollHeight: Math.ceil(92 * scale), clientHeight: Math.round(88 * scale), fontSizePx: 80 * scale });

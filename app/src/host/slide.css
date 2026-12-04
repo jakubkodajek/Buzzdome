@@ -492,7 +492,8 @@
 .answers {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two columns of one width, whatever their answers hold. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: 170px;
   gap: 34px 46px;
   align-content: start;
@@ -503,6 +504,7 @@
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
   padding: 0 70px 0 110px;
   border-radius: calc(22px * var(--theme-roundness));
   font-size: calc(52px * var(--text-scale, 1) * var(--fit, 1));
@@ -530,10 +532,11 @@
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
 }
 
-/* A long word wraps rather than leaving its tile. */
+/* A long word, URL or number wraps rather than leaving its tile; it is
+   first drawn smaller (fit-text.ts measures it unbroken, `.fitting`). */
 .answer-text {
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .answer-0 { --answer: var(--theme-answer-0); --answer-text: var(--theme-answer-0-text); --answer-dim-text: var(--theme-answer-0-dim-text); }
@@ -1231,4 +1234,10 @@
   padding: calc(var(--style-boxed, 0) * 0.15em) calc(var(--style-boxed, 0) * 0.5em);
   border-radius: calc(var(--style-boxed, 0) * var(--theme-roundness) * 22px);
   align-self: var(--style-stretch, auto);
+}
+
+/* While fit-text.ts measures a screen: words kept whole, so a text that
+   fits only by breaking one counts as too large. */
+.fitting .answer-text {
+  overflow-wrap: normal;
 }

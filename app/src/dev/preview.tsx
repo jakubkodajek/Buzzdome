@@ -135,6 +135,9 @@ function players(overrides: Partial<PlayerView>[] = []): PlayerView[] {
 /** A team name as long as a name may be, for the projector's scenes with long names. */
 const LONG_NAME = "Hospodští géniové z Dolní Lhoty nad Vltavou a okolí, z.s.";
 
+/** A word with no place to break it, for the projector's scenes with long words. */
+const LONG_WORD = "Donaudampfschiffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft";
+
 /**
  * A full event: `n` teams, ranked by falling score, the first `answeredBy`
  * of them having answered, for the projector's scenes with many teams.
@@ -582,6 +585,14 @@ const SCENES: Record<string, GameView | null> = {
     answerCounts: [1, 2, 1, 0],
     results: { right: 2, wrong: 2, none: 1 },
   }, "showAnswer"),
+  // One answer as long as an answer may be and one word (AD-5): both columns keep one width, the word is drawn smaller before it breaks.
+  longWordAnswer: view({
+    slide: { ...quiz.slides[1], answers: [LONG_WORD.padEnd(TEXT_LIMITS.answer, "s"), "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // An answer that is a web address.
+  urlAnswer: view({
+    slide: { ...quiz.slides[1], answers: ["https://cs.wikipedia.org/wiki/Nejdelší_slovo_v_češtině", "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
+  }, "startQuestion"),
   // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away.
   hiddenAnswer: view({
     phase: { phase: "question", step: "revealed", winner: null },
