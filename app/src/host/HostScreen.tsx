@@ -12,6 +12,7 @@ import { slideContext } from "../quiz";
 import { ThemeContext, ThemesProvider, useResolvedTheme } from "../theme/context";
 import { screenOf } from "../theme/themes";
 import { MediaOverlay } from "./MediaOverlay";
+import { slideBoundaryKey } from "./slide-boundary";
 import { Leaderboard, ranked, SlideScreen } from "./SlideScreen";
 import { Stage, StageOverlay } from "./Stage";
 import "./host.css";
@@ -57,8 +58,13 @@ function HostLayout() {
         <Stage className="host-viewport" screen={view ? screenOf(view) : "default"} slide={view?.slide ?? null} onHold={view?.onHold} bleed>
           {view && (
             <>
-              {/* A slide that fails to render leaves the stage as it is and tells the Director; the next slide tries afresh. */}
-              <ErrorBoundary key={view.slideIndex} fallback={() => null} onError={(message) => reportToDirector(t("slideNotShown", { message }))}>
+              {/* A slide that fails to render leaves the stage bare and tells the Director; the next step, slide or screen tries afresh. */}
+              <ErrorBoundary
+                key={slideBoundaryKey(view)}
+                resetOn={view.stepNo}
+                fallback={() => null}
+                onError={(message) => reportToDirector(t("slideNotShown", { message }))}
+              >
                 <SlideScreen view={view} context={slideContext(quiz, view.slideIndex)} clock={clock} />
               </ErrorBoundary>
               {verdict && (
