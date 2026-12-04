@@ -89,15 +89,28 @@ export function selectIds(ids: string[], index: number): SlideSelection {
   return { kind: "slides", id, index, element: "slide", others, anchor: id };
 }
 
-/** The fixed item `item` alone, no slide with it; the place is kept, so the slide list stays where it was. */
-export function selectFixed(selection: Selection, item: FixedItem): FixedSelection {
-  return { kind: "fixed", item, index: selection.index };
+/**
+ * The fixed item `item` alone, no slide with it; the place of the slide
+ * shown is kept (where it is now, after any move), so the slide list stays
+ * where it was.
+ */
+export function selectFixed(selection: Selection, slides: Slide[], item: FixedItem): FixedSelection {
+  const { index } = resolveSelection(selection, slides, false);
+  return { kind: "fixed", item, index: index < 0 ? selection.index : index };
+}
+
+/**
+ * The selection as a list that shows the fixed items or not (`fixedShown`)
+ * has it: a fixed item's, where the list has none, is the slide at its place.
+ */
+export function asShown(selection: Selection, slides: Slide[], fixedShown: boolean): Selection {
+  return selection.kind === "fixed" && !fixedShown ? selectOne(slides, selection.index) : selection;
 }
 
 /**
  * `part` of the slide at `index` alone; the selection as it is while a
- * fixed item is selected or no slide is shown, so nothing is left selected
- * then.
+ * fixed item is shown (`selection` as `asShown` gives it) or no slide is,
+ * so nothing is left selected then.
  */
 export function selectPartOf(selection: Selection, slides: Slide[], index: number, part: ElementId): Selection {
   if (selection.kind === "fixed" || slides[index] === undefined) return selection;
@@ -116,7 +129,7 @@ function listItems(slides: Slide[], fixedShown: boolean): ListItem[] {
 function goTo(selection: Selection, slides: Slide[], fixedShown: boolean, from: number, to: number): Selection | null {
   const item = listItems(slides, fixedShown)[to];
   if (item === undefined || to === from) return null;
-  return "fixed" in item ? selectFixed(selection, item.fixed) : selectOne(slides, item.slide);
+  return "fixed" in item ? selectFixed(selection, slides, item.fixed) : selectOne(slides, item.slide);
 }
 
 /** The place of what is selected in the list's order; -1 for nothing. */
@@ -178,11 +191,6 @@ export function selectAll(selection: Selection, slides: Slide[], index: number):
   const id = slides[index]?.id ?? null;
   const anchor = selection.kind === "slides" ? (selection.anchor ?? id) : id;
   return { kind: "slides", id, index, element: "slide", others: slides.map((slide) => slide.id).filter((other) => other !== id), anchor };
-}
-
-/** The ids of the selected slides that still exist, in the quiz's order, where the list shows the fixed items. */
-export function selectedIds(selection: Selection, slides: Slide[]): string[] {
-  return resolveSelection(selection, slides, true).selected;
 }
 
 /** Where copies of the slides `ids` go: after the last of them; null without one. */

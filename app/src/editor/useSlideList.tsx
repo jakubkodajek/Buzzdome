@@ -11,6 +11,7 @@ import type { ElementId } from "./elements";
 import type { FixedItem } from "./fixed-items";
 import {
   afterLast,
+  asShown,
   FIRST,
   firstItem,
   insertSlides,
@@ -66,12 +67,13 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
   const { t } = useApp();
   const draftId = openDraftId(editor);
   const [held, hold] = useDraftState(selections, draftId);
-  const selection = held ?? FIRST;
+  const slides = quiz?.slides ?? [];
+  // A fixed item's selection kept from the graphical view is the slide at its place elsewhere.
+  const selection = asShown(held ?? FIRST, slides, fixedShown);
   const setSelection: Dispatch<SetStateAction<Selection>> = (next) =>
-    hold(typeof next === "function" ? next(heldIn(selections.get(), draftId) ?? FIRST) : next);
+    hold(typeof next === "function" ? next(asShown(heldIn(selections.get(), draftId) ?? FIRST, slides, fixedShown)) : next);
   // Slides keep their media by name, which another quiz does not have.
   const [clipboard, setClipboard] = useDraftState(clipboards, draftId);
-  const slides = quiz?.slides ?? [];
   const { fixed, index, slide, selected, selectedSlides, element } = resolveSelection(selection, slides, fixedShown);
 
   const select = (i: number, part: ElementId = "slide") => setSelection(selectOne(slides, i, part));

@@ -209,7 +209,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const list = useSlideList(editor, quiz, quiz !== null && view === "graphical");
   // A fixed item is selected in place of any slide, so no slide action applies to a slide not shown.
   const { slides, index, slide, selected, selectedSlides, element, fixed } = list;
-  const showFixed = (item: FixedItem) => list.setSelection(selectFixed(list.selection, item));
+  const showFixed = (item: FixedItem) => list.setSelection(selectFixed(list.selection, slides, item));
   const categories = useCategories(editor, quiz);
   const sound = useSoundTools(open, editor.edit);
   const media = useSlideMedia(editor, list, sound);

@@ -3,6 +3,7 @@ import type { Quiz, Slide } from "../types";
 import { applyEdit, type Edit } from "./history";
 import {
   afterLast,
+  asShown,
   clickSlide,
   FIRST,
   firstItem,
@@ -14,7 +15,6 @@ import {
   removeSlides,
   resolveSelection,
   selectAll,
-  selectedIds,
   selectFixed,
   selectOne,
   selectPartOf,
@@ -30,6 +30,9 @@ const order = (edit: Edit | null) => (edit ? applyEdit(quiz, edit) : quiz).slide
 const plain = { ctrl: false, shift: false };
 const ctrl = { ctrl: true, shift: false };
 const shift = { ctrl: false, shift: true };
+
+/** The ids of the selected slides that exist, where the list shows the fixed items. */
+const selectedIds = (selection: Selection, among: Slide[]) => resolveSelection(selection, among, true).selected;
 
 /** The selected ids, the one on the canvas marked with *. */
 function shown(selection: Selection): string {
@@ -102,7 +105,7 @@ describe("changing several slides at once", () => {
   it("selects a fixed item in place of every slide, and a click on a slide selects that slide alone", () => {
     let selection = clickSlide(FIRST, slides, 1, plain);
     selection = clickSlide(selection, slides, 3, ctrl);
-    selection = selectFixed(selection, "welcome");
+    selection = selectFixed(selection, slides, "welcome");
     // No slide stays selected, so Delete, Cut, Copy, Duplicate and Move have nothing to act on.
     expect(selection).toEqual({ kind: "fixed", item: "welcome", index: 3 });
     expect(selectedIds(selection, slides)).toEqual([]);
@@ -135,9 +138,29 @@ describe("what is really selected", () => {
   });
 
   it("shows a fixed item where the list has them, else the slide at its place", () => {
-    const welcome = selectFixed(selectOne(slides, 2), "welcome");
+    const welcome = selectFixed(selectOne(slides, 2), slides, "welcome");
     expect(resolveSelection(welcome, slides, true)).toEqual({ fixed: "welcome", index: -1, slide: null, selected: [], selectedSlides: [], element: "slide" });
     expect(resolveSelection(welcome, slides, false)).toMatchObject({ fixed: null, index: 2, selected: ["c"] });
+  });
+
+  it("keeps the place where the slide shown is now when a fixed item is selected", () => {
+    // The slide shown (c) was moved up to the top since it was selected.
+    const moved = ["c", "a", "b", "d", "e"].map(slide);
+    const welcome = selectFixed(selectOne(slides, 2), moved, "welcome");
+    expect(welcome.index).toBe(0);
+    expect(resolveSelection(welcome, moved, false).slide?.id).toBe("c");
+    expect(resolveSelection(step(welcome, moved, 1, false)!, moved, false).slide?.id).toBe("a");
+    // The place of a fixed item stays as it was when the next one is selected.
+    expect(selectFixed(welcome, moved, "registration").index).toBe(0);
+    expect(selectFixed(selectOne([], 3), [], "welcome").index).toBe(3);
+  });
+
+  it("selects a part of the slide shown in place of a fixed item where the list has none", () => {
+    const welcome = selectFixed(selectOne(slides, 2), slides, "welcome");
+    expect(asShown(welcome, slides, true)).toBe(welcome);
+    const table = asShown(welcome, slides, false);
+    expect(table).toEqual(selectOne(slides, 2));
+    expect(selectPartOf(table, slides, 2, "title")).toEqual(selectOne(slides, 2, "title"));
   });
 
   it("puts copies after the last selected slide, nowhere without one", () => {
@@ -146,7 +169,7 @@ describe("what is really selected", () => {
   });
 
   it("keeps a fixed item selected when a part of the slide would be", () => {
-    const welcome = selectFixed(FIRST, "welcome");
+    const welcome = selectFixed(FIRST, slides, "welcome");
     expect(selectPartOf(welcome, slides, -1, "slide")).toBe(welcome);
     const part: Selection = { ...selectOne(slides, 1, "title"), others: [] };
     expect(selectPartOf(part, slides, 1, "slide")).toEqual(selectOne(slides, 1));
@@ -161,7 +184,7 @@ describe("going through the list with the keys", () => {
   };
 
   it("goes from the welcome screen through the registration to the slides and back", () => {
-    let selection: Selection | null = selectFixed(FIRST, "welcome");
+    let selection: Selection | null = selectFixed(FIRST, slides, "welcome");
     expect(step(selection, slides, -1, true)).toBeNull();
     selection = step(selection, slides, 1, true);
     expect(at(selection)).toBe("registration");
@@ -173,8 +196,8 @@ describe("going through the list with the keys", () => {
 
   it("goes to the first and last item, nowhere when it is there", () => {
     expect(at(firstItem(selectOne(slides, 2), slides, true))).toBe("welcome");
-    expect(firstItem(selectFixed(FIRST, "welcome"), slides, true)).toBeNull();
-    expect(at(lastItem(selectFixed(FIRST, "welcome"), slides, true))).toBe("e");
+    expect(firstItem(selectFixed(FIRST, slides, "welcome"), slides, true)).toBeNull();
+    expect(at(lastItem(selectFixed(FIRST, slides, "welcome"), slides, true))).toBe("e");
     expect(lastItem(selectOne(slides, 4), slides, true)).toBeNull();
   });
 
