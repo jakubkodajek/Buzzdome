@@ -492,10 +492,15 @@ on their own. When Resume is pressed, the Director asks the backend again
 for the last show (`last_session`): its `edited` says that the file
 (`meta.json`'s `sourcePath`) reads and differs from the show's quiz, and
 whether the show can take it (`Quiz::shape_change`). It can when the slides
-are the same in number and order, each of the same type and, as a
-question, of the same mode and number of answers, since what the show has
-done is kept by slide number and by answer; texts, points, right answers,
-media, looks and settings may all differ. The quizmaster then chooses With
+are the same in number and order (the same slide ids at the same places),
+each of the same type and, as a question, of the same mode and number of
+answers, since what the show has done is kept by slide number and by
+answer; texts, points, right answers, media, looks and settings may all
+differ. Slides moved, or one removed and another added, are refused
+(`slideMoved`): the show would ask one question twice and skip another.
+Shows begun under rules version 8 or before took such a quiz in their
+core, which compared each place's shape alone, and replay so; the shell
+checks every show by id before it journals the quiz (`take_edited`). The quizmaster then chooses With
 the edits, Without them, or Cancel; edits it cannot take are said and the
 show resumes without them. With the edits, the file is unpacked as for a
 new show, and after the recovery the show journals `TakeQuiz` with the
@@ -511,8 +516,7 @@ and marks on screen are judged by its answers, and the Director says so
 (`editedSlideKept`); a later resume offers the edit again, once the show
 has left it. A question in play refuses it, but none is after the
 recovery; when the journal refuses the recovery, the edits are not taken
-either (`editsNotTaken`). No rules version is needed: older journals hold
-no `TakeQuiz`.
+either (`editsNotTaken`).
 
 The windows load media through Tauri's asset protocol. Its scope is empty
 in `tauri.conf.json`; at startup the shell allows the folder of unpacked

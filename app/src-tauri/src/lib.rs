@@ -833,8 +833,13 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
 /// told: that the question on screen keeps its edits out, as its results
 /// stand (`Game::scored_slide`); or why the show is the one before, if it
 /// is: the edited quiz is of another shape, or the journal refused the
-/// change, which the show then does not make.
+/// change, which the show then does not make. The shape is checked here
+/// with today's check (`Quiz::shape_change`), whatever rules the show
+/// runs under: a show begun before rules version 9 would take moved slides.
 fn take_edited(game: Game, session: &mut Session, meta: &mut SessionMeta, edited: Package, at_ms: u64) -> (Game, Vec<AppError>) {
+    if let Some(change) = game.quiz().shape_change(&edited.quiz) {
+        return (game, vec![AppError::EditsNotTaken { change: Some(change) }]);
+    }
     let kept_out = game.scored_slide().filter(|&slide| edited.quiz.slides.get(slide) != game.quiz().slides.get(slide));
     let command = Command::TakeQuiz { quiz: Box::new(edited.quiz) };
     match apply_and_journal(&game, Some(&mut *session), &Stamped { at_ms, command }) {
@@ -1630,13 +1635,18 @@ mod tests {
     /// journaled under `base/sessions` with `commands`, then stopped as by
     /// a crash. Gives the sessions folder.
     fn show_of_a_file(base: &Path, source: &Path, quiz: &Quiz, commands: Vec<Command>) -> PathBuf {
+        show_of_a_file_under(quiz_core::RULES_VERSION, base, source, quiz, commands)
+    }
+
+    /// `show_of_a_file` for a show begun under `rules_version`.
+    fn show_of_a_file_under(rules_version: u32, base: &Path, source: &Path, quiz: &Quiz, commands: Vec<Command>) -> PathBuf {
         fs::create_dir_all(base).unwrap();
         fs::write(source, serde_json::to_string(quiz).unwrap()).unwrap();
         let root = base.join("sessions");
         let source_path = Some(source.to_string_lossy().into_owned());
-        let meta = SessionMeta { quiz_title: quiz.title.clone(), source_path, started_ms: 1, media_root: None, rules_version: quiz_core::RULES_VERSION };
+        let meta = SessionMeta { quiz_title: quiz.title.clone(), source_path, started_ms: 1, media_root: None, rules_version };
         let session = Session::create(&root, quiz, &meta).unwrap();
-        let mut inner = Inner { game: Some(Game::new(quiz.clone())), session: Some(session), ..Inner::new() };
+        let mut inner = Inner { game: Some(Game::replay(quiz.clone(), &[], rules_version)), session: Some(session), ..Inner::new() };
         for (n, command) in commands.into_iter().enumerate() {
             apply_journaled(&mut inner, command, 1_000 * (n as u64 + 1)).unwrap();
         }
@@ -1695,6 +1705,49 @@ mod tests {
         assert_eq!(resumed.warnings.last(), Some(&AppError::EditsNotTaken { change: Some(change) }));
         assert_eq!(journal_len(&root), journaled + 1, "only the restart is journaled");
         fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_resumed_show_keeps_its_quiz_when_a_played_question_was_deleted_and_another_added() {
+        // The demo's three everyone-answers questions, the first played and the second in play.
+        let demo = Quiz::from_json(DEMO_QUIZ).unwrap();
+        let slides: Vec<_> = demo.slides.iter().filter(|slide| ["q-capital", "q-river", "q-peak"].contains(&slide.id.as_str())).cloned().collect();
+        let quiz = Quiz { slides, ..demo };
+        let press = |buzzer, button| Command::Press { buzzer, button };
+        let commands = vec![
+            press(1, quiz_core::Button::Big),
+            Command::AddPlayer { buzzer: 2, name: "Bob".into() },
+            Command::Next, // q-capital, its clock running
+            press(1, quiz_core::Button::A),
+            press(2, quiz_core::Button::C),
+            Command::Next, // its answer
+            Command::Next, // q-river, its clock running
+            press(1, quiz_core::Button::A),
+        ];
+        // q-capital deleted and a question added at the end: the same count, each place still a question of four answers.
+        let mut edited = quiz.clone();
+        edited.slides.remove(0);
+        let mut added = edited.slides[1].clone();
+        added.id = "q-added".into();
+        edited.slides.push(added);
+        let change = quiz_core::ShapeChange::SlideMoved { slide: 0 };
+        // A show begun under rules version 8, whose core took such a quiz, is refused it too.
+        for rules_version in [quiz_core::RULES_VERSION, 8] {
+            let base = sessions_dir(&format!("moved-{rules_version}"));
+            let (source, cache) = (base.join("quiz.json"), base.join("quizzes"));
+            let root = show_of_a_file_under(rules_version, &base, &source, &quiz, commands.clone());
+            fs::write(&source, serde_json::to_string(&edited).unwrap()).unwrap();
+            assert_eq!(Session::latest_summary(&root).unwrap().unwrap().edited, Some(session::QuizEdited { refused: Some(change) }));
+
+            let package = quiz_file::open(&source, &cache).unwrap();
+            let journaled = journal_len(&root);
+            let resumed = resume_show(&root, 60_000, &[cache], Some(package)).unwrap();
+            assert_eq!(resumed.game.quiz(), &quiz, "rules version {rules_version}");
+            assert_eq!(resumed.warnings.last(), Some(&AppError::EditsNotTaken { change: Some(change) }));
+            assert_eq!(journal_len(&root), journaled + 1, "only the restart is journaled");
+            assert_eq!(resumed.game.current_slide().map(|slide| slide.id.as_str()), Some("q-river"));
+            fs::remove_dir_all(&base).unwrap();
+        }
     }
 
     #[test]

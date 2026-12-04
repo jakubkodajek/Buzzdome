@@ -817,8 +817,8 @@ fn migrate(quiz: &mut serde_json::Value, version: u64) {
 /// Why a show cannot take a quiz edited since it began in place of its
 /// copy (`Quiz::shape_change`, `Command::TakeQuiz`): what the show has
 /// done is kept by slide number and by answer, so the edited quiz must
-/// have the same slides, in the same order, each of the same type, and its
-/// questions the same mode and number of answers.
+/// have the same slides (by `Slide::id`), in the same order, each of the
+/// same type, and its questions the same mode and number of answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(tag = "change", rename_all = "camelCase")]
@@ -830,14 +830,34 @@ pub enum ShapeChange {
     /// mode or number of answers.
     #[serde(rename_all = "camelCase")]
     Slide { slide: usize },
+    /// Slide `slide` (from 0) is another slide than the show's there (its
+    /// `Slide::id` differs), though of the same shape: the slides were
+    /// moved, or one was removed and another added.
+    #[serde(rename_all = "camelCase")]
+    SlideMoved { slide: usize },
 }
 
 impl Quiz {
     /// How `edited` differs from this quiz in what a show of it keeps
     /// (`ShapeChange`), if it does: none when a show can take it in this
     /// quiz's place. Texts, points, right answers, media, looks and
-    /// settings may all differ.
+    /// settings may all differ. A different count of slides is said first;
+    /// else the first place where the slides differ, as another shape
+    /// there (`ShapeChange::Slide`), or as another slide of the same shape
+    /// (`ShapeChange::SlideMoved`).
     pub fn shape_change(&self, edited: &Quiz) -> Option<ShapeChange> {
+        self.shape_change_where(edited, true)
+    }
+
+    /// `shape_change` by each place's shape alone, without the slides'
+    /// ids: what a show begun before rules version 9 took
+    /// (`Command::TakeQuiz`), so its journal replays as it was played.
+    pub(crate) fn shape_change_by_place(&self, edited: &Quiz) -> Option<ShapeChange> {
+        self.shape_change_where(edited, false)
+    }
+
+    /// `shape_change`, comparing the slides' ids (`by_id`) or not.
+    fn shape_change_where(&self, edited: &Quiz, by_id: bool) -> Option<ShapeChange> {
         let (was, now) = (self.slides.len(), edited.slides.len());
         if was != now {
             return Some(ShapeChange::SlideCount { was, now });
@@ -846,8 +866,13 @@ impl Quiz {
             SlideContent::Question(question) => (slide.content.slide_type(), Some((question.mode, question.answers.len()))),
             content => (content.slide_type(), None),
         };
-        let slide = self.slides.iter().zip(&edited.slides).position(|(old, new)| shape(old) != shape(new))?;
-        Some(ShapeChange::Slide { slide })
+        self.slides.iter().zip(&edited.slides).enumerate().find_map(|(slide, (old, new))| {
+            if shape(old) != shape(new) {
+                Some(ShapeChange::Slide { slide })
+            } else {
+                (by_id && old.id != new.id).then_some(ShapeChange::SlideMoved { slide })
+            }
+        })
     }
 
     /// A quiz of the current schema version in the default look.

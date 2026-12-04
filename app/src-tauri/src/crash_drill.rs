@@ -151,7 +151,14 @@ fn drill(seed: u64, root: &Path) {
             if let Some(package) = &edited {
                 fs::create_dir_all(&package.root).unwrap();
                 let kept_out = sim.game.scored_slide().filter(|&slide| package.quiz.slides.get(slide) != sim.game.quiz().slides.get(slide));
-                match sim.apply(Command::TakeQuiz { quiz: Box::new(package.quiz.clone()) }).result {
+                // The app checks the shape by today's rules before it journals the quiz (`take_edited`),
+                // also for a show begun under rules that took moved slides.
+                let refused = sim.game.quiz().shape_change(&package.quiz);
+                let taken = match refused {
+                    Some(change) => Err(quiz_core::GameError::OtherShape(change)),
+                    None => sim.apply(Command::TakeQuiz { quiz: Box::new(package.quiz.clone()) }).result,
+                };
+                match taken {
                     Ok(_) => {
                         if rng.chance(30) {
                             let path = journal_path(root).with_file_name("meta.json");

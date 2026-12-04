@@ -49,6 +49,7 @@ pub type BuzzerId = u16;
 /// registration. `StartOver` is refused before the slides and `GoToFinal`
 /// in the final ranking, where they only skipped the welcome screen or
 /// entered the final again (`Controls::start_over`, `Controls::go_to_final`).
+/// An edited quiz whose slides moved is refused (`Command::TakeQuiz`).
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -325,7 +326,11 @@ pub enum Command {
     /// (`Game::scored_slide`), which keeps its slide as played. Refused
     /// while a question is in play, whose clock and answers go by the quiz
     /// it began with, and for a quiz of another shape
-    /// (`Quiz::shape_change`). Only the app gives it, never a window
+    /// (`Quiz::shape_change`): from rules version 9 also one whose slides
+    /// moved, were removed or added keeping each place's shape (compared by
+    /// `Slide::id`); a show begun before compared each place's shape alone,
+    /// and replays so, while the app checks every show by id before it
+    /// journals the quiz (`take_edited`). Only the app gives it, never a window
     /// (`may_give`). A quiz taken while a question waits for its reading
     /// leaves it waiting, even if the show then reads nothing (the taken
     /// quiz reads less and the quizmaster did not switch reading); the
@@ -1603,7 +1608,9 @@ impl Game {
                 if self.question_in_play() {
                     return Err(GameError::NotNow);
                 }
-                if let Some(change) = self.quiz.shape_change(quiz) {
+                // A show begun before rules version 9 took moved slides of the same shape.
+                let change = if self.rules_version >= 9 { self.quiz.shape_change(quiz) } else { self.quiz.shape_change_by_place(quiz) };
+                if let Some(change) = change {
                     return Err(GameError::OtherShape(change));
                 }
                 let mut taken = (**quiz).clone();

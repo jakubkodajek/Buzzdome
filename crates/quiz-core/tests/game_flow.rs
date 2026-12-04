@@ -3105,6 +3105,63 @@ fn a_show_refuses_an_edited_quiz_of_other_slides_and_while_a_question_is_in_play
     assert_eq!(show.game.quiz(), &original);
 }
 
+/// Four everyone-answers questions, q1 to q4.
+fn four_questions() -> Vec<Slide> {
+    ["q1", "q2", "q3", "q4"].into_iter().map(|id| question(id, AnswerMode::Everyone)).collect()
+}
+
+/// `show` played to the answer of its second question, both answered
+/// right by buzzer 1.
+fn played_to_the_second_answer(mut show: Show) -> Show {
+    show.press(0, 1, Button::Big);
+    for (at, slide) in [(1_000, 0), (4_000, 1)] {
+        show.run(at, Command::Next).unwrap(); // the question, ready
+        show.run(at + 1_000, Command::Next).unwrap(); // its clock
+        show.press(at + 1_000, 1, Button::B);
+        show.run(at + 2_000, Command::Next).unwrap(); // its answer
+        assert_eq!(show.game.slide_index(), slide);
+    }
+    show
+}
+
+#[test]
+fn a_show_refuses_an_edited_quiz_whose_slides_moved_though_every_place_keeps_its_shape() {
+    use quiz_core::ShapeChange;
+    let mut show = played_to_the_second_answer(Show::new(four_questions()));
+    let original = show.game.quiz().clone();
+    // A played question deleted and another added at the end: the same count, and each place still a question of four answers.
+    let mut replaced = original.clone();
+    replaced.slides.remove(0);
+    replaced.slides.push(question("q5", AnswerMode::Everyone));
+    assert_eq!(original.shape_change(&replaced), Some(ShapeChange::SlideMoved { slide: 0 }));
+    assert_eq!(show.run(8_000, Command::TakeQuiz { quiz: Box::new(replaced) }), Err(GameError::OtherShape(ShapeChange::SlideMoved { slide: 0 })));
+    // Two questions swapped.
+    let mut swapped = original.clone();
+    swapped.slides.swap(1, 2);
+    assert_eq!(show.run(8_000, Command::TakeQuiz { quiz: Box::new(swapped) }), Err(GameError::OtherShape(ShapeChange::SlideMoved { slide: 1 })));
+    assert_eq!(show.game.quiz(), &original, "the show keeps its quiz");
+    // The next question is still q3, asked once.
+    show.run(9_000, Command::Next).unwrap();
+    assert_eq!(show.game.current_slide().map(|slide| slide.id.as_str()), Some("q3"));
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_replays_an_edited_quiz_with_moved_slides_as_taken() {
+    let mut show = played_to_the_second_answer(Show::under(8, four_questions()));
+    let mut replaced = show.game.quiz().clone();
+    replaced.slides.remove(0);
+    replaced.slides.push(question("q5", AnswerMode::Everyone));
+    // Version 8 compared each place's shape alone, so it took the quiz; its journal replays so.
+    show.run(8_000, Command::TakeQuiz { quiz: Box::new(replaced.clone()) }).unwrap();
+    let replayed = Game::replay(quiz(four_questions()), &show.journal, 8);
+    // The answer on screen kept its slide as played (`Game::scored_slide`).
+    let ids: Vec<&str> = replayed.quiz().slides.iter().map(|slide| slide.id.as_str()).collect();
+    assert_eq!(ids, ["q2", "q2", "q4", "q5"]);
+    assert_eq!(replayed, show.game);
+    // Under today's rules the same journal leaves the quiz as it began.
+    assert_eq!(Game::replay(quiz(four_questions()), &show.journal, RULES_VERSION).quiz(), &quiz(four_questions()));
+}
+
 #[test]
 fn an_edited_quiz_taken_on_a_scored_question_keeps_that_slide_as_played() {
     let mut show = Show::new(vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)]);

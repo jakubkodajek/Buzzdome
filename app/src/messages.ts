@@ -235,6 +235,8 @@ function shapeChangeText(t: Translate, change: ShapeChange): string {
       return t("shapeSlideCount", { was: change.was, now: change.now });
     case "slide":
       return t("shapeSlide", { slide: change.slide + 1 });
+    case "slideMoved":
+      return t("shapeSlideMoved", { slide: change.slide + 1 });
   }
 }
 

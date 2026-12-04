@@ -20,7 +20,7 @@
 
 use quiz_core::{
     AllAnswered, AnswerMode, Button, Command, CorrectAnswer, Effect, Game, GameError, Light, Phase, Question, QuestionStep, Quiz,
-    QuizSettings, ReadAloud, Slide, SlideContent, Stamped, VideoClip, FULL_SHARE, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_ANSWERS, MAX_EVERYONE_ANSWERS,
+    QuizSettings, ReadAloud, ShapeChange, Slide, SlideContent, Stamped, VideoClip, FULL_SHARE, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_ANSWERS, MAX_EVERYONE_ANSWERS,
     MAX_JOKERS, MAX_POINTS, MAX_TEAMS, MIN_EVERYONE_ANSWERS, PRESS_GRACE_MS, REPLAYS_AS_PLAYED_FROM, RULES_VERSION,
 };
 use std::collections::BTreeMap;
@@ -178,7 +178,8 @@ fn random_question(rng: &mut Rng, n: usize) -> Question {
 /// points, clocks and right answers changed, the slides kept, and now and
 /// then its reading (`read_aloud`, `clock_after_reading`) and
 /// `start_on_next` changed too; now and then with a slide more or less,
-/// which a show refuses (`Quiz::shape_change`).
+/// or with slides moved, or one removed and another added, keeping each
+/// place's shape, which a show refuses (`Quiz::shape_change`).
 pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
     let mut edited = quiz.clone();
     if rng.chance(10) {
@@ -187,6 +188,10 @@ pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
         } else {
             edited.slides.pop();
         }
+        return edited;
+    }
+    if rng.chance(8) && !edited.slides.is_empty() {
+        moved_slides(&mut edited, rng);
         return edited;
     }
     for (n, slide) in edited.slides.iter_mut().enumerate() {
@@ -212,6 +217,36 @@ pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
         edited.settings.start_on_next = !edited.settings.start_on_next;
     }
     edited
+}
+
+/// Moves `quiz`'s slides keeping each place's shape: two slides of the
+/// same shape swapped, or else one removed and another of its shape added
+/// at the end (always possible with the last slide).
+fn moved_slides(quiz: &mut Quiz, rng: &mut Rng) {
+    let original = quiz.clone();
+    let same_shape = |edited: &Quiz| matches!(original.shape_change(edited), Some(ShapeChange::SlideMoved { .. }));
+    let len = quiz.slides.len();
+    if rng.chance(50) {
+        for _ in 0..8 {
+            let (a, b) = (rng.index(len), rng.index(len));
+            quiz.slides.swap(a, b);
+            if same_shape(quiz) {
+                return;
+            }
+            quiz.slides.swap(a, b);
+        }
+    }
+    let at = if rng.chance(50) { rng.index(len) } else { len - 1 };
+    for removed in [at, len - 1] {
+        let mut slide = quiz.slides.remove(removed);
+        slide.id = format!("replaced-{}", rng.next_u64());
+        quiz.slides.push(slide);
+        if same_shape(quiz) {
+            return;
+        }
+        *quiz = original.clone();
+    }
+    unreachable!("the last slide removed and added again under another id keeps every place's shape");
 }
 
 /// The step commands the Director's buttons give.
