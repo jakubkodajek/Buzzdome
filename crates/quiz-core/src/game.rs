@@ -1847,8 +1847,21 @@ impl Game {
         if right {
             self.credit(buzzer, buzz, true, q.points_at(elapsed));
             self.reveal(Some(buzzer), now);
-            // The others were locked while the buzz was judged, unless they could still buzz or waited their turn.
-            let others = if self.queues_buzzes() { vec![self.lights_now()] } else { vec![] };
+            // The others were locked while the buzz was judged, unless they
+            // could still buzz or waited their turn, or showed a buzz judged
+            // wrong before, which the reveal locks too (`light_of`); a
+            // switched-off player's buzzer showed locked already.
+            let others = if self.queues_buzzes() {
+                vec![self.lights_now()]
+            } else {
+                let judged_wrong: Vec<_> = self
+                    .locked_out
+                    .iter()
+                    .filter(|&&lit| lit != buzzer && self.players.get(&lit).is_some_and(|p| p.enabled))
+                    .map(|&lit| (lit, self.light_of(lit)))
+                    .collect();
+                if judged_wrong.is_empty() { vec![] } else { vec![Effect::Lights { lights: judged_wrong }] }
+            };
             return Ok(others
                 .into_iter()
                 .chain([

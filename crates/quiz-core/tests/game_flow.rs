@@ -411,6 +411,24 @@ fn a_buzz_received_while_another_team_answers_did_not_count_before_rules_version
     assert!(matches!(step(&show.game), QuestionStep::Buzzed { buzzer: 2, .. }));
 }
 
+#[test]
+fn a_buzzer_judged_wrong_turns_locked_when_another_is_judged_right_before_rules_version_8() {
+    let mut show = Show::under(7, vec![question("q1", AnswerMode::FastestFinger)]);
+    let mut shown = std::collections::BTreeMap::new();
+    for buzzer in 1..=3 {
+        shown.extend(Effect::lights(&show.press(0, buzzer, Button::Big)));
+    }
+    shown.extend(Effect::lights(&show.run(0, Command::Next).unwrap()));
+    shown.extend(Effect::lights(&show.run(0, Command::Next).unwrap()));
+    shown.extend(Effect::lights(&show.press(1_000, 1, Button::Big)));
+    shown.extend(Effect::lights(&show.run(2_000, Command::JudgeWrong).unwrap()));
+    shown.extend(Effect::lights(&show.press(3_000, 2, Button::Big)));
+    assert_eq!(shown.get(&1), Some(&Light::Wrong), "wrong while the question runs");
+    shown.extend(Effect::lights(&show.run(4_000, Command::JudgeRight).unwrap()));
+    assert_eq!(show.game.lights(), [(1, Light::Locked), (2, Light::Correct), (3, Light::Locked)]);
+    assert_eq!(shown.into_iter().collect::<Vec<_>>(), show.game.lights(), "the buzzers show the show's lights");
+}
+
 /// A fastest-finger question running from 1 000 with players 1 to `players`.
 fn fastest_finger_running(players: u16, settings: QuizSettings) -> Show {
     let mut show = show_with_settings(vec![question("q1", AnswerMode::FastestFinger)], settings);

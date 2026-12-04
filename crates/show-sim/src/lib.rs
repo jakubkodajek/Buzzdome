@@ -456,6 +456,28 @@ impl Show {
                 assert_eq!(shown, Some(&Light::Locked), "buzzer {} is switched off but lit: {stamped:?}", player.buzzer);
             }
         }
+        // Every buzzer shows the light the show has for it now: the lights
+        // sent since the show began or resumed add up to `Game::lights`.
+        for (buzzer, light) in after.lights() {
+            let shown = self.shown.get(&buzzer);
+            // The one light that lags on purpose: a buzz judged wrong that
+            // closed the question keeps its buzzer wrong until the reveal,
+            // though the closed step has it dark (`Game::judge`).
+            let wrong_until_reveal = after.phase() == &Phase::Question(QuestionStep::Closed)
+                && light == Light::Off
+                && shown == Some(&Light::Wrong)
+                && after.locked_out().contains(&buzzer);
+            if wrong_until_reveal {
+                continue;
+            }
+            assert_eq!(
+                shown,
+                Some(&light),
+                "buzzer {buzzer} shows {shown:?} but the show has {light:?}: {stamped:?}, {:?} -> {:?}",
+                before.phase(),
+                after.phase()
+            );
+        }
         // A question begins to wait for its reading only while the show
         // reads: switched off, nothing would ever read it.
         let unread = |game: &Game| game.controls().reading_done && game.read_aloud() == ReadAloud::Off;
