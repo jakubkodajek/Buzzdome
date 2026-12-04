@@ -1888,8 +1888,10 @@ impl Game {
                 Ok(self.show_slide(following, now))
             }
             NextStep::Registration => {
+                let held = self.welcome_holds_buzzers();
                 self.phase = Phase::Lobby;
-                Ok(vec![])
+                // Teams added while the welcome screen held the buzzers back were dark.
+                Ok(if held { vec![self.lights_now()] } else { vec![] })
             }
             NextStep::StartQuestion => Ok(self.start_clock(now)),
             NextStep::EndQuestion => Ok(self.close_question(now)),

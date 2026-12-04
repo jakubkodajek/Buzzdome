@@ -166,6 +166,17 @@ fn a_quiz_with_a_welcome_screen_opens_on_it_and_next_goes_on_to_the_lobby() {
 }
 
 #[test]
+fn a_team_added_on_the_welcome_screen_lights_ready_as_next_opens_the_registration() {
+    let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone)]);
+    with_welcome.welcome.on = true;
+    let mut show = Show { game: Game::new(with_welcome), journal: Vec::new() };
+    // Added by the quizmaster while the buzzers are held back: dark for now.
+    let added = show.run(500, Command::AddPlayer { buzzer: 3, name: "Ann".into() }).unwrap();
+    assert_eq!(added, [Effect::Lights { lights: vec![(3, Light::Off)] }]);
+    assert_eq!(show.run(1_000, Command::Next).unwrap(), [Effect::Lights { lights: vec![(3, Light::Ready)] }]);
+}
+
+#[test]
 fn a_show_begun_before_rules_version_9_registers_buzzers_pressed_on_its_welcome_screen() {
     let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone)]);
     with_welcome.welcome.on = true;

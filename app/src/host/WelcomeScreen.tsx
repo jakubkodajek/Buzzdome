@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { linearGain, playerLevel } from "../audio/clip-player";
-import { DEFAULT_WELCOME } from "../bindings/Constants";
+import { DEFAULT_WELCOME, MAX_SOUND_VOLUME } from "../bindings/Constants";
 import { usePlayerVolume, useQuiz } from "../hooks";
 import { isVideo, useMediaUrl } from "../media";
 import { soundsOf } from "../quiz";
@@ -57,7 +57,8 @@ function IntroVideo({ src, mode, sound }: { src: string; mode: ScreenMode; sound
 function SoundingIntroVideo({ src, onError }: { src: string; onError: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const quiz = useQuiz();
-  const volume = linearGain(quiz ? soundsOf(quiz).musicVolume : 100, 0) * playerLevel(usePlayerVolume());
+  // The music volume once the quiz is read; full until then, so the sound is never lost.
+  const volume = linearGain(quiz ? soundsOf(quiz).musicVolume : MAX_SOUND_VOLUME, 0) * playerLevel(usePlayerVolume());
   useEffect(() => {
     if (video.current) video.current.volume = Math.min(1, volume);
   }, [volume]);
