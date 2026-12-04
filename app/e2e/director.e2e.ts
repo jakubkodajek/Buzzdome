@@ -87,8 +87,14 @@ describe("the Director", () => {
     await app.press("demoQuiz");
     await app.waitView("the lobby", (v) => v.phase.phase === "lobby");
     await app.seeText(t("launchCheck"));
-    // The receiver, the buzzers, the projector, the sound and the disk, whose free space the system tells.
-    expect(await app.count(".launch-item")).toBe(5);
+    // The receiver, the buzzers, the projector, the sound, reading aloud and the disk, whose free space the system tells.
+    expect(await app.count(".launch-item")).toBe(6);
+    // Reading aloud is switched for this show from the check, as the quiz does not read.
+    await app.seeText(t("launchVoiceOff"));
+    await app.press("launchReadAloudOn");
+    await app.waitView("reading switched on", (v) => v.readAloud === "question");
+    await app.press("launchReadAloudOff");
+    await app.waitView("reading switched off", (v) => v.readAloud === "off");
     await app.seeText(t("launchNoBuzzers"));
     await app.tab("tabBuzzers");
     await app.page.click(await app.$(".buzzer-grid .buzzer:nth-child(1) .key-big"));
