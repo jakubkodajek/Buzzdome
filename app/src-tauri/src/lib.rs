@@ -235,6 +235,29 @@ fn quizzes_cache(app: &AppHandle) -> CmdResult<PathBuf> {
 /// deleted from it, so neither runs during the other.
 static QUIZZES_CACHE: Mutex<()> = Mutex::new(());
 
+/// Lets the windows load files from `folder` (the asset protocol). A folder
+/// they cannot load from is noted in the log: the app still starts, without
+/// those pictures, fonts or clips.
+fn serve_folder(app: &AppHandle, folder: &Path) {
+    if let Err(e) = app.asset_protocol_scope().allow_directory(folder, true) {
+        app_log::note(&format!("{} not served to the windows: {e}", folder.display()));
+    }
+}
+
+/// Makes the folder of the designs made on this computer (TH-6) unless it
+/// is there; false, with a line in the log, when it cannot be (a file in
+/// its place, a folder the antivirus guards). The app then starts with the
+/// built-in themes.
+fn designs_folder(folder: &Path) -> bool {
+    match fs::create_dir_all(folder) {
+        Ok(()) => true,
+        Err(e) => {
+            app_log::note(&format!("themes folder {} not made: {e}", folder.display()));
+            false
+        }
+    }
+}
+
 /// Opens the quiz file `path` for a show: unpacks it into `quizzes_cache`
 /// (holding `QUIZZES_CACHE` only while it unpacks) and takes the theme it
 /// carries (`themes::take_carried`).
@@ -1056,24 +1079,26 @@ pub fn run() {
             app.manage(fixture_library::FixtureLibrary::new(fixture_library::library_path(app.handle())?));
             // The Director plays the voice's clips, rendered into a folder of their own.
             let voice = read_aloud::Voice::new(app.handle())?;
-            app.asset_protocol_scope().allow_directory(voice.clips_folder(), true)?;
+            serve_folder(app.handle(), voice.clips_folder());
             app.manage(voice);
             show_thread::start(app.handle(), queue, events);
             // The windows load theme pictures and fonts from the built-in
             // packages, and a show's media from where they can be.
             let packages = app.path().resource_dir()?.join(themes::RESOURCE_FOLDER);
-            app.asset_protocol_scope().allow_directory(&packages, true)?;
+            serve_folder(app.handle(), &packages);
             for folder in media_folders(app.handle())? {
-                app.asset_protocol_scope().allow_directory(&folder, true)?;
+                serve_folder(app.handle(), &folder);
             }
             // And the designs made on this computer (TH-6), which can be large: not in a roaming profile.
             let designs = app_local_data(app.handle(), quiz_file::theme_package::THEMES_FOLDER)?;
-            std::fs::create_dir_all(&designs)?;
-            // A change an AI app's server stopped halfway is undone before the gallery is read.
-            if let Err(e) = quiz_file::theme_package::mend(&designs) {
-                app_log::note(&format!("themes folder not mended: {e}"));
+            // Not needed to run a show: one that cannot be made leaves the built-in themes.
+            if designs_folder(&designs) {
+                // A change an AI app's server stopped halfway is undone before the gallery is read.
+                if let Err(e) = quiz_file::theme_package::mend(&designs) {
+                    app_log::note(&format!("themes folder not mended: {e}"));
+                }
+                serve_folder(app.handle(), &designs);
             }
-            app.asset_protocol_scope().allow_directory(&designs, true)?;
             let builtin = themes::builtin_sources(|id| folder_prefix(&packages.join(id)))?;
             let packages = themes::Packages::of(&app.path().local_data_dir()?, &app.config().identifier);
             app.manage(themes::Themes::load(builtin, designs.clone(), packages));
@@ -1088,7 +1113,7 @@ pub fn run() {
                 (inner.teams, inner.teams_file) = (teams, Some(file));
             }
             let library = media_player::MediaState::open(app_data(app.handle(), media_player::LIBRARY_FOLDER)?);
-            app.asset_protocol_scope().allow_directory(library.root(), true)?;
+            serve_folder(app.handle(), library.root());
             app.manage(library);
             app.manage(app_icon::AppIcon::load(app_data(app.handle(), app_icon::ICON_FILE)?));
             app.manage(local_model::LocalModelState::default());
@@ -1294,6 +1319,21 @@ mod tests {
         });
         assert_eq!(unpacked.load(Ordering::SeqCst), 1, "only the first start unpacked");
         assert_eq!(one_start(&starting, || Ok(())), Ok(()), "the next start runs once the first is done");
+    }
+
+    #[test]
+    fn a_designs_folder_that_cannot_be_made_does_not_stop_the_app() {
+        let base = std::env::temp_dir().join(format!("buzzdome-designs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let file = base.join("themes");
+        fs::write(&file, "not a folder").unwrap();
+        assert!(!designs_folder(&file), "a file in its place");
+        assert!(!designs_folder(&file.join("under")), "under a file");
+        let folder = base.join("made");
+        assert!(designs_folder(&folder) && folder.is_dir());
+        assert!(designs_folder(&folder), "already there");
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

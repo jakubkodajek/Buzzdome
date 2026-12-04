@@ -282,6 +282,23 @@ mod tests {
     }
 
     #[test]
+    fn a_designs_folder_that_is_a_file_leaves_the_built_in_themes() {
+        let base = std::env::temp_dir().join(format!("buzzdome-themes-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let file = base.join(theme_package::THEMES_FOLDER);
+        std::fs::write(&file, "not a folder").unwrap();
+        let themes = Themes::load(builtin_sources(on_disk).unwrap(), file.clone(), None);
+        assert_eq!(themes.list(), builtin_themes(on_disk).unwrap());
+        assert!(!themes.rescan());
+        assert_eq!(theme_package::package_for(Some("custom.sea-1"), Some(themes.folder()), &base.join("no-draft")), None);
+        // Nor when it is not there at all.
+        let missing = base.join("missing");
+        assert_eq!(Themes::load(builtin_sources(on_disk).unwrap(), missing, None).list(), builtin_themes(on_disk).unwrap());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
     fn a_design_a_packaged_ai_app_saved_in_its_own_copy_is_taken_in() {
         let base = std::env::temp_dir().join(format!("buzzdome-packages-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
