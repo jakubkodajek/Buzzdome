@@ -354,7 +354,9 @@ pub async fn editor_load(app: AppHandle) -> CmdResult<Option<EditorDraft>> {
 pub async fn editor_new(app: AppHandle, title: String) -> CmdResult<EditorDraft> {
     with_drafts(app, move |app, dir| {
         let (folder, root) = new_draft_folder(dir)?;
-        let quiz = Quiz::new(title, Vec::new());
+        let mut quiz = Quiz::new(title, Vec::new());
+        // A new quiz opens on its welcome screen, so the room can be handed its buzzers first (SF-3).
+        quiz.welcome.on = true;
         fs::create_dir_all(&root).map_err(|e| AppError::file(FileAction::CreateFolder, &root, e))?;
         quiz_file::write_quiz_json(&root, &quiz)?;
         let pointer = Pointer { folder, source_path: None, unsaved: false, dropped: Vec::new() };

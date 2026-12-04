@@ -43,7 +43,11 @@ pub type BuzzerId = u16;
 /// players who buzz while another answers wait their turn in buzz order,
 /// a buzz judged wrong passes the question to the next one with the clock
 /// still stopped, and the clock goes on only once nobody waits.
-pub const RULES_VERSION: u32 = 8;
+/// 9: the welcome screen holds the buzzers back (`Game::welcome_holds_buzzers`):
+/// a press there registers nobody and does nothing, so players handed
+/// their buzzers early cannot join before the quizmaster opens the
+/// registration.
+pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
 /// every later change applies only to shows begun under it
@@ -147,8 +151,8 @@ const _: fn(Light) = |light| match light {
 /// the lights (`Game::buzzer_mode`), so the two never disagree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuzzerMode {
-    /// Presses play no part: between questions, before a question starts
-    /// and once it closed.
+    /// Presses play no part: between questions, before a question starts,
+    /// once it closed, and on a welcome screen that holds the buzzers back.
     Off,
     /// The lobby: a press registers its buzzer.
     Register,
@@ -926,6 +930,14 @@ impl Game {
         matches!(self.phase, Phase::Welcome | Phase::Lobby)
     }
 
+    /// Whether the show is on its welcome screen and, from rules version 9,
+    /// holds the buzzers back there: their presses register nobody until
+    /// Next opens the registration, so the room can be handed its buzzers
+    /// first. Before, a press there registered as in the lobby.
+    pub fn welcome_holds_buzzers(&self) -> bool {
+        self.phase == Phase::Welcome && self.rules_version >= 9
+    }
+
     /// Whether a press of `buzzer` now adds a team once the slides began
     /// (`Game::press` registers any buzzer it does not know): a team that
     /// came late, or a spare buzzer pressed by mistake, which the
@@ -1319,9 +1331,10 @@ impl Game {
     }
 
     /// The light a switched-on buzzer shows in the current step: ready while
-    /// its player can press (before the slides, to register), answered once
-    /// they answered an everyone-answers question, waiting once they buzzed
-    /// and wait their turn, wrong once their buzz was judged wrong, locked
+    /// its player can press (before the slides, to register, unless the
+    /// welcome screen holds the buzzers back), answered once they answered
+    /// an everyone-answers question, waiting once they buzzed and wait
+    /// their turn, wrong once their buzz was judged wrong, locked
     /// once they sit out (and, where buzzes do not queue, once another
     /// player buzzed), first for the buzz being judged, and from the reveal
     /// the result: right or wrong for the players an everyone-answers
@@ -1331,6 +1344,7 @@ impl Game {
     /// switched-off buzzer shows locked.
     fn light_of(&self, buzzer: BuzzerId) -> Light {
         match &self.phase {
+            Phase::Welcome if self.welcome_holds_buzzers() => Light::Off,
             Phase::Welcome | Phase::Lobby => Light::Ready,
             Phase::Question(QuestionStep::Running { .. }) => {
                 if self.responses.contains_key(&buzzer) {
@@ -1375,6 +1389,7 @@ impl Game {
     /// judged or show a result.
     pub fn buzzer_mode(&self) -> BuzzerMode {
         match &self.phase {
+            Phase::Welcome if self.welcome_holds_buzzers() => BuzzerMode::Off,
             Phase::Welcome | Phase::Lobby => BuzzerMode::Register,
             Phase::Question(QuestionStep::Running { .. }) => match self.question().map(|q| q.mode) {
                 Some(AnswerMode::Everyone) => BuzzerMode::Answers,
@@ -1653,6 +1668,9 @@ impl Game {
     }
 
     fn press(&mut self, buzzer: BuzzerId, button: Button, now: u64) -> Vec<Effect> {
+        if self.welcome_holds_buzzers() {
+            return Vec::new();
+        }
         // Any press from an unknown buzzer registers it, also late arrivals.
         let mut joined = None;
         if !self.players.contains_key(&buzzer) {
@@ -1719,12 +1737,13 @@ impl Game {
     /// Whether applying `stamped` would leave the show as it is: a press that
     /// does not play, such as a second answer or one after time up. The app
     /// neither journals nor shows such a press, so a burst of them
-    /// cannot hold up the show. A press of a new buzzer always counts, as it
-    /// registers the buzzer.
+    /// cannot hold up the show. A press of a new buzzer counts, as it
+    /// registers the buzzer, except while the welcome screen holds the
+    /// buzzers back.
     pub fn ignores(&self, stamped: &Stamped) -> bool {
         match stamped.command {
             Command::Press { buzzer, button } => {
-                self.players.contains_key(&buzzer) && self.press_play(buzzer, button, stamped.at_ms).is_none()
+                self.welcome_holds_buzzers() || (self.players.contains_key(&buzzer) && self.press_play(buzzer, button, stamped.at_ms).is_none())
             }
             _ => false,
         }
@@ -1889,8 +1908,10 @@ impl Game {
                 Ok(self.show_slide(following, now))
             }
             NextStep::Registration => {
+                let held = self.welcome_holds_buzzers();
                 self.phase = Phase::Lobby;
-                Ok(vec![])
+                // Teams added while the welcome screen held the buzzers back were dark.
+                Ok(if held { vec![self.lights_now()] } else { vec![] })
             }
             NextStep::StartQuestion => Ok(self.start_clock(now)),
             NextStep::EndQuestion => Ok(self.close_question(now)),

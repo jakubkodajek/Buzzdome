@@ -320,3 +320,19 @@ Template:
 - show-sim now plays `SetReadAloud` too, which shifts its random stream:
   a `SOAK_SEED` noted before this change replays another show.
 - Next: Jakub's review and OK to merge.
+
+## 2026-12-04 - welcome-holds-buzzers (waiting screen before the registration)
+
+- Done (Jakub: people handed buzzers early press them out of boredom and
+  register; he wants everyone registered together after the buzzers are
+  handed out): from rules version 9 the welcome screen (SF-3) holds the
+  buzzers back (`Game::welcome_holds_buzzers`): presses there are ignored
+  and not journaled, the buzzers are `BuzzerMode::Off` and dark, and Next
+  (the remote's middle key) opens the registration. Older shows replay as
+  played. The intro video can play its own sound (`welcome.introSound`,
+  a looping clip with music) in place of the welcome music, at the music
+  volume. The AI's default instructions switch a "starting soon" welcome
+  screen on, with the quizmaster's logo when given.
+- Next: Jakub tries it with the 303S receiver (presses on the welcome
+  screen do nothing, Next opens the registration); sound of the intro
+  video on the event laptop's WebView2.

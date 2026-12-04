@@ -9,3 +9,4 @@ When I give you only a topic, make the whole quiz without asking me anything. Wh
 - Keep it readable on a projector: a question up to about 120 characters, an answer up to about 40.
 - Do not keep the right answer under the same letter.
 - When an answer has a surprising story, add an Answer explanation slide of one or two sentences after the question, at most one in a round.
+- Switch the welcome screen on: a heading saying a fun quiz starts soon, and a short footer asking people to sit down and wait for their buzzers. If my files hold a logo, put it by the heading.

@@ -29,7 +29,7 @@ import { ThemeContext } from "../theme/context";
 import { useLatest, useWindowTitle } from "../hooks";
 import { createStore, useStore } from "../store";
 import type { StringKey } from "../i18n";
-import type { Checked, EditorDraft, Quiz, QuizChange, Slide, ValidationError } from "../types";
+import type { Checked, EditorDraft, Quiz, QuizChange, Slide, ValidationError, Welcome } from "../types";
 import type { DraftOperation } from "./draft-session";
 import { actionButton, tooltip, useActionKeys, type Action, type ActionId, type Actions } from "./actions";
 import { Backstage, type BackstagePage } from "./Backstage";
@@ -50,7 +50,11 @@ import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPa
 import { slideProperties, type SlideEditing } from "./properties";
 import { selectionPages } from "./property-pages";
 import type { CopiedValue } from "./property-rows";
-import { clickSlide, FIRST, moveToGap, selectIds } from "./selection";
+import { clickSlide, FIRST, moveToGap, selectIds, type Selection } from "./selection";
+import { fixedItemStatus, registrationHeader, registrationPages, welcomeHeader, welcomePages, type FixedItem } from "./fixed-items";
+import { registrationPreviewView, welcomePreviewView } from "../host/preview";
+import { SlideScreen } from "../host/SlideScreen";
+import { Stage } from "../host/Stage";
 import { Ribbon, type RibbonTab } from "./Ribbon";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
 import { styleProperties } from "./style-properties";
@@ -187,6 +191,10 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   );
   const list = useSlideList(editor, quiz);
   const { slides, index, slide, selected, selectedSlides, element } = list;
+  // The fixed item (the welcome screen, the registration) shown in place of the selected slide, until the selection changes.
+  const [fixedAt, setFixedAt] = useState<{ item: FixedItem; selection: Selection } | null>(null);
+  const fixed = quiz && view === "graphical" && fixedAt?.selection === list.selection ? fixedAt.item : null;
+  const showFixed = (item: FixedItem) => setFixedAt({ item, selection: list.selection });
   const categories = useCategories(editor, quiz);
   const sound = useSoundTools(open, editor.edit);
   const media = useSlideMedia(editor, list, sound);
@@ -412,12 +420,27 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const properties = editings.length > 0 ? slideProperties(t, editings[0]) : null;
   const timer = editings.length > 0 ? styleProperties(t, editings[0]).timer : null;
   // The panel shows the category in the Categories view, else the selected slides.
+  const changeWelcome = (change: Partial<Welcome>, field?: string) => {
+    if (!quiz) return;
+    const welcome = { ...welcomeOf(quiz), ...change };
+    editor.edit({ type: "setWelcome", welcome }, field === undefined ? fieldsMerge("welcome", welcomeOf(quiz), welcome) : `welcome:${field}`);
+  };
   const panelContent =
     view === "categories"
       ? categories.category && { header: categoryHeader(t, categories.category, categories.slideCount), pages: categories.pages, mixed: NOTHING_MIXED }
-      : slide && { header: selectionHeader(t, slide, selectedSlides.length, element), pages: shared.pages, mixed: shared.mixed };
+      : fixed === "welcome" && quiz
+        ? {
+            header: welcomeHeader(t, welcomeOf(quiz)),
+            pages: welcomePages(t, { welcome: welcomeOf(quiz), quizTitle: quiz.title, change: changeWelcome, pickMedia: (kinds) => editor.pickMedia(kinds) }),
+            mixed: NOTHING_MIXED,
+          }
+        : fixed === "registration"
+          ? { header: registrationHeader(t), pages: registrationPages(t), mixed: NOTHING_MIXED }
+          : slide && { header: selectionHeader(t, slide, selectedSlides.length, element), pages: shared.pages, mixed: shared.mixed };
   const status =
-    view === "categories"
+    fixed && quiz
+      ? fixedItemStatus(t, fixed, welcomeOf(quiz))
+      : view === "categories"
       ? categories.category
         ? t("categoryNumber", { n: categories.index + 1, total: categories.categories.length })
         : t("noCategories")
@@ -473,10 +496,14 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               // Quick changes of one setting are one undo step, of two different ones two.
               onSettings={(settings) => quiz && editor.edit({ type: "setSettings", settings }, fieldsMerge("settings", settingsOf(quiz), settings))}
               onSounds={(sounds) => quiz && editor.edit({ type: "setSounds", sounds }, fieldsMerge("sounds", soundsOf(quiz), sounds))}
-              onWelcome={(welcome) => quiz && editor.edit({ type: "setWelcome", welcome }, fieldsMerge("welcome", welcomeOf(quiz), welcome))}
               onPickMedia={(kinds) => editor.pickMedia(kinds)}
               onShowSlide={(id) => {
                 list.setSelection(selectIds([id], 0));
+                setView("graphical");
+                setBackstage(null);
+              }}
+              onShowWelcome={() => {
+                setFixedAt({ item: "welcome", selection: list.selection });
                 setView("graphical");
                 setBackstage(null);
               }}
@@ -512,7 +539,10 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                         selected={new Set(selected)}
                         problems={slideIds(problems)}
                         warnings={slideIds(warnings)}
-                        onSelect={(i, keys) => list.setSelection(clickSlide(list.selection, slides, i, keys))}
+                        onSelect={(i, keys) => {
+                          setFixedAt(null);
+                          list.setSelection(clickSlide(list.selection, slides, i, keys));
+                        }}
                         onOpen={(i) => {
                           list.select(i);
                           setDialog({ id: slides[i].id, focus: "slide" });
@@ -524,9 +554,24 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                           if (moved) editor.edit(moved);
                         }}
                         add={actions.addQuestion}
+                        fixed={fixed}
+                        onFixed={showFixed}
                       />
                       <div className="studio-center">
-                        {slide ? (
+                        {fixed ? (
+                          <ThemeContext value={canvasTheme}>
+                            <div className="design-area">
+                              <Stage className="design-stage" screen="welcome" slide={null} mode="preview">
+                                <SlideScreen
+                                  view={fixed === "welcome" ? welcomePreviewView(welcomeOf(quiz), quiz.title, slides.length) : registrationPreviewView(quiz.title, slides.length)}
+                                  context={NO_CONTEXT}
+                                  clock={null}
+                                  mode="preview"
+                                />
+                              </Stage>
+                            </div>
+                          </ThemeContext>
+                        ) : slide ? (
                           <ThemeContext value={canvasTheme}>
                             <DesignArea
                               quiz={quiz}
@@ -548,7 +593,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                             </button>
                           </div>
                         )}
-                        {notesShown && slide && <NotesBox notes={slide.notes} onChange={(text) => list.update([slide.id], (s) => setNotes(s, text), "notes")} />}
+                        {notesShown && slide && !fixed && <NotesBox notes={slide.notes} onChange={(text) => list.update([slide.id], (s) => setNotes(s, text), "notes")} />}
                       </div>
                     </>
                   ) : view === "table" ? (

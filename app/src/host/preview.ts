@@ -18,6 +18,11 @@ export function welcomePreviewView(welcome: Welcome, quizTitle: string, slideCou
   return { ...nobodyPlays(quizTitle, slideCount), slideIndex: 0, phase: { phase: "welcome" }, slide: null, answerShares: [], welcome };
 }
 
+/** The registration before anyone pressed a buzzer, for the editor to draw. */
+export function registrationPreviewView(quizTitle: string, slideCount: number): GameView {
+  return { ...nobodyPlays(quizTitle, slideCount), slideIndex: 0, phase: { phase: "lobby" }, slide: null, answerShares: [] };
+}
+
 /** A show before anyone plays, without the slide on screen. */
 function nobodyPlays(quizTitle: string, slideCount: number): Omit<GameView, "slideIndex" | "phase" | "slide" | "answerShares"> {
   return {

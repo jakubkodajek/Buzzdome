@@ -25,6 +25,11 @@ logo: string | null,
  */
 intro: string | null, 
 /**
+ * The intro video plays with its own sound, such as a looping clip
+ * with music, in place of the welcome music; muted when off.
+ */
+introSound: boolean, 
+/**
  * A text on a strip at the bottom; no strip when empty.
  */
 footer: string, };

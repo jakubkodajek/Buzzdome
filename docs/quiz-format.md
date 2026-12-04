@@ -447,14 +447,16 @@ play, and the editor lists the problem (`soundMedia`).
 ### Welcome screen
 
 ```json
-"welcome": { "on": true, "heading": "Friday quiz", "logo": "media/logo.png", "intro": "media/intro.mp4", "footer": "Teams of four, we start at eight" }
+"welcome": { "on": true, "heading": "Friday quiz", "logo": "media/logo.png", "intro": "media/intro.mp4", "introSound": true, "footer": "Teams of four, we start at eight" }
 ```
 
 The screen the show opens on (spec SF-3), before the buzzers register. The
 projector shows the heading by the logo, the intro picture or video in the
 middle and the footer on a strip, over the theme's welcome background, and
-the Director plays the `lobbyMusic`. The quizmaster's Next goes on to the
-registration, and a buzzer pressed meanwhile registers already. Starting
+the Director plays the `lobbyMusic` (or the intro video plays its own
+sound, `introSound`). Buzzers pressed meanwhile do not register, so the room
+can be handed its buzzers first; the quizmaster's Next goes on to the
+registration. Starting
 the show over goes back to the registration. A value that does not read
 reads as its default, so a quiz always opens and plays.
 
@@ -463,7 +465,8 @@ reads as its default, so a quiz always opens and plays.
 | `on` | true/false | The show opens on the welcome screen (default false: on the registration). What the screen shows is kept while it is off. |
 | `heading` | text | The text on top, by the logo; the quiz's `title` when empty (default). |
 | `logo` | text or `null` | A picture by the heading, `media/<name>` (default none). |
-| `intro` | text or `null` | A picture, or a video that plays over and over without its sound, in the middle of the screen, `media/<name>` (default none). |
+| `intro` | text or `null` | A picture, or a video that plays over and over, in the middle of the screen, `media/<name>` (default none). |
+| `introSound` | true/false | The intro video plays with its own sound, such as a clip with music, at the music volume and in place of the `lobbyMusic` (default false: muted, and the music plays). Nothing for a picture. |
 | `footer` | text | A text on a strip at the bottom; no strip when empty (default). |
 
 A quiz file whose logo is not a picture, or whose intro is neither a
