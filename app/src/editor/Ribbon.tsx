@@ -194,7 +194,7 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
                 <BigButton action={actions.testRun} />
                 <BigButton action={actions.testRunHere} />
               </Group>
-              <Group title="groupShowSettings">
+              <Group title="tabSettings">
                 <BigButton action={actions.quizSettings} />
               </Group>
             </>

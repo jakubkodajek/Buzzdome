@@ -1,7 +1,7 @@
 // What the voices download or removal in the Settings is doing (`VoicesSettings`).
 
 import { diskSize } from "../format";
-import type { Translate } from "../i18n";
+import type { Lang, Translate } from "../i18n";
 import type { VoiceDownload, VoiceModel } from "../types";
 
 /**
@@ -23,15 +23,15 @@ export function cancellable(work: VoicesWork | null): boolean {
 }
 
 /** The status line: what `work` does, or, with nothing under way, whether `model` is downloaded. */
-export function voicesStatus(t: Translate, work: VoicesWork | null, model: VoiceModel | null): string {
+export function voicesStatus(t: Translate, lang: Lang, work: VoicesWork | null, model: VoiceModel | null): string {
   switch (work?.phase) {
     case "connecting":
       return t("voicesConnecting");
     case "downloading":
       return t("voicesDownloading", {
         percent: Math.floor((100 * work.got.received) / work.got.total),
-        received: diskSize(work.got.received),
-        total: diskSize(work.got.total),
+        received: diskSize(work.got.received, lang),
+        total: diskSize(work.got.total, lang),
       });
     case "unpacking":
       return t("voicesUnpacking");

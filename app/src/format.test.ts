@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarDay, charCount, firstChars, dayAndTime, decibels, fileName, minutesAndSeconds, parseTrackTime, scoreDigits, seconds, signed, timeOfDay, trackTime } from "./format";
+import { calendarDay, charCount, firstChars, dayAndTime, decibels, diskSize, fileName, minutesAndSeconds, parseTrackTime, scoreDigits, seconds, signed, timeOfDay, trackTime } from "./format";
 
 describe("format", () => {
   it("writes a day as each language does", () => {
@@ -40,6 +40,11 @@ describe("format", () => {
   it("writes seconds with the language's decimal mark, and with a point for files", () => {
     expect([seconds(1250, 2, "cs"), seconds(1250, 2, "en"), seconds(2400, 1, "cs"), seconds(12_345_600, 1, "cs")]).toEqual(["1,25", "1.25", "2,4", "12345,6"]);
     expect(seconds(1250, 2)).toBe("1.25");
+  });
+
+  it("writes sizes on disk with the language's decimal mark", () => {
+    expect([diskSize(12.5 * 1024 ** 3, "cs"), diskSize(12.5 * 1024 ** 3, "en")]).toEqual(["12,5 GB", "12.5 GB"]);
+    expect([diskSize(750 * 1024 ** 2, "cs"), diskSize(750 * 1024 ** 2, "en")]).toEqual(["750 MB", "750 MB"]);
   });
 
   it("writes times in a track to a tenth of a second", () => {

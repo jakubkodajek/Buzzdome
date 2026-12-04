@@ -88,7 +88,7 @@ export interface AiPanelProps {
 }
 
 export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseModel, onClose }: AiPanelProps) {
-  const { t, caution } = useApp();
+  const { t, lang, caution } = useApp();
   const { entries, message, files, internet, job, saying, failed, listenerDownload } = useStore(panelState);
   const [info, setInfo] = useState<LocalModelInfo | null>(null);
   const [listener, setListener] = useState<ListenerModel | null>(null);
@@ -367,10 +367,10 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
             <footer className="ai-panel-footer">
               {listener && !listener.installed && files.some((file) => hasSound(file.kind)) && (
                 <div className="ai-listener">
-                  <p>{t("aiPanelListenerNeeded", { size: diskSize(listener.bytes) })}</p>
+                  <p>{t("aiPanelListenerNeeded", { size: diskSize(listener.bytes, lang) })}</p>
                   {downloading ? (
                     <div className="ai-listener-progress">
-                      <span role="status">{t("aiPanelListenerDownloading", { done: diskSize(listenerDownload?.received ?? 0), total: diskSize(listener.bytes) })}</span>
+                      <span role="status">{t("aiPanelListenerDownloading", { done: diskSize(listenerDownload?.received ?? 0, lang), total: diskSize(listener.bytes, lang) })}</span>
                       <button type="button" className="browse" onClick={() => void api.listenerInstallCancel()}>
                         {t("aiPanelListenerCancel")}
                       </button>
