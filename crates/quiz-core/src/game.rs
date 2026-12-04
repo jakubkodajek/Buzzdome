@@ -271,7 +271,8 @@ pub enum Command {
     /// What the Director reads out from now on in this show, in place of
     /// what the quiz's settings say (`QuizSettings::read_aloud`): the
     /// quizmaster's quick switch. A later show starts as the quiz says
-    /// again. Switched off while a question waits for its reading
+    /// again, while a quiz taken during the show (`TakeQuiz`) keeps the
+    /// switch. Switched off while a question waits for its reading
     /// (`Controls::reading_done`), its clock starts.
     #[serde(rename_all = "camelCase")]
     SetReadAloud { read_aloud: ReadAloud },

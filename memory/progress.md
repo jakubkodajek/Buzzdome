@@ -317,4 +317,6 @@ Template:
   Settings › Voices for reading aloud. Turning it on in a quiz set to off
   reads the question alone (`readingSwitchedOn`).
 - State: branch `claude/project-thread-4twvjf`; make check green before the PR.
+- show-sim now plays `SetReadAloud` too, which shifts its random stream:
+  a `SOAK_SEED` noted before this change replays another show.
 - Next: Jakub's review and OK to merge.

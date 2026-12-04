@@ -2741,6 +2741,10 @@ fn the_quizmaster_switches_reading_out_for_the_show_alone() {
     assert!(show.game.waits_for_reading());
     show.run(1_000, Command::Next).unwrap();
     assert_eq!(step(&show.game), QuestionStep::Ready, "it waits for the reading");
+    // Reading less of it still reads it: it waits on.
+    assert_eq!(show.run(1_500, Command::SetReadAloud { read_aloud: ReadAloud::Question }).unwrap(), []);
+    assert_eq!(step(&show.game), QuestionStep::Ready);
+    assert!(show.game.controls().reading_done);
 
     // Switched off while it waits, nothing will read it: its clock starts at once.
     let effects = show.run(2_000, Command::SetReadAloud { read_aloud: ReadAloud::Off }).unwrap();
