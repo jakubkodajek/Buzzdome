@@ -395,10 +395,30 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
   );
 }
 
-/** A command; `pressed`: a toggle, pressed while what it shows is on (the ranking on the projector). */
-function CommandButton(props: { icon: ReactNode; label: string; hint?: string; tone?: "good" | "bad"; pressed?: boolean; disabled?: boolean; onClick: () => void }) {
+/**
+ * A command; `pressed`: a toggle, pressed while what it shows is on (the
+ * ranking on the projector); `compact`: one of a row, its label under its
+ * icon and in full as its tooltip.
+ */
+function CommandButton(props: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  tone?: "good" | "bad";
+  pressed?: boolean;
+  disabled?: boolean;
+  compact?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <button className={`command ${props.tone ?? ""}`} aria-pressed={props.pressed} disabled={props.disabled} onClick={props.onClick}>
+    <button
+      className={`command ${props.tone ?? ""} ${props.compact ? "compact" : ""}`}
+      aria-pressed={props.pressed}
+      title={props.compact ? props.label : undefined}
+      aria-label={props.compact ? props.label : undefined}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
       <span className="command-icon">{props.icon}</span>
       <span className="command-label">
         {props.label}
@@ -506,19 +526,24 @@ function CommandPanel(props: {
           <>
             <StepCommands view={view} onRestart={restartQuestion} />
             {view.autoStep && <AutoStepNote view={view} step={view.autoStep} />}
-            {sound.available &&
-              (sound.playing ? (
-                <CommandButton icon={<StopIcon />} label={t("stopSound")} onClick={sound.stop} />
-              ) : (
-                <CommandButton icon={<SoundIcon />} label={t("playSound")} onClick={sound.play} />
-              ))}
-            {voice.available &&
-              (voice.speaking ? (
-                <CommandButton icon={<StopIcon />} label={t("stopReading")} onClick={voice.stop} />
-              ) : (
-                <CommandButton icon={<SpeakIcon />} label={t("readQuestion")} onClick={voice.read} />
-              ))}
-            {view.controls.playVideo && <CommandButton icon={<VideoIcon />} label={t("playVideo")} onClick={() => dispatch({ type: "playVideo" })} />}
+            {/* The slide's media side by side in one row (`.command-row`). */}
+            {(sound.available || voice.available || view.controls.playVideo) && (
+              <div className="command-row">
+                {sound.available &&
+                  (sound.playing ? (
+                    <CommandButton compact icon={<StopIcon />} label={t("stopSound")} onClick={sound.stop} />
+                  ) : (
+                    <CommandButton compact icon={<SoundIcon />} label={t("playSound")} onClick={sound.play} />
+                  ))}
+                {voice.available &&
+                  (voice.speaking ? (
+                    <CommandButton compact icon={<StopIcon />} label={t("stopReading")} onClick={voice.stop} />
+                  ) : (
+                    <CommandButton compact icon={<SpeakIcon />} label={t("readQuestion")} onClick={voice.read} />
+                  ))}
+                {view.controls.playVideo && <CommandButton compact icon={<VideoIcon />} label={t("playVideo")} onClick={() => dispatch({ type: "playVideo" })} />}
+              </div>
+            )}
             <CommandButton
               icon={<ListIcon />}
               label={t(view.leaderboardVisible ? "leaderboardHide" : "leaderboardShow")}
