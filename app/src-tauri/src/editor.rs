@@ -397,22 +397,38 @@ pub async fn editor_open(app: AppHandle, window: Window, recent: Option<String>,
 
 /// Stores the edited quiz in the draft `draft` and returns what keeps it
 /// from being played, and its warnings (`checked`). `unsaved` tells whether it differs from the saved
-/// file; until such a change is written, closing the app asks
-/// (`UnkeptEdits`).
+/// file; the pointer says so before the quiz is written (`keep_edit`), and
+/// until such a change is written, closing the app asks (`UnkeptEdits`).
 #[tauri::command]
 pub async fn editor_update(app: AppHandle, draft: String, quiz: Quiz, unsaved: bool) -> CmdResult<Checked> {
     let unkept = app.state::<UnkeptEdits>();
     unkept.begin(&draft, unsaved);
     let written = on_draft(app.clone(), draft.clone(), move |_, dir, root, pointer| {
-        quiz_file::write_quiz_json(&root, &quiz)?;
-        if pointer.unsaved != unsaved {
-            write_pointer(dir, &Pointer { unsaved, ..pointer })?;
-        }
+        keep_edit(dir, &root, pointer, &quiz, unsaved)?;
         Ok(checked(&quiz, &root))
     })
     .await;
     unkept.end(&draft, unsaved, written.is_ok());
     written
+}
+
+/// Writes the edited `quiz` into the draft folder `root` and, when the flag
+/// changes, `unsaved` into its pointer in `dir`. The pointer is marked
+/// unsaved before the quiz is written and marked saved only after it, so a
+/// crash in between leaves at worst a pointer that asks once too often,
+/// never an edited quiz under a pointer that says saved.
+fn keep_edit(dir: &Path, root: &Path, pointer: Pointer, quiz: &Quiz, unsaved: bool) -> CmdResult<()> {
+    match (pointer.unsaved, unsaved) {
+        (false, true) => {
+            write_pointer(dir, &Pointer { unsaved, ..pointer })?;
+            Ok(quiz_file::write_quiz_json(root, quiz)?)
+        }
+        (true, false) => {
+            quiz_file::write_quiz_json(root, quiz)?;
+            write_pointer(dir, &Pointer { unsaved, ..pointer })
+        }
+        _ => Ok(quiz_file::write_quiz_json(root, quiz)?),
+    }
 }
 
 /// Saves the quiz of the draft `draft` with its media as a quiz file: over
@@ -656,6 +672,31 @@ mod tests {
         assert!(!unkept.has("draft-1"));
         unkept.saved("draft-2");
         assert!(!unkept.has("draft-2"), "nothing to forget");
+    }
+
+    #[test]
+    fn an_edit_is_marked_unsaved_before_its_quiz_is_written() {
+        let dir = editor_dir("keep-edit");
+        let quiz = Quiz::new("Edited", Vec::new());
+        let saved = Pointer { folder: "draft-1".into(), source_path: None, unsaved: false, dropped: Vec::new() };
+        // The draft's folder is not there, so writing its quiz fails.
+        write_pointer(&dir, &saved).unwrap();
+        assert!(keep_edit(&dir, &dir.join("draft-1"), saved.clone(), &quiz, true).is_err());
+        assert!(read_pointer(&dir).unwrap().unwrap().unsaved, "a crash now still asks before closing");
+        // Back to the file's quiz: the pointer says unsaved until the quiz is written.
+        let unsaved = Pointer { unsaved: true, ..saved.clone() };
+        write_pointer(&dir, &unsaved).unwrap();
+        assert!(keep_edit(&dir, &dir.join("draft-1"), unsaved.clone(), &quiz, false).is_err());
+        assert!(read_pointer(&dir).unwrap().unwrap().unsaved);
+        // Both written, the flag as given.
+        fs::create_dir_all(dir.join("draft-1")).unwrap();
+        for (pointer, flag) in [(saved.clone(), true), (unsaved.clone(), false), (saved, false), (unsaved, true)] {
+            write_pointer(&dir, &pointer).unwrap();
+            keep_edit(&dir, &dir.join("draft-1"), pointer, &quiz, flag).unwrap();
+            assert_eq!(read_pointer(&dir).unwrap().unwrap().unsaved, flag);
+            assert_eq!(quiz_file::read_quiz_json(&dir.join("draft-1")).unwrap().title, "Edited");
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
