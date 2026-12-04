@@ -244,12 +244,59 @@
   text-align: left;
 }
 
-/* A small or scaled screen: lower commands, so more of them fit before the list scrolls. */
-@media (max-height: 700px) {
+/* A small or scaled screen, up to a 1366x768 laptop (about 1366x697
+   maximised): lower commands with smaller icons, so a running question's
+   commands all fit before the list scrolls. */
+@media (max-height: 800px) {
   .director .command {
-    min-height: 44px;
-    padding-block: 3px;
+    min-height: 40px;
+    padding-block: 2px;
   }
+
+  .director .command .command-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .director .command .command-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .director .auto-step {
+    margin-block: 4px;
+    padding-top: 6px;
+  }
+
+  .director .auto-step-bar {
+    margin-top: 6px;
+  }
+}
+
+/* The slide's media (sound, reading, video) side by side, each icon over
+   its label: one row instead of three, so that on a 1366x768 laptop the
+   list still shows them and Show ranking without scrolling (owner's
+   decision of 2026-12-04). The full label is the tooltip. */
+.command-row {
+  display: flex;
+  gap: 2px;
+}
+
+.director .command.compact {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 5px 2px;
+  text-align: center;
+}
+
+.director .command.compact .command-label {
+  font-size: 12px;
+  line-height: 1.15;
+  overflow-wrap: break-word;
 }
 
 .director .command:hover:not(:disabled) {
@@ -383,10 +430,7 @@
   border-bottom: none;
   border-radius: 3px 3px 0 0;
   background: transparent;
-}
-
-/* One line always: a label keeps its words together. */
-.director .tab {
+  /* One line always: a label keeps its words together. */
   white-space: nowrap;
 }
 
@@ -606,8 +650,12 @@
   text-overflow: ellipsis;
 }
 
+/* Takes only the room the title and the phase leave over once they show in
+   full: a growing spacer would split the free room with them and cut the
+   phase while it sits empty. */
 .status-bar > .spacer {
-  flex: 1;
+  flex: none;
+  margin-left: auto;
 }
 
 .status-phase {

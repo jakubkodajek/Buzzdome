@@ -7,7 +7,7 @@ import { useClock } from "../hooks";
 import { SlideBoundary } from "../host/SlideBoundary";
 import { SlideThumbnail } from "../host/SlideThumbnail";
 import type { StringKey } from "../i18n";
-import { NextIcon, TrophyIcon, UndoIcon } from "../icons";
+import { LayoutIcon, NextIcon, TrophyIcon, UndoIcon } from "../icons";
 import { mediaFileName } from "../media";
 import { currentSlide, phaseLabel } from "../phase";
 import { readPreference, writePreference } from "../preferences";
@@ -203,16 +203,6 @@ function ToolButton(props: { icon: ReactNode; title?: string; narrow?: boolean; 
       {icon}
       <span className="tool-label">{children}</span>
     </button>
-  );
-}
-
-/** Table and preview side by side, or one above the other. */
-function LayoutIcon({ vertical }: { vertical: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <rect x="3" y="4" width="18" height="16" rx="1" />
-      {vertical ? <path d="M3 12h18" /> : <path d="M12 4v16" />}
-    </svg>
   );
 }
 

@@ -47,6 +47,14 @@ export interface StepGuard {
    * answered).
    */
   shown(step: number): void;
+  /**
+   * Flips a switch of the running show with `flip` (reading out on or off),
+   * unless the last flip was less than `STEP_PAUSE_MS` ago: a double click
+   * would switch it back, and a switch that the show waits on would also
+   * take the step after it. Steps do not hold it up. Returns whether it
+   * flipped.
+   */
+  flip(flip: () => void): boolean;
 }
 
 // eslint-disable-next-line no-restricted-properties -- the spacing of this window's own presses, not the show clock
@@ -56,6 +64,8 @@ export function createStepGuard(now: () => number = () => performance.now()): St
   let lastMs = -Infinity;
   /** The step on screen; null until the first view. */
   let seen: number | null = null;
+  /** When a switch was last flipped (`flip`). */
+  let flippedMs = -Infinity;
   return {
     send(command, send) {
       if (!STEP_COMMANDS.has(command.type)) return send(null);
@@ -69,6 +79,12 @@ export function createStepGuard(now: () => number = () => performance.now()): St
     shown(step) {
       seen = step;
       lastMs = Math.max(lastMs, now());
+    },
+    flip(flip) {
+      if (now() - flippedMs < STEP_PAUSE_MS) return false;
+      flippedMs = now();
+      flip();
+      return true;
     },
   };
 }

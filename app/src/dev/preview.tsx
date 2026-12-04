@@ -851,6 +851,8 @@ mockIPC(
       case "dispatch": {
         const { command } = payload as { command: Command };
         dispatched.push(command);
+        // A journal that refuses writes refuses a rename, so the name cell can be seen showing the old name again.
+        if (saving === "full" && command.type === "renamePlayer") throw { code: "showNotSaved", detail: "No space left on device (os error 28)" };
         // The quick switch of reading out shows in the Director as a show would switch it.
         if (command.type === "setReadAloud" && current) {
           current = { ...current, readAloud: command.readAloud };
