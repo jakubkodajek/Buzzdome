@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import { useApp } from "../app-context";
+import { registrationPreviewView, welcomePreviewView } from "../host/preview";
+import { SlideScreen } from "../host/SlideScreen";
 import { SlideThumbnail } from "../host/SlideThumbnail";
-import { AddIcon, ExclamationIcon } from "../icons";
-import type { SlideContext } from "../quiz";
-import type { Quiz } from "../types";
+import { Stage } from "../host/Stage";
+import { AddIcon, ExclamationIcon, PeopleIcon, ScreenIcon } from "../icons";
+import { NO_CONTEXT, welcomeOf, type SlideContext } from "../quiz";
+import type { GameView, Quiz } from "../types";
 import { tooltip, type Action } from "./actions";
+import { FIXED_ITEMS, type FixedItem } from "./fixed-items";
 
 interface ThumbnailsProps {
   quiz: Quiz;
@@ -27,6 +31,9 @@ interface ThumbnailsProps {
   onMove: (dragged: string, gap: number) => void;
   /** What the button under the slides does: adds a question. */
   add: Action;
+  /** The fixed item selected (the welcome screen or the registration), none while a slide is. */
+  fixed: FixedItem | null;
+  onFixed: (item: FixedItem) => void;
 }
 
 /**
@@ -63,7 +70,7 @@ export function useCurrentItem(current: number) {
 }
 
 /** The slides down the left side: click to select (Ctrl or Shift for several), drag to reorder. */
-export function Thumbnails({ quiz, contexts, current, selected, problems, warnings, onSelect, onOpen, onMenu, onMove, add }: ThumbnailsProps) {
+export function Thumbnails({ quiz, contexts, current, selected, problems, warnings, onSelect, onOpen, onMenu, onMove, add, fixed, onFixed }: ThumbnailsProps) {
   const { t } = useApp();
   // While dragging: the slide dragged and the gap (0..count) it would drop into.
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
@@ -88,6 +95,7 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
         onMenu(e, null);
       }}
     >
+      <FixedItems quiz={quiz} selected={fixed} onSelect={onFixed} />
       <ol>
         {quiz.slides.map((slide, i) => (
           <li
@@ -96,7 +104,7 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
             aria-selected={selected.has(slide.id)}
             className={[
               "thumbnail",
-              i === current ? "selected" : selected.has(slide.id) ? "selected also" : "",
+              fixed !== null ? "" : i === current ? "selected" : selected.has(slide.id) ? "selected also" : "",
               gap === i ? "drop-before" : "",
               gap === i + 1 && i === quiz.slides.length - 1 ? "drop-after" : "",
             ].join(" ")}
@@ -156,5 +164,57 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
         <AddIcon />
       </button>
     </nav>
+  );
+}
+
+const FIXED_ICON: Record<FixedItem, ReactNode> = { welcome: <ScreenIcon />, registration: <PeopleIcon /> };
+
+/**
+ * The welcome screen and the registration above the slides, which every
+ * show opens on: a click shows one on the canvas and its properties. The
+ * welcome screen is greyed out while the quiz does not open on it.
+ */
+function FixedItems({ quiz, selected, onSelect }: { quiz: Quiz; selected: FixedItem | null; onSelect: (item: FixedItem) => void }) {
+  const { t } = useApp();
+  const welcome = welcomeOf(quiz);
+  const views: Record<FixedItem, GameView> = {
+    welcome: welcomePreviewView(welcome, quiz.title, quiz.slides.length),
+    registration: registrationPreviewView(quiz.title, quiz.slides.length),
+  };
+  const titles: Record<FixedItem, string> = { welcome: t("welcomeThumbnail"), registration: t("registrationThumbnail") };
+  return (
+    <ol className="fixed-items" aria-label={t("showStartScreens")}>
+      {FIXED_ITEMS.map((item) => {
+        const off = item === "welcome" && !welcome.on;
+        return (
+          <li
+            key={item}
+            tabIndex={0}
+            title={titles[item]}
+            aria-selected={selected === item}
+            className={["thumbnail", selected === item ? "selected" : "", off ? "off" : ""].join(" ")}
+            onClick={() => onSelect(item)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              onSelect(item);
+            }}
+            onContextMenu={(e) => {
+              // No slide menu here: it is no slide.
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            <span className="thumbnail-number">{FIXED_ICON[item]}</span>
+            <div className="thumbnail-frame">
+              <Stage className="thumbnail-stage" screen="welcome" slide={null} mode="thumbnail">
+                <SlideScreen view={views[item]} context={NO_CONTEXT} clock={null} mode="thumbnail" />
+              </Stage>
+              {off && <span className="thumbnail-chip">{t("welcomeOff")}</span>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
