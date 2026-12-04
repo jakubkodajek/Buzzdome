@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIT_FLOOR, fitScale } from "./fit-text";
+import { FIT_FLOOR, fitScale, overflowsBox } from "./fit-text";
 
 describe("fitScale", () => {
   it("keeps text that fits at its size", () => {
@@ -20,5 +20,25 @@ describe("fitScale", () => {
       }),
     ).toBe(FIT_FLOOR);
     expect(Math.min(...tried)).toBeGreaterThan(FIT_FLOOR);
+  });
+});
+
+describe("overflowsBox", () => {
+  // A one-line title at 80px in a box of line-height 1.1: the theme fonts' glyphs reach a few pixels past the line box.
+  it("does not count a single line's glyphs reaching past its line box", () => {
+    expect(overflowsBox({ scrollHeight: 92, clientHeight: 88, fontSizePx: 80 })).toBe(false);
+    expect(overflowsBox({ scrollHeight: 55, clientHeight: 53, fontSizePx: 48 })).toBe(false);
+    expect(overflowsBox({ scrollHeight: 88, clientHeight: 88, fontSizePx: 80 })).toBe(false);
+  });
+
+  it("counts a line that wrapped below the box", () => {
+    expect(overflowsBox({ scrollHeight: 180, clientHeight: 88, fontSizePx: 80 })).toBe(true);
+    expect(overflowsBox({ scrollHeight: 130, clientHeight: 88, fontSizePx: 80 })).toBe(true);
+  });
+
+  it("leaves a one-line title at its size", () => {
+    // The title's box and content both grow with the scale; the glyphs overflow by about 4% of the font size.
+    const title = (scale: number) => ({ scrollHeight: Math.ceil(92 * scale), clientHeight: Math.round(88 * scale), fontSizePx: 80 * scale });
+    expect(fitScale((scale) => overflowsBox(title(scale)))).toBe(1);
   });
 });

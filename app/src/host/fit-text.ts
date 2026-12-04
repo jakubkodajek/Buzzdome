@@ -22,9 +22,23 @@ export function fitScale(overflows: (scale: number) => boolean): number {
   }
 }
 
-/** Whether `element`'s content is taller than its box (a pixel of rounding allowed). */
+/**
+ * How far past its box, as a share of its font size, a text may reach and
+ * still count as fitting: a font's letters reach a little past the line
+ * box (by 3 to 4 pixels for an 80px title with a line height of 1.1),
+ * while a line that does not fit is at least a whole line taller.
+ */
+const GLYPH_OVERHANG = 0.15;
+
+/** Whether a box's content is taller than the box by more than its letters' overhang (`GLYPH_OVERHANG`). */
+export function overflowsBox({ scrollHeight, clientHeight, fontSizePx }: { scrollHeight: number; clientHeight: number; fontSizePx: number }): boolean {
+  return scrollHeight > clientHeight + Math.max(1, GLYPH_OVERHANG * fontSizePx);
+}
+
+/** Whether `element`'s content is taller than its box (`overflowsBox`). */
 function tallerThanBox(element: Element): boolean {
-  return element.scrollHeight > element.clientHeight + 1;
+  const fontSizePx = parseFloat(getComputedStyle(element).fontSize) || 0;
+  return overflowsBox({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight, fontSizePx });
 }
 
 /**
