@@ -99,9 +99,11 @@ export function Backstage(props: BackstageProps) {
         {item(actions.saveAs)}
         {pageItem("import", t("backstageImport"))}
         {pageItem("export", t("backstageExport"))}
-        {pageItem("ai", t("backstageAi"))}
         {item(actions.closeQuiz)}
         <span className="backstage-gap" />
+        {/* This computer's, not the quiz's: apart at the bottom, above the way out. */}
+        <span className="backstage-divider" />
+        {pageItem("ai", t("backstageAi"))}
         {item(actions.exit)}
       </nav>
       <div className="backstage-page">{open ? pageFor(shown, props, open) : shown === "ai" ? <AiPage /> : <OpenPage {...props} />}</div>

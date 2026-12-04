@@ -73,7 +73,8 @@ export type ActionId =
   | "exportSheet"
   | "notes"
   | "testRun"
-  | "testRunHere";
+  | "testRunHere"
+  | "quizSettings";
 
 export type Actions = Record<ActionId, Action>;
 

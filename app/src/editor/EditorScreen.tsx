@@ -10,6 +10,7 @@ import {
   CheckIcon,
   EditIcon,
   FolderIcon,
+  GearIcon,
   NotesIcon,
   PanelIcon,
   PlayIcon,
@@ -359,6 +360,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     },
     notes: { label: t("viewNotes"), icon: <NotesIcon />, checked: notesShown, run: () => setNotesShown(!notesShown) },
     testRun: { label: t("testFromStart"), icon: <PlayIcon />, keys: ["F5"], inFields: true, appliesField: true, disabled: slides.length === 0 || busy, run: () => testRun() },
+    quizSettings: { label: t("quizSettings"), icon: <GearIcon />, disabled: !open, run: () => setBackstage("settings") },
     testRunHere: { label: t("testFromHere"), icon: <PreviewIcon />, keys: ["Shift+F5"], inFields: true, appliesField: true, disabled: noSlide || busy || view === "categories", run: () => testRun(index) },
     importSheet: sheet.importSheet,
     sheetTemplate: sheet.sheetTemplate,
@@ -605,6 +607,13 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               <span className="status-path" title={open.sourcePath}>
                 <bdi dir="ltr">{open.sourcePath}</bdi>
               </span>
+            )}
+            {/* Try the quiz from the start, as a slide show starts from the status bar of an office suite. */}
+            {open && (
+              <button type="button" className="status-test" title={tooltip(actions.testRun)} disabled={actions.testRun.disabled} onClick={actions.testRun.run}>
+                <PlayIcon />
+                {t("statusTestRun")}
+              </button>
             )}
             {[actions.graphical, actions.table, actions.categories].map((action) => (
               <button key={action.label} type="button" className="status-view" title={tooltip(action)} aria-label={action.label} aria-pressed={action.checked} onClick={action.run}>
