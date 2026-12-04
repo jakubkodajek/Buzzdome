@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { buttonName } from "../answers";
-import { useApp, useDispatch, useRun } from "../app-context";
+import { api } from "../api";
+import { useApp, useDispatch, useReport, useRun } from "../app-context";
 import { MAX_NAME_CHARS } from "../bindings/Constants";
 import { confirmAction } from "../confirm";
 import { seconds, signed } from "../format";
-import { usePreparedTeams, useTeamsLost } from "../hooks";
+import { useLatest, usePreparedTeams, useTeamsLost } from "../hooks";
 import { playerName } from "../i18n";
 import { CrossIcon } from "../icons";
 import { isPlainKey } from "../keyboard";
@@ -12,6 +13,7 @@ import { settingsLostNotice } from "../messages";
 import { NoticeBox } from "../notice";
 import type { BuzzerId, Command, GameView, SettingsLost } from "../types";
 import { BuzzerChip, TeamList } from "./TeamList";
+import { nameAfterRename } from "./rename";
 import { clickSelection, typedBuzzer, typedDelta } from "./team-selection";
 
 /**
@@ -29,6 +31,48 @@ export function TeamsTab({ view }: { view: GameView | null }) {
         <TeamList teams={prepared.map((name) => ({ name, buzzer: null }))} players={null} picked={null} onPick={() => {}} />
       </div>
     </div>
+  );
+}
+
+/**
+ * A team's name, renamed as it loses focus. It shows what the show has
+ * after every try (`nameAfterRename`), so a refused rename does not stay
+ * typed as if applied.
+ */
+function NameCell({ buzzer, name }: { buzzer: BuzzerId; name: string }) {
+  const { t } = useApp();
+  const report = useReport();
+  const nameNow = useLatest(name);
+  /** What the cell shows while it differs from `name`: typed, or kept until the show's answer. */
+  const [draft, setDraft] = useState<string | null>(null);
+  const [draftFor, setDraftFor] = useState(name);
+  if (draftFor !== name) {
+    setDraftFor(name);
+    setDraft(null);
+  }
+  const rename = () => {
+    if (draft === null || draft === name) return setDraft(null);
+    const before = name;
+    api.dispatch({ type: "renamePlayer", buzzer, name: draft }, null).then(
+      () => setDraft(nameAfterRename({ taken: true, nameNow: nameNow.current }, before)),
+      (error: unknown) => {
+        setDraft(nameAfterRename({ taken: false }, before));
+        report(error);
+      },
+    );
+  };
+  return (
+    <input
+      className="cell-input"
+      value={draft ?? name}
+      title={name}
+      maxLength={MAX_NAME_CHARS}
+      placeholder={t("buzzer", { n: buzzer })}
+      onChange={(e) => setDraft(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+      onBlur={rename}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
   );
 }
 
@@ -165,17 +209,7 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
                   onClick={(e) => select(p.buzzer, e)}
                 >
                   <td>
-                    <input
-                      className="cell-input"
-                      key={p.name}
-                      defaultValue={p.name}
-                      title={p.name}
-                      maxLength={MAX_NAME_CHARS}
-                      placeholder={t("buzzer", { n: p.buzzer })}
-                      onClick={(e) => e.stopPropagation()}
-                      onBlur={(e) => e.target.value !== p.name && dispatch({ type: "renamePlayer", buzzer: p.buzzer, name: e.target.value })}
-                      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                    />
+                    <NameCell buzzer={p.buzzer} name={p.name} />
                   </td>
                   <td className="num">
                     <BuzzerChip buzzer={p.buzzer} free={!p.name} picked={picked === p.buzzer} onPick={pick} />
