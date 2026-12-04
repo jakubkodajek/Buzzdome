@@ -15,9 +15,11 @@ mod error;
 mod fixture_library;
 mod fonts;
 mod hardware;
+mod helper_process;
 pub mod listen;
 mod local_model;
 mod media_player;
+mod model_install;
 mod pump;
 mod recent_files;
 mod remote;
@@ -72,7 +74,7 @@ struct Inner {
     updating: bool,
     /// How many models are being put in place now (the voice's, the
     /// speech recognition's), which fills their folders, so no show may
-    /// begin (`read_aloud::Unpacking`).
+    /// begin (`model_install::Unpacking`).
     voice_unpacking: u32,
     /// How many commands read or write much on the disk now, such as
     /// saving a quiz file or copying a video, so no show may begin

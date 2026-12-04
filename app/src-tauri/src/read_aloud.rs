@@ -9,14 +9,15 @@
 //! when a clip is not there.
 
 use crate::error::{AppError, CmdResult};
-use crate::refuse_during_show;
+use crate::helper_process::{self, Ended};
+use crate::model_install::{ModelErrors, ModelFiles, VoiceDownload};
 use crate::{app_log, off_ui};
 use quiz_file::FileAction;
 use serde::Serialize;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::ChildStdin;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -42,33 +43,29 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
 /// character, as the longest (`voice::MAX_TEXT_CHARS`) take minutes to say.
 const CLIP_TIMEOUT: Duration = Duration::from_secs(20);
 const CLIP_TIMEOUT_PER_CHAR: Duration = Duration::from_millis(60);
-/// How much the voice process lowers its priority on macOS and Linux.
-#[cfg(unix)]
-const NICENESS: i32 = 10;
 /// The most of one line of the voice process's output that is read: a
 /// reply is a few bytes, and a longer line (a native library's) is not one.
 const MAX_LINE_BYTES: u64 = 4096;
-/// Redirects followed, each over HTTPS only (GitHub sends release files
-/// on to its file host).
-const MAX_REDIRECTS: u32 = 5;
-/// How long the download may take in all.
-const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-/// How often the download's progress goes to the windows.
-const PROGRESS_EVERY: Duration = Duration::from_millis(250);
+/// The voice's failures, in its own words (`VoiceDownload*`).
+pub(crate) const VOICE_ERRORS: ModelErrors = ModelErrors {
+    download: |detail| AppError::VoiceDownload { detail },
+    disk: |detail| AppError::VoiceDisk { detail },
+    damaged: || AppError::VoiceDamaged,
+    stopped: || AppError::VoiceDownloadStopped,
+    cancelled: || AppError::VoiceDownloadCancelled,
+    failed: || AppError::VoiceFailed,
+};
 
 pub struct Voice {
-    root: PathBuf,
+    /// The model, downloaded or removed one at a time.
+    model_files: ModelFiles,
     clips: PathBuf,
-    /// Held while the model is downloaded or removed.
-    installing: Mutex<()>,
     /// The voice process, started on the first clip it is asked for.
     process: Mutex<Option<VoiceProcess>>,
     /// Set when the voice process could not start or load the model: no
     /// other is started until the model is installed again or removed, so
     /// a broken one is not loaded again for every question.
     broken: AtomicBool,
-    /// The quizmaster cancelled the download under way, which stops at its next progress report.
-    cancelled: AtomicBool,
 }
 
 /// Whether the voice model is there, for the settings and the check before a show.
@@ -93,22 +90,13 @@ pub struct VoiceClip {
     pub words: String,
 }
 
-/// How far the model's download is.
-#[derive(Debug, Clone, Copy, Serialize, TS)]
-#[ts(export)]
-#[serde(rename_all = "camelCase")]
-pub struct VoiceDownload {
-    pub received: u64,
-    pub total: u64,
-}
-
 impl Voice {
     pub fn new(app: &AppHandle) -> CmdResult<Voice> {
         Ok(Voice::at(crate::app_local_data(app, MODEL_FOLDER)?, crate::app_local_data(app, CLIPS_FOLDER)?))
     }
 
     fn at(root: PathBuf, clips: PathBuf) -> Voice {
-        Voice { root, clips, installing: Mutex::new(()), process: Mutex::new(None), broken: AtomicBool::new(false), cancelled: AtomicBool::new(false) }
+        Voice { model_files: ModelFiles::new(&MODEL, root, VOICE_ERRORS), clips, process: Mutex::new(None), broken: AtomicBool::new(false) }
     }
 
     /// The folder the windows play clips from.
@@ -117,7 +105,7 @@ impl Voice {
     }
 
     fn model(&self) -> VoiceModel {
-        VoiceModel { installed: voice::MODEL.installed(&self.root), bytes: MODEL.bytes, voices: voice::model::VOICES }
+        VoiceModel { installed: self.model_files.installed(), bytes: MODEL.bytes, voices: voice::model::VOICES }
     }
 
     /// The clip of `line` when it is kept; rendered first when `render`.
@@ -129,7 +117,7 @@ impl Voice {
         if path.is_file() || !render {
             return Ok(path.is_file().then_some(path));
         }
-        if !voice::MODEL.installed(&self.root) {
+        if !self.model_files.installed() {
             return Err(AppError::VoiceMissing);
         }
         fs::create_dir_all(&self.clips).map_err(|e| AppError::file(FileAction::CreateFolder, &self.clips, e))?;
@@ -142,7 +130,7 @@ impl Voice {
             if self.broken.load(Ordering::Relaxed) {
                 return Err(AppError::VoiceFailed);
             }
-            let started = exe().and_then(|exe| VoiceProcess::start(&exe, &self.root));
+            let started = exe().and_then(|exe| VoiceProcess::start(&exe, self.model_files.root()));
             match started {
                 Ok(started) => *process = Some(started),
                 Err(e) => {
@@ -173,22 +161,22 @@ impl Voice {
     }
 }
 
-/// The voice process and the replies it sends, read as they come.
+/// The voice process and the replies it sends, read as they come; ended
+/// when this is dropped.
 struct VoiceProcess {
-    child: Child,
+    /// Held only to end the process with this.
+    _child: Ended,
     requests: ChildStdin,
     replies: Receiver<Reply>,
 }
 
 impl VoiceProcess {
     fn start(exe: &Path, root: &Path) -> CmdResult<VoiceProcess> {
-        let mut command = Command::new(exe);
-        command.arg(VOICE).arg(root).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut command, windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS);
-        let mut child = command.spawn().map_err(|_| AppError::VoiceFailed)?;
-        let requests = child.stdin.take().expect("the voice process's input is piped");
-        let output = child.stdout.take().expect("the voice process's output is piped");
+        let mut command = helper_process::command(exe, VOICE);
+        command.arg(root);
+        let mut child = Ended(command.spawn().map_err(|_| AppError::VoiceFailed)?);
+        let requests = child.0.stdin.take().expect("the voice process's input is piped");
+        let output = child.0.stdout.take().expect("the voice process's output is piped");
         let (send, replies) = mpsc::channel();
         thread::spawn(move || {
             let mut output = BufReader::new(output);
@@ -204,7 +192,7 @@ impl VoiceProcess {
                 }
             }
         });
-        let process = VoiceProcess { child, requests, replies };
+        let process = VoiceProcess { _child: child, requests, replies };
         match process.reply(LOAD_TIMEOUT)? {
             Reply::Ready => Ok(process),
             _ => Err(AppError::VoiceFailed),
@@ -232,32 +220,13 @@ impl VoiceProcess {
     }
 }
 
-impl Drop for VoiceProcess {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
 /// Called first in `main`: when the app was started as the voice process,
 /// serves clips until the app closes its input, then ends the process.
 pub fn serve_if_asked() {
     let Some(mut args) = crate::started_as(VOICE) else { return };
     let Some(root) = args.next() else { std::process::exit(2) };
-    // A crash here ends this process quietly: the app notices the voice is
-    // gone, and no Windows error dialog waits on the quizmaster's screen.
-    #[cfg(windows)]
-    // SAFETY: SetErrorMode only changes how this process reports errors.
-    unsafe {
-        use windows_sys::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX};
-        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    }
-    // Rendering gives way to the show (the Windows process starts below normal).
-    #[cfg(unix)]
-    // SAFETY: nice only changes this process's priority.
-    unsafe {
-        libc::nice(NICENESS);
-    }
+    // A crash ends it quietly, and rendering gives way to the show.
+    helper_process::run_quietly();
     let Ok(engine) = voice::engine::Engine::load(Path::new(&root)) else {
         std::process::exit(1);
     };
@@ -272,98 +241,42 @@ pub async fn voice_model(app: AppHandle) -> CmdResult<VoiceModel> {
 }
 
 /// Downloads the voice model, checks it and unpacks it, telling `progress`
-/// how the download goes. A model already there is kept until the new one
-/// is whole. Refused during a show, as the editor's large files are
-/// (`refuse_during_show`): the journal shares the disk. A show that begins
-/// meanwhile, or a cancel (`voice_install_cancel`), stops the download
-/// within `PROGRESS_EVERY`, also while no data comes (`unstalled`).
+/// how the download goes (`ModelFiles::install`): refused during a show,
+/// stopped by one that begins or a cancel (`voice_install_cancel`). A
+/// model already there is kept until the new one is whole; the voice
+/// process stops before it is put in place.
 #[tauri::command]
 pub async fn voice_install(app: AppHandle, progress: Channel<VoiceDownload>) -> CmdResult<VoiceModel> {
     off_ui(move || {
-        refuse_during_show(&app)?;
         let state = app.state::<Voice>();
-        let _installing = state.installing.lock().unwrap();
-        // A second request, given while the first one downloaded, finds it done.
-        if voice::MODEL.installed(&state.root) {
-            return Ok(state.model());
-        }
-        fs::create_dir_all(&state.root).map_err(|e| AppError::file(FileAction::CreateFolder, &state.root, e))?;
-        let archive = state.root.join(format!("{}.download", MODEL.id));
-        state.cancelled.store(false, Ordering::SeqCst);
-        let downloaded = download(
-            &MODEL,
-            &archive,
+        let installed = state.model_files.install(
+            &app,
             |done| {
                 let _ = progress.send(done);
             },
-            || !state.cancelled.load(Ordering::SeqCst) && refuse_during_show(&app).is_ok(),
-            voice_error,
-        )
-        .map_err(|e| stopped_why(e, state.cancelled.load(Ordering::SeqCst)));
-        // A show started after the last report: its journal keeps the disk,
-        // and its clips the voice process. None starts while it unpacks.
-        let installed = downloaded.and_then(|sha| {
-            let _unpacking = Unpacking::begin(&app)?;
-            state.stop();
-            voice::MODEL.unpack(&archive, &sha, &state.root).map_err(voice_error)
-        });
-        let _ = fs::remove_file(&archive);
-        installed?;
-        app_log::note(&format!("voice model {} installed", MODEL.id));
+            || state.stop(),
+        )?;
+        if installed {
+            app_log::note(&format!("voice model {} installed", MODEL.id));
+        }
         Ok(state.model())
     })
     .await
 }
 
-/// A download that `stopped` (`VoiceDownloadStopped`) as the quizmaster
-/// `cancelled` it fails with `VoiceDownloadCancelled`; else a show began.
-fn stopped_why(e: AppError, cancelled: bool) -> AppError {
-    match e {
-        AppError::VoiceDownloadStopped if cancelled => AppError::VoiceDownloadCancelled,
-        e => e,
-    }
-}
-
-/// Cancels the voice model download under way, if one is: it stops within
-/// `PROGRESS_EVERY`, also while the connection stalls, and fails with
+/// Cancels the voice model download under way, if one is: it fails with
 /// `VoiceDownloadCancelled`.
 #[tauri::command]
 pub fn voice_install_cancel(app: AppHandle) {
-    app.state::<Voice>().cancelled.store(true, Ordering::SeqCst);
-}
-
-/// Marks the show state while a model (the voice's, the speech
-/// recognition's) is put in place, so that no show begins meanwhile
-/// (`Inner::voice_unpacking`, a count: both can unpack at once); the mark
-/// goes when this does, however unpacking ends.
-pub(crate) struct Unpacking<'a>(&'a AppHandle);
-
-impl<'a> Unpacking<'a> {
-    /// Marks it, unless a show runs.
-    pub(crate) fn begin(app: &'a AppHandle) -> CmdResult<Unpacking<'a>> {
-        let mut inner = crate::lock_show(app);
-        crate::refuse_show(&inner)?;
-        inner.voice_unpacking += 1;
-        Ok(Unpacking(app))
-    }
-}
-
-impl Drop for Unpacking<'_> {
-    fn drop(&mut self) {
-        let mut inner = crate::lock_show(self.0);
-        inner.voice_unpacking = inner.voice_unpacking.saturating_sub(1);
-    }
+    app.state::<Voice>().model_files.cancel();
 }
 
 /// Removes the voice model and the clips made with it. Refused during a show.
 #[tauri::command]
 pub async fn voice_remove(app: AppHandle) -> CmdResult<VoiceModel> {
     off_ui(move || {
-        refuse_during_show(&app)?;
         let state = app.state::<Voice>();
-        let _installing = state.installing.lock().unwrap();
-        state.stop();
-        voice::MODEL.remove(&state.root).map_err(voice_error)?;
+        state.model_files.remove(&app, || state.stop())?;
         match fs::remove_dir_all(&state.clips) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(AppError::file(FileAction::Delete, &state.clips, e)),
             _ => {}
@@ -387,95 +300,6 @@ pub async fn voice_clip(app: AppHandle, line: Line, render: bool) -> CmdResult<V
     .await
 }
 
-/// Downloads the model `source` into `archive`, telling `progress` how far
-/// it got every `PROGRESS_EVERY`: the download's SHA-256. `go_on` is asked
-/// as often, also while no data comes, and stops it by answering false,
-/// which fails it with what `error` makes of `VoiceError::Stopped`
-/// (`VoiceDownloadStopped` for the voice).
-pub(crate) fn download(source: &voice::model::ModelSource, archive: &Path, mut progress: impl FnMut(VoiceDownload), go_on: impl Fn() -> bool, error: fn(voice::VoiceError) -> AppError) -> CmdResult<String> {
-    let failed = |detail: String| error(voice::VoiceError::Download(detail));
-    let response = agent().get(source.url).call().map_err(|e| failed(e.to_string()))?;
-    let file = fs::File::create(archive).map_err(|e| AppError::file(FileAction::Write, archive, e))?;
-    let body = response.into_body().into_with_config().limit(source.bytes + 1).reader();
-    let stopped = AtomicBool::new(false);
-    let body = unstalled(body.take(source.bytes + 1), PROGRESS_EVERY, || {
-        let going = go_on();
-        stopped.store(!going, Ordering::Relaxed);
-        going
-    })
-    .map_err(|e| failed(e.to_string()))?;
-    let mut last = Instant::now();
-    let total = source.bytes;
-    let sha = source.receive(body, std::io::BufWriter::new(&file), |received| {
-        if last.elapsed() < PROGRESS_EVERY && received != total {
-            return true;
-        }
-        last = Instant::now();
-        progress(VoiceDownload { received, total });
-        go_on()
-    })
-    // A read given up as `go_on` said stop is a stop, not a network failure.
-    .map_err(|e| error(if stopped.load(Ordering::Relaxed) { voice::VoiceError::Stopped } else { e }))?;
-    file.sync_all().map_err(|e| AppError::file(FileAction::Write, archive, e))?;
-    Ok(sha)
-}
-
-/// `from`, read on a thread of its own, so that a read that stalls (the
-/// venue's network dropped) does not keep the download from stopping:
-/// while no data comes, `go_on` is asked every `every`, and once it says
-/// stop the read fails at once. The thread then ends with its read, at the
-/// latest when the agent's timeout ends it. Fails when the system gives no
-/// thread.
-fn unstalled<'a>(mut from: impl Read + Send + 'static, every: Duration, go_on: impl FnMut() -> bool + 'a) -> std::io::Result<impl Read + 'a> {
-    let (chunks, received) = mpsc::sync_channel::<std::io::Result<Vec<u8>>>(4);
-    thread::Builder::new().name("voice-download".into()).spawn(move || {
-        let mut buffer = vec![0u8; 1 << 16];
-        loop {
-            let read = from.read(&mut buffer).map(|n| buffer[..n].to_vec());
-            let last = !matches!(&read, Ok(chunk) if !chunk.is_empty());
-            // Nobody waits any more: the download stopped.
-            if chunks.send(read).is_err() || last {
-                return;
-            }
-        }
-    })?;
-    Ok(Unstalled { received, pending: std::io::Cursor::new(Vec::new()), every, go_on })
-}
-
-/// The reading end of `unstalled`.
-struct Unstalled<F> {
-    received: Receiver<std::io::Result<Vec<u8>>>,
-    /// What came and is not read yet.
-    pending: std::io::Cursor<Vec<u8>>,
-    every: Duration,
-    go_on: F,
-}
-
-impl<F: FnMut() -> bool> Read for Unstalled<F> {
-    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
-        loop {
-            let n = self.pending.read(into)?;
-            if n > 0 || into.is_empty() {
-                return Ok(n);
-            }
-            match self.received.recv_timeout(self.every) {
-                Ok(Ok(chunk)) if chunk.is_empty() => return Ok(0),
-                Ok(Ok(chunk)) => self.pending = std::io::Cursor::new(chunk),
-                Ok(Err(e)) => return Err(e),
-                Err(RecvTimeoutError::Timeout) if (self.go_on)() => {}
-                Err(RecvTimeoutError::Timeout) => return Err(std::io::Error::other("stopped")),
-                Err(RecvTimeoutError::Disconnected) => return Err(std::io::ErrorKind::UnexpectedEof.into()),
-            }
-        }
-    }
-}
-
-/// Downloads over HTTPS only, redirects included; what arrives is checked
-/// by its hash, so the host it comes from does not matter.
-fn agent() -> ureq::Agent {
-    crate::https_agent(MAX_REDIRECTS, DOWNLOAD_TIMEOUT)
-}
-
 /// The next line of the voice process's output, without its end; at most
 /// `MAX_LINE_BYTES` of it, the rest of a longer one passed over, so that
 /// output with no line end cannot fill the memory. None when it ends.
@@ -491,17 +315,6 @@ fn read_line(output: &mut impl BufRead) -> Option<Vec<u8>> {
         output.skip_until(b'\n').ok()?;
     }
     Some(line)
-}
-
-fn voice_error(e: voice::VoiceError) -> AppError {
-    match e {
-        voice::VoiceError::Download(detail) => AppError::VoiceDownload { detail },
-        voice::VoiceError::Disk(detail) => AppError::VoiceDisk { detail },
-        voice::VoiceError::Damaged => AppError::VoiceDamaged,
-        // The app stops a download for a show that began or a cancel (`voice_install`, `stopped_why`).
-        voice::VoiceError::Stopped => AppError::VoiceDownloadStopped,
-        voice::VoiceError::Load | voice::VoiceError::Render => AppError::VoiceFailed,
-    }
 }
 
 #[cfg(test)]
@@ -530,65 +343,6 @@ mod tests {
     }
 
     #[test]
-    fn a_stopped_download_says_whether_it_was_cancelled() {
-        assert_eq!(stopped_why(AppError::VoiceDownloadStopped, true), AppError::VoiceDownloadCancelled);
-        assert_eq!(stopped_why(AppError::VoiceDownloadStopped, false), AppError::VoiceDownloadStopped, "a show began");
-        assert_eq!(stopped_why(AppError::VoiceDamaged, true), AppError::VoiceDamaged, "it failed before");
-    }
-
-    /// A connection that sends `first`, then nothing until the test ends.
-    struct Stalls {
-        first: Option<Vec<u8>>,
-        hold: Receiver<()>,
-    }
-
-    impl Read for Stalls {
-        fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
-            if let Some(first) = self.first.take() {
-                into[..first.len()].copy_from_slice(&first);
-                return Ok(first.len());
-            }
-            let _ = self.hold.recv();
-            Ok(0)
-        }
-    }
-
-    #[test]
-    fn a_stalled_download_stops_once_asked_without_waiting_for_data() {
-        let (release, hold) = mpsc::channel();
-        let asked = std::cell::Cell::new(0);
-        let mut body = unstalled(Stalls { first: Some(b"abc".to_vec()), hold }, Duration::from_millis(10), || {
-            asked.set(asked.get() + 1);
-            asked.get() < 3
-        })
-        .unwrap();
-        let mut got = [0u8; 8];
-        assert_eq!(body.read(&mut got).unwrap(), 3);
-        assert_eq!(&got[..3], b"abc");
-        let began = Instant::now();
-        assert!(body.read(&mut got).is_err(), "stopped while the connection stalls");
-        assert_eq!(asked.get(), 3);
-        assert!(began.elapsed() < Duration::from_secs(5));
-        drop(release);
-    }
-
-    #[test]
-    fn an_unstalled_read_passes_everything_on_to_the_end() {
-        let data: Vec<u8> = (0..200_000u32).map(|i| i as u8).collect();
-        let mut body = unstalled(std::io::Cursor::new(data.clone()), Duration::from_millis(10), || true).unwrap();
-        let mut got = Vec::new();
-        body.read_to_end(&mut got).unwrap();
-        assert_eq!(got, data);
-    }
-
-    #[test]
-    fn a_download_goes_over_https_only() {
-        let agent = agent();
-        assert!(agent.config().https_only());
-        assert!(MODEL.url.starts_with("https://"));
-    }
-
-    #[test]
     fn a_kept_clip_is_found_and_nothing_is_rendered_without_the_model() {
         let (voice, dir) = voice("kept");
         let no_exe = || -> CmdResult<PathBuf> { panic!("no process is started") };
@@ -606,7 +360,7 @@ mod tests {
     #[test]
     fn a_voice_process_that_cannot_start_is_not_started_again_until_the_model_changes() {
         let (voice, dir) = voice("broken");
-        let model = voice::MODEL.dir(&voice.root);
+        let model = voice::MODEL.dir(voice.model_files.root());
         fs::create_dir_all(&model).unwrap();
         for file in voice::model::MODEL_FILES.iter().chain(["installed"].iter()) {
             fs::write(model.join(file), b"x").unwrap();

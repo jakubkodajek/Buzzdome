@@ -1267,7 +1267,8 @@ its text, and the answers); `crates/voice` decides how it is said
   Supertonic 3, quantized to 8 bits and packed for sherpa-onnx, 129 MB,
   ten voices, 31 languages of which the app offers Czech and English). It
   is not shipped: Settings › Voices for reading aloud downloads it over
-  HTTPS (`read_aloud.rs`, `voice_install`), hashing it as it arrives, and only
+  HTTPS (`voice_install`, through `model_install.rs`'s `ModelFiles`, which
+  the speech recognition model shares), hashing it as it arrives, and only
   an archive with the SHA-256 written in `model.rs` is unpacked, taking
   only the model's own files into a staging folder that then replaces the
   model's folder in `<app local data>/voice/`. Samples of every voice in
@@ -1289,13 +1290,14 @@ its text, and the answers); `crates/voice` decides how it is said
   (`voice::server`), at most 4 KiB a line; a line that is not a reply is logged and passed
   over. The process loads the model once and stays up. It gives way to
   the show: it starts below normal priority (Windows) or lowers its own
-  (`nice`, macOS and Linux), and the engine takes at most two CPU threads.
+  (`nice`, macOS and Linux; both in `helper_process.rs`, which the
+  listening process shares), and the engine takes at most two CPU threads.
   A load past 60 s, or a clip past 20 s and 60 ms for each character, ends
   it, and the next clip starts another; a process that could not start or
   load the model is not started again until the model is installed again
   or removed, so every clip after fails at once. The download is refused
-  again after it arrives if a show began meanwhile. The locks in `read_aloud.rs` are taken
-  in one order, the model's install lock and then the process's; the show
+  again after it arrives if a show began meanwhile. The locks of the voice are taken
+  in one order, the model's install lock (`ModelFiles`) and then the process's; the show
   thread takes neither, and a window's line is checked first (its words
   only, a voice the model has).
 - **Clips.** A clip is a 16-bit mono WAV in `<app local data>/voice-clips/`,
@@ -1341,8 +1343,9 @@ its text, and the answers); `crates/voice` decides how it is said
 - **Listening.** `crates/voice` knows a second model, the one that writes
   down speech for Studio's AI panel (`model::LISTENER`: Whisper large-v3
   turbo, int8, packed for sherpa-onnx, 564 MB; `listen.rs`). It is
-  downloaded, checked and unpacked by the same `ModelSource` code as the
-  voice, from the AI panel, and is refused during a show. It runs only in
+  downloaded, checked and unpacked by the same code as the voice
+  (`ModelSource`, `model_install::ModelFiles`), from the AI panel, and is
+  refused during a show. It runs only in
   its own process, the app started with `--listen <folder> <cs|en>`
   (`app/src-tauri/src/listen.rs`, `listen::serve_if_asked` in `main.rs`),
   one process per recording: the app writes the samples (16 kHz, 32-bit
