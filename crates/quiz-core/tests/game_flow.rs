@@ -736,6 +736,94 @@ fn fastest_finger_wrong_locked_out_and_resumed_then_right_ended_before_rules_ver
     assert_eq!(step(&show.game), QuestionStep::Revealed { winner: Some(3) });
 }
 
+/// A fastest-finger question of three players begun under `rules_version`,
+/// its clock running from 1 000, paused by the quizmaster at 3 000 (2 s
+/// used, 8 s left) and buzzed by team 1 at 4 000.
+fn paused_then_buzzed(rules_version: u32, settings: QuizSettings) -> Show {
+    let quiz = Quiz { settings, ..quiz(vec![question("q1", AnswerMode::FastestFinger)]) };
+    let mut show = Show { game: Game::replay(quiz, &[], rules_version), journal: Vec::new() };
+    for buzzer in 1..=3 {
+        show.press(0, buzzer, Button::Big);
+    }
+    show.run(0, Command::Next).unwrap();
+    show.run(1_000, Command::Next).unwrap();
+    show.run(3_000, Command::PauseClock).unwrap();
+    show.press(4_000, 1, Button::Big);
+    assert!(matches!(step(&show.game), QuestionStep::Buzzed { buzzer: 1, .. }), "a buzz counts while paused");
+    show
+}
+
+/// The question runs on with its clock still paused at 8 s left, whatever
+/// the time, and waits for the quizmaster's Resume, which runs it.
+fn assert_still_paused(show: &mut Show, now: u64) {
+    assert!(matches!(step(&show.game), QuestionStep::Running { .. }), "{:?}", show.game.phase());
+    let clock = *show.game.clock().unwrap();
+    assert!(!clock.is_running(), "the quizmaster's pause was lifted");
+    assert_eq!((clock.remaining_ms(now), clock.remaining_ms(now + 600_000)), (Some(8_000), Some(8_000)));
+    assert_eq!(show.game.due_command(now + 600_000), None, "no time up while paused");
+    let controls = show.game.controls();
+    assert!(controls.resume_clock && !controls.pause_clock);
+    show.run(now + 1_000, Command::ResumeClock).unwrap();
+    assert!(show.game.clock().unwrap().is_running());
+    assert_eq!(show.game.clock().unwrap().remaining_ms(now + 3_000), Some(6_000));
+}
+
+#[test]
+fn the_quizmasters_pause_survives_a_buzz_judged_wrong() {
+    let mut show = paused_then_buzzed(RULES_VERSION, stepped());
+    show.run(5_000, Command::JudgeWrong).unwrap();
+    assert_still_paused(&mut show, 5_000);
+}
+
+#[test]
+fn the_quizmasters_pause_survives_a_buzz_judged_wrong_where_buzzes_do_not_queue() {
+    // One buzz a team, the clock left to run out: the question goes on after the wrong buzz.
+    let settings = QuizSettings { one_buzz: true, run_clock_out: true, ..stepped() };
+    let mut show = paused_then_buzzed(RULES_VERSION, settings);
+    assert!(!show.game.queues_buzzes());
+    show.run(5_000, Command::JudgeWrong).unwrap();
+    assert_still_paused(&mut show, 5_000);
+}
+
+#[test]
+fn the_quizmasters_pause_survives_switching_off_the_team_being_judged() {
+    let mut show = paused_then_buzzed(RULES_VERSION, stepped());
+    show.run(5_000, Command::SetPlayerEnabled { buzzer: 1, enabled: false }).unwrap();
+    assert_still_paused(&mut show, 5_000);
+}
+
+#[test]
+fn a_clock_that_ran_before_the_buzz_goes_on_after_it_is_judged_wrong() {
+    let mut show = fastest_finger_running(3, stepped());
+    show.press(4_000, 1, Button::Big);
+    show.run(5_000, Command::JudgeWrong).unwrap();
+    let clock = *show.game.clock().unwrap();
+    assert!(clock.is_running());
+    assert_eq!(clock.remaining_ms(6_000), Some(6_000), "3 s used before the buzz, 1 s after");
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_runs_a_paused_clock_on_after_a_wrong_buzz_or_a_switch() {
+    // Under 8 the wrong buzz and the switch pass the turn on; under 7 the clock goes on after the buzz.
+    let after_wrong = |rules_version| {
+        let mut show = paused_then_buzzed(rules_version, stepped());
+        show.run(5_000, Command::JudgeWrong).unwrap();
+        show
+    };
+    let after_switch = |rules_version| {
+        let mut show = paused_then_buzzed(rules_version, stepped());
+        show.run(5_000, Command::SetPlayerEnabled { buzzer: 1, enabled: false }).unwrap();
+        show
+    };
+    for show in [after_wrong(8), after_wrong(7), after_switch(8)] {
+        let clock = *show.game.clock().unwrap();
+        assert!(clock.is_running(), "rules {}", show.game.rules_version());
+        assert_eq!(clock.remaining_ms(6_000), Some(7_000));
+        // The journal resumes as it was played.
+        assert_eq!(Game::replay(quiz(vec![question("q1", AnswerMode::FastestFinger)]), &show.journal, show.game.rules_version()), show.game);
+    }
+}
+
 #[test]
 fn a_fastest_finger_reveal_names_the_winner_whatever_the_points() {
     let mut slide = question("q1", AnswerMode::FastestFinger);

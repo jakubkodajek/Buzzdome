@@ -50,6 +50,8 @@ pub type BuzzerId = u16;
 /// in the final ranking, where they only skipped the welcome screen or
 /// entered the final again (`Controls::start_over`, `Controls::go_to_final`).
 /// An edited quiz whose slides moved is refused (`Command::TakeQuiz`).
+/// The quizmaster's pause stands after a buzz judged wrong or a judged
+/// player switched off (`Game::runs_after_buzz`).
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -462,11 +464,19 @@ pub struct Clock {
     /// or when it went on after a player's buzz. The quizmaster's pause does
     /// not move it.
     pub presses_from_ms: u64,
+    /// The quizmaster paused the clock (`Command::PauseClock`) and has not
+    /// resumed it, apart from the pause a buzz makes: from rules version 9
+    /// a clock stopped by a buzz goes on after it only if it ran before
+    /// (`Game::runs_after_buzz`). The show's own: the windows go by
+    /// `Game::controls`, so it is left out of what they get.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub quizmaster_paused: bool,
 }
 
 impl Clock {
     fn start(limit_ms: Option<u64>, now: u64) -> Clock {
-        Clock { limit_ms, elapsed_before_ms: 0, running_since_ms: Some(now), presses_from_ms: now }
+        Clock { limit_ms, elapsed_before_ms: 0, running_since_ms: Some(now), presses_from_ms: now, quizmaster_paused: false }
     }
 
     pub fn elapsed_ms(&self, now: u64) -> u64 {
@@ -500,11 +510,14 @@ impl Clock {
         self.remaining_ms(now) == Some(0)
     }
 
-    /// The clock goes on after a player's buzz was judged wrong where buzzes
-    /// do not queue (`Game::queues_buzzes`); presses received while that
-    /// player answered do not count.
-    fn go_on_after_buzz(&mut self, now: u64) {
-        self.resume(now);
+    /// The question goes on after a player's buzz was judged wrong where
+    /// buzzes do not queue (`Game::queues_buzzes`), its clock running if
+    /// `runs` (`Game::runs_after_buzz`); presses received while that player
+    /// answered do not count.
+    fn go_on_after_buzz(&mut self, now: u64, runs: bool) {
+        if runs {
+            self.resume(now);
+        }
         self.presses_from_ms = now;
     }
 
@@ -1498,6 +1511,7 @@ impl Game {
             Command::PauseClock => match &mut self.phase {
                 Phase::Question(QuestionStep::Running { clock }) if clock.is_running() => {
                     clock.pause(now);
+                    clock.quizmaster_paused = true;
                     Ok(vec![])
                 }
                 _ => Err(GameError::NotNow),
@@ -1505,6 +1519,7 @@ impl Game {
             Command::ResumeClock => match &mut self.phase {
                 Phase::Question(QuestionStep::Running { clock }) if !clock.is_running() => {
                     clock.resume(now);
+                    clock.quizmaster_paused = false;
                     Ok(vec![])
                 }
                 _ => Err(GameError::NotNow),
@@ -1900,7 +1915,7 @@ impl Game {
             self.pass_turn(clock, now);
         } else {
             let mut clock = clock;
-            clock.go_on_after_buzz(now);
+            clock.go_on_after_buzz(now, self.runs_after_buzz(&clock));
             self.phase = Phase::Question(QuestionStep::Running { clock });
         }
         let mut effects = vec![
@@ -1923,16 +1938,27 @@ impl Game {
 
     /// Passes the question on from the buzz judged now (`queues_buzzes`):
     /// the next buzz waiting is judged with `clock` still stopped, or, once
-    /// nobody waits, the clock goes on with the time it had left. Presses
-    /// made while the buzzes were judged were queued, so all of them count.
+    /// nobody waits, the clock goes on with the time it had left, unless
+    /// the quizmaster had paused it (`runs_after_buzz`). Presses made while
+    /// the buzzes were judged were queued, so all of them count.
     fn pass_turn(&mut self, mut clock: Clock, now: u64) {
         self.phase = match self.next_in_turn() {
             Some(next) => Phase::Question(QuestionStep::Buzzed { buzzer: next.buzzer, button: next.button, clock }),
             None => {
-                clock.resume(now);
+                if self.runs_after_buzz(&clock) {
+                    clock.resume(now);
+                }
                 Phase::Question(QuestionStep::Running { clock })
             }
         };
+    }
+
+    /// Whether `clock`, stopped by a buzz, runs again once the question goes
+    /// on without a buzz to judge: from rules version 9 only if it ran
+    /// before the buzz, so the quizmaster's pause stands until their Resume
+    /// (`Clock::quizmaster_paused`); before, always.
+    fn runs_after_buzz(&self, clock: &Clock) -> bool {
+        self.rules_version < 9 || !clock.quizmaster_paused
     }
 
     /// Shows the question's answer at `now`, which ends it if it had not

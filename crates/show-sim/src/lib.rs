@@ -548,6 +548,14 @@ impl Show {
             "a question waits for a reading the show does not do: {stamped:?} in {:?}",
             before.phase()
         );
+        // From rules version 9 a clock the quizmaster paused runs again
+        // only on their Resume (`Clock::quizmaster_paused`): not after a
+        // buzz judged wrong, nor when the judged player is switched off.
+        let quizmaster_paused = before.clock().is_some_and(|clock| clock.quizmaster_paused);
+        let runs = after.clock().is_some_and(|clock| clock.is_running());
+        if after.rules_version() >= 9 && quizmaster_paused && runs && after.slide_index() == before.slide_index() {
+            assert_eq!(stamped.command, Command::ResumeClock, "a clock the quizmaster paused runs again without their Resume");
+        }
         if let (Command::SetReadAloud { read_aloud }, Ok(_)) = (&stamped.command, result) {
             assert_eq!(after.read_aloud(), *read_aloud, "the switch did not take: {stamped:?}");
         }

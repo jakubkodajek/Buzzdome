@@ -974,6 +974,13 @@ packages users will install are read the same way.
   while it answers is still judged and scored. Once
   nobody waits the clock goes on without moving `presses_from_ms`, so a
   press made during the judging and applied just after still counts.
+  From rules version 9 a clock the quizmaster paused before the buzz
+  (`Clock::quizmaster_paused`, set by `PauseClock`, cleared by
+  `ResumeClock` and a new start) stays paused then, also where buzzes do
+  not queue (`Clock::go_on_after_buzz`) and when the judged team is
+  switched off: the question runs on paused, the Director offers Resume,
+  and no time up comes (`Game::runs_after_buzz`). Before, the clock went
+  on as if nobody had paused it.
   `JudgeRight` lights the others locked. A buzz's points and answer time
   are the paused clock's, as before. `GameView.buzzes` gives the windows
   every buzz with its state (`BuzzState`); the projector's bar
