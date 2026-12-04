@@ -605,14 +605,14 @@ function StatusBar({ view, quiz, testRun, projectorOpen, hardware, onTab }: Stat
           key={chip.label}
           type="button"
           className={chip.tone === "warn" ? "status-warning" : "status-chip"}
-          title={[chip.detail, t("launchGoTo", { tab: t(chip.tab === "receiver" ? "tabReceiver" : "tabLights") })].filter(Boolean).join(" ")}
+          title={[t(chip.label), chip.detail, t("launchGoTo", { tab: t(chip.tab === "receiver" ? "tabReceiver" : "tabLights") })].filter(Boolean).join(" ")}
           onClick={() => onTab(chip.tab)}
         >
           {t(chip.label)}
         </button>
       ))}
       <span className="spacer" />
-      {quiz?.theme && isThemeMissing(themes, quiz.theme) && <span className="status-warning">{t("themeNotInstalled", { id: quiz.theme })}</span>}
+      {quiz?.theme && isThemeMissing(themes, quiz.theme) && <span className="status-warning" title={t("themeNotInstalled", { id: quiz.theme })}>{t("themeNotInstalled", { id: quiz.theme })}</span>}
       {testRun && <span className="status-test-run">{t("testRunActive")}</span>}
       <span>{t("registered", { n: view.players.length })}</span>
     </footer>

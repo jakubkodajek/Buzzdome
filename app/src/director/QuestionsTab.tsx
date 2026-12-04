@@ -153,9 +153,9 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
               <span>{upNext === null ? t("previewNoSlide", { phase: phaseLabel(t, view) }) : t("previewNextNoSlide", { n: upNext + 1 })}</span>
             </div>
           )}
-          {clock && shown === current && (
+          {current !== null && shown === current && clock?.remainingMs != null && (
             <div className="preview-clock" role="timer">
-              {clock.remainingMs === null ? t("untimed") : t("clockLeft", { s: clockSeconds(clock.remainingMs) })}
+              {t("clockLeft", { s: clockSeconds(clock.remainingMs) })}
             </div>
           )}
           {preview && shown !== null && (

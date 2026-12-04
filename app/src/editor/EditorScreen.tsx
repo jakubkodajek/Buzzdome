@@ -435,6 +435,11 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);
+  // QUESTION too, as the Ribbon offers it: for a question, and in the Categories view.
+  const questionShown = view === "categories" || slide?.type === "question";
+  useEffect(() => {
+    if (!questionShown && shownTab.get() === "question") shownTab.set("home");
+  }, [questionShown]);
 
   return (
     <MediaRootContext value={open?.mediaRoot ?? null}>

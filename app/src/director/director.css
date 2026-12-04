@@ -571,8 +571,8 @@
 }
 
 /* Always one line: each part keeps its words together; the quiz's title
-   gives way first, then the phase, then the plain chips. Warnings, the clock
-   and the count of logged-in buzzers never shrink. */
+   gives way first, then the phase, then the plain chips and, last, the
+   warnings. The clock and the count of logged-in buzzers never shrink. */
 .status-bar {
   display: flex;
   flex-wrap: nowrap;
@@ -626,7 +626,15 @@
   border-radius: 9px;
 }
 
-/* A plain chip shortens after the title and the phase (its whole text is its tooltip). */
+/* A chip shortens after the title and the phase (its whole text is its tooltip);
+   a warning too, but only once the plain chips are as short as they go. */
+.status-bar > .status-warning {
+  flex: 0 0.01 auto;
+  min-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .status-bar > .status-chip {
   flex: 0 1 auto;
   min-width: 5em;
