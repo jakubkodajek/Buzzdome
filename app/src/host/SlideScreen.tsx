@@ -9,7 +9,7 @@ import { CheckIcon, CrossIcon, PeopleIcon, QuestionIcon, TrophyIcon } from "../i
 import { rightAnswers, type QuestionPosition, type SlideContext } from "../quiz";
 import { SlideMedia, type ScreenMode } from "../slide-media";
 import { useTheme } from "../theme/context";
-import { styleOf, textStyleCss, type StyledText } from "../theme/slide-style";
+import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/slide-style";
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
 import { podiumBlocks } from "./podium";
 import { chartShares } from "./answer-chart";
@@ -245,8 +245,8 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const buzzedAnswer = view.phase.phase === "question" && view.phase.step === "buzzed" ? answerIndex(view.phase.button) : null;
   const hasMedia = question.picture !== null || question.video !== null;
   const answerStyle = styledText(question, "answer");
-  // A fill of the slide's own fades less at the reveal, so its own text colour still reads on it (slide.css).
-  const ownFill = styleOf(question.style, "answer")?.fill ? "own-fill" : "";
+  // Answers in a text colour of the slide's own fade less at the reveal; on a tile that mostly shows through, in the stage's text colour (slide.css).
+  const look = answerLook(styleOf(question.style, "answer")) ?? "";
   const marksAnswer = step === "revealed" && !hidesAnswer;
   const chart = chartShares(view);
   const buzzPoints = barPlayer?.delta ?? 0;
@@ -293,7 +293,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
             return (
               <div
                 key={i}
-                className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : "", ownFill].join(" ")}
+                className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : "", look].join(" ")}
                 data-element={`answer-${i}`}
                 style={answerStyle}
               >

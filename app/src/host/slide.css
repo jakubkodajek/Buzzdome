@@ -613,10 +613,17 @@
   --dim-veil: var(--theme-dim-veil-chart);
 }
 
-/* A fill of the slide's own, under a text colour of its own (or one chosen
-   to read on that fill): a light veil, so that colour still reads. */
-.answer.own-fill {
+/* A text colour of the slide's own, or one chosen to read on a fill of its
+   own (answerLook): a light veil, so that colour still reads. */
+.answer.own-look {
   --dim-veil: var(--theme-dim-veil-own);
+}
+
+/* A tile that mostly shows the stage under it (answerLook): its text in the
+   stage's colour, also once faded toward the stage. */
+.answer.see-through {
+  --answer-text: var(--theme-text);
+  --answer-dim-text: var(--theme-text);
 }
 
 .answer.is-dim::before,

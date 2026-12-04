@@ -507,6 +507,13 @@ const SCENES: Record<string, GameView | null> = {
   }, "endQuestion"),
   // A question with its own answer style, revealed: the wrong answers fade on the slide's own fill.
   styledRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: STYLE } }, "nextSlide"),
+  // Answers in a text colour of the slide's own on the theme's fill, revealed: the wrong ones keep that colour under a light veil.
+  ownColorRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: { answers: { color: "#FFD54A" } } } }, "nextSlide"),
+  // A fill of the slide's own that mostly shows through, no colour of its own, revealed: the theme's faded text under the full veil.
+  seeThroughRevealed: view(
+    { phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: { answers: { fill: { from: "#3A1C71", to: "#D76D77", kind: "horizontal" }, transparency: 70 } } } },
+    "nextSlide",
+  ),
   crowdLeaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: "" } as Quiz["slides"][number], players: crowd(47) }, "nextSlide"),
   crowdOverlay: view({ leaderboardVisible: true, players: crowd(47) }, "startQuestion"),
   // An end of round title as long as it may be (TEXT_LIMITS.title) over a full leaderboard.
