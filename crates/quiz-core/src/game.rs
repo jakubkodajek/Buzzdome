@@ -548,8 +548,10 @@ pub enum QuestionStep {
 #[serde(tag = "phase", rename_all = "camelCase")]
 pub enum Phase {
     /// The quiz's welcome screen, which the show opens on when the quiz has
-    /// one switched on (`Quiz::welcome`); Next goes on to the lobby. A
-    /// buzzer pressed meanwhile registers, as in the lobby.
+    /// one switched on (`Quiz::welcome`); Next goes on to the lobby. From
+    /// rules version 9 it holds the buzzers back
+    /// (`Game::welcome_holds_buzzers`); before, a press there registered as
+    /// in the lobby.
     Welcome,
     /// Before the first slide: buzzers register by pressing any button.
     Lobby,
