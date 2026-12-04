@@ -16,6 +16,7 @@ export const Key = {
   Control: "\uE009",
   Shift: "\uE008",
   F5: "\uE035",
+  Delete: "\uE017",
 } as const;
 
 export class WebDriverError extends Error {

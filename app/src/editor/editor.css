@@ -1531,8 +1531,6 @@
   color: var(--muted);
 }
 
-/* Six tabs and the open one's name fit the panel's 300px; a longer name
-   is cut short rather than pushing the last tab out of the panel. */
 /* Each page's icon over its name, so none is a riddle; the row shares out the panel's width. */
 .props-pages {
   display: flex;

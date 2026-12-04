@@ -97,8 +97,13 @@ function receiverCheck(t: Translate, info: ReceiverInfo | null): CheckItem {
   return { part: "receiver", state, text: `${text} ${t("launchKeyboardOnly")}`, fixes };
 }
 
-/** Every prepared team should have a buzzer by the time the show begins; without teams, the buzzers that registered. */
+/**
+ * Every prepared team should have a buzzer by the time the show begins;
+ * without teams, the buzzers that registered. While the welcome screen
+ * holds the buzzers back, none can register yet: the registration is next.
+ */
 function buzzersCheck(t: Translate, view: GameView): CheckItem {
+  if (view.buzzersHeld) return { part: "buzzers", state: "todo", text: t("launchBuzzersHeld"), fixes: [] };
   const players = view.players.length;
   const unpaired = view.teams.filter((team) => team.buzzer === null).map((team) => team.name);
   if (unpaired.length > 0) {

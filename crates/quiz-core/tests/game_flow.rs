@@ -135,7 +135,7 @@ fn a_quiz_with_a_welcome_screen_opens_on_it_and_next_goes_on_to_the_lobby() {
     assert!(game.controls().next && game.controls().go_to && !game.controls().judge);
 
     // The buzzers are held back: a press registers nobody, lights nothing and is not journaled.
-    assert!(show.game.welcome_holds_buzzers());
+    assert!(show.game.welcome_holds_buzzers() && show.game.view(0).buzzers_held, "the Director tells the quizmaster so");
     assert_eq!(show.game.buzzer_mode(), BuzzerMode::Off);
     let early = Stamped { at_ms: 1_000, command: Command::Press { buzzer: 4, button: Button::Big } };
     assert!(show.game.ignores(&early), "the app neither journals nor shows it");
@@ -147,7 +147,7 @@ fn a_quiz_with_a_welcome_screen_opens_on_it_and_next_goes_on_to_the_lobby() {
     assert_eq!(show.game.phase(), &Phase::Lobby);
     assert_ne!(show.game.step_no(), step, "a window's command for the welcome screen no longer applies");
     // Next opened the registration: the same press registers now, lit ready.
-    assert!(!show.game.welcome_holds_buzzers());
+    assert!(!show.game.welcome_holds_buzzers() && !show.game.view(0).buzzers_held);
     assert_eq!(show.game.buzzer_mode(), BuzzerMode::Register);
     assert_eq!(show.press(2_500, 4, Button::Big), vec![Effect::Lights { lights: vec![(4, Light::Ready)] }]);
     assert_eq!(show.game.players().map(|p| p.buzzer).collect::<Vec<_>>(), [4]);
@@ -181,7 +181,7 @@ fn a_show_begun_before_rules_version_9_registers_buzzers_pressed_on_its_welcome_
     let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone)]);
     with_welcome.welcome.on = true;
     let mut show = Show { game: Game::replay(with_welcome.clone(), &[], 8), journal: Vec::new() };
-    assert!(!show.game.welcome_holds_buzzers());
+    assert!(!show.game.welcome_holds_buzzers() && !show.game.view(0).buzzers_held);
     assert_eq!(show.game.buzzer_mode(), BuzzerMode::Register);
     assert_eq!(show.press(1_000, 4, Button::Big), vec![Effect::Lights { lights: vec![(4, Light::Ready)] }]);
     show.run(2_000, Command::Next).unwrap();

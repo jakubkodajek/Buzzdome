@@ -250,6 +250,7 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,
     welcome: null,
+    buzzersHeld: false,
     ...partial,
   };
   // What Next does, as `Game::controls` says it for the scene (`Game::next_step`); none where Next is not offered.
@@ -282,9 +283,9 @@ const SCENES: Record<string, GameView | null> = {
     ],
   }, "startQuiz"),
   // The screen the show opens on: the logo by the heading, the intro picture, the footer.
-  welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME }, "registration"),
+  welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
-  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file } }, "registration"),
+  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file }, buzzersHeld: true }, "registration"),
   billboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: quiz.slides[0] }, "nextSlide"),
   ready: view({}, "startQuestion"),
   running: view({

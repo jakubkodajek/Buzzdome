@@ -6,6 +6,7 @@
 import { TEXT_LIMITS } from "../bindings/Constants";
 import type { Translate } from "../i18n";
 import { PeopleIcon, ScreenIcon } from "../icons";
+import { keyHint, KEYS } from "../keyboard";
 import { isVideo, mediaKindOf, type MediaKind } from "../media";
 import type { TextField, Welcome } from "../types";
 import { MediaPicker, TextCount } from "./controls";
@@ -75,7 +76,11 @@ export function welcomePages(t: Translate, { welcome, quizTitle, change, pickMed
         {
           title: "welcomeScreen",
           rows: [
-            flagRow("welcome.on", "welcomeOn", "descWelcomeOn", { value: welcome.on, initial: false, set: (on) => change({ on }) }),
+            {
+              ...flagRow("welcome.on", "welcomeOn", "descWelcomeOn", { value: welcome.on, initial: false, set: (on) => change({ on }) }),
+              // The keyboard key for Next; the remote's keys are the quizmaster's to change, so none is named.
+              description: t("descWelcomeOn", { key: keyHint(t, KEYS.next) }),
+            },
             text("welcome.heading", "welcomeHeading", "descWelcomeHeading", "welcomeHeading", welcome.heading, (heading) => ({ heading }), quizTitle),
             text("welcome.footer", "welcomeFooter", "descWelcomeFooter", "welcomeFooter", welcome.footer, (footer) => ({ footer })),
           ],

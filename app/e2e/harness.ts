@@ -379,7 +379,11 @@ export class App {
 
   private async tabIndex(label: StringKey): Promise<number> {
     const tabs = await this.page.findAll("[role=tab]");
-    for (let i = 0; i < tabs.length; i++) if ((await this.page.text(tabs[i])).trim() === t(label)) return i + 1;
+    // The setup tabs hide their names in a narrow window but keep them as their aria-label.
+    for (let i = 0; i < tabs.length; i++) {
+      const name = (await this.page.attribute(tabs[i], "aria-label")) ?? (await this.page.text(tabs[i])).trim();
+      if (name === t(label)) return i + 1;
+    }
     throw new Error(`no tab ${t(label)}`);
   }
 

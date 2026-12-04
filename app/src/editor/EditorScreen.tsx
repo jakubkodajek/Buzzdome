@@ -51,7 +51,7 @@ import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPa
 import { slideProperties, type SlideEditing } from "./properties";
 import { selectionPages } from "./property-pages";
 import type { CopiedValue } from "./property-rows";
-import { clickSlide, FIRST, moveToGap, selectIds, type Selection } from "./selection";
+import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
 import { fixedItemStatus, registrationHeader, registrationPages, welcomeHeader, welcomePages, type FixedItem } from "./fixed-items";
 import { registrationPreviewView, welcomePreviewView } from "../host/preview";
 import { SlideScreen } from "../host/SlideScreen";
@@ -192,10 +192,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   );
   const list = useSlideList(editor, quiz);
   const { slides, index, slide, selected, selectedSlides, element } = list;
-  // The fixed item (the welcome screen, the registration) shown in place of the selected slide, until the selection changes.
-  const [fixedAt, setFixedAt] = useState<{ item: FixedItem; selection: Selection } | null>(null);
-  const fixed = quiz && view === "graphical" && fixedAt?.selection === list.selection ? fixedAt.item : null;
-  const showFixed = (item: FixedItem) => setFixedAt({ item, selection: list.selection });
+  // The fixed item (the welcome screen, the registration) is selected in place of any slide, so no slide action applies to a slide not shown.
+  const fixed = quiz && view === "graphical" ? list.fixed : null;
+  const showFixed = (item: FixedItem) => list.setSelection(selectFixed(list.selection, item));
   const categories = useCategories(editor, quiz);
   const sound = useSoundTools(open, editor.edit);
   const media = useSlideMedia(editor, list, sound);
@@ -514,7 +513,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                 setBackstage(null);
               }}
               onShowWelcome={() => {
-                setFixedAt({ item: "welcome", selection: list.selection });
+                showFixed("welcome");
                 setView("graphical");
                 setBackstage(null);
               }}
@@ -552,7 +551,6 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                         problems={slideIds(problems)}
                         warnings={slideIds(warnings)}
                         onSelect={(i, keys) => {
-                          setFixedAt(null);
                           list.setSelection(clickSlide(list.selection, slides, i, keys));
                         }}
                         onOpen={(i) => {

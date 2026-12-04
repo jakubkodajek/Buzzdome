@@ -106,4 +106,8 @@ music: SoundSlot | null,
 /**
  * What the welcome screen shows, while the show is on it (`Phase::Welcome`).
  */
-welcome: Welcome | null, };
+welcome: Welcome | null, 
+/**
+ * See `Game::welcome_holds_buzzers`: presses register nobody yet.
+ */
+buzzersHeld: boolean, };

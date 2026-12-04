@@ -78,6 +78,8 @@ pub struct GameView {
     pub music: Option<SoundSlot>,
     /// What the welcome screen shows, while the show is on it (`Phase::Welcome`).
     pub welcome: Option<Welcome>,
+    /// See `Game::welcome_holds_buzzers`: presses register nobody yet.
+    pub buzzers_held: bool,
 }
 
 /// A buzz in the current fastest-finger question and how it stands.
@@ -341,6 +343,7 @@ impl Game {
             read_aloud: self.read_aloud(),
             music: self.music(),
             welcome: (self.phase() == &Phase::Welcome).then(|| self.quiz().welcome.clone()),
+            buzzers_held: self.welcome_holds_buzzers(),
             teams: self
                 .teams()
                 .iter()

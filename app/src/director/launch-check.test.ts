@@ -98,6 +98,13 @@ describe("launchCheck", () => {
     expect(item("buzzers", { view: lobby([]) })?.state).toBe("warn");
   });
 
+  it("on a welcome screen that holds the buzzers back, says they register once the registration opens", () => {
+    const welcome: GameView = { ...lobby([], [{ name: "Owls", buzzer: null }]), phase: { phase: "welcome" }, buzzersHeld: true };
+    expect(item("buzzers", { view: welcome })).toEqual({ part: "buzzers", state: "todo", text: t("launchBuzzersHeld"), fixes: [] });
+    // A show begun before the welcome screen held them registers there, as in the lobby.
+    expect(item("buzzers", { view: { ...welcome, buzzersHeld: false } })?.state).toBe("warn");
+  });
+
   it("wants the projector open, full screen, on a screen of its own", () => {
     expect(item("projector", { projector: null })).toMatchObject({ state: "problem", fixes: ["openProjector"] });
     expect(item("projector", { projector: { onDirectorMonitor: true, monitors: 1, fullscreen: false } })).toMatchObject({ state: "warn", fixes: [] });

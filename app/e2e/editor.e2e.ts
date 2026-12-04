@@ -207,6 +207,11 @@ describe("the quiz editor", () => {
   test("a test run from the start opens on the quiz's welcome screen, which holds the buzzers back until Next opens the registration", async () => {
     // The welcome screen is the first fixed item above the slides, edited in the properties panel.
     await app.page.click(await app.$(".fixed-items .thumbnail:first-child"));
+    // It is selected in place of any slide, so Delete removes none.
+    const thumbnails = await app.count(".thumbnail");
+    await app.page.keys([Key.Delete]);
+    await sleep(300);
+    expect(await app.count(".thumbnail")).toBe(thumbnails);
     // The ribbon crawl may have hidden the properties panel.
     if ((await app.count(".properties-panel")) === 0) {
       await ribbonTab("ribbonView");
@@ -221,6 +226,7 @@ describe("the quiz editor", () => {
     await app.seeText(t("testRunActive"));
     const welcome = await app.waitView("the welcome screen", (v) => v.phase.phase === "welcome");
     expect(welcome.welcome).toMatchObject({ on: true, heading: "Friday quiz", footer: "Teams of four" });
+    expect(welcome.buzzersHeld).toBe(true);
     // A press on the welcome screen registers nobody.
     await app.tab("tabBuzzers");
     await app.page.click(await app.$(".buzzer-grid .buzzer:nth-child(1) .key-big"));
