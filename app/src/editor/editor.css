@@ -448,7 +448,7 @@
   line-height: 1.2;
 }
 
-.studio .theme-tile:hover,
+.studio .theme-tile:hover:not(:disabled),
 .studio .theme-tile:focus-visible {
   border-color: var(--hover-line);
   background: var(--hover);
@@ -457,6 +457,11 @@
 .studio .theme-tile[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--pressed);
+}
+
+/* Nothing to format (a fixed item is selected): the tiles fade as the commands do. */
+.studio .theme-tile:disabled .theme-thumbnail {
+  opacity: 0.45;
 }
 
 .theme-missing {

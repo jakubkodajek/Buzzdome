@@ -355,7 +355,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
       label: t("findProperty"),
       keys: ["Ctrl+F"],
       inFields: true,
-      disabled: view === "table" || (view === "graphical" ? noSlide : !categories.category),
+      // Wherever the panel has rows: a slide's or a fixed item's, a category's.
+      disabled: view === "table" || (view === "graphical" ? noSlide && !fixed : !categories.category),
       run: () => {
         setPanel(true);
         aiShown.set(false);
@@ -536,6 +537,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                     categories: categories.categories,
                     current: sameCategory ? (slide?.category ?? null) : null,
                     apply: (id) => editor.edit({ type: "applyCategory", id, slides: selected }),
+                    disabled: selected.length === 0,
                   }}
                 />
                 <div className={aiPanelShown || (panel && panelContent) ? "studio-main with-panel" : "studio-main"}>
