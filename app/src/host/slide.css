@@ -258,15 +258,17 @@
   white-space: nowrap;
 }
 
-/* Cells big enough to read from the room; a hundred buzzers take flatter ones. */
+/* Cells big enough to read from the room, a team's name on up to two
+   lines under its number; a hundred buzzers take flatter ones, each name
+   on one line. Five rows of roomy cells fit between the hint and the footer. */
 .register-grid {
   display: grid;
-  grid-template-columns: repeat(10, 160px);
-  gap: 14px;
+  grid-template-columns: repeat(10, 176px);
+  gap: 12px 10px;
 }
 
 .register-grid span {
-  height: 110px;
+  height: 128px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -299,7 +301,21 @@
   line-height: 1.2;
 }
 
+/* Words stay whole where they fit a line; a longer one breaks, and a third line ends in an ellipsis. */
+.register-grid:not(.dense) small {
+  padding: 0 4px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: center;
+  font-size: 28px;
+  line-height: 1.08;
+}
+
 .register-grid.dense {
+  grid-template-columns: repeat(10, 160px);
   gap: 8px 14px;
 }
 
