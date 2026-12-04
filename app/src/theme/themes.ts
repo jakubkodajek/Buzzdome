@@ -5,7 +5,7 @@
 import type { CSSProperties } from "react";
 import { DEFAULT_THEME_ID } from "../bindings/Constants";
 import type { ColorKey, Corners, GameView, HeadingCase, ScreenKey, Theme } from "../types";
-import { parseColor } from "./color";
+import { formatColor, parseColor } from "./color";
 import { fontFamily } from "./fonts";
 
 /**
@@ -62,12 +62,59 @@ const HEADING_CASE: Record<HeadingCase, string> = { asWritten: "none", uppercase
 const MEDALS = ["#e5b80b", "#b9c2cf", "#c8803e"] as const;
 
 /**
- * How far a wrong answer fades at the reveal: far on a dark stage, less on
- * a light one, where a faded tile would melt into the background with its
- * light text. A theme with dark text is a light one.
+ * How much of a wrong answer's tile still shows at the reveal: little on a
+ * dark stage, more on a light one, where a faded tile would melt into the
+ * background. A theme with dark text is a light one. The tile fades toward
+ * the stage (black on a dark one, white on a light one) under a veil
+ * (slide.css), and its text takes a colour that reads on the faded tile.
+ * With the answer chart the tiles fade less, so the chart reads on them.
  */
-const DIM_DARK_STAGE = "0.3";
-const DIM_LIGHT_STAGE = "0.85";
+const DIM_DARK_STAGE = 0.3;
+const DIM_LIGHT_STAGE = 0.85;
+const DIM_WITH_CHART = 0.55;
+/** A tile in a fill of the slide's own keeps this much of it, so the text colour chosen for that fill still reads. */
+const DIM_OWN_FILL = 0.85;
+
+/** Whether `theme`'s stage is a light one: its text is dark. */
+function isLightStage(theme: Theme): boolean {
+  return readableText(theme.colors.text) === LIGHT_TEXT;
+}
+
+/** How much of a wrong answer's tile shows at the reveal on `theme`'s stage, with the answer chart or without. */
+function dimShare(theme: Theme, chart: boolean): number {
+  const share = isLightStage(theme) ? DIM_LIGHT_STAGE : DIM_DARK_STAGE;
+  return chart ? Math.max(DIM_WITH_CHART, share) : share;
+}
+
+/** An answer tile of `color` as it shows when faded at the reveal: mixed toward the stage (`dimShare`). */
+export function dimmedAnswer(theme: Theme, color: string, chart: boolean): string {
+  return mixColor(color, isLightStage(theme) ? WHITE : BLACK, 1 - dimShare(theme, chart));
+}
+
+/** The veil over a faded answer tile that leaves `share` of it showing, in the stage's colour (`dimmedAnswer`). */
+function dimVeil(theme: Theme, share: number): string {
+  return withAlpha(isLightStage(theme) ? WHITE : BLACK, Math.round((1 - share) * 255));
+}
+
+/**
+ * The sheens of slide.css, as shares of white at their top and of black at
+ * their bottom: the bars' (the info panel's) and a leaderboard row's. The
+ * info panel's boxes (the answers' count and the points) shade the bar
+ * under them by `STAT_SHADE`.
+ */
+const BAR_SHEEN = { light: 0.16, dark: 0.3 } as const;
+const TILE_SHEEN = { light: 0.08, dark: 0.25 } as const;
+const STAT_SHADE = 0.35;
+
+/** The colours the info panel's boxes take over the bar's sheen, top and bottom: what their digits must read on. */
+export function statSurfaces(bar: string): string[] {
+  return [mixColor(bar, WHITE, BAR_SHEEN.light), mixColor(bar, BLACK, BAR_SHEEN.dark)].map((sheen) => mixColor(sheen, BLACK, STAT_SHADE));
+}
+
+/** The colours of a leaderboard row of `tile` at the top and bottom of its sheen. */
+export function tileSurfaces(tile: string): string[] {
+  return [mixColor(tile, WHITE, TILE_SHEEN.light), mixColor(tile, BLACK, TILE_SHEEN.dark)];
+}
 
 /** Fonts for text a theme font has no letters for. */
 const FALLBACK_FONTS = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
@@ -83,6 +130,10 @@ function fontStack(family: string): string {
  */
 export function themeStyle(theme: Theme): CSSProperties {
   const { colors, fonts } = theme;
+  const lightStage = isLightStage(theme);
+  // Numbers are drawn in the accent wherever it reads on what is under them.
+  const statNumber = readableAccent(colors.accent, ...statSurfaces(colors.bar));
+  const tileNumber = readableAccent(colors.accent, ...tileSurfaces(colors.tile));
   const vars: Record<string, string> = {
     "--theme-text": colors.text,
     "--theme-shadow": colors.shadow,
@@ -95,6 +146,14 @@ export function themeStyle(theme: Theme): CSSProperties {
     "--theme-tile-text": readableText(colors.tile),
     "--theme-accent": colors.accent,
     "--theme-accent-glow": withAlpha(colors.accent, 0x73),
+    // The boxes shade the bar, sheen and all, so they go with any bar colour.
+    "--theme-stat": withAlpha(BLACK, Math.round(STAT_SHADE * 255)),
+    "--theme-stat-number": statNumber,
+    // The accent's glow round the digits only while they are in the accent: a dark halo would blur dark digits.
+    "--theme-stat-glow": statNumber === colors.accent ? withAlpha(colors.accent, 0x73) : "transparent",
+    "--theme-tile-number": tileNumber,
+    // The podium's scores stand on the stage itself: light on a stage with dark text, dark on one with light text.
+    "--theme-stage-number": readableAccent(colors.accent, lightStage ? WHITE : BLACK),
     "--theme-correct": colors.correct,
     "--theme-correct-text": readableText(colors.correct),
     "--theme-wrong": colors.wrong,
@@ -102,7 +161,10 @@ export function themeStyle(theme: Theme): CSSProperties {
     "--theme-wrong-glow": withAlpha(colors.wrong, 0x99),
     // The ring round the right answer, in the stage's text colour, which reads on its background.
     "--theme-ring": colors.text,
-    "--theme-dim": readableText(colors.text) === LIGHT_TEXT ? DIM_LIGHT_STAGE : DIM_DARK_STAGE,
+    "--theme-dim": String(dimShare(theme, false)),
+    "--theme-dim-veil": dimVeil(theme, dimShare(theme, false)),
+    "--theme-dim-veil-chart": dimVeil(theme, dimShare(theme, true)),
+    "--theme-dim-veil-own": dimVeil(theme, DIM_OWN_FILL),
     "--theme-font-heading": fontStack(fontFamily(fonts.heading)),
     "--theme-font-body": fontStack(fontFamily(fonts.body)),
     "--theme-roundness": ROUNDNESS[theme.corners],
@@ -111,6 +173,8 @@ export function themeStyle(theme: Theme): CSSProperties {
   ANSWER_KEYS.forEach((key, i) => {
     vars[`--theme-answer-${i}`] = colors[key];
     vars[`--theme-answer-${i}-text`] = readableText(colors[key]);
+    // Readable on the faded tile both with the answer chart and without.
+    vars[`--theme-answer-${i}-dim-text`] = readableText(dimmedAnswer(theme, colors[key], false), dimmedAnswer(theme, colors[key], true));
   });
   MEDALS.forEach((medal, i) => {
     vars[`--theme-medal-${i + 1}`] = medal;
@@ -126,6 +190,25 @@ export function withAlpha(color: string, alpha: number): string {
 
 const LIGHT_TEXT = "#ffffff";
 const DARK_TEXT = "#1a1a1a";
+const WHITE = "#ffffff";
+const BLACK = "#000000";
+
+/** `color` with `share` (0 to 1) of `toward` mixed in, solid, as a quiz file writes a colour; its own alpha is ignored. */
+export function mixColor(color: string, toward: string, share: number): string {
+  const from = parseColor(color) ?? { r: 0, g: 0, b: 0 };
+  const to = parseColor(toward) ?? { r: 0, g: 0, b: 0 };
+  const mix = (a: number, b: number) => a + (b - a) * share;
+  return formatColor({ r: mix(from.r, to.r), g: mix(from.g, to.g), b: mix(from.b, to.b), a: 1 });
+}
+
+/**
+ * A number's colour on `surfaces` (one colour, or a gradient's ends): the
+ * theme's `accent` while it is readable on every one of them (3:1, as
+ * `readableText`), else the text colour that reads (`readableText`).
+ */
+export function readableAccent(accent: string, ...surfaces: string[]): string {
+  return Math.min(...surfaces.map((surface) => contrast(accent, surface))) >= 3 ? accent : readableText(...surfaces);
+}
 
 /**
  * White text when it is readable on every one of `backgrounds` (one

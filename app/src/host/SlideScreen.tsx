@@ -245,6 +245,8 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const buzzedAnswer = view.phase.phase === "question" && view.phase.step === "buzzed" ? answerIndex(view.phase.button) : null;
   const hasMedia = question.picture !== null || question.video !== null;
   const answerStyle = styledText(question, "answer");
+  // A fill of the slide's own fades less at the reveal, so its own text colour still reads on it (slide.css).
+  const ownFill = styleOf(question.style, "answer")?.fill ? "own-fill" : "";
   const marksAnswer = step === "revealed" && !hidesAnswer;
   const chart = chartShares(view);
   const buzzPoints = barPlayer?.delta ?? 0;
@@ -291,7 +293,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
             return (
               <div
                 key={i}
-                className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : ""].join(" ")}
+                className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : "", ownFill].join(" ")}
                 data-element={`answer-${i}`}
                 style={answerStyle}
               >
@@ -346,8 +348,10 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
 function Waiting({ buzzers }: { buzzers: number[] }) {
   const { t } = useApp();
   const { rows, shown, more } = waitingStrip(buzzers.length);
+  // The columns, so slide.css can narrow the cells to the room beside the clock.
+  const columns = Math.max(1, Math.ceil((shown + (more > 0 ? 1 : 0)) / rows));
   return (
-    <div className={`responders rows-${rows}`}>
+    <div className={`responders rows-${rows}`} style={{ "--columns": columns } as CSSProperties}>
       {buzzers.slice(0, shown).map((buzzer) => (
         <span key={buzzer}>{buzzer}</span>
       ))}

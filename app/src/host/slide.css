@@ -258,15 +258,17 @@
   white-space: nowrap;
 }
 
-/* Cells big enough to read from the room; a hundred buzzers take flatter ones. */
+/* Cells big enough to read from the room, a team's name on up to two
+   lines under its number; a hundred buzzers take flatter ones, each name
+   on one line. Five rows of roomy cells fit between the hint and the footer. */
 .register-grid {
   display: grid;
-  grid-template-columns: repeat(10, 160px);
-  gap: 14px;
+  grid-template-columns: repeat(10, 176px);
+  gap: 12px 10px;
 }
 
 .register-grid span {
-  height: 110px;
+  height: 128px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -299,7 +301,21 @@
   line-height: 1.2;
 }
 
+/* Words stay whole where they fit a line; a longer one breaks, and a third line ends in an ellipsis. */
+.register-grid:not(.dense) small {
+  padding: 0 4px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: center;
+  font-size: 28px;
+  line-height: 1.08;
+}
+
 .register-grid.dense {
+  grid-template-columns: repeat(10, 160px);
   gap: 8px 14px;
 }
 
@@ -340,6 +356,8 @@
   align-items: center;
   min-width: 0;
   overflow: hidden;
+  /* The waiting strip sizes its cells to this space (cqw). */
+  container-type: inline-size;
 }
 
 .info-stat {
@@ -348,7 +366,7 @@
   gap: 16px;
   padding: 10px 26px;
   border-radius: calc(14px * var(--theme-roundness));
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--theme-stat);
   border: 2px solid rgba(255, 255, 255, 0.15);
 }
 
@@ -363,20 +381,27 @@
   font-size: 84px;
   font-weight: 900;
   line-height: 1;
-  color: var(--theme-accent);
+  color: var(--theme-stat-number);
   text-align: right;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 18px var(--theme-accent-glow);
+  text-shadow: 0 0 18px var(--theme-stat-glow);
 }
 
-/* Up to 20 buzzers in two rows; more take three or four rows of smaller cells (crowd.ts). */
+/* Up to 20 buzzers in two rows; more take three rows of flatter cells in a
+   wider strip (crowd.ts). A cell is --cell-max wide, narrower only when the
+   strip's --columns would not fit beside the clock and the counts (100cqw
+   of .info-middle, less the strip's padding and borders), and its number
+   is drawn as large as the cell allows, up to --cell-font. */
 .responders {
-  --cell-w: 62px;
+  --cell-max: 62px;
   --cell-h: 54px;
+  --cell-gap: 6px;
+  --cell-font: 28px;
+  --cell-w: min(var(--cell-max), (100cqw - 20px - (var(--columns, 10) - 1) * var(--cell-gap)) / var(--columns, 10));
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(var(--rows, 2), var(--cell-h));
-  gap: 6px;
+  gap: var(--cell-gap);
   padding: 8px;
   border-radius: calc(10px * var(--theme-roundness));
   background: rgba(0, 0, 0, 0.35);
@@ -388,25 +413,19 @@
   display: none;
 }
 
+/* Three rows fill the 160px info panel: 3 x 40px, two gaps, padding and borders make 148px. */
 .responders.rows-3 {
   --rows: 3;
-  --cell-w: 54px;
-  --cell-h: 38px;
-  gap: 4px;
-}
-
-.responders.rows-4 {
-  --rows: 4;
-  --cell-w: 46px;
-  --cell-h: 28px;
-  gap: 4px;
+  --cell-max: 54px;
+  --cell-h: 40px;
+  --cell-gap: 4px;
 }
 
 .responders span {
   width: var(--cell-w);
   display: grid;
   place-items: center;
-  font-size: calc(var(--cell-h) * 0.48);
+  font-size: min(var(--cell-font), var(--cell-w) * 0.72);
   font-weight: 700;
   border-radius: calc(6px * var(--theme-roundness));
   background: rgba(0, 0, 0, 0.3);
@@ -482,7 +501,9 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.12)), var(--answer-fill, var(--answer));
   border: 4px solid rgba(255, 255, 255, 0.55);
   box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.45);
-  transition: opacity 0.4s, transform 0.4s, filter 0.4s;
+  transition: opacity 0.4s, transform 0.4s, filter 0.4s, color 0.4s, box-shadow 0.4s;
+  /* Its own layer, so the veil of a faded answer (below) lies over the tile and under its text. */
+  z-index: 0;
 }
 
 .answer .letter {
@@ -507,12 +528,12 @@
   overflow-wrap: break-word;
 }
 
-.answer-0 { --answer: var(--theme-answer-0); --answer-text: var(--theme-answer-0-text); }
-.answer-1 { --answer: var(--theme-answer-1); --answer-text: var(--theme-answer-1-text); }
-.answer-2 { --answer: var(--theme-answer-2); --answer-text: var(--theme-answer-2-text); }
-.answer-3 { --answer: var(--theme-answer-3); --answer-text: var(--theme-answer-3-text); }
-.answer-4 { --answer: var(--theme-answer-4); --answer-text: var(--theme-answer-4-text); }
-.answer-5 { --answer: var(--theme-answer-5); --answer-text: var(--theme-answer-5-text); }
+.answer-0 { --answer: var(--theme-answer-0); --answer-text: var(--theme-answer-0-text); --answer-dim-text: var(--theme-answer-0-dim-text); }
+.answer-1 { --answer: var(--theme-answer-1); --answer-text: var(--theme-answer-1-text); --answer-dim-text: var(--theme-answer-1-dim-text); }
+.answer-2 { --answer: var(--theme-answer-2); --answer-text: var(--theme-answer-2-text); --answer-dim-text: var(--theme-answer-2-dim-text); }
+.answer-3 { --answer: var(--theme-answer-3); --answer-text: var(--theme-answer-3-text); --answer-dim-text: var(--theme-answer-3-dim-text); }
+.answer-4 { --answer: var(--theme-answer-4); --answer-text: var(--theme-answer-4-text); --answer-dim-text: var(--theme-answer-4-dim-text); }
+.answer-5 { --answer: var(--theme-answer-5); --answer-text: var(--theme-answer-5-text); --answer-dim-text: var(--theme-answer-5-dim-text); }
 
 .answer-count {
   position: absolute;
@@ -566,15 +587,47 @@
   bottom: 30px;
 }
 
-/* The wrong answers fade as far as the theme lets them stay readable (--theme-dim). */
-.answer.is-dim {
-  opacity: var(--theme-dim);
-  filter: grayscale(0.6);
+/* The wrong answers fade at the reveal: a veil in the stage's colour
+   (--theme-dim-veil, lighter with the chart, so it reads on them too) lies
+   over each tile and its letter, and the text takes a colour that reads on
+   the faded tile (--answer-dim-text), unless the slide's style gives it
+   one. */
+.answer::before,
+.answer .letter::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--dim-veil, var(--theme-dim-veil));
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
 }
 
-/* The chart reads on the wrong answers too. */
-.answer.has-chart.is-dim {
-  opacity: max(0.55, var(--theme-dim));
+.answer .letter {
+  z-index: 0;
+}
+
+.answer.has-chart {
+  --dim-veil: var(--theme-dim-veil-chart);
+}
+
+/* A fill of the slide's own, under a text colour of its own (or one chosen
+   to read on that fill): a light veil, so that colour still reads. */
+.answer.own-fill {
+  --dim-veil: var(--theme-dim-veil-own);
+}
+
+.answer.is-dim::before,
+.answer.is-dim .letter::before {
+  opacity: 1;
+}
+
+.answer.is-dim {
+  color: var(--style-color, var(--answer-dim-text));
+  filter: grayscale(0.6);
+  box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.15);
 }
 
 .answer.is-correct {
@@ -897,7 +950,7 @@
 .leaderboard li .score {
   padding-right: 20px;
   text-align: right;
-  color: var(--theme-accent);
+  color: var(--theme-tile-number);
   font-variant-numeric: tabular-nums;
 }
 
@@ -974,7 +1027,7 @@
 .podium-name .score {
   font-size: 50px;
   font-weight: 800;
-  color: var(--theme-accent);
+  color: var(--theme-stage-number);
 }
 
 .podium-block {

@@ -22,9 +22,40 @@ export function fitScale(overflows: (scale: number) => boolean): number {
   }
 }
 
-/** Whether `element`'s content is taller than its box (a pixel of rounding allowed). */
+/**
+ * How far past its box, as a share of its font size, a box's bare text may
+ * reach and still count as fitting: a font's letters reach past a tight
+ * line box (an 80px title with a line height of 1.1 by 4 pixels in
+ * Classic's font, by 20 in Sunset's), while a line that does not fit is a
+ * whole line taller.
+ */
+const GLYPH_OVERHANG = 0.3;
+
+/** Where a part laid out in a box starts and ends, in pixels from the top of the box's padding. */
+export interface BoxPart {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Whether a box's content does not fit it. A box whose content is laid
+ * out in `parts` (an answer's text in its tile) overflows when one of them
+ * reaches past its top or bottom, as their boxes hold whole lines; a box
+ * of bare text (a title) when its content is taller than the box by more
+ * than its letters' overhang (`GLYPH_OVERHANG`).
+ */
+export function overflowsBox(box: { scrollHeight: number; clientHeight: number; fontSizePx: number }, parts: readonly BoxPart[] = []): boolean {
+  if (parts.length > 0) return parts.some((part) => part.top < -1 || part.bottom > box.clientHeight + 1);
+  return box.scrollHeight > box.clientHeight + Math.max(1, GLYPH_OVERHANG * box.fontSizePx);
+}
+
+/** Whether `element`'s content does not fit its box (`overflowsBox`); parts placed over it do not count. */
 function tallerThanBox(element: Element): boolean {
-  return element.scrollHeight > element.clientHeight + 1;
+  const style = getComputedStyle(element);
+  const parts = [...element.children]
+    .filter((part): part is HTMLElement => part instanceof HTMLElement && part.offsetParent === element && getComputedStyle(part).position !== "absolute")
+    .map((part) => ({ top: part.offsetTop, bottom: part.offsetTop + part.offsetHeight }));
+  return overflowsBox({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight, fontSizePx: parseFloat(style.fontSize) || 0 }, parts);
 }
 
 /**
