@@ -456,7 +456,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);
-  // QUESTION too, as the Ribbon offers it: for a question, and in the Categories view.
+  // QUESTION is contextual too: for a question, and in the Categories view (which says why it has none).
   const questionShown = view === "categories" || slide?.type === "question";
   useEffect(() => {
     if (!questionShown && shownTab.get() === "question") shownTab.set("home");
@@ -533,6 +533,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                   mixed={shared.mixed}
                   themeChoice={themeChoice}
                   categoryView={view === "categories" ? categories.actions : null}
+                  questionTab={questionShown}
                   categoryGallery={{
                     categories: categories.categories,
                     current: sameCategory ? (slide?.category ?? null) : null,
