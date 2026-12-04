@@ -50,6 +50,7 @@ function nobodyPlays(quizTitle: string, slideCount: number): Omit<GameView, "sli
     readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,
     welcome: null,
+    introSound: false,
     buzzersHeld: false,
   };
 }

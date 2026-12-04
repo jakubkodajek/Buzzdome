@@ -250,6 +250,7 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,
     welcome: null,
+    introSound: false,
     buzzersHeld: false,
     ...partial,
   };
@@ -293,7 +294,7 @@ const SCENES: Record<string, GameView | null> = {
   // The screen the show opens on: the logo by the heading, the intro picture, the footer.
   welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
-  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file }, buzzersHeld: true }, "registration"),
+  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file, introSound: true }, introSound: true, buzzersHeld: true }, "registration"),
   billboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: quiz.slides[0] }, "nextSlide"),
   ready: view({}, "startQuestion"),
   running: view({

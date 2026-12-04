@@ -77,6 +77,7 @@ export function welcomePages(t: Translate, { welcome, quizTitle, change, pickMed
         },
       },
     );
+  // Whether the sound option applies (the media kind); when it sounds in a show is `Game::intro_sound`.
   const video = welcome.intro !== null && isVideo(welcome.intro);
   return [
     {

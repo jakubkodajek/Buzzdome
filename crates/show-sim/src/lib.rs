@@ -126,6 +126,11 @@ pub fn random_quiz(rng: &mut Rng) -> Quiz {
     };
     // Now and then the show opens on a welcome screen.
     quiz.welcome.on = rng.chance(30);
+    // Its intro video then sometimes plays its own sound in place of the music.
+    if quiz.welcome.on && rng.chance(50) {
+        quiz.welcome.intro = Some("media/intro.mp4".into());
+        quiz.welcome.intro_sound = rng.chance(50);
+    }
     if let Err(errors) = quiz.validate() {
         panic!("the generator wrote a quiz the editor would refuse: {errors:?}");
     }
@@ -571,6 +576,11 @@ impl Show {
         }
         if let Some(slide) = game.current_slide() {
             assert!(game.quiz().slides.iter().any(|s| s.id == slide.id));
+        }
+        // The intro video's sound and the music never play together.
+        assert_eq!(view.intro_sound, game.intro_sound());
+        if view.intro_sound {
+            assert!(view.music.is_none() && game.phase() == &Phase::Welcome, "the intro sounds with {:?} in {:?}", view.music, game.phase());
         }
     }
 

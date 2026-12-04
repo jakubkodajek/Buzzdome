@@ -108,6 +108,11 @@ music: SoundSlot | null,
  */
 welcome: Welcome | null, 
 /**
+ * The welcome screen's intro video sounds now (`Game::intro_sound`),
+ * in place of the welcome music.
+ */
+introSound: boolean, 
+/**
  * See `Game::welcome_holds_buzzers`: presses register nobody yet.
  */
 buzzersHeld: boolean, };

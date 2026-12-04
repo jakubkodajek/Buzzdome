@@ -1,24 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { linearGain, playerLevel } from "../audio/clip-player";
 import { DEFAULT_WELCOME, MAX_SOUND_VOLUME } from "../bindings/Constants";
-import { usePlayerVolume, useQuiz } from "../hooks";
+import { useApp } from "../app-context";
+import { useLatest, useNowPlaying, usePlayerVolume, useQuiz } from "../hooks";
 import { isVideo, useMediaUrl } from "../media";
 import { soundsOf } from "../quiz";
 import { Picture, type ScreenMode } from "../slide-media";
 import type { GameView } from "../types";
+import { introSounds } from "./welcome";
 
 /**
  * The welcome screen the show opens on (spec SF-3): the heading by the
  * quiz's logo, the intro picture or video in the middle, and the footer on
  * a strip, over the theme's welcome background. In the show the video
- * plays over and over, without its sound as the welcome music plays, or
- * with it in place of the music when the quiz asks for it.
+ * plays over and over, with its sound while the core says it sounds in
+ * place of the music (`GameView.introSound`) and nothing else plays.
  */
 export function WelcomeScreen({ view, mode }: { view: GameView; mode: ScreenMode }) {
   const welcome = view.welcome ?? DEFAULT_WELCOME;
   const toUrl = useMediaUrl();
   const logo = toUrl(welcome.logo);
   const intro = toUrl(welcome.intro);
+  // The kind of file only chooses the element; whether it sounds is the core's.
   const video = welcome.intro !== null && isVideo(welcome.intro);
   return (
     <div className="welcome welcome-screen">
@@ -31,32 +34,37 @@ export function WelcomeScreen({ view, mode }: { view: GameView; mode: ScreenMode
         <span className="welcome-heading">{welcome.heading || view.quizTitle}</span>
       </header>
       <div className="welcome-body">
-        {intro && <div className="welcome-intro">{video ? <IntroVideo key={intro} src={intro} mode={mode} sound={welcome.introSound} /> : <Picture key={intro} src={intro} />}</div>}
+        {intro && <div className="welcome-intro">{video ? <IntroVideo key={intro} src={intro} mode={mode} view={view} /> : <Picture key={intro} src={intro} />}</div>}
       </div>
       {welcome.footer && <footer className="welcome-footer">{welcome.footer}</footer>}
     </div>
   );
 }
 
-/** The intro video: in the show it loops from the start, with its sound when asked for; elsewhere it stands on its first frame, or plays muted in a preview. */
-function IntroVideo({ src, mode, sound }: { src: string; mode: ScreenMode; sound: boolean }) {
+/** The intro video: in the show it loops from the start; elsewhere it stands on its first frame, or plays muted in a preview. */
+function IntroVideo({ src, mode, view }: { src: string; mode: ScreenMode; view: GameView }) {
   // A missing file shows nothing rather than a broken video on the projector.
   const [failed, setFailed] = useState(false);
   if (failed) return null;
-  if (mode === "show" && sound) return <SoundingIntroVideo src={src} onError={() => setFailed(true)} />;
-  const show = mode === "show";
-  return <video src={src} autoPlay={show} loop muted playsInline controls={mode === "preview"} preload={show ? "auto" : "metadata"} onError={() => setFailed(true)} />;
+  if (mode === "show") return <ShowIntroVideo src={src} view={view} onError={() => setFailed(true)} />;
+  return <video src={src} loop muted playsInline controls={mode === "preview"} preload="metadata" onError={() => setFailed(true)} />;
 }
 
 /**
- * The intro video in the show with its own sound, which plays in place of
- * the welcome music (`Welcome::plays_intro_sound`), at the music's volume
- * times the player's volume. A web view that refuses to start sound by
- * itself still plays the picture, muted.
+ * The intro video in the show: one element that loops all the time, so the
+ * picture never starts over as its sound comes and goes. The sound is on
+ * while `introSounds` says so, at the music's volume times the player's
+ * volume. A web view that refuses to start the sound by itself still plays
+ * the picture, muted, and the Director is told once.
  */
-function SoundingIntroVideo({ src, onError }: { src: string; onError: () => void }) {
+function ShowIntroVideo({ src, view, onError }: { src: string; view: GameView; onError: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const { t, caution } = useApp();
+  const tell = useLatest(() => caution(t("introSoundRefused")));
+  const told = useRef(false);
   const quiz = useQuiz();
+  const heard = useNowPlaying();
+  const sound = introSounds(view, heard?.now ?? null);
   // The music volume once the quiz is read; full until then, so the sound is never lost.
   const volume = linearGain(quiz ? soundsOf(quiz).musicVolume : MAX_SOUND_VOLUME, 0) * playerLevel(usePlayerVolume());
   useEffect(() => {
@@ -65,11 +73,27 @@ function SoundingIntroVideo({ src, onError }: { src: string; onError: () => void
   useEffect(() => {
     const element = video.current;
     if (!element) return;
-    element.muted = false;
-    element.play().catch(() => {
+    const playMuted = () => {
       element.muted = true;
       element.play().catch(() => {});
+    };
+    if (!sound) {
+      playMuted();
+      return;
+    }
+    let current = true;
+    element.muted = false;
+    element.play().catch((error: unknown) => {
+      if (!current) return;
+      playMuted();
+      if (error instanceof DOMException && error.name === "NotAllowedError" && !told.current) {
+        told.current = true;
+        tell.current();
+      }
     });
-  }, []);
-  return <video ref={video} src={src} loop playsInline preload="auto" onError={onError} />;
+    return () => {
+      current = false;
+    };
+  }, [sound, tell]);
+  return <video ref={video} src={src} loop muted playsInline preload="auto" onError={onError} />;
 }

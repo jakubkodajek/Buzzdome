@@ -211,6 +211,32 @@ fn a_welcome_video_with_its_own_sound_plays_instead_of_the_welcome_music() {
     assert_eq!(Game::new(with_welcome).music(), Some(SoundSlot::LobbyMusic));
 }
 
+#[test]
+fn the_intro_videos_sound_makes_way_for_the_leaderboards_music_and_ends_with_the_welcome_screen() {
+    let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone)]);
+    with_welcome.welcome.on = true;
+    with_welcome.welcome.intro_sound = true;
+    with_welcome.welcome.intro = Some("media/loop.mp4".into());
+    let mut show = Show { game: Game::new(with_welcome.clone()), journal: Vec::new() };
+    let sound = |show: &Show| (show.game.view(0).intro_sound, show.game.intro_sound(), show.game.music());
+    assert_eq!(sound(&show), (true, true, None), "the video's sound plays in place of the music");
+    show.run(500, Command::ShowLeaderboard { visible: true }).unwrap();
+    assert_eq!(sound(&show), (false, false, Some(SoundSlot::BetweenMusic)), "never both");
+    show.run(600, Command::ShowLeaderboard { visible: false }).unwrap();
+    assert_eq!(sound(&show), (true, true, None));
+    show.run(1_000, Command::Next).unwrap();
+    assert_eq!(sound(&show), (false, false, Some(SoundSlot::LobbyMusic)), "the registration has its music");
+    // A picture has no sound, and a video kept muted leaves the music on.
+    let mut picture = with_welcome.clone();
+    picture.welcome.intro = Some("media/hall.jpg".into());
+    let mut muted = with_welcome;
+    muted.welcome.intro_sound = false;
+    for quiz in [picture, muted] {
+        let game = Game::new(quiz);
+        assert_eq!((game.view(0).intro_sound, game.intro_sound(), game.music()), (false, false, Some(SoundSlot::LobbyMusic)));
+    }
+}
+
 fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| name.to_string()).collect()
 }

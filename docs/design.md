@@ -1010,8 +1010,14 @@ packages users will install are read the same way.
   is handed its buzzers on the welcome screen and registers together).
   Shows begun under an older version still register there, as played.
   The music is `lobbyMusic`, unless the intro is a video with
-  `introSound`: then none (`Game::music`), and the projector plays the
-  video's sound at the music volume.
+  `introSound`: then the video's own sound plays in its place
+  (`Game::intro_sound`, `GameView::intro_sound`), and `Game::music` gives
+  none, so the two never sound together. The leaderboard shown over the
+  welcome screen takes the sound back and plays its own music. The
+  projector keeps one looping video element and switches only its sound,
+  at the music volume, off also while the media player plays a sound or a
+  video (`otherSoundPlays`); a web view that refuses to start the sound
+  plays the video muted and tells the Director (`introSoundRefused`).
   Its logo and intro are the quiz's media like a slide's (`media_files`,
   `rename_media`, `validate`, the missing-file check), so a quiz whose
   welcome file is missing or of the wrong kind does not play.
