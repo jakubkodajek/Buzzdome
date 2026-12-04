@@ -44,6 +44,19 @@ export class ErrorBoundary extends Component<Props, { message: string | null }> 
 }
 
 /**
+ * A boundary for a part that the window does without when it fails, such
+ * as a banner or a bar: it draws nothing in its place, adds no element of
+ * its own (the layout around it stays), and tells `onError` once.
+ */
+export function QuietBoundary(props: { onError: (message: string) => void; resetOn?: unknown; children: ReactNode }) {
+  return (
+    <ErrorBoundary fallback={() => null} onError={props.onError} resetOn={props.resetOn}>
+      {props.children}
+    </ErrorBoundary>
+  );
+}
+
+/**
  * What a window or a part of it shows after it failed to render: `text`
  * says so, `detail` is the error's message, with a button to try again;
  * `children` adds other ways out. It draws itself in the Director's look,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ErrorBoundary } from "./error-boundary";
+import { ErrorBoundary, QuietBoundary } from "./error-boundary";
 
 /** A boundary drawing for `resetOn`, its `setState` recorded instead of rendering. */
 function boundary(resetOn: unknown, message: string | null) {
@@ -26,5 +26,20 @@ describe("error boundary", () => {
     const { shown, setState } = boundary(1, "broken");
     shown.componentDidUpdate({ ...shown.props }, { message: "broken" });
     expect(setState).not.toHaveBeenCalled();
+  });
+});
+
+describe("quiet boundary", () => {
+  it("draws nothing in place of a part that failed and tells of it once, through the boundary", () => {
+    const onError = vi.fn();
+    const quiet = QuietBoundary({ onError, resetOn: 3, children: null });
+    expect(quiet.type).toBe(ErrorBoundary);
+    expect(quiet.props.fallback("broken", () => undefined)).toBeNull();
+    const caught = new ErrorBoundary(quiet.props);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    caught.componentDidCatch(new Error("broken"));
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith("broken");
+    expect(quiet.props.resetOn).toBe(3);
   });
 });

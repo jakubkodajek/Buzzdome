@@ -6,7 +6,7 @@ import { useSlideSound, type SlideSound } from "../audio/slide-sound";
 import { usePrepareVoice, useReadAloud, useReadAloudSwitch, useVoiceSpeaks, type ReadAloudControl, type ReadAloudSwitch } from "../audio/read-aloud";
 import { clockSeconds } from "../format";
 import { EditorScreen } from "../editor/EditorScreen";
-import { ErrorBoundary, RenderFailed } from "../error-boundary";
+import { ErrorBoundary, QuietBoundary, RenderFailed } from "../error-boundary";
 import { errorNotice, errorText } from "../messages";
 import { NoticeBox, NotSavedBanner } from "../notice";
 import {
@@ -204,8 +204,20 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
 
   return (
     // `data-step`: the step on screen, which the E2E tests wait for before a step press (StepGuard.shown).
+    // Each part below has its own error boundary: one that fails to render
+    // leaves the rest of the window, and the hooks above (the show's keys,
+    // the remote, the sounds), working.
     <div className={look.dark ? "director dark" : "director"} data-step={view?.stepNo}>
-      <CommandPanel view={view} projector={projector} sound={sound} voice={voice} reading={reading} showStart={showStart} testRun={testRun} onEditor={onEditor} />
+      {/* The commands cannot just vanish: they say they failed and try again (the keys work meanwhile). */}
+      <ErrorBoundary
+        fallback={(message, retry) => (
+          <aside className="command-panel">
+            <RenderFailed t={t} text={t("partFailed")} detail={message} retry={retry} />
+          </aside>
+        )}
+      >
+        <CommandPanel view={view} projector={projector} sound={sound} voice={voice} reading={reading} showStart={showStart} testRun={testRun} onEditor={onEditor} />
+      </ErrorBoundary>
       <div className="workspace">
         <nav className="tabs" role="tablist">
           {tabs.map(([id, label]) => (
@@ -220,13 +232,22 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
             </button>
           ))}
         </nav>
-        <ShowNotSaved />
-        <LearnBanner />
-        {view && reading && beforeSlides(view.phase) && launch.on && <LaunchCheck view={view} quiz={quiz} projector={projector} reading={reading} onTab={setTab} />}
-        <UpdateBanner showRunning={view !== null} />
+        <QuietPart>
+          <ShowNotSaved />
+        </QuietPart>
+        <QuietPart>
+          <LearnBanner />
+        </QuietPart>
+        {/* Tried again at each step of the show. */}
+        <QuietPart resetOn={view?.stepNo}>
+          {view && reading && beforeSlides(view.phase) && launch.on && <LaunchCheck view={view} quiz={quiz} projector={projector} reading={reading} onTab={setTab} />}
+        </QuietPart>
+        <QuietPart>
+          <UpdateBanner showRunning={view !== null} />
+        </QuietPart>
         <div className="tab-body" role="tabpanel">
           <ThemeContext value={theme}>
-            {/* A tab that fails to render keeps the rest of the window, and its keys, working. */}
+            {/* A tab that fails to render says so in its place; another tab is drawn afresh. */}
             <ErrorBoundary key={tab} fallback={(message, retry) => <RenderFailed t={t} text={t("partFailed")} detail={message} retry={retry} />}>
               <TabBody
                 tab={tab}
@@ -244,9 +265,25 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
             </ErrorBoundary>
           </ThemeContext>
         </div>
-        <StatusBar view={view} quiz={quiz} testRun={testRun} projectorOpen={projector.isOpen} hardware={hardware} onTab={setTab} />
+        <QuietPart>
+          <StatusBar view={view} quiz={quiz} testRun={testRun} projectorOpen={projector.isOpen} hardware={hardware} onTab={setTab} />
+        </QuietPart>
       </div>
     </div>
+  );
+}
+
+/**
+ * A part of the show controls that the window does without when it fails
+ * to render (a banner, the launch check, the status bar): nothing in its
+ * place, and one red message saying so.
+ */
+function QuietPart({ resetOn, children }: { resetOn?: unknown; children: ReactNode }) {
+  const { t, fail } = useApp();
+  return (
+    <QuietBoundary onError={(message) => fail({ text: t("partFailed"), detail: message })} resetOn={resetOn}>
+      {children}
+    </QuietBoundary>
   );
 }
 
