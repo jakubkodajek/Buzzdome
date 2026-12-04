@@ -59,6 +59,12 @@ export function lookPartOf(slide: Slide, element: ElementId): StyledPart | null 
   return part !== null && styledParts(slide).includes(part) ? part : null;
 }
 
+/** The look the selection sets on every one of `slides` alike (see `lookPartOf`); null when one draws another or none. */
+export function sharedLookPart(slides: readonly Slide[], element: ElementId): StyledPart | null {
+  const parts = slides.map((slide) => lookPartOf(slide, element));
+  return parts.length > 0 && parts.every((part) => part === parts[0]) ? parts[0] : null;
+}
+
 /** The pages for the selected part of the slide, the most used first. */
 function propertyPages(slide: Slide, element: ElementId, { slide: rows, style }: { slide: SlideProperties; style: StyleProperties }): Page[] {
   const page = (id: PageId, sections: Section[]): Page => ({ id, sections });

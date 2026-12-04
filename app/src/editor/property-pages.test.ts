@@ -5,7 +5,7 @@ import type { Category, QuestionSlide, Slide, SlideType } from "../types";
 import { sampleSlide } from "./categories";
 import type { ElementId } from "./elements";
 import type { SlideEditing } from "./properties";
-import { categoryPages, lookPartOf, selectionPages, type Page } from "./property-pages";
+import { categoryPages, lookPartOf, selectionPages, sharedLookPart, type Page } from "./property-pages";
 import { newSlide, setTimer } from "./slides";
 
 const t = translator("en");
@@ -183,5 +183,20 @@ describe("the look a selected part has", () => {
     expect(lookPartOf(newSlide("question", "q"), "answer-0")).toBe("answers");
     expect(lookPartOf(newSlide("endOfRound", "r"), "text")).toBeNull();
     expect(lookPartOf(newSlide("question", "q"), "picture")).toBeNull();
+  });
+});
+
+describe("the look several selected slides have", () => {
+  it("is the one every slide draws alike, none when one draws another", () => {
+    const question = newSlide("question", "q");
+    const billboard = newSlide("billboard", "b");
+    const explanation = newSlide("explanation", "e");
+    expect(sharedLookPart([question, billboard], "slide")).toBe("headline");
+    // An explanation draws no headline, so its text would get a look no other slide has.
+    expect(sharedLookPart([question, explanation], "slide")).toBeNull();
+    expect(sharedLookPart([explanation, question], "slide")).toBeNull();
+    expect(sharedLookPart([explanation, newSlide("explanation", "f")], "slide")).toBe("text");
+    expect(sharedLookPart([question], "answer-0")).toBe("answers");
+    expect(sharedLookPart([], "slide")).toBeNull();
   });
 });

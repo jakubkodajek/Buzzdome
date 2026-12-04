@@ -49,7 +49,7 @@ import { menuItems, type MenuContext, type MenuTarget } from "./menus";
 import { AiPanel } from "./AiPanel";
 import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPanel";
 import { slideProperties, type SlideEditing } from "./properties";
-import { lookPartOf, selectionPages } from "./property-pages";
+import { selectionPages, sharedLookPart } from "./property-pages";
 import type { CopiedValue } from "./property-rows";
 import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
 import { fixedItemStatus, fixedItemView, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel, type FixedItem } from "./fixed-items";
@@ -470,8 +470,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   // The picture, video or sound tab shows only while one is selected, and goes back to HOME once none is.
   const ribbonElement = view === "categories" ? categories.element : element;
   const mediaShown = isMediaElement(ribbonElement);
-  // HOME's font group sets the look of the selected text, the slide's headline when the slide itself is selected: a look the slide draws.
-  const fontPart = view === "categories" || !slide ? null : lookPartOf(slide, ribbonElement);
+  // HOME's font group sets the look of the selected text, the slides' headline when the slides themselves are selected: a look every one of them draws.
+  const fontPart = view === "categories" ? null : sharedLookPart(selectedSlides, ribbonElement);
   const font = slide && style && fontPart ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) } : null;
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
