@@ -3,7 +3,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { keyBelongsTo, useActionKeys, type Action } from "./actions";
+import { keyBelongsTo, tooltip, useActionKeys, withNote, type Action } from "./actions";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -73,5 +73,21 @@ describe("an action that takes the quiz as it is", () => {
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }));
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("a note on the actions that are off", () => {
+  it("says why only on the listed actions that are off, and their tooltips show it with the keys", () => {
+    const actions = {
+      cut: { label: "Cut", keys: ["Ctrl+X"], disabled: true, run: () => {} },
+      copy: { label: "Copy", keys: ["Ctrl+C"], disabled: false, run: () => {} },
+      paste: { label: "Paste", keys: ["Ctrl+V"], disabled: true, run: () => {} },
+    } satisfies Record<string, Action>;
+    const noted = withNote(actions, ["cut", "copy"], "Not a slide");
+    expect(noted.cut.note).toBe("Not a slide");
+    expect(tooltip(noted.cut)).toBe("Not a slide (Ctrl+X)");
+    expect(noted.copy).toBe(actions.copy);
+    expect(noted.paste).toBe(actions.paste);
+    expect(actions.cut).not.toHaveProperty("note");
   });
 });

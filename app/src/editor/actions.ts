@@ -92,6 +92,13 @@ export function tooltip(action: Pick<Action, "label" | "keys" | "note">): string
   return keys ? `${text} (${keys})` : text;
 }
 
+/** The actions with `note` on those of `ids` that are off, saying why; the others as they are. */
+export function withNote<Id extends string>(actions: Record<Id, Action>, ids: readonly NoInfer<Id>[], note: string): Record<Id, Action> {
+  const noted = { ...actions };
+  for (const id of ids) if (noted[id].disabled) noted[id] = { ...noted[id], note };
+  return noted;
+}
+
 /**
  * What a button that runs `action` takes: its tooltip, and off while the
  * action is, yet still focusable, so a click that turns it off (Save,

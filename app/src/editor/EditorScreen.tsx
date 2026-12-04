@@ -32,7 +32,7 @@ import { createStore, useStore } from "../store";
 import type { StringKey } from "../i18n";
 import type { Checked, EditorDraft, Quiz, QuizChange, Slide, ValidationError, Welcome } from "../types";
 import type { DraftOperation } from "./draft-session";
-import { actionButton, tooltip, useActionKeys, type Action, type ActionId, type Actions } from "./actions";
+import { actionButton, tooltip, useActionKeys, withNote, type Action, type ActionId, type Actions } from "./actions";
 import { Backstage, type BackstagePage } from "./Backstage";
 import { CategoryView } from "./CategoryView";
 import { ContextMenu } from "./controls";
@@ -104,6 +104,24 @@ function centreOf(selector: string): { x: number; y: number } | null {
 
 /** The commands in the title bar, as an office suite's quick-access toolbar. */
 const QUICK_ACCESS: ActionId[] = ["save", "undo", "redo"];
+
+/** The commands that act on slides only, off while a fixed item is selected. */
+const SLIDE_COMMANDS: ActionId[] = [
+  "cut",
+  "copy",
+  "duplicate",
+  "delete",
+  "moveUp",
+  "moveDown",
+  "selectAll",
+  "edit",
+  "insertPicture",
+  "insertVideo",
+  "insertSound",
+  "insertBackground",
+  "saveAsCategory",
+  "testRunHere",
+];
 
 /** What the keys do in the Categories view besides the categories' own actions: nothing that changes a slide unseen. */
 const CATEGORY_VIEW_KEYS: ActionId[] = ["file", "newQuiz", "openQuiz", "save", "saveAs", "closeQuiz", "undo", "redo", "findProperty", "testRun"];
@@ -286,7 +304,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const noSlide = slide === null;
   // A file operation under way takes no other, and the editor stays open until it ends (its result lands here).
   const busy = editor.status.busy !== null;
-  const actions: Actions = {
+  const built: Actions = {
     file: { label: t("ribbonFile"), keys: ["F1", "Alt+F"], inFields: true, run: () => setBackstage("info") },
     newQuiz: { label: t("newQuiz"), keys: ["Ctrl+N"], inFields: true, disabled: busy, run: () => setAsking("new") },
     openQuiz: { label: t("openFile"), icon: <FolderIcon />, keys: ["Ctrl+O"], inFields: true, disabled: busy, run: () => setBackstage("open") },
@@ -371,6 +389,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     sheetTemplate: sheet.sheetTemplate,
     exportSheet: sheet.exportSheet,
   };
+  // A fixed item is no slide: the slide commands it turns off say so.
+  const actions = fixed ? withNote(built, SLIDE_COMMANDS, t("notASlideHint")) : built;
 
   const backstageShown = open === null || backstage !== null;
   const escape: Action = {
