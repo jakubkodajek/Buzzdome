@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent, type RefObject } from "react";
 import { useApp } from "../app-context";
-import { registrationPreviewView, welcomePreviewView } from "../host/preview";
-import { SlideScreen } from "../host/SlideScreen";
-import { SlideThumbnail } from "../host/SlideThumbnail";
-import { Stage } from "../host/Stage";
-import { AddIcon, ExclamationIcon, PeopleIcon, ScreenIcon } from "../icons";
-import { NO_CONTEXT, welcomeOf, type SlideContext } from "../quiz";
+import { ScreenThumbnail, SlideThumbnail } from "../host/SlideThumbnail";
+import { AddIcon, ExclamationIcon } from "../icons";
+import { welcomeOf, type SlideContext } from "../quiz";
 import type { GameView, Quiz } from "../types";
 import { tooltip, type Action } from "./actions";
-import { FIXED_ITEMS, type FixedItem, type ProblemLevel } from "./fixed-items";
+import { FIXED_ITEM_LOOK, FIXED_ITEMS, fixedItemView, type FixedItem, type ProblemLevel } from "./fixed-items";
 
 interface ThumbnailsProps {
   quiz: Quiz;
@@ -186,8 +183,6 @@ function ProblemBadge({ level, title }: { level: ProblemLevel; title: string }) 
   );
 }
 
-const FIXED_ICON: Record<FixedItem, ReactNode> = { welcome: <ScreenIcon />, registration: <PeopleIcon /> };
-
 /**
  * The welcome screen and the registration above the slides, which every
  * show opens on: a click shows one on the canvas and its properties. The
@@ -209,11 +204,8 @@ function FixedItems({
 }) {
   const { t } = useApp();
   const welcome = welcomeOf(quiz);
-  const views: Record<FixedItem, GameView> = {
-    welcome: welcomePreviewView(welcome, quiz.title, quiz.slides.length),
-    registration: registrationPreviewView(quiz.title, quiz.slides.length),
-  };
-  const titles: Record<FixedItem, string> = { welcome: t("welcomeThumbnail"), registration: t("registrationThumbnail") };
+  // Built again only as the quiz changes, so the thumbnails are drawn again only then.
+  const views = useMemo(() => Object.fromEntries(FIXED_ITEMS.map((item) => [item, fixedItemView(item, quiz)])) as Record<FixedItem, GameView>, [quiz]);
   return (
     <ol className="fixed-items" aria-label={t("showStartScreens")}>
       {FIXED_ITEMS.map((item) => {
@@ -222,7 +214,7 @@ function FixedItems({
           <li
             key={item}
             {...itemProps(item)}
-            title={titles[item]}
+            title={t(FIXED_ITEM_LOOK[item].tooltip)}
             aria-selected={selected === item}
             className={["thumbnail", selected === item ? "selected" : "", off ? "off" : ""].join(" ")}
             onClick={() => onSelect(item)}
@@ -232,11 +224,9 @@ function FixedItems({
               e.stopPropagation();
             }}
           >
-            <span className="fixed-item-icon">{FIXED_ICON[item]}</span>
+            <span className="fixed-item-icon">{FIXED_ITEM_LOOK[item].icon}</span>
             <div className="thumbnail-frame">
-              <Stage className="thumbnail-stage" screen="welcome" slide={null} mode="thumbnail">
-                <SlideScreen view={views[item]} context={NO_CONTEXT} clock={null} mode="thumbnail" />
-              </Stage>
+              <ScreenThumbnail className="thumbnail-stage" view={views[item]} />
               {off && <span className="thumbnail-chip">{t("welcomeOff")}</span>}
               {item === "welcome" && welcomeProblems && (
                 <ProblemBadge level={welcomeProblems} title={t(welcomeProblems === "problem" ? "welcomeHasProblems" : "welcomeHasWarnings")} />

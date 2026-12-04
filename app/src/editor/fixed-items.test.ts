@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_WELCOME } from "../bindings/Constants";
 import { translator } from "../i18n";
-import type { ValidationError, Welcome } from "../types";
-import { fixedItemStatus, registrationPages, welcomePages, welcomeProblemLevel } from "./fixed-items";
+import type { Quiz, ValidationError, Welcome } from "../types";
+import { newSlide } from "./slides";
+import { fixedItemStatus, fixedItemView, registrationPages, welcomePages, welcomeProblemLevel } from "./fixed-items";
 import type { PropertyRow } from "./property-rows";
 
 const t = translator("en");
@@ -56,5 +57,21 @@ describe("the welcome item's badge", () => {
     expect(welcomeProblemLevel([ofQuiz], [{ ...welcomeLogo }])).toBe("warning");
     expect(welcomeProblemLevel([welcomeLogo], [welcomeLogo])).toBe("problem");
     expect(welcomeProblemLevel([onSlide, ofQuiz], [onSlide])).toBeNull();
+  });
+});
+
+describe("what a fixed item draws", () => {
+  const welcome: Welcome = { ...DEFAULT_WELCOME, on: true, heading: "Pub quiz", footer: "Good luck" };
+  const quiz: Quiz = { schemaVersion: 4, title: "Quiz night", theme: null, slides: [newSlide("question", "q"), newSlide("final", "f")], welcome };
+
+  it("is the welcome screen with the quiz's texts, or the registration, before any slide", () => {
+    const shown = fixedItemView("welcome", quiz);
+    expect(shown.phase.phase).toBe("welcome");
+    expect(shown.welcome).toEqual(welcome);
+    expect(shown.quizTitle).toBe("Quiz night");
+    expect(shown.slide).toBeNull();
+    const registration = fixedItemView("registration", quiz);
+    expect(registration.phase.phase).toBe("lobby");
+    expect(registration.slideCount).toBe(2);
   });
 });

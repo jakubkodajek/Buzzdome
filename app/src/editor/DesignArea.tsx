@@ -7,9 +7,9 @@ import { SlideScreen } from "../host/SlideScreen";
 import { Stage } from "../host/Stage";
 import { SoundIcon } from "../icons";
 import { mediaFileName } from "../media";
-import type { SlideContext } from "../quiz";
+import { NO_CONTEXT, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
-import type { Quiz, Slide } from "../types";
+import type { GameView, Quiz, Slide } from "../types";
 import { elementAt, type ElementId } from "./elements";
 
 interface DesignAreaProps {
@@ -65,6 +65,19 @@ function DesignStage({ quiz, index, slide, context, playingBackground }: Pick<De
         </div>
       )}
     </Stage>
+  );
+}
+
+/** A screen without a slide (the welcome screen, the registration) on the canvas, as the audience will see it. */
+export function ScreenArea({ view }: { view: GameView }) {
+  return (
+    <div className="design-area">
+      <SlideBoundary className="design-stage" view={view}>
+        <Stage className="design-stage" screen={screenOf(view)} slide={null} mode="preview">
+          <SlideScreen view={view} context={NO_CONTEXT} clock={null} mode="preview" />
+        </Stage>
+      </SlideBoundary>
+    </div>
   );
 }
 

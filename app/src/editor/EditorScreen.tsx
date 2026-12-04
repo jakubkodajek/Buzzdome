@@ -36,7 +36,7 @@ import { actionButton, tooltip, useActionKeys, type Action, type ActionId, type 
 import { Backstage, type BackstagePage } from "./Backstage";
 import { CategoryView } from "./CategoryView";
 import { ContextMenu } from "./controls";
-import { DesignArea, NotesBox } from "./DesignArea";
+import { DesignArea, NotesBox, ScreenArea } from "./DesignArea";
 import { EditSlideDialog } from "./EditSlideDialog";
 import { isUnsaved, needsInfo, type OpenQuiz } from "./editor-state";
 import { isMediaElement, type ElementId } from "./elements";
@@ -52,10 +52,7 @@ import { slideProperties, type SlideEditing } from "./properties";
 import { lookPartOf, selectionPages } from "./property-pages";
 import type { CopiedValue } from "./property-rows";
 import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
-import { fixedItemStatus, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel, type FixedItem } from "./fixed-items";
-import { registrationPreviewView, welcomePreviewView } from "../host/preview";
-import { SlideScreen } from "../host/SlideScreen";
-import { Stage } from "../host/Stage";
+import { fixedItemStatus, fixedItemView, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel, type FixedItem } from "./fixed-items";
 import { Ribbon, type RibbonTab } from "./Ribbon";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
 import { fontRows, lookTitle, styleProperties } from "./style-properties";
@@ -572,16 +569,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                       <div className="studio-center">
                         {fixed ? (
                           <ThemeContext value={canvasTheme}>
-                            <div className="design-area">
-                              <Stage className="design-stage" screen="welcome" slide={null} mode="preview">
-                                <SlideScreen
-                                  view={fixed === "welcome" ? welcomePreviewView(welcomeOf(quiz), quiz.title, slides.length) : registrationPreviewView(quiz.title, slides.length)}
-                                  context={NO_CONTEXT}
-                                  clock={null}
-                                  mode="preview"
-                                />
-                              </Stage>
-                            </div>
+                            <ScreenArea view={fixedItemView(fixed, quiz)} />
                           </ThemeContext>
                         ) : slide ? (
                           <ThemeContext value={canvasTheme}>

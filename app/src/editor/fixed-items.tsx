@@ -3,11 +3,14 @@
 // the registration. They are no slides: they cannot be moved, copied or
 // deleted, and the show opens on them in this order.
 
-import type { Translate } from "../i18n";
+import type { ReactNode } from "react";
+import { registrationPreviewView, welcomePreviewView } from "../host/preview";
+import type { StringKey, Translate } from "../i18n";
 import { PeopleIcon, ScreenIcon } from "../icons";
 import { keyHint, KEYS } from "../keyboard";
 import { isVideo, type MediaKind } from "../media";
-import type { TextField, ValidationError, Welcome } from "../types";
+import { welcomeOf } from "../quiz";
+import type { GameView, Quiz, TextField, ValidationError, Welcome } from "../types";
 import type { PanelHeader } from "./PropertiesPanel";
 import type { Page } from "./property-pages";
 import type { PropertyRow } from "./property-rows";
@@ -17,6 +20,17 @@ import { rowBuilders } from "./row-builders";
 export type FixedItem = "welcome" | "registration";
 
 export const FIXED_ITEMS: readonly FixedItem[] = ["welcome", "registration"];
+
+/** How each fixed item is shown: its icon, its name, and what its thumbnail's tooltip says. */
+export const FIXED_ITEM_LOOK: Record<FixedItem, { icon: ReactNode; name: StringKey; tooltip: StringKey }> = {
+  welcome: { icon: <ScreenIcon />, name: "welcomeScreen", tooltip: "welcomeThumbnail" },
+  registration: { icon: <PeopleIcon />, name: "lobby", tooltip: "registrationThumbnail" },
+};
+
+/** What the projector shows for `item` of `quiz`, drawn in its thumbnail and on the canvas. */
+export function fixedItemView(item: FixedItem, quiz: Quiz): GameView {
+  return item === "welcome" ? welcomePreviewView(welcomeOf(quiz), quiz.title, quiz.slides.length) : registrationPreviewView(quiz.title, quiz.slides.length);
+}
 
 /** How a list item is badged: problems to fix, or warnings only. */
 export type ProblemLevel = "problem" | "warning";
@@ -39,7 +53,8 @@ export interface WelcomeEditing {
 
 /** The header of the panel while the welcome screen is selected. */
 export function welcomeHeader(t: Translate, welcome: Welcome): PanelHeader {
-  return { icon: <ScreenIcon />, title: t("welcomeScreen"), chip: welcome.on ? undefined : t("welcomeOff"), subtitle: t("welcomeItemHint") };
+  const { icon, name } = FIXED_ITEM_LOOK.welcome;
+  return { icon, title: t(name), chip: welcome.on ? undefined : t("welcomeOff"), subtitle: t("welcomeItemHint") };
 }
 
 /** The welcome screen's rows, on one page: whether the show opens on it, its texts, its pictures and video. */
@@ -82,7 +97,8 @@ export function welcomePages(t: Translate, { welcome, quizTitle, change, pickMed
 
 /** The header of the panel while the registration is selected. */
 export function registrationHeader(t: Translate): PanelHeader {
-  return { icon: <PeopleIcon />, title: t("lobby"), subtitle: t("registrationItemHint") };
+  const { icon, name } = FIXED_ITEM_LOOK.registration;
+  return { icon, title: t(name), subtitle: t("registrationItemHint") };
 }
 
 /** The registration's one row: what it does, as the app draws it from the theme with nothing to set. */
@@ -94,7 +110,7 @@ export function registrationPages(t: Translate): Page[] {
 
 /** What the status bar says while `item` is selected. */
 export function fixedItemStatus(t: Translate, item: FixedItem, welcome: Welcome): string {
-  if (item === "registration") return t("lobby");
-  return welcome.on ? t("welcomeScreen") : `${t("welcomeScreen")} · ${t("welcomeOff")}`;
+  const name = t(FIXED_ITEM_LOOK[item].name);
+  return item === "registration" || welcome.on ? name : `${name} · ${t("welcomeOff")}`;
 }
 
