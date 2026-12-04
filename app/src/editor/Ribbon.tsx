@@ -44,6 +44,8 @@ interface RibbonProps {
   properties: SlideProperties | null;
   /** The design of the clock of the slide on the canvas (`styleProperties`), which sets every selected slide; null without a slide. */
   timer: PropertyRow | null;
+  /** HOME's font group: the look of the selected text (`fontRows`) under its section's title; null when nothing has one. */
+  font: { title: StringKey; rows: PropertyRow[] } | null;
   /** The ids of the properties the selected slides differ in. */
   mixed: ReadonlySet<string>;
   themeChoice: ThemeChoice;
@@ -54,7 +56,7 @@ interface RibbonProps {
 }
 
 /** The tabbed command area at the top, as in an office suite. */
-export function Ribbon({ tab, onTab, actions, onGallery, slide, element, properties, timer, mixed, themeChoice, categoryView, categoryGallery }: RibbonProps) {
+export function Ribbon({ tab, onTab, actions, onGallery, slide, element, properties, timer, font, mixed, themeChoice, categoryView, categoryGallery }: RibbonProps) {
   const { t } = useApp();
   const mediaTab = MEDIA_TAB[element];
   // QUESTION is contextual too: only for a question (and in the Categories view, which says why it has none).
@@ -120,6 +122,11 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
                 <Stack actions={[actions.addQuestion, actions.duplicate, actions.delete]} />
                 {properties && <Fields rows={[properties.type]} />}
               </Group>
+              {font && (
+                <Group title={font.title}>
+                  <FontFields rows={font.rows} />
+                </Group>
+              )}
               <Group title="groupArrange">
                 <Stack actions={[actions.moveUp, actions.moveDown]} />
               </Group>
@@ -314,6 +321,27 @@ function Stack({ actions }: { actions: Action[] }) {
           <span>{action.label}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A text's font in the ribbon's three lines, as an office suite's font
+ * group: the font, then its size and bold, italic, underline, then the
+ * colour and alignment (named in their tooltips).
+ */
+function FontFields({ rows }: { rows: PropertyRow[] }) {
+  const mixed = useContext(MixedRowsContext);
+  const [font, ...rest] = rows;
+  const control = (row: PropertyRow) => (
+    <span key={row.id} className="ribbon-font-part" title={row.label}>
+      <MixedContext value={mixed.has(row.id)}>{row.control}</MixedContext>
+    </span>
+  );
+  return (
+    <div className="ribbon-font">
+      {control(font)}
+      <div className="ribbon-font-line">{rest.map(control)}</div>
     </div>
   );
 }

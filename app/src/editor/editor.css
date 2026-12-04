@@ -527,6 +527,44 @@
   max-width: 140px;
 }
 
+/* HOME's font group (Ribbon.tsx FontFields): the font box over two lines, colour and alignment on the third. */
+.ribbon-font {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 220px;
+  padding-top: 1px;
+}
+
+.ribbon-font .font-box {
+  gap: 1px;
+}
+
+.studio .ribbon-font .font-name {
+  height: 24px;
+}
+
+.ribbon-font-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+}
+
+.ribbon-font-line .ribbon-font-part:first-child {
+  flex: 0 0 100px;
+  min-width: 0;
+}
+
+.ribbon-font-line .ribbon-font-part:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ribbon-font-line select {
+  width: 100%;
+}
+
 /* Editor body */
 
 .studio-main {

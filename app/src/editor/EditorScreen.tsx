@@ -54,7 +54,7 @@ import type { CopiedValue } from "./property-rows";
 import { clickSlide, FIRST, moveToGap, selectIds } from "./selection";
 import { Ribbon, type RibbonTab } from "./Ribbon";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
-import { styleProperties } from "./style-properties";
+import { fontRows, lookTitle, styledPartOf, styleProperties } from "./style-properties";
 import { TableView } from "./TableView";
 import { Thumbnails } from "./Thumbnails";
 import { useCategories } from "./useCategories";
@@ -412,7 +412,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const editings = selectedSlides.map((s) => editingFor(s, selected));
   const shared = selectionPages(t, editings, element);
   const properties = editings.length > 0 ? slideProperties(t, editings[0]) : null;
-  const timer = editings.length > 0 ? styleProperties(t, editings[0]).timer : null;
+  const style = editings.length > 0 ? styleProperties(t, editings[0]) : null;
+  const timer = style?.timer ?? null;
   // The panel shows the category in the Categories view, else the selected slides.
   const panelContent =
     view === "categories"
@@ -428,6 +429,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   // The picture, video or sound tab shows only while one is selected, and goes back to HOME once none is.
   const ribbonElement = view === "categories" ? categories.element : element;
   const mediaShown = isMediaElement(ribbonElement);
+  // HOME's font group sets the look of the selected text, the slide's headline when the slide itself is selected.
+  const fontPart = view === "categories" ? null : ribbonElement === "slide" ? "headline" : styledPartOf(ribbonElement);
+  const font = slide && style && fontPart ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) } : null;
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);
@@ -495,6 +499,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                   element={ribbonElement}
                   properties={properties}
                   timer={timer}
+                  font={font}
                   mixed={shared.mixed}
                   themeChoice={themeChoice}
                   categoryView={view === "categories" ? categories.actions : null}
