@@ -16,6 +16,8 @@ export type Edit =
   | { type: "setSounds"; sounds: QuizSounds }
   /** The screen the show opens on (`Quiz.welcome`). */
   | { type: "setWelcome"; welcome: Welcome }
+  /** Applies `update` to the welcome screen as it is when the edit lands (a file picked after other changes keeps them). */
+  | { type: "updateWelcome"; update: (welcome: Welcome) => Welcome }
   | { type: "insertSlide"; index: number; slide: Slide }
   /** Applies `update` to the slide with this id as it is when the edit lands. */
   | { type: "updateSlide"; id: string; update: (slide: Slide) => Slide }
@@ -87,6 +89,8 @@ export function applyEdit(quiz: Quiz, edit: Edit): Quiz {
       return sameSounds(soundsOf(quiz), edit.sounds) ? quiz : { ...quiz, sounds: edit.sounds };
     case "setWelcome":
       return sameFields(welcomeOf(quiz), edit.welcome) ? quiz : { ...quiz, welcome: edit.welcome };
+    case "updateWelcome":
+      return applyEdit(quiz, { type: "setWelcome", welcome: edit.update(welcomeOf(quiz)) });
     case "insertSlide": {
       if (!inRange(edit.index, count + 1)) return quiz;
       const slides = [...quiz.slides];

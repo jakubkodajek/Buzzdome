@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUIZ_SETTINGS, DEFAULT_QUIZ_SOUNDS, DEFAULT_WELCOME } from "../bindings/Constants";
-import type { Category, Quiz } from "../types";
+import type { Category, Quiz, Welcome } from "../types";
 import { applyEdit, fieldsMerge, historyReducer, MERGE_MS, startHistory, UNDO_LIMIT, type History } from "./history";
 import { newSlide, setTextStyle } from "./slides";
 
@@ -94,6 +94,16 @@ describe("history", () => {
     expect(historyReducer(h, { type: "edit", edit: { type: "setWelcome", welcome: { ...welcome } }, at: 0 })).toBe(h);
     h = historyReducer(h, { type: "undo" });
     expect(h.present.welcome).toBeUndefined();
+  });
+
+  it("applies a change to the welcome screen as it is when the change lands", () => {
+    // The intro's change was made before the heading's (a file dialog was open meanwhile): both stay.
+    const heading = { type: "updateWelcome" as const, update: (w: Welcome) => ({ ...w, heading: "Hello" }) };
+    const intro = { type: "updateWelcome" as const, update: (w: Welcome) => ({ ...w, intro: "media/hall.mp4" }) };
+    const changed = applyEdit(applyEdit(quiz, heading), intro);
+    expect(changed.welcome).toEqual({ ...DEFAULT_WELCOME, heading: "Hello", intro: "media/hall.mp4" });
+    expect(applyEdit(changed, { type: "updateWelcome", update: (w) => ({ ...w }) })).toBe(changed);
+    expect(applyEdit(quiz, { type: "updateWelcome", update: (w) => ({ ...w, heading: DEFAULT_WELCOME.heading }) })).toBe(quiz);
   });
 
   it("applies a batch of edits as one undo step", () => {

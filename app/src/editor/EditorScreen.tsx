@@ -422,11 +422,12 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const style = editings.length > 0 ? styleProperties(t, editings[0]) : null;
   const timer = style?.timer ?? null;
   // The panel shows the category in the Categories view, else the selected slides.
-  const changeWelcome = (change: Partial<Welcome>, field?: string) => {
-    if (!quiz) return;
-    const welcome = { ...welcomeOf(quiz), ...change };
-    editor.edit({ type: "setWelcome", welcome }, field === undefined ? fieldsMerge("welcome", welcomeOf(quiz), welcome) : `welcome:${field}`);
-  };
+  // Applied to the welcome screen as it is when the change lands: a file picked after a dialog keeps what changed meanwhile.
+  const changeWelcome = (change: Partial<Welcome>, field?: string) =>
+    editor.edit(
+      { type: "updateWelcome", update: (welcome) => ({ ...welcome, ...change }) },
+      field === undefined ? Object.keys(change).map((key) => `welcome.${key}`).join(" ") : `welcome:${field}`,
+    );
   const panelContent =
     view === "categories"
       ? categories.category && { header: categoryHeader(t, categories.category, categories.slideCount), pages: categories.pages, mixed: NOTHING_MIXED }
