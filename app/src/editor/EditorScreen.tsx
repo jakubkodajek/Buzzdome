@@ -10,6 +10,7 @@ import {
   CheckIcon,
   EditIcon,
   FolderIcon,
+  GearIcon,
   NotesIcon,
   PanelIcon,
   PlayIcon,
@@ -57,7 +58,7 @@ import { SlideScreen } from "../host/SlideScreen";
 import { Stage } from "../host/Stage";
 import { Ribbon, type RibbonTab } from "./Ribbon";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
-import { styleProperties } from "./style-properties";
+import { fontRows, lookTitle, styledPartOf, styleProperties } from "./style-properties";
 import { TableView } from "./TableView";
 import { Thumbnails } from "./Thumbnails";
 import { useCategories } from "./useCategories";
@@ -367,6 +368,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     },
     notes: { label: t("viewNotes"), icon: <NotesIcon />, checked: notesShown, run: () => setNotesShown(!notesShown) },
     testRun: { label: t("testFromStart"), icon: <PlayIcon />, keys: ["F5"], inFields: true, appliesField: true, disabled: slides.length === 0 || busy, run: () => testRun() },
+    quizSettings: { label: t("quizSettings"), icon: <GearIcon />, disabled: !open, run: () => setBackstage("settings") },
     testRunHere: { label: t("testFromHere"), icon: <PreviewIcon />, keys: ["Shift+F5"], inFields: true, appliesField: true, disabled: noSlide || busy || view === "categories", run: () => testRun(index) },
     importSheet: sheet.importSheet,
     sheetTemplate: sheet.sheetTemplate,
@@ -418,7 +420,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const editings = selectedSlides.map((s) => editingFor(s, selected));
   const shared = selectionPages(t, editings, element);
   const properties = editings.length > 0 ? slideProperties(t, editings[0]) : null;
-  const timer = editings.length > 0 ? styleProperties(t, editings[0]).timer : null;
+  const style = editings.length > 0 ? styleProperties(t, editings[0]) : null;
+  const timer = style?.timer ?? null;
   // The panel shows the category in the Categories view, else the selected slides.
   const changeWelcome = (change: Partial<Welcome>, field?: string) => {
     if (!quiz) return;
@@ -449,9 +452,17 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   // The picture, video or sound tab shows only while one is selected, and goes back to HOME once none is.
   const ribbonElement = view === "categories" ? categories.element : element;
   const mediaShown = isMediaElement(ribbonElement);
+  // HOME's font group sets the look of the selected text, the slide's headline when the slide itself is selected.
+  const fontPart = view === "categories" ? null : ribbonElement === "slide" ? "headline" : styledPartOf(ribbonElement);
+  const font = slide && style && fontPart ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) } : null;
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);
+  // QUESTION too, as the Ribbon offers it: for a question, and in the Categories view.
+  const questionShown = view === "categories" || slide?.type === "question";
+  useEffect(() => {
+    if (!questionShown && shownTab.get() === "question") shownTab.set("home");
+  }, [questionShown]);
 
   return (
     <MediaRootContext value={open?.mediaRoot ?? null}>
@@ -520,6 +531,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                   element={ribbonElement}
                   properties={properties}
                   timer={timer}
+                  font={font}
                   mixed={shared.mixed}
                   themeChoice={themeChoice}
                   categoryView={view === "categories" ? categories.actions : null}
@@ -650,6 +662,13 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               <span className="status-path" title={open.sourcePath}>
                 <bdi dir="ltr">{open.sourcePath}</bdi>
               </span>
+            )}
+            {/* Try the quiz from the start, as a slide show starts from the status bar of an office suite. */}
+            {open && (
+              <button type="button" className="status-test" title={tooltip(actions.testRun)} disabled={actions.testRun.disabled} onClick={actions.testRun.run}>
+                <PlayIcon />
+                {t("statusTestRun")}
+              </button>
             )}
             {[actions.graphical, actions.table, actions.categories].map((action) => (
               <button key={action.label} type="button" className="status-view" title={tooltip(action)} aria-label={action.label} aria-pressed={action.checked} onClick={action.run}>

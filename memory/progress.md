@@ -336,3 +336,25 @@ Template:
 - Next: Jakub tries it with the 303S receiver (presses on the welcome
   screen do nothing, Next opens the registration); sound of the intro
   video on the event laptop's WebView2.
+
+## 2026-12-04 - powerpoint-layout
+- Done: a review of where things live against PowerPoint; a Fable model
+  judged each proposal against the current state (Jakub asked for that)
+  and this branch builds what it chose. Director: Receiver, Lights and
+  Settings apart at the right of the tab row (icons only below 1100 px),
+  a one-line status bar, Settings in two columns from 1200 px, the time
+  left large over the Questions tab's preview and a card with the next
+  slide. Editor: QUESTION is a contextual tab (question slides and the
+  Categories view), the slide type is on HOME, HOME has a font group for
+  the selected text (`fontRows`), QUIZ SHOW has Quiz settings instead of
+  Back to the Director, AI assistants sit apart at the bottom of File,
+  the status bar has Test (F5), property pages always show their names.
+- Not done, by the judge's choice: typing on the canvas (E1, after the
+  event season), thumbnails of recent quizzes (D4), a projector mirror in
+  the Director.
+- State: make check green; buzzdome-layout clean from 960x600 to
+  2560x1360; branch `claude/project-thread-0lapxo`.
+- Open: the editor E2E crawl clicks QUESTION, which now exists only while
+  a question (or the Categories view) is selected; the crawl's quiz holds
+  questions only. The E2E harness finds Director tabs by visible text, so
+  it needs a window of 1100 px or more (default 1280).

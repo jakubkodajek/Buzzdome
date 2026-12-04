@@ -527,6 +527,44 @@
   max-width: 140px;
 }
 
+/* HOME's font group (Ribbon.tsx FontFields): the font box over two lines, colour and alignment on the third. */
+.ribbon-font {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 220px;
+  padding-top: 1px;
+}
+
+.ribbon-font .font-box {
+  gap: 1px;
+}
+
+.studio .ribbon-font .font-name {
+  height: 24px;
+}
+
+.ribbon-font-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+}
+
+.ribbon-font-line .ribbon-font-part:first-child {
+  flex: 0 0 100px;
+  min-width: 0;
+}
+
+.ribbon-font-line .ribbon-font-part:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ribbon-font-line select {
+  width: 100%;
+}
+
 /* Editor body */
 
 .studio-main {
@@ -1495,30 +1533,29 @@
 
 /* Six tabs and the open one's name fit the panel's 300px; a longer name
    is cut short rather than pushing the last tab out of the panel. */
+/* Each page's icon over its name, so none is a riddle; the row shares out the panel's width. */
 .props-pages {
   display: flex;
-  gap: 2px;
-  padding: 0 12px 6px;
+  gap: 1px;
+  padding: 0 6px 6px;
   border-bottom: 1px solid #e6e6e6;
 }
 
 .props-pages button {
-  flex: none;
+  flex: 1 1 auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 6px;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 1px;
   border-radius: 5px;
   color: #444;
 }
 
-.props-pages button.active {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
 .props-pages button span {
+  max-width: 100%;
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2781,6 +2818,11 @@
   flex: 1;
 }
 
+.backstage-divider {
+  margin: 6px 26px;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+}
+
 .backstage-page {
   flex: 1;
   overflow-y: auto;
@@ -3210,6 +3252,29 @@
 .status-view svg {
   width: 15px;
   height: 15px;
+}
+
+.studio .status-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.studio .status-test:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.studio .status-test:disabled {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.status-test svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* Trim window (TrimDialog.tsx) */

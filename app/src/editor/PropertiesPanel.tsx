@@ -305,7 +305,7 @@ export function PropertiesPanel({ header, pages, mixed, copied, onCopy, focusSea
               onClick={() => shownPage.set(p.id)}
             >
               {PAGE_ICON[p.id]}
-              {p === page && <span>{t(PAGE_TITLE[p.id])}</span>}
+              <span>{t(PAGE_TITLE[p.id])}</span>
             </button>
           ))}
         </nav>

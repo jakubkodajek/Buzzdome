@@ -26,12 +26,15 @@ import {
   CrossIcon,
   EditIcon,
   FolderIcon,
+  GearIcon,
+  LightIcon,
   ListIcon,
   NextIcon,
   PauseIcon,
   PlayIcon,
   PowerIcon,
   PreviousIcon,
+  ReceiverIcon,
   RewindIcon,
   ScreenIcon,
   SoundIcon,
@@ -191,9 +194,12 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
     ["results", t("tabResults")],
     ["buzzers", t("tabBuzzers")],
     ["media", t("tabMedia")],
-    ["receiver", t("tabReceiver")],
-    ["lights", t("tabLights")],
-    ["settings", t("tabSettings")],
+  ];
+  // The computer's setup, apart at the right end: icons only in a narrow window.
+  const setupTabs: [Tab, string, ReactNode][] = [
+    ["receiver", t("tabReceiver"), <ReceiverIcon />],
+    ["lights", t("tabLights"), <LightIcon />],
+    ["settings", t("tabSettings"), <GearIcon />],
   ];
 
   return (
@@ -205,6 +211,12 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
           {tabs.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "tab active" : "tab"} onClick={() => setTab(id)}>
               {label}
+            </button>
+          ))}
+          {setupTabs.map(([id, label, icon]) => (
+            <button key={id} role="tab" aria-selected={tab === id} aria-label={label} title={label} className={tab === id ? "tab setup-tab active" : "tab setup-tab"} onClick={() => setTab(id)}>
+              {icon}
+              <span className="tab-label">{label}</span>
             </button>
           ))}
         </nav>
@@ -597,21 +609,29 @@ function StatusBar({ view, quiz, testRun, projectorOpen, hardware, onTab }: Stat
       )}
       <span className="status-phase">{phaseLabel(t, view)}</span>
       {clock && <span className="status-clock">{clock.remainingMs === null ? t("untimed") : t("clockLeft", { s: clockSeconds(clock.remainingMs) })}</span>}
-      {view.leaderboardVisible && <span className="status-chip">{t("leaderboardOnScreen")}</span>}
-      {!projectorOpen && <span className="status-chip">{t("projectorClosed")}</span>}
+      {view.leaderboardVisible && (
+        <span className="status-chip" title={t("leaderboardOnScreen")}>
+          {t("leaderboardOnScreen")}
+        </span>
+      )}
+      {!projectorOpen && (
+        <span className="status-chip" title={t("projectorClosed")}>
+          {t("projectorClosed")}
+        </span>
+      )}
       {hardware.map((chip) => (
         <button
           key={chip.label}
           type="button"
           className={chip.tone === "warn" ? "status-warning" : "status-chip"}
-          title={[chip.detail, t("launchGoTo", { tab: t(chip.tab === "receiver" ? "tabReceiver" : "tabLights") })].filter(Boolean).join(" ")}
+          title={[t(chip.label), chip.detail, t("launchGoTo", { tab: t(chip.tab === "receiver" ? "tabReceiver" : "tabLights") })].filter(Boolean).join(" ")}
           onClick={() => onTab(chip.tab)}
         >
           {t(chip.label)}
         </button>
       ))}
       <span className="spacer" />
-      {quiz?.theme && isThemeMissing(themes, quiz.theme) && <span className="status-warning">{t("themeNotInstalled", { id: quiz.theme })}</span>}
+      {quiz?.theme && isThemeMissing(themes, quiz.theme) && <span className="status-warning" title={t("themeNotInstalled", { id: quiz.theme })}>{t("themeNotInstalled", { id: quiz.theme })}</span>}
       {testRun && <span className="status-test-run">{t("testRunActive")}</span>}
       <span>{t("registered", { n: view.players.length })}</span>
     </footer>
