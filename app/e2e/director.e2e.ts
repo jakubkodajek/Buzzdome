@@ -226,11 +226,12 @@ describe("the Director", () => {
     const choose = (lang: string) => chooseSetting(lang, "cs", "en");
     await choose("en");
     const en = translator("en");
-    await app.seeText(en("tabSettings"));
+    // A legend of the Settings page: the setup tabs hide their names in a narrow window (the Windows runner's).
+    await app.seeText(en("language"));
     await waitFor("English buttons", () => app.hasButton("next").then((czech) => !czech || t("next") === en("next")));
     await app.assertHealthy();
     await choose("cs");
-    await app.seeText(t("tabSettings"));
+    await app.seeText(t("language"));
   });
 
   test("Settings: the dark look darkens the Director and back", async () => {
