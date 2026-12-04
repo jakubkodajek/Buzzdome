@@ -573,9 +573,21 @@
   border-bottom: 1px solid var(--line);
 }
 
-.fixed-items .thumbnail-number svg {
+/* In place of a slide's number. */
+.fixed-item-icon {
+  width: 22px;
+  padding-top: 2px;
+  text-align: right;
+  color: var(--muted);
+}
+
+.fixed-item-icon svg {
   width: 16px;
   height: 16px;
+}
+
+.thumbnail.selected .fixed-item-icon {
+  color: var(--accent);
 }
 
 .thumbnail.off .thumbnail-stage {

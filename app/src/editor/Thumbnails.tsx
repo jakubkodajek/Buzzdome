@@ -205,7 +205,7 @@ function FixedItems({ quiz, selected, onSelect }: { quiz: Quiz; selected: FixedI
               e.stopPropagation();
             }}
           >
-            <span className="thumbnail-number">{FIXED_ICON[item]}</span>
+            <span className="fixed-item-icon">{FIXED_ICON[item]}</span>
             <div className="thumbnail-frame">
               <Stage className="thumbnail-stage" screen="welcome" slide={null} mode="thumbnail">
                 <SlideScreen view={views[item]} context={NO_CONTEXT} clock={null} mode="thumbnail" />
