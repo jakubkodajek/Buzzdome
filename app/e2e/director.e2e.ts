@@ -200,7 +200,7 @@ describe("the Director", () => {
 
   test("Questions: jumping to a slide, to the final and back to registration", async () => {
     await app.tab("tabQuestions");
-    await app.page.click(await app.$(".slide-grid tbody tr:nth-child(3) td:nth-child(1)"));
+    await app.clickInView(".slide-grid tbody tr:nth-child(3) td:nth-child(1)");
     await app.step("goToSelected");
     await app.waitView("slide 3", (v) => v.slideIndex === 2);
     await app.answerQuestions(true);
