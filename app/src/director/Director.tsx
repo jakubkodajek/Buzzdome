@@ -496,7 +496,7 @@ function CommandPanel(props: {
         {reading && (
           <CommandButton
             icon={<SpeakIcon />}
-            label={t("readAloudSwitch")}
+            label={t("settingsVoice")}
             hint={t(READING_NOW[reading.what])}
             pressed={reading.what !== "off"}
             onClick={reading.toggle}

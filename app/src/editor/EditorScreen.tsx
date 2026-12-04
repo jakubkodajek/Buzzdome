@@ -666,7 +666,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
             {open && (
               <button type="button" className="status-test" title={tooltip(actions.testRun)} disabled={actions.testRun.disabled} onClick={actions.testRun.run}>
                 <PlayIcon />
-                {t("statusTestRun")}
+                {t("groupTest")}
               </button>
             )}
             {[actions.graphical, actions.table, actions.categories].map((action) => (

@@ -48,11 +48,11 @@ export function LaunchCheck(props: LaunchCheckProps) {
 }
 
 const PART_LABEL: Record<CheckPart, StringKey> = {
-  receiver: "launchPartReceiver",
+  receiver: "tabReceiver",
   buzzers: "launchPartBuzzers",
-  projector: "launchPartProjector",
+  projector: "projector",
   sound: "launchPartSound",
-  voice: "launchPartVoice",
+  voice: "settingsVoice",
   disk: "launchPartDisk",
 };
 
