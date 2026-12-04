@@ -430,10 +430,7 @@
   border-bottom: none;
   border-radius: 3px 3px 0 0;
   background: transparent;
-}
-
-/* One line always: a label keeps its words together. */
-.director .tab {
+  /* One line always: a label keeps its words together. */
   white-space: nowrap;
 }
 
