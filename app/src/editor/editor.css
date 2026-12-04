@@ -2949,6 +2949,10 @@
   word-break: break-all;
 }
 
+/* One row per app: name, state, button, and its settings hint under them.
+   The last column only takes up the free width (and a hint's long path).
+   Every row starts in the first column, so an app without a hint (not
+   installed) does not pull the next app's name up beside its button. */
 .ai-apps {
   display: grid;
   grid-template-columns: minmax(130px, auto) auto auto 1fr;
@@ -2960,6 +2964,10 @@
 
 .ai-app {
   display: contents;
+}
+
+.ai-app > strong {
+  grid-column: 1;
 }
 
 /* The model and company by the app's name. */

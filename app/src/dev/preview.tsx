@@ -1018,7 +1018,8 @@ mockIPC(
           defaultInstructions: (payload as { language: string }).language === "cs" ? csInstructions : enInstructions,
           maxInstructionsChars: 4000,
           assistants: [
-            { assistant: "claudeDesktop", name: "Claude Desktop", maker: "Claude / Anthropic", state: "connected", configFiles: ["C:\\Users\\Eva\\AppData\\Roaming\\Claude\\claude_desktop_config.json"] },
+            // Not installed: a row without a settings hint, which must not shift the next row.
+            { assistant: "claudeDesktop", name: "Claude Desktop", maker: "Claude / Anthropic", state: "notConnected", configFiles: [] },
             { assistant: "antigravity", name: "Antigravity", maker: "Gemini / Google", state: "outdated", configFiles: ["C:\\Users\\Eva\\.gemini\\config\\mcp_config.json"] },
             { assistant: "codex", name: "Codex", maker: "ChatGPT / OpenAI", state: "notConnected", configFiles: ["C:\\Users\\Eva\\.codex\\config.toml"] },
           ],

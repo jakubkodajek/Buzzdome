@@ -23,8 +23,8 @@ preview.
    points at another dev server). It needs Playwright: the cloud container
    has it; elsewhere `npm i -g playwright && npx playwright install chromium`.
 3. It opens each Director tab with no show, in the lobby, while a
-   question runs (also with 20 long team names, and a long buzz queue), light and dark, in Czech and English; each ribbon tab and
-   properties page of the editor; and every projector scene of
+   question runs (also with 20 long team names, and a long buzz queue), light and dark, in Czech and English; each ribbon tab, properties page and
+   File page (quiz settings, AI assistants, ...) of the editor; and every projector scene of
    `app/src/dev/preview.tsx` (new scenes are picked up). Each at the
    window sizes a maximized window has on Windows, at that display scale
    (`ALL_SIZES` in the script): laptops from 960x600 (the Director's
@@ -50,6 +50,7 @@ content would be cut off where the quizmaster cannot reach it.
 ## Keep it working
 
 - A new tab, ribbon tab or properties page is found by its `role="tab"`.
+  A new File page is found by its `data-page` in the backstage menu.
 - A new kind of window or screen (a dialog that is its own page, a new
   editor mode) gets a block in the script's main loop.
 - A new projector state gets a preview scene (`buzzdome-ui-change`, step

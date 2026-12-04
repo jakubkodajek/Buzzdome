@@ -216,6 +216,9 @@ for (const size of SIZES) {
       });
       await eachTab(page, ".ribbon-tabs [role=tab]", visit);
       await eachTab(page, ".props-pages [role=tab]", visit);
+      // File: each page of the backstage (quiz settings, AI assistants, ...).
+      await page.locator(".ribbon-tab.file").click();
+      await eachTab(page, ".backstage-menu [data-page]", (what) => visit(`file ${what}`));
       for (const e of errors) problems.push(`editor: page error: ${e}`);
       await close();
     }

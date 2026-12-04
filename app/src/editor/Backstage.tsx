@@ -75,6 +75,7 @@ export function Backstage(props: BackstageProps) {
     <button
       type="button"
       className={shown === id ? "backstage-item active" : "backstage-item"}
+      data-page={id}
       title={tooltip({ label, keys })}
       disabled={!open && !WITHOUT_QUIZ.includes(id)}
       onClick={() => onPage(id)}
