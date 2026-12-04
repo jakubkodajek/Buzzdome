@@ -96,3 +96,27 @@ describe("useCurrentItem", () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 });
+
+/** A list in two parts, as the slide list's fixed items above its slides: one Tab stop over both. */
+function TwoPartList({ current }: { current: string | number }) {
+  const item = useCurrentItem<string | number>(current);
+  return createElement(
+    "nav",
+    { className: "thumbnails" },
+    createElement("ol", null, ["welcome", "registration"].map((id) => createElement("li", { key: id, ...item(id) }, id))),
+    createElement("ol", null, ["a", "b"].map((id, i) => createElement("li", { key: id, ...item(i) }, id))),
+  );
+}
+
+describe("useCurrentItem over a list in parts", () => {
+  it("takes the focus from a fixed item to the first slide as the current item moves there", () => {
+    act(() => root.render(createElement(TwoPartList, { current: "registration" })));
+    const registration = document.querySelectorAll("li")[1];
+    act(() => registration.focus());
+    expect([...document.querySelectorAll("li")].map((li) => li.tabIndex)).toEqual([-1, 0, -1, -1]);
+    act(() => root.render(createElement(TwoPartList, { current: 0 })));
+    expect(document.activeElement?.textContent).toBe("a");
+    act(() => root.render(createElement(TwoPartList, { current: "welcome" })));
+    expect(document.activeElement?.textContent).toBe("welcome");
+  });
+});

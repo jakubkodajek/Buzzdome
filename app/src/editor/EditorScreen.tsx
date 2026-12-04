@@ -190,10 +190,10 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const { theme, canvasTheme, choice: themeChoice } = useThemeChoice(quiz?.theme ?? null, (id) =>
     editor.edit({ type: "setTheme", theme: id }),
   );
-  const list = useSlideList(editor, quiz);
-  const { slides, index, slide, selected, selectedSlides, element } = list;
-  // The fixed item (the welcome screen, the registration) is selected in place of any slide, so no slide action applies to a slide not shown.
-  const fixed = quiz && view === "graphical" ? list.fixed : null;
+  // The fixed items (the welcome screen, the registration) are in the graphical view's list only; elsewhere their selection shows the slide at its place.
+  const list = useSlideList(editor, quiz, quiz !== null && view === "graphical");
+  // A fixed item is selected in place of any slide, so no slide action applies to a slide not shown.
+  const { slides, index, slide, selected, selectedSlides, element, fixed } = list;
   const showFixed = (item: FixedItem) => list.setSelection(selectFixed(list.selection, item));
   const categories = useCategories(editor, quiz);
   const sound = useSoundTools(open, editor.edit);

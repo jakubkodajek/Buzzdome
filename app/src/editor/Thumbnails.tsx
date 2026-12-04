@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useApp } from "../app-context";
 import { registrationPreviewView, welcomePreviewView } from "../host/preview";
 import { SlideScreen } from "../host/SlideScreen";
@@ -38,17 +38,27 @@ interface ThumbnailsProps {
   onFixed: (item: FixedItem) => void;
 }
 
+/** What each item of a list takes from `useCurrentItem`. */
+export interface CurrentItemProps {
+  ref: RefObject<HTMLLIElement | null> | undefined;
+  tabIndex: number;
+  onFocus: (e: FocusEvent<HTMLLIElement>) => void;
+  onBlur: (e: FocusEvent<HTMLLIElement>) => void;
+}
+
 /**
- * A list's current item (a slide, a category) in sight and its one Tab stop
- * (a roving tab stop); while the list has the focus, the focus goes with it
- * as the arrow keys move it, so the menu key and Enter act on it. An item
- * deleted with the focus leaves it on the page, so the current item after
- * it takes the focus then too.
+ * A list's current item (a slide, a category, a fixed item) in sight and
+ * its one Tab stop (a roving tab stop); while the list has the focus, the
+ * focus goes with it as the arrow keys move it, so the menu key and Enter
+ * act on it. An item deleted with the focus leaves it on the page, so the
+ * current item after it takes the focus then too. The list is the
+ * `.thumbnails` box around the items (its parts, such as the fixed items
+ * and the slides, are one list), else the items' parent.
  */
-export function useCurrentItem(current: number) {
+export function useCurrentItem<K extends string | number>(current: K | null): (key: K) => CurrentItemProps {
   const currentItem = useRef<HTMLLIElement>(null);
   // The current item as last shown, to act once each time it changes.
-  const shown = useRef<{ element: HTMLLIElement; current: number } | null>(null);
+  const shown = useRef<{ element: HTMLLIElement; current: K | null } | null>(null);
   // The item that had the focus last, until the focus went to another control.
   const focusedItem = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
@@ -57,14 +67,17 @@ export function useCurrentItem(current: number) {
     shown.current = { element, current };
     element.scrollIntoView({ block: "nearest" });
     const focused = document.activeElement;
-    const inList = focused instanceof HTMLLIElement && element.parentElement?.contains(focused);
+    const list = element.closest(".thumbnails") ?? element.parentElement;
+    const inList = focused instanceof HTMLLIElement && list?.contains(focused);
     const lostWithItem = focused === document.body && focusedItem.current !== null && !focusedItem.current.isConnected;
     if (focused !== element && (inList || lostWithItem)) element.focus();
   });
-  return (i: number) => ({
-    ref: i === current ? currentItem : undefined,
-    tabIndex: i === current ? 0 : -1,
-    onFocus: (e: FocusEvent<HTMLLIElement>) => (focusedItem.current = e.currentTarget),
+  return (key: K) => ({
+    ref: key === current ? currentItem : undefined,
+    tabIndex: key === current ? 0 : -1,
+    onFocus: (e: FocusEvent<HTMLLIElement>) => {
+      focusedItem.current = e.currentTarget;
+    },
     onBlur: (e: FocusEvent<HTMLLIElement>) => {
       if (e.relatedTarget) focusedItem.current = null;
     },
@@ -76,7 +89,8 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
   const { t } = useApp();
   // While dragging: the slide dragged and the gap (0..count) it would drop into.
   const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null);
-  const item = useCurrentItem(current);
+  // One Tab stop over the fixed items and the slides, which the arrow keys go through in this order.
+  const item = useCurrentItem<FixedItem | number>(fixed ?? current);
   // Gaps next to a slide dragged alone would leave it where it is: no marker.
   const alone = drag !== null && !(selected.size > 1 && selected.has(quiz.slides[drag.from]?.id ?? ""));
   const gap = drag && !(alone && (drag.gap === drag.from || drag.gap === drag.from + 1)) ? drag.gap : null;
@@ -97,7 +111,7 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
         onMenu(e, null);
       }}
     >
-      <FixedItems quiz={quiz} selected={fixed} onSelect={onFixed} welcomeProblems={welcomeProblems} />
+      <FixedItems quiz={quiz} selected={fixed} onSelect={onFixed} welcomeProblems={welcomeProblems} item={item} />
       <ol>
         {quiz.slides.map((slide, i) => (
           <li
@@ -184,11 +198,14 @@ function FixedItems({
   selected,
   onSelect,
   welcomeProblems,
+  item: itemProps,
 }: {
   quiz: Quiz;
   selected: FixedItem | null;
   onSelect: (item: FixedItem) => void;
   welcomeProblems: ProblemLevel | null;
+  /** The list's roving Tab stop (`useCurrentItem`), shared with the slides. */
+  item: (key: FixedItem) => CurrentItemProps;
 }) {
   const { t } = useApp();
   const welcome = welcomeOf(quiz);
@@ -204,16 +221,11 @@ function FixedItems({
         return (
           <li
             key={item}
-            tabIndex={0}
+            {...itemProps(item)}
             title={titles[item]}
             aria-selected={selected === item}
             className={["thumbnail", selected === item ? "selected" : "", off ? "off" : ""].join(" ")}
             onClick={() => onSelect(item)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
-              e.preventDefault();
-              onSelect(item);
-            }}
             onContextMenu={(e) => {
               // No slide menu here: it is no slide.
               e.preventDefault();
