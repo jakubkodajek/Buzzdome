@@ -26,7 +26,9 @@ finds them can download the installers.
 2. Tag that commit of main with the version, with what changed as the tag's
    message: the quizmaster reads it before installing, in the app's
    language. Write it in Czech, then a line `[en]` alone, then the same in
-   English (each `-m` is a paragraph):
+   English (each `-m` is a paragraph, and a paragraph may have several
+   lines, such as a heading and its list: `-m $'Opravy:\n- A\n- B'`; the
+   release keeps every line break):
 
    ```sh
    git tag -a v0.2.0 -m "Opravy po akci" -m "- Rychlejší start" \
