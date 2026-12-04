@@ -8,6 +8,7 @@
 //! and opening the same file twice reuses the same folder.
 
 mod sheet;
+mod stamp;
 pub mod theme_package;
 mod zip_end;
 
@@ -15,6 +16,7 @@ pub use sheet::{
     decode_text, decode_text_start, export_results, export_sheet, import_sheet, read_tables, team_names, SheetExport, SheetImport, SheetRead, CSV_EXTENSION, MAX_SHEET_BYTES, MAX_SHEET_COLUMNS, MAX_SHEET_REPORT_BYTES,
     MAX_SHEET_ROWS, MAX_SHEET_TEXT_BYTES, SHEET_EXTENSIONS,
 };
+pub use stamp::{file_stamp, FileStamp};
 pub use zip_end::MAX_END_RECORDS;
 
 use quiz_core::{
