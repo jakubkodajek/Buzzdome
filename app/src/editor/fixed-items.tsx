@@ -54,7 +54,7 @@ export interface WelcomeEditing {
 /** The header of the panel while the welcome screen is selected. */
 export function welcomeHeader(t: Translate, welcome: Welcome): PanelHeader {
   const { icon, name } = FIXED_ITEM_LOOK.welcome;
-  return { icon, title: t(name), chip: welcome.on ? undefined : t("welcomeOff"), subtitle: t("welcomeItemHint") };
+  return { icon, title: t(name), chip: welcome.on ? undefined : t("welcomeOff"), subtitle: t("welcomeItemHint"), wraps: true };
 }
 
 /** The welcome screen's rows, on one page: whether the show opens on it, its texts, its pictures and video. */
@@ -95,10 +95,10 @@ export function welcomePages(t: Translate, { welcome, quizTitle, change, pickMed
   ];
 }
 
-/** The header of the panel while the registration is selected. */
-export function registrationHeader(t: Translate): PanelHeader {
+/** The header of the panel while the registration is selected: the show opens on it unless it opens on the welcome screen. */
+export function registrationHeader(t: Translate, welcome: Welcome): PanelHeader {
   const { icon, name } = FIXED_ITEM_LOOK.registration;
-  return { icon, title: t(name), subtitle: t("registrationItemHint") };
+  return { icon, title: t(name), subtitle: t(welcome.on ? "registrationItemHint" : "registrationItemHintFirst"), wraps: true };
 }
 
 /** The registration's one row: what it does, as the app draws it from the theme with nothing to set. */

@@ -455,8 +455,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
             pages: welcomePages(t, { welcome: welcomeOf(quiz), quizTitle: quiz.title, change: changeWelcome, pickMedia: (kinds) => editor.pickMedia(kinds) }),
             mixed: NOTHING_MIXED,
           }
-        : fixed === "registration"
-          ? { header: registrationHeader(t), pages: registrationPages(t), mixed: NOTHING_MIXED }
+        : fixed === "registration" && quiz
+          ? { header: registrationHeader(t, welcomeOf(quiz)), pages: registrationPages(t), mixed: NOTHING_MIXED }
           : slide && { header: selectionHeader(t, slide, selectedSlides.length, element), pages: shared.pages, mixed: shared.mixed };
   const status =
     fixed && quiz

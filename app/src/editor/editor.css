@@ -1475,6 +1475,15 @@
   color: var(--muted);
 }
 
+/* A fixed item's sentence: two lines at most, the whole of it in the tooltip. */
+.props-heading small.wraps {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+}
+
 .studio .chip {
   padding: 1px 9px;
   border-radius: 10px;

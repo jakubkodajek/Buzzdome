@@ -3,7 +3,7 @@ import { DEFAULT_WELCOME } from "../bindings/Constants";
 import { translator } from "../i18n";
 import type { Quiz, ValidationError, Welcome } from "../types";
 import { newSlide } from "./slides";
-import { fixedItemStatus, fixedItemView, registrationPages, welcomePages, welcomeProblemLevel } from "./fixed-items";
+import { fixedItemStatus, fixedItemView, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel } from "./fixed-items";
 import type { PropertyRow } from "./property-rows";
 
 const t = translator("en");
@@ -45,6 +45,21 @@ describe("the fixed items of the slide list", () => {
     expect(fixedItemStatus(t, "registration", DEFAULT_WELCOME)).toBe(t("lobby"));
     expect(fixedItemStatus(t, "welcome", DEFAULT_WELCOME)).toBe(`${t("welcomeScreen")} · ${t("welcomeOff")}`);
     expect(fixedItemStatus(t, "welcome", { ...DEFAULT_WELCOME, on: true })).toBe(t("welcomeScreen"));
+  });
+});
+
+describe("the fixed items' panel headers", () => {
+  it("say when the projector shows the registration, as the show opens on the welcome screen or not", () => {
+    const after = registrationHeader(t, { ...DEFAULT_WELCOME, on: true });
+    const first = registrationHeader(t, { ...DEFAULT_WELCOME, on: false });
+    expect(after.subtitle).toBe(t("registrationItemHint"));
+    expect(first.subtitle).toBe(t("registrationItemHintFirst"));
+    expect(first.subtitle).not.toBe(after.subtitle);
+  });
+
+  it("let their sentence wrap, as a slide's header does not", () => {
+    expect(registrationHeader(t, DEFAULT_WELCOME).wraps).toBe(true);
+    expect(welcomeHeader(t, DEFAULT_WELCOME).wraps).toBe(true);
   });
 });
 
