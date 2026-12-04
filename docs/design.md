@@ -570,6 +570,25 @@ table view toggle. It edits a quiz; it never touches a running show.
   it meanwhile. The backend refuses a new or opened quiz while `draft.json`
   or the draft's `quiz.json` does not read, so its folder is not pruned
   unseen.
+- **A quiz file changed on disk.** The draft outlives the app, and the
+  quiz file it came from may be replaced meanwhile (a colleague's corrected
+  copy over the same path). `draft.json` keeps the file's stamp
+  (`quiz_file::FileStamp`: size and modification time in ms, no hash, as
+  quiz files with video are large), taken when the file is opened (before
+  it is read) and again after each save; a new quiz and a `draft.json` of
+  an older build have none. Save over that file (`editor_save` in place)
+  is refused with `quizFileChanged` when the file is there and its stamp
+  differs, unless `overwrite`; a file that is gone is saved without asking,
+  and a file picked in the save dialog is not checked (the dialog asked).
+  The check runs under the drafts' lock right before anything is written,
+  so a refused save writes neither `quiz.json` nor the pointer.
+  `editor/save-draft.ts` is the one save flow (Save, the save before
+  another quiz takes the draft's place, and Save when the app is closed):
+  on that refusal it asks once in a system dialog (Save as, Overwrite,
+  Cancel; Cancel saves nothing, like a cancelled file picker). A restored
+  draft whose file changed says so once with an amber notice
+  (`EditorDraft::source_changed`; not looked up for a network or device
+  path).
 - **State.** `history.ts` is a pure undo history of `Edit`s (set title,
   set theme, insert, update, remove, move a slide; insert, update, remove
   and apply a category). Typing into one field of one slide
