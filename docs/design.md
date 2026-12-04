@@ -994,11 +994,18 @@ packages users will install are read the same way.
 - **Welcome screen (SF-3).** A quiz with `welcome.on` starts its show in
   `Phase::Welcome` (`Game::new`), and Next enters `Phase::Lobby`; nothing
   else leads there, so Start over goes to the registration. The welcome
-  phase is the registration as far as the buzzers, lights and music go
-  (`before_slides`: presses register, `Stage::Lobby`, `lobbyMusic`), and
-  only the projector tells them apart: `GameView::welcome` carries what
-  the screen shows while the show is on it. Quizzes from before have it
-  off, so their shows replay as they were and no rules version is needed.
+  phase is the registration as far as the stage lights and the jumps go
+  (`before_slides`, `Stage::Lobby`), and the projector tells them apart:
+  `GameView::welcome` carries what the screen shows while the show is on
+  it. From rules version 9 it holds the buzzers back
+  (`Game::welcome_holds_buzzers`): a press registers nobody and is
+  ignored (`ignores`, so not journaled), the buzzers are `BuzzerMode::Off`
+  and dark, and Next opens the registration (Jakub, 2026-12-04: the room
+  is handed its buzzers on the welcome screen and registers together).
+  Shows begun under an older version still register there, as played.
+  The music is `lobbyMusic`, unless the intro is a video with
+  `introSound`: then none (`Game::music`), and the projector plays the
+  video's sound at the music volume.
   Its logo and intro are the quiz's media like a slide's (`media_files`,
   `rename_media`, `validate`, the missing-file check), so a quiz whose
   welcome file is missing or of the wrong kind does not play.
