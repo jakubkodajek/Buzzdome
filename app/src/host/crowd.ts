@@ -31,6 +31,15 @@ export function waitingStrip(waiting: number): WaitingStrip {
   return { rows, shown, more: waiting - shown };
 }
 
+/**
+ * How many characters a team name's longest word has, a word ending where
+ * a line may break (a space, after a dash), so slide.css can draw the name
+ * small enough for that word to fit a line of its registration cell.
+ */
+export function longestWord(name: string): number {
+  return Math.max(0, ...name.split(/\s+|(?<=[-–—/])/).map((word) => [...word].length));
+}
+
 /** Rows in a leaderboard column, and columns on a page. */
 export const LEADERBOARD_ROWS = 10;
 export const LEADERBOARD_COLUMNS = 2;

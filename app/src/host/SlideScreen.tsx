@@ -13,7 +13,7 @@ import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/sli
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
 import { podiumBlocks } from "./podium";
 import { chartShares } from "./answer-chart";
-import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, queueStrip, waitingStrip } from "./crowd";
+import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
@@ -168,17 +168,25 @@ function Registration({ view }: { view: GameView }) {
       <div className="welcome-body">
         <p className="slide-text">{t("lobbyHint")}</p>
         <div className={cells.length > ROOMY_REGISTER_CELLS ? "register-grid dense" : "register-grid"}>
-          {cells.map((n) => (
-            <span key={n} className={names.has(n) ? "on" : ""}>
-              {n}
-              {names.get(n) && <small>{names.get(n)}</small>}
-            </span>
-          ))}
+          {cells.map((n) => {
+            const name = names.get(n);
+            return (
+              <span key={n} className={names.has(n) ? "on" : ""}>
+                {n}
+                {name && <TeamName name={name} />}
+              </span>
+            );
+          })}
         </div>
       </div>
       <footer className="welcome-footer">{t("registered", { n: view.players.length })}</footer>
     </div>
   );
+}
+
+/** A team's name in its registration cell, small enough for its longest word to fit a line (`longestWord`). */
+function TeamName({ name }: { name: string }) {
+  return <small style={{ "--longest": longestWord(name) } as CSSProperties}>{name}</small>;
 }
 
 /** The question an explanation slide explains, with its right answers. */

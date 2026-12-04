@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunks, LEADERBOARD_COLUMNS, LEADERBOARD_ROWS, leaderboardPages, MAX_WAITING_CELLS, queueStrip, waitingStrip } from "./crowd";
+import { chunks, LEADERBOARD_COLUMNS, LEADERBOARD_ROWS, leaderboardPages, longestWord, MAX_WAITING_CELLS, queueStrip, waitingStrip } from "./crowd";
 
 describe("waitingStrip", () => {
   it("gives every waiting buzzer a cell while they fit, in more rows as more wait", () => {
@@ -60,5 +60,19 @@ describe("queueStrip", () => {
   it("keeps the next team in turn when none is lit and some still wait", () => {
     expect(queueStrip(turns(["wrong", "wrong", "wrong", "waiting", "waiting"])).shown.map((turn) => turn.buzzer)).toEqual([2, 3, 4]);
     expect(queueStrip(turns(["waiting", "waiting", "waiting", "waiting"])).shown.map((turn) => turn.buzzer)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("longestWord", () => {
+  it("counts the characters of a name's longest word, letters with diacritics as one", () => {
+    expect(longestWord("Ředitelství pro nepřetržitou zábavu Šumperk")).toBe(12);
+    expect(longestWord("Čeští Ježci")).toBe(5);
+    expect(longestWord("")).toBe(0);
+  });
+
+  it("ends a word where a line may break: at a space and after a dash", () => {
+    expect(longestWord("Ústav pro studium záhad, Ostrava-Poruba")).toBe(8);
+    expect(longestWord("Zlatá Čeština — Špičkoví")).toBe(8);
+    expect(longestWord("  Tým \t Dvacet ")).toBe(6);
   });
 });

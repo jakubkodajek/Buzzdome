@@ -301,16 +301,22 @@
   line-height: 1.2;
 }
 
-/* Words stay whole where they fit a line; a longer one breaks, and a third line ends in an ellipsis. */
+/* Words stay whole: the name is drawn small enough for its --longest word
+   (in characters, at most 0.72em each) to fit the cell's width; a third
+   line ends in an ellipsis. */
+.register-grid:not(.dense) span {
+  container-type: inline-size;
+}
+
 .register-grid:not(.dense) small {
-  padding: 0 4px;
+  padding: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
   overflow-wrap: break-word;
   text-align: center;
-  font-size: 28px;
+  font-size: min(28px, 100cqw / (0.72 * max(1, var(--longest, 1))));
   line-height: 1.08;
 }
 
