@@ -372,6 +372,17 @@ export class App {
     await sleep(STEP_PAUSE_MS + 100);
   }
 
+  /**
+   * Clicks the element `css` finds once it is scrolled to the middle of its
+   * scroll box: WebKit's driver does not scroll a box inside the page, so
+   * an element at its edge (a row under a tall launch check) is refused.
+   */
+  async clickInView(css: string): Promise<void> {
+    const element = await this.$(css);
+    await this.page.execute("arguments[0].scrollIntoView({ block: 'center' });", [element]);
+    await this.page.click(element);
+  }
+
   /** Clicks the Director tab named by `label`. */
   async tab(label: StringKey): Promise<void> {
     await this.page.click(await this.$(`[role=tab]:nth-child(${await this.tabIndex(label)})`));
@@ -379,7 +390,11 @@ export class App {
 
   private async tabIndex(label: StringKey): Promise<number> {
     const tabs = await this.page.findAll("[role=tab]");
-    for (let i = 0; i < tabs.length; i++) if ((await this.page.text(tabs[i])).trim() === t(label)) return i + 1;
+    // The setup tabs hide their names in a narrow window but keep them as their aria-label.
+    for (let i = 0; i < tabs.length; i++) {
+      const name = (await this.page.attribute(tabs[i], "aria-label")) ?? (await this.page.text(tabs[i])).trim();
+      if (name === t(label)) return i + 1;
+    }
     throw new Error(`no tab ${t(label)}`);
   }
 

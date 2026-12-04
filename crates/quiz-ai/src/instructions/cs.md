@@ -9,3 +9,4 @@ Když napíšu jen téma, připrav celý kvíz a na nic se neptej. Co napíšu v
 - Ať se to dá číst na projektoru: otázka nejvýš asi 120 znaků, odpověď asi 40.
 - Správná odpověď ať není pořád pod stejným písmenem.
 - Když má odpověď překvapivý příběh, přidej za otázku snímek Vysvětlení odpovědi o jedné až dvou větách, nejvýš jeden v kole.
+- Zapni uvítací obrazovku: nadpis, že brzy začne zábavný kvíz, a krátký text dole, ať se lidé usadí a počkají na bzučáky. Když mám mezi soubory logo, dej ho k nadpisu.

@@ -9,7 +9,7 @@ import type { Translate } from "../i18n";
 import { receiverStatusText } from "../messages";
 import { readPreference, writePreference } from "../preferences";
 import type { Preparing } from "../audio/read-aloud";
-import type { GameView, MonitorInfo, ProjectorWindow, ReceiverInfo } from "../types";
+import type { GameView, MonitorInfo, ProjectorWindow, ReadAloud, ReceiverInfo } from "../types";
 import { receiverReady } from "./hardware-status";
 
 export type CheckPart = "receiver" | "buzzers" | "projector" | "sound" | "voice" | "disk";
@@ -21,7 +21,7 @@ export type CheckPart = "receiver" | "buzzers" | "projector" | "sound" | "voice"
 export type CheckState = "ok" | "warn" | "problem" | "todo";
 
 /** What the check offers to put a part right. */
-export type CheckFix = "receiverTab" | "teamsTab" | "mediaTab" | "openProjector" | "placeProjector" | "playSound" | "soundHeard";
+export type CheckFix = "receiverTab" | "teamsTab" | "mediaTab" | "openProjector" | "placeProjector" | "playSound" | "soundHeard" | "readAloudOn" | "readAloudOff";
 
 export interface CheckItem {
   part: CheckPart;
@@ -76,7 +76,7 @@ export function launchCheck(t: Translate, facts: LaunchFacts): CheckItem[] {
     buzzersCheck(t, facts.view),
     projectorCheck(t, facts.projector),
     soundCheck(t, facts.muted, facts.sound),
-    voiceCheck(t, facts.voice),
+    voiceCheck(t, facts.view.readAloud, facts.voice),
     diskCheck(t, facts.freeDiskBytes),
   ];
   return parts.filter((item) => item !== null);
@@ -97,8 +97,13 @@ function receiverCheck(t: Translate, info: ReceiverInfo | null): CheckItem {
   return { part: "receiver", state, text: `${text} ${t("launchKeyboardOnly")}`, fixes };
 }
 
-/** Every prepared team should have a buzzer by the time the show begins; without teams, the buzzers that registered. */
+/**
+ * Every prepared team should have a buzzer by the time the show begins;
+ * without teams, the buzzers that registered. While the welcome screen
+ * holds the buzzers back, none can register yet: the registration is next.
+ */
 function buzzersCheck(t: Translate, view: GameView): CheckItem {
+  if (view.buzzersHeld) return { part: "buzzers", state: "todo", text: t("launchBuzzersHeld"), fixes: [] };
   const players = view.players.length;
   const unpaired = view.teams.filter((team) => team.buzzer === null).map((team) => team.name);
   if (unpaired.length > 0) {
@@ -136,21 +141,29 @@ function soundCheck(t: Translate, muted: Muted, sound: SoundTry): CheckItem {
   }
 }
 
-/** A quiz that reads its questions out should have each one's clip rendered before the show reaches it. */
-function voiceCheck(t: Translate, { preparing, systemVoice, language }: VoiceFacts): CheckItem | null {
+/**
+ * Reading out is switched on or off here for the show (`reading`), the
+ * quiz's settings deciding only how the show starts. A show that reads
+ * its questions out should have each one's clip rendered before the show
+ * reaches it.
+ */
+function voiceCheck(t: Translate, reading: ReadAloud, { preparing, systemVoice, language }: VoiceFacts): CheckItem {
+  if (reading === "off") return { part: "voice", state: "ok", text: t("launchVoiceOff"), fixes: ["readAloudOn"] };
+  const fixes: CheckFix[] = ["readAloudOff"];
   switch (preparing.state) {
     case "off":
-      return null;
+      // Switched on a moment ago: its clips are about to be looked at.
+      return { ...checking(t, "voice"), fixes };
     case "rendering":
-      return { part: "voice", state: "todo", text: t("launchVoiceRendering", { done: preparing.done, total: preparing.total }), fixes: [] };
+      return { part: "voice", state: "todo", text: t("launchVoiceRendering", { done: preparing.done, total: preparing.total }), fixes };
     case "ready":
-      return { part: "voice", state: "ok", text: t("launchVoiceReady", { total: preparing.total }), fixes: [] };
+      return { part: "voice", state: "ok", text: t("launchVoiceReady", { total: preparing.total }), fixes };
     case "failed":
-      return { part: "voice", state: "warn", text: t("launchVoiceFailed", { failed: preparing.failed, total: preparing.total }), fixes: [] };
+      return { part: "voice", state: "warn", text: t("launchVoiceFailed", { failed: preparing.failed, total: preparing.total }), fixes };
     case "noModel":
       return systemVoice
-        ? { part: "voice", state: "warn", text: t("launchVoiceSystem", { name: systemVoice }), fixes: [] }
-        : { part: "voice", state: "problem", text: t("voiceMissing", { language }), fixes: [] };
+        ? { part: "voice", state: "warn", text: t("launchVoiceSystem", { name: systemVoice }), fixes }
+        : { part: "voice", state: "problem", text: t("voiceMissing", { language }), fixes };
   }
 }
 

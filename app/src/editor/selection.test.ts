@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Quiz, Slide } from "../types";
 import { applyEdit, type Edit } from "./history";
-import { clickSlide, FIRST, insertSlides, moveByOne, moveToGap, positions, removeSlides, selectAll, selectedIds, selectOne, type Selection } from "./selection";
+import { clickSlide, FIRST, insertSlides, moveByOne, moveToGap, positions, removeSlides, selectAll, selectedIds, selectFixed, selectOne, type Selection } from "./selection";
 
 const slide = (id: string): Slide => ({ id, type: "billboard", title: id, text: "", notes: "", picture: null, video: null, sound: null, background: null });
 const slides = ["a", "b", "c", "d", "e"].map(slide);
@@ -78,5 +78,19 @@ describe("changing several slides at once", () => {
     expect(order(moveByOne(slides, ["b", "c"], 1))).toBe("adbce");
     expect(moveByOne(slides, ["a", "c"], -1)).toBeNull();
     expect(moveByOne(slides, ["e"], 1)).toBeNull();
+  });
+
+  it("selects a fixed item in place of every slide, and a click on a slide selects that slide alone", () => {
+    let selection = clickSlide(FIRST, slides, 1, plain);
+    selection = clickSlide(selection, slides, 3, ctrl);
+    selection = selectFixed(selection, "welcome");
+    // No slide stays selected, so Delete, Cut, Copy, Duplicate and Move have nothing to act on.
+    expect(selection.fixed).toBe("welcome");
+    expect(selectedIds(selection, slides)).toEqual([]);
+    expect(moveByOne(slides, selectedIds(selection, slides), -1)).toBeNull();
+    expect(clickSlide(selection, slides, 2, ctrl).fixed).toBeNull();
+    expect(shown(clickSlide(selection, slides, 2, ctrl))).toBe("c*");
+    expect(shown(clickSlide(selection, slides, 4, plain))).toBe("e*");
+    expect(selectOne(slides, 0).fixed).toBeNull();
   });
 });

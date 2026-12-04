@@ -627,6 +627,7 @@
             "footer": "",
             "heading": "",
             "intro": "media/intro.mp4",
+            "introSound": false,
             "logo": null,
             "on": true
           }
@@ -705,6 +706,7 @@
           "footer": "",
           "heading": "",
           "intro": "media/intro.mp4",
+          "introSound": false,
           "logo": null,
           "on": true
         }

@@ -8,7 +8,7 @@ import { useBackendEvent, usePlayerVolume, useProjectorWindow, useReceiverInfo, 
 import type { StringKey, Translate } from "../i18n";
 import { CheckIcon, CrossIcon, QuestionIcon, WarningIcon } from "../icons";
 import { LANGUAGE_LABEL, settingsOf, soundsOf } from "../quiz";
-import { usePreparing, useSystemVoice } from "../audio/read-aloud";
+import { usePreparing, useSystemVoice, type ReadAloudSwitch } from "../audio/read-aloud";
 import type { GameView, Quiz } from "../types";
 import { launchCheck, projectorScreen, type CheckFix, type CheckItem, type CheckPart, type CheckState, type Muted, type SoundTry } from "./launch-check";
 import type { ProjectorSettings } from "./SettingsTab";
@@ -20,6 +20,8 @@ interface LaunchCheckProps {
   view: GameView;
   quiz: Quiz | null;
   projector: ProjectorSettings;
+  /** Reading out in this show, which the check switches. */
+  reading: ReadAloudSwitch;
   onTab: (tab: FixTab) => void;
 }
 
@@ -70,6 +72,8 @@ const FIX_LABEL: Record<CheckFix, StringKey | { tab: StringKey }> = {
   placeProjector: "launchPlaceProjector",
   playSound: "launchPlaySound",
   soundHeard: "launchSoundHeardButton",
+  readAloudOn: "launchReadAloudOn",
+  readAloudOff: "launchReadAloudOff",
 };
 
 function fixLabel(t: Translate, action: CheckFix): string {
@@ -107,7 +111,7 @@ function useLaunchItems(view: GameView, quiz: Quiz | null): LaunchItems {
 }
 
 function LaunchCheckPanel(props: LaunchCheckProps & { check: LaunchItems; open: number; onHide: () => void }) {
-  const { projector, onTab, check, open, onHide } = props;
+  const { projector, reading, onTab, check, open, onHide } = props;
   const { items, setSound } = check;
   const { t } = useApp();
   const run = useRun();
@@ -131,6 +135,9 @@ function LaunchCheckPanel(props: LaunchCheckProps & { check: LaunchItems; open: 
         return setSound((tried) => (tried === "heard" ? tried : "played"));
       case "soundHeard":
         return setSound(() => "heard");
+      case "readAloudOn":
+      case "readAloudOff":
+        return reading.toggle();
     }
   };
 

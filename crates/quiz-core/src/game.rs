@@ -5,7 +5,7 @@
 //! clock inside this module: each command carries its own `at_ms`.
 
 use crate::model::{AnswerMode, Question, Quiz, ShapeChange, Slide, SlideContent};
-use crate::settings::AutoStep;
+use crate::settings::{AutoStep, ReadAloud};
 use crate::text::{composed, name_key};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -43,7 +43,11 @@ pub type BuzzerId = u16;
 /// players who buzz while another answers wait their turn in buzz order,
 /// a buzz judged wrong passes the question to the next one with the clock
 /// still stopped, and the clock goes on only once nobody waits.
-pub const RULES_VERSION: u32 = 8;
+/// 9: the welcome screen holds the buzzers back (`Game::welcome_holds_buzzers`):
+/// a press there registers nobody and does nothing, so players handed
+/// their buzzers early cannot join before the quizmaster opens the
+/// registration.
+pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
 /// every later change applies only to shows begun under it
@@ -147,8 +151,8 @@ const _: fn(Light) = |light| match light {
 /// the lights (`Game::buzzer_mode`), so the two never disagree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuzzerMode {
-    /// Presses play no part: between questions, before a question starts
-    /// and once it closed.
+    /// Presses play no part: between questions, before a question starts,
+    /// once it closed, and on a welcome screen that holds the buzzers back.
     Off,
     /// The lobby: a press registers its buzzer.
     Register,
@@ -268,6 +272,14 @@ pub enum Command {
     /// when Next started it first or the show left the slide.
     #[serde(rename_all = "camelCase")]
     ReadingDone { slide: usize },
+    /// What the Director reads out from now on in this show, in place of
+    /// what the quiz's settings say (`QuizSettings::read_aloud`): the
+    /// quizmaster's quick switch. A later show starts as the quiz says
+    /// again, while a quiz taken during the show (`TakeQuiz`) keeps the
+    /// switch. Switched off while a question waits for its reading
+    /// (`Controls::reading_done`), its clock starts.
+    #[serde(rename_all = "camelCase")]
+    SetReadAloud { read_aloud: ReadAloud },
     JudgeRight,
     JudgeWrong,
     #[serde(rename_all = "camelCase")]
@@ -756,6 +768,9 @@ pub struct Game {
     /// The question on screen was shown waiting for the Director to read it
     /// out before its clock starts (`Command::ReadingDone`).
     awaiting_reading: bool,
+    /// What the quizmaster switched reading out to in this show
+    /// (`Command::SetReadAloud`); None while it reads as the quiz says.
+    read_aloud: Option<ReadAloud>,
     /// How many steps the show has taken (`same_step`). A window sends the
     /// one it shows with a command meant for it, which is dropped once the
     /// show has taken another: one step per press, also when the show took
@@ -792,6 +807,7 @@ impl Game {
             video_plays: 0,
             askings: 0,
             awaiting_reading: false,
+            read_aloud: None,
             step_no: 0,
             rules_version: RULES_VERSION,
         }
@@ -912,6 +928,14 @@ impl Game {
     /// The show is on its welcome screen or in the lobby, before the first slide.
     pub fn before_slides(&self) -> bool {
         matches!(self.phase, Phase::Welcome | Phase::Lobby)
+    }
+
+    /// Whether the show is on its welcome screen and, from rules version 9,
+    /// holds the buzzers back there: their presses register nobody until
+    /// Next opens the registration, so the room can be handed its buzzers
+    /// first. Before, a press there registered as in the lobby.
+    pub fn welcome_holds_buzzers(&self) -> bool {
+        self.phase == Phase::Welcome && self.rules_version >= 9
     }
 
     /// Whether a press of `buzzer` now adds a team once the slides began
@@ -1307,9 +1331,10 @@ impl Game {
     }
 
     /// The light a switched-on buzzer shows in the current step: ready while
-    /// its player can press (before the slides, to register), answered once
-    /// they answered an everyone-answers question, waiting once they buzzed
-    /// and wait their turn, wrong once their buzz was judged wrong, locked
+    /// its player can press (before the slides, to register, unless the
+    /// welcome screen holds the buzzers back), answered once they answered
+    /// an everyone-answers question, waiting once they buzzed and wait
+    /// their turn, wrong once their buzz was judged wrong, locked
     /// once they sit out (and, where buzzes do not queue, once another
     /// player buzzed), first for the buzz being judged, and from the reveal
     /// the result: right or wrong for the players an everyone-answers
@@ -1319,6 +1344,7 @@ impl Game {
     /// switched-off buzzer shows locked.
     fn light_of(&self, buzzer: BuzzerId) -> Light {
         match &self.phase {
+            Phase::Welcome if self.welcome_holds_buzzers() => Light::Off,
             Phase::Welcome | Phase::Lobby => Light::Ready,
             Phase::Question(QuestionStep::Running { .. }) => {
                 if self.responses.contains_key(&buzzer) {
@@ -1363,6 +1389,7 @@ impl Game {
     /// judged or show a result.
     pub fn buzzer_mode(&self) -> BuzzerMode {
         match &self.phase {
+            Phase::Welcome if self.welcome_holds_buzzers() => BuzzerMode::Off,
             Phase::Welcome | Phase::Lobby => BuzzerMode::Register,
             Phase::Question(QuestionStep::Running { .. }) => match self.question().map(|q| q.mode) {
                 Some(AnswerMode::Everyone) => BuzzerMode::Answers,
@@ -1486,6 +1513,14 @@ impl Game {
                 }
                 // Its buzzers went dark as it was shown, so they turn ready in a change of their own.
                 Ok(self.start_clock(now))
+            }
+            Command::SetReadAloud { read_aloud } => {
+                self.read_aloud = Some(*read_aloud);
+                // Nothing is read out any more, so nothing to wait for: it starts as `ReadingDone` starts it.
+                if self.awaiting_reading && *read_aloud == ReadAloud::Off {
+                    return Ok(self.start_clock(now));
+                }
+                Ok(vec![])
             }
             Command::JudgeRight => self.judge(true, now),
             Command::JudgeWrong => self.judge(false, now),
@@ -1633,6 +1668,9 @@ impl Game {
     }
 
     fn press(&mut self, buzzer: BuzzerId, button: Button, now: u64) -> Vec<Effect> {
+        if self.welcome_holds_buzzers() {
+            return Vec::new();
+        }
         // Any press from an unknown buzzer registers it, also late arrivals.
         let mut joined = None;
         if !self.players.contains_key(&buzzer) {
@@ -1699,12 +1737,13 @@ impl Game {
     /// Whether applying `stamped` would leave the show as it is: a press that
     /// does not play, such as a second answer or one after time up. The app
     /// neither journals nor shows such a press, so a burst of them
-    /// cannot hold up the show. A press of a new buzzer always counts, as it
-    /// registers the buzzer.
+    /// cannot hold up the show. A press of a new buzzer counts, as it
+    /// registers the buzzer, except while the welcome screen holds the
+    /// buzzers back.
     pub fn ignores(&self, stamped: &Stamped) -> bool {
         match stamped.command {
             Command::Press { buzzer, button } => {
-                self.players.contains_key(&buzzer) && self.press_play(buzzer, button, stamped.at_ms).is_none()
+                self.welcome_holds_buzzers() || (self.players.contains_key(&buzzer) && self.press_play(buzzer, button, stamped.at_ms).is_none())
             }
             _ => false,
         }
@@ -1869,8 +1908,10 @@ impl Game {
                 Ok(self.show_slide(following, now))
             }
             NextStep::Registration => {
+                let held = self.welcome_holds_buzzers();
                 self.phase = Phase::Lobby;
-                Ok(vec![])
+                // Teams added while the welcome screen held the buzzers back were dark.
+                Ok(if held { vec![self.lights_now()] } else { vec![] })
             }
             NextStep::StartQuestion => Ok(self.start_clock(now)),
             NextStep::EndQuestion => Ok(self.close_question(now)),
@@ -1921,11 +1962,17 @@ impl Game {
     }
 
     /// Whether a question that starts as shown first waits for the Director
-    /// to read it out (`QuizSettings::clock_after_reading`), when the quiz
-    /// reads questions out.
+    /// to read it out (`QuizSettings::clock_after_reading`), when the show
+    /// reads questions out (`read_aloud`).
     pub fn waits_for_reading(&self) -> bool {
-        let settings = &self.quiz.settings;
-        self.starts_as_shown() && settings.clock_after_reading && settings.read_aloud != crate::ReadAloud::Off
+        self.starts_as_shown() && self.quiz.settings.clock_after_reading && self.read_aloud() != ReadAloud::Off
+    }
+
+    /// What the Director reads out of a question as it comes on: what the
+    /// quizmaster switched it to in this show (`Command::SetReadAloud`),
+    /// else what the quiz's settings say.
+    pub fn read_aloud(&self) -> ReadAloud {
+        self.read_aloud.unwrap_or(self.quiz.settings.read_aloud)
     }
 
     /// Whether a question's clock starts as Next or a jump shows it, from

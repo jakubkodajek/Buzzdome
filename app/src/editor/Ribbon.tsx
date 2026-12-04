@@ -17,11 +17,10 @@ const MixedRowsContext = createContext<ReadonlySet<string>>(new Set());
 
 export type RibbonTab = "home" | "insert" | "design" | "question" | "view" | "show" | "media";
 
-const TABS: [Exclude<RibbonTab, "media">, StringKey][] = [
+const TABS: [Exclude<RibbonTab, "media" | "question">, StringKey][] = [
   ["home", "ribbonHome"],
   ["insert", "ribbonInsert"],
   ["design", "ribbonDesign"],
-  ["question", "ribbonQuestion"],
   ["view", "ribbonView"],
   ["show", "ribbonShow"],
 ];
@@ -45,6 +44,8 @@ interface RibbonProps {
   properties: SlideProperties | null;
   /** The design of the clock of the slide on the canvas (`styleProperties`), which sets every selected slide; null without a slide. */
   timer: PropertyRow | null;
+  /** HOME's font group: the look of the selected text (`fontRows`) under its section's title; null when nothing has one. */
+  font: { title: StringKey; rows: PropertyRow[] } | null;
   /** The ids of the properties the selected slides differ in. */
   mixed: ReadonlySet<string>;
   themeChoice: ThemeChoice;
@@ -55,10 +56,12 @@ interface RibbonProps {
 }
 
 /** The tabbed command area at the top, as in an office suite. */
-export function Ribbon({ tab, onTab, actions, onGallery, slide, element, properties, timer, mixed, themeChoice, categoryView, categoryGallery }: RibbonProps) {
+export function Ribbon({ tab, onTab, actions, onGallery, slide, element, properties, timer, font, mixed, themeChoice, categoryView, categoryGallery }: RibbonProps) {
   const { t } = useApp();
   const mediaTab = MEDIA_TAB[element];
-  const shown = tab === "media" && !mediaTab ? "home" : tab;
+  // QUESTION is contextual too: only for a question (and in the Categories view, which says why it has none).
+  const questionTab = categoryView !== null || slide?.type === "question";
+  const shown = (tab === "media" && !mediaTab) || (tab === "question" && !questionTab) ? "home" : tab;
   const newSlide = <BigButton action={actions.newSlide} onClick={(e) => onGallery(e.currentTarget.getBoundingClientRect())} />;
 
   return (
@@ -73,6 +76,17 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
               {t(label)}
             </button>
           ))}
+          {questionTab && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shown === "question"}
+              className={shown === "question" ? "ribbon-tab contextual active" : "ribbon-tab contextual"}
+              onClick={() => onTab("question")}
+            >
+              {t("ribbonQuestion")}
+            </button>
+          )}
           {mediaTab && (
             <button
               type="button"
@@ -106,7 +120,13 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
               <Group title="groupSlides">
                 {newSlide}
                 <Stack actions={[actions.addQuestion, actions.duplicate, actions.delete]} />
+                {properties && <Fields rows={[properties.type]} />}
               </Group>
+              {font && (
+                <Group title={font.title}>
+                  <FontFields rows={font.rows} />
+                </Group>
+              )}
               <Group title="groupArrange">
                 <Stack actions={[actions.moveUp, actions.moveDown]} />
               </Group>
@@ -174,8 +194,8 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
                 <BigButton action={actions.testRun} />
                 <BigButton action={actions.testRunHere} />
               </Group>
-              <Group title="groupDirector">
-                <BigButton action={actions.exit} />
+              <Group title="groupShowSettings">
+                <BigButton action={actions.quizSettings} />
               </Group>
             </>
           )}
@@ -228,20 +248,12 @@ function QuestionTab({ slide, properties, timer }: { slide: Slide | null; proper
   const { t } = useApp();
   const mixed = useContext(MixedRowsContext);
   if (!slide || !properties || !timer) return <p className="ribbon-note">{t("noSlideSelected")}</p>;
-  if (slide.type !== "question") {
-    return (
-      <>
-        <Group title="groupSlide">
-          <Fields rows={[properties.type]} />
-        </Group>
-        <p className="ribbon-note">{t("questionOnly")}</p>
-      </>
-    );
-  }
+  // The tab is offered for questions only; the slide's type is on HOME.
+  if (slide.type !== "question") return null;
   return (
     <>
       <Group title="groupSlide">
-        <Fields rows={[properties.type, properties.answerTime(slide)]} />
+        <Fields rows={[properties.answerTime(slide)]} />
       </Group>
       <Group title="groupAnswering">
         <Fields rows={[properties.everyoneAnswers(slide), properties.answerCount(slide), properties.correctAnswer(slide)]} />
@@ -309,6 +321,27 @@ function Stack({ actions }: { actions: Action[] }) {
           <span>{action.label}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A text's font in the ribbon's three lines, as an office suite's font
+ * group: the font, then its size and bold, italic, underline, then the
+ * colour and alignment (named in their tooltips).
+ */
+function FontFields({ rows }: { rows: PropertyRow[] }) {
+  const mixed = useContext(MixedRowsContext);
+  const [font, ...rest] = rows;
+  const control = (row: PropertyRow) => (
+    <span key={row.id} className="ribbon-font-part" title={row.label}>
+      <MixedContext value={mixed.has(row.id)}>{row.control}</MixedContext>
+    </span>
+  );
+  return (
+    <div className="ribbon-font">
+      {control(font)}
+      <div className="ribbon-font-line">{rest.map(control)}</div>
     </div>
   );
 }

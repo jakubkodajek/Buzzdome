@@ -135,3 +135,8 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
 }
 
 export type StyleProperties = ReturnType<typeof styleProperties>;
+
+/** The rows of a text's look that HOME's font group shows: font, colour and alignment. */
+export function fontRows(look: PropertyRow[]): PropertyRow[] {
+  return look.filter((row) => /\.(font|color|align)$/.test(row.id));
+}

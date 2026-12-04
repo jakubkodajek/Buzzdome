@@ -994,11 +994,18 @@ packages users will install are read the same way.
 - **Welcome screen (SF-3).** A quiz with `welcome.on` starts its show in
   `Phase::Welcome` (`Game::new`), and Next enters `Phase::Lobby`; nothing
   else leads there, so Start over goes to the registration. The welcome
-  phase is the registration as far as the buzzers, lights and music go
-  (`before_slides`: presses register, `Stage::Lobby`, `lobbyMusic`), and
-  only the projector tells them apart: `GameView::welcome` carries what
-  the screen shows while the show is on it. Quizzes from before have it
-  off, so their shows replay as they were and no rules version is needed.
+  phase is the registration as far as the stage lights and the jumps go
+  (`before_slides`, `Stage::Lobby`), and the projector tells them apart:
+  `GameView::welcome` carries what the screen shows while the show is on
+  it. From rules version 9 it holds the buzzers back
+  (`Game::welcome_holds_buzzers`): a press registers nobody and is
+  ignored (`ignores`, so not journaled), the buzzers are `BuzzerMode::Off`
+  and dark, and Next opens the registration (Jakub, 2026-12-04: the room
+  is handed its buzzers on the welcome screen and registers together).
+  Shows begun under an older version still register there, as played.
+  The music is `lobbyMusic`, unless the intro is a video with
+  `introSound`: then none (`Game::music`), and the projector plays the
+  video's sound at the music volume.
   Its logo and intro are the quiz's media like a slide's (`media_files`,
   `rename_media`, `validate`, the missing-file check), so a quiz whose
   welcome file is missing or of the wrong kind does not play.
@@ -1305,6 +1312,14 @@ its text, and the answers); `crates/voice` decides how it is said
   command is journaled like any other, so a replay starts the clock at the
   same moment; one for another slide, or once the clock runs, is ignored.
   Next starts the clock sooner, and a restarted question waits for Next.
+  The quiz's `readAloud` only says how a show starts: the quizmaster
+  switches reading for the running show (the Reading aloud button at the
+  foot of the command panel, the check before a show, Settings › Voices for
+  reading aloud), which journals `SetReadAloud { readAloud }` so a resumed
+  show reads as it did. `GameView.readAloud` is what the show reads
+  (`Game::read_aloud`), and `waits_for_reading` goes by it; switched off
+  while a question waits for its reading, the question's clock starts.
+  The quiz file is not changed, and the next show starts as the quiz says.
 - **Listening.** `crates/voice` knows a second model, the one that writes
   down speech for Studio's AI panel (`model::LISTENER`: Whisper large-v3
   turbo, int8, packed for sherpa-onnx, 564 MB; `listen.rs`). It is

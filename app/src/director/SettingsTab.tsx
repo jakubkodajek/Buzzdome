@@ -13,6 +13,7 @@ import { readPreference, writePreference } from "../preferences";
 import { keyboardHelp } from "../keyboard";
 import { stepSelection } from "../media-player";
 import type { IconColor, MonitorInfo } from "../types";
+import type { ReadAloudSwitch } from "../audio/read-aloud";
 import type { LaunchCheckSetting } from "./launch-check";
 import { VoicesSettings } from "./VoicesSettings";
 import { LOOKS, readLook, type DirectorLook, type Look } from "./look";
@@ -102,64 +103,70 @@ export function useProjectorSettings(): ProjectorSettings {
   );
 }
 
-export function SettingsTab({ projector, look, launch, showRunning }: { projector: ProjectorSettings; look: DirectorLook; launch: LaunchCheckSetting; showRunning: boolean }) {
+export function SettingsTab(props: { projector: ProjectorSettings; look: DirectorLook; launch: LaunchCheckSetting; reading: ReadAloudSwitch | null }) {
+  const { projector, look, launch, reading } = props;
   const { t, lang, setLang } = useApp();
   return (
+    // Two columns in a wide window (director.css): the computer and the Director on the left, voices and the launch check on the right.
     <div className="settings">
-      <fieldset>
-        <legend>{t("projector")}</legend>
-        <label>
-          <span>{t("monitor")}</span>
-          <select
-            value={projector.monitor ?? ""}
-            onFocus={projector.refreshMonitors}
-            onChange={(e) => projector.choose({ monitor: e.target.value || null })}
-          >
-            <option value="">{t("monitorAuto")}</option>
-            {projector.monitors.map((m, i) => (
-              <option key={m.id} value={m.id}>
-                {m.name ?? t("displayN", { n: i + 1 })} ({m.width}×{m.height}){m.director && ` · ${t("monitorDirector")}`}
+      <div className="settings-column">
+        <fieldset>
+          <legend>{t("projector")}</legend>
+          <label>
+            <span>{t("monitor")}</span>
+            <select
+              value={projector.monitor ?? ""}
+              onFocus={projector.refreshMonitors}
+              onChange={(e) => projector.choose({ monitor: e.target.value || null })}
+            >
+              <option value="">{t("monitorAuto")}</option>
+              {projector.monitors.map((m, i) => (
+                <option key={m.id} value={m.id}>
+                  {m.name ?? t("displayN", { n: i + 1 })} ({m.width}×{m.height}){m.director && ` · ${t("monitorDirector")}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{t("fullscreen")}</span>
+            <input type="checkbox" checked={projector.fullscreen} onChange={(e) => projector.choose({ fullscreen: e.target.checked })} />
+          </label>
+          {noSecondMonitor(projector) && <p className="muted">{t("monitorNoSecond")}</p>}
+          <button onClick={projector.toggle}>{projector.isOpen ? t("closeProjectorWindow") : t("openProjectorWindow")}</button>
+        </fieldset>
+        <fieldset>
+          <legend>{t("directorLook")}</legend>
+          <select value={look.look} onChange={(e) => look.setLook(readLook(e.target.value))}>
+            {LOOKS.map((value) => (
+              <option key={value} value={value}>
+                {t(LOOK_LABEL[value])}
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          <span>{t("fullscreen")}</span>
-          <input type="checkbox" checked={projector.fullscreen} onChange={(e) => projector.choose({ fullscreen: e.target.checked })} />
-        </label>
-        {noSecondMonitor(projector) && <p className="muted">{t("monitorNoSecond")}</p>}
-        <button onClick={projector.toggle}>{projector.isOpen ? t("closeProjectorWindow") : t("openProjectorWindow")}</button>
-      </fieldset>
-      <AppIconPicker />
-      <fieldset>
-        <legend>{t("language")}</legend>
-        <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-          <option value="cs">Čeština</option>
-          <option value="en">English</option>
-        </select>
-      </fieldset>
-      <fieldset>
-        <legend>{t("directorLook")}</legend>
-        <select value={look.look} onChange={(e) => look.setLook(readLook(e.target.value))}>
-          {LOOKS.map((value) => (
-            <option key={value} value={value}>
-              {t(LOOK_LABEL[value])}
-            </option>
-          ))}
-        </select>
-        <p className="muted">{t("directorLookHint")}</p>
-      </fieldset>
-      <VoicesSettings showRunning={showRunning} />
-      <fieldset>
-        <legend>{t("launchCheck")}</legend>
-        <label>
-          <span>{t("launchCheckShow")}</span>
-          <input type="checkbox" checked={launch.on} onChange={(e) => launch.setOn(e.target.checked)} />
-        </label>
-        <p className="muted">{t("launchCheckHint")}</p>
-      </fieldset>
-      <p className="muted">{keyboardHelp(t)}</p>
-      <AppVersion />
+          <p className="muted">{t("directorLookHint")}</p>
+        </fieldset>
+        <fieldset>
+          <legend>{t("language")}</legend>
+          <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            <option value="cs">Čeština</option>
+            <option value="en">English</option>
+          </select>
+        </fieldset>
+        <AppIconPicker />
+      </div>
+      <div className="settings-column">
+        <VoicesSettings reading={reading} />
+        <fieldset>
+          <legend>{t("launchCheck")}</legend>
+          <label>
+            <span>{t("launchCheckShow")}</span>
+            <input type="checkbox" checked={launch.on} onChange={(e) => launch.setOn(e.target.checked)} />
+          </label>
+          <p className="muted">{t("launchCheckHint")}</p>
+        </fieldset>
+        <p className="muted">{keyboardHelp(t)}</p>
+        <AppVersion />
+      </div>
     </div>
   );
 }

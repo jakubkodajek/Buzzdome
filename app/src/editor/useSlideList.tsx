@@ -8,6 +8,7 @@ import { ArrowDownIcon, ArrowUpIcon, CopyIcon, CutIcon, DuplicateIcon, PasteIcon
 import type { Quiz, Slide } from "../types";
 import type { Action, SlideListActionId } from "./actions";
 import { hasElement, type ElementId } from "./elements";
+import type { FixedItem } from "./fixed-items";
 import { FIRST, insertSlides, moveByOne, positions, removeSlides, selectAll, selectedIds, selectIds, selectOne, type Selection } from "./selection";
 import { heldIn } from "./draft-session";
 import { withFreshIds } from "./slides";
@@ -21,7 +22,9 @@ export interface SlideList {
   slides: Slide[];
   selection: Selection;
   setSelection: Dispatch<SetStateAction<Selection>>;
-  /** The place of the slide on the canvas; -1 without slides. */
+  /** The fixed item selected in place of a slide (the welcome screen, the registration), else null. */
+  fixed: FixedItem | null;
+  /** The place of the slide on the canvas; -1 without slides or while a fixed item is selected. */
   index: number;
   /** The slide on the canvas. */
   slide: Slide | null;
@@ -52,8 +55,9 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null): SlideList {
   // Slides keep their media by name, which another quiz does not have.
   const [clipboard, setClipboard] = useDraftState(clipboards, draftId);
   const slides = quiz?.slides ?? [];
+  const fixed = selection.fixed;
   const found = selection.id === null ? -1 : slides.findIndex((s) => s.id === selection.id);
-  const index = slides.length === 0 ? -1 : found >= 0 ? found : Math.min(selection.index, slides.length - 1);
+  const index = slides.length === 0 || fixed !== null ? -1 : found >= 0 ? found : Math.min(selection.index, slides.length - 1);
   const slide: Slide | null = slides[index] ?? null;
   const selected = selectedIds(selection, slides);
   const selectedSlides = slide ? [slide, ...slides.filter((s) => s !== slide && selected.includes(s.id))] : [];
@@ -119,7 +123,7 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null): SlideList {
     selectAll: {
       label: t("selectAllSlides"),
       keys: ["Ctrl+A"],
-      disabled: slides.length < 2 || selected.length === slides.length,
+      disabled: noSlide || slides.length < 2 || selected.length === slides.length,
       run: () => setSelection(selectAll(selection, slides, index)),
     },
     previous: { label: t("previousSlide"), keys: ["ArrowUp", "ArrowLeft", "PageUp"], repeats: true, disabled: index <= 0, run: () => select(index - 1) },
@@ -138,6 +142,7 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null): SlideList {
     slides,
     selection,
     setSelection,
+    fixed,
     index,
     slide,
     selected,

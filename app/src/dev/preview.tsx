@@ -13,11 +13,12 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
   Checked,
+  Command,
   GameView,
   HostProblem,
   IconColor,
@@ -214,7 +215,7 @@ const STYLE: SlideStyle = {
 };
 
 /** A welcome screen with everything on it. */
-const WELCOME: Welcome = { on: true, heading: "Páteční kvíz", logo: "media/landscape.svg", intro: "media/landscape.svg", footer: "Začínáme ve 20:00, týmy po čtyřech" };
+const WELCOME: Welcome = { on: true, heading: "Páteční kvíz", logo: "media/landscape.svg", intro: "media/landscape.svg", introSound: false, footer: "Začínáme ve 20:00, týmy po čtyřech" };
 
 /** A picture behind a slide, with the options a new background gets. */
 const BACKGROUND: Background = { file: "media/landscape.svg", repeat: true, muted: true, sync: false };
@@ -246,8 +247,10 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     stepNo: 0,
     autoStep: null,
     settings: DEFAULT_QUIZ_SETTINGS,
+    readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,
     welcome: null,
+    buzzersHeld: false,
     ...partial,
   };
   // What Next does, as `Game::controls` says it for the scene (`Game::next_step`); none where Next is not offered.
@@ -280,9 +283,9 @@ const SCENES: Record<string, GameView | null> = {
     ],
   }, "startQuiz"),
   // The screen the show opens on: the logo by the heading, the intro picture, the footer.
-  welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME }, "registration"),
+  welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
-  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file } }, "registration"),
+  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file }, buzzersHeld: true }, "registration"),
   billboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: quiz.slides[0] }, "nextSlide"),
   ready: view({}, "startQuestion"),
   running: view({
@@ -400,6 +403,7 @@ const SCENES: Record<string, GameView | null> = {
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, playVideo: true, restartQuestion: true },
     autoStep: { action: "reveal", inMs: 3000, totalMs: 5000 },
     settings: { ...DEFAULT_QUIZ_SETTINGS, readAloud: "question" },
+    readAloud: "question",
   }, "endQuestion"),
   // Two winners share first place and two teams third (1, 1, 3, 3): no second place.
   finalShared: view({
@@ -588,7 +592,7 @@ function previewResults(shown: GameView, asked: Quiz): ShowResults {
 
 // The quiz as the scene's view shows it (scenes may add media to a slide).
 const found = SCENES[scene] ?? null;
-const current = found && timer && found.slide ? { ...found, slide: { ...found.slide, style: { ...found.slide.style, timer } } } : found;
+let current = found && timer && found.slide ? { ...found, slide: { ...found.slide, style: { ...found.slide.style, timer } } } : found;
 const sceneQuiz: Quiz = {
   ...quiz,
   theme,
@@ -828,9 +832,16 @@ const forgetRecent = (path: string) => {
 mockIPC(
   (cmd, payload) => {
     switch (cmd) {
-      case "dispatch":
-        dispatched.push((payload as { command: unknown }).command);
+      case "dispatch": {
+        const { command } = payload as { command: Command };
+        dispatched.push(command);
+        // The quick switch of reading out shows in the Director as a show would switch it.
+        if (command.type === "setReadAloud" && current) {
+          current = { ...current, readAloud: command.readAloud };
+          void emit("game-state", current);
+        }
         return null;
+      }
       case "add_teams":
       case "add_team_file":
       case "remove_team":
@@ -943,7 +954,7 @@ mockIPC(
         if (draft === "unreadable") return Promise.reject({ code: "draftNotRead", detail: "expected value at line 1 column 1" });
         return { id: "draft-1", quiz: firstDraft?.quiz ?? editorQuiz, sourcePath: "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true, unsaved: firstDraft?.unsaved ?? draft === "unsaved", mediaRoot: "/src/dev/", ...editorProblems(), dropped: [] };
       case "editor_new":
-        return { id: `draft-${++drafts}`, quiz: { ...editorQuiz, title: (payload as { title: string }).title, slides: [] }, sourcePath: null, savesInPlace: false, unsaved: false, mediaRoot: "/src/dev/", problems: [], warnings: [], dropped: [] };
+        return { id: `draft-${++drafts}`, quiz: { ...editorQuiz, title: (payload as { title: string }).title, slides: [], welcome: { ...DEFAULT_WELCOME, on: true } }, sourcePath: null, savesInPlace: false, unsaved: false, mediaRoot: "/src/dev/", problems: [], warnings: [], dropped: [] };
       case "recent_files":
         return [...RECENT_FILES];
       case "forget_recent_file":
@@ -1018,7 +1029,8 @@ mockIPC(
           defaultInstructions: (payload as { language: string }).language === "cs" ? csInstructions : enInstructions,
           maxInstructionsChars: 4000,
           assistants: [
-            { assistant: "claudeDesktop", name: "Claude Desktop", maker: "Claude / Anthropic", state: "connected", configFiles: ["C:\\Users\\Eva\\AppData\\Roaming\\Claude\\claude_desktop_config.json"] },
+            // Not installed: a row without a settings hint, which must not shift the next row.
+            { assistant: "claudeDesktop", name: "Claude Desktop", maker: "Claude / Anthropic", state: "notConnected", configFiles: [] },
             { assistant: "antigravity", name: "Antigravity", maker: "Gemini / Google", state: "outdated", configFiles: ["C:\\Users\\Eva\\.gemini\\config\\mcp_config.json"] },
             { assistant: "codex", name: "Codex", maker: "ChatGPT / OpenAI", state: "notConnected", configFiles: ["C:\\Users\\Eva\\.codex\\config.toml"] },
           ],

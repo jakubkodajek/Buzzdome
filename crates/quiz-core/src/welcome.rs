@@ -1,7 +1,9 @@
 //! The welcome screen a quiz's show can open on (spec SF-3), before the
 //! buzzers register: a heading by the quiz's logo, an intro picture or
 //! video, and a footer, over the theme's welcome background, while the welcome
-//! music plays (`SoundSlot::LobbyMusic`). Next goes on to the registration.
+//! music plays (`SoundSlot::LobbyMusic`) or the intro video's own sound.
+//! Buzzers pressed meanwhile do not register (`Game::welcome_holds_buzzers`):
+//! Next goes on to the registration.
 
 use crate::media::{check_reference, MediaIssue, MediaKind};
 use schemars::JsonSchema;
@@ -43,6 +45,12 @@ pub struct Welcome {
     #[schemars(with = "Option<String>", pattern(crate::media::MEDIA_PATTERN))]
     #[ts(as = "Option<String>")]
     pub intro: Option<String>,
+    /// The intro video plays with its own sound, such as a looping clip
+    /// with music, in place of the welcome music; muted when off.
+    #[serde(with = "crate::style::lenient_or_default")]
+    #[schemars(with = "bool")]
+    #[ts(as = "bool")]
+    pub intro_sound: bool,
     /// A text on a strip at the bottom; no strip when empty.
     #[serde(with = "crate::style::lenient_or_default")]
     #[schemars(with = "String", length(max = crate::text_limits::MAX_WELCOME_FOOTER_CHARS))]
@@ -62,6 +70,13 @@ pub enum WelcomeFile {
 impl Welcome {
     pub fn is_default(&self) -> bool {
         *self == Welcome::default()
+    }
+
+    /// Whether the welcome screen plays its intro video's own sound, which
+    /// the welcome music then makes way for: the sound is asked for and
+    /// the intro is a video.
+    pub fn plays_intro_sound(&self) -> bool {
+        self.intro_sound && self.intro.as_deref().and_then(MediaKind::of) == Some(MediaKind::Video)
     }
 
     /// The quiz's files the welcome screen shows, each with its place.
@@ -113,7 +128,7 @@ mod tests {
         let welcome = read(r#"{ "on": true, "heading": "Tonight", "logo": "media/logo.png", "intro": "media/intro.mp4", "footer": "Free drinks" }"#);
         assert_eq!(
             welcome,
-            Welcome { on: true, heading: "Tonight".into(), logo: Some("media/logo.png".into()), intro: Some("media/intro.mp4".into()), footer: "Free drinks".into() }
+            Welcome { on: true, heading: "Tonight".into(), logo: Some("media/logo.png".into()), intro: Some("media/intro.mp4".into()), intro_sound: false, footer: "Free drinks".into() }
         );
         // A value a build cannot read reads as its default, and the rest stays.
         let odd = read(r#"{ "on": "yes", "heading": 7, "logo": ["media/logo.png"], "intro": "media/hall.jpg", "footer": null, "slideshow": "media/photos" }"#);

@@ -145,9 +145,12 @@ describe("the quiz editor", () => {
     await app.page.keys([Key.F5]);
     await app.seeText(t("testRunActive"));
     const view = await app.waitView("the test show", (v) => v.slideCount === slides);
-    expect(view.phase.phase).toBe("lobby");
+    // A new quiz opens on its welcome screen, then the registration.
+    expect(view.phase.phase).toBe("welcome");
     await app.step("next");
-    await app.waitView("the first slide", (v) => v.phase.phase !== "lobby");
+    await app.waitView("the registration", (v) => v.phase.phase === "lobby");
+    await app.step("next");
+    await app.waitView("the first slide", (v) => v.slide !== null);
     await app.press("backToEditor");
     await app.$(".studio");
     // The thumbnails draw a moment after the editor opens: wait, never read once.
@@ -201,24 +204,39 @@ describe("the quiz editor", () => {
     await app.$(".studio");
   });
 
-  test("a test run from the start opens on the quiz's welcome screen, and Next goes on to the registration", async () => {
-    await app.press("ribbonFile");
-    await app.press("quizSettings");
-    await app.page.click(await app.$(`button[role="switch"][aria-label="${t("welcomeOn")}"]`));
-    await app.page.type(await app.$(".welcome-fields label:first-of-type input"), "Friday quiz");
-    await app.page.type(await app.$(".welcome-fields label:last-of-type input"), "Teams of four");
-    await app.page.click(await app.$(".backstage-back"));
+  test("a test run from the start opens on the quiz's welcome screen, which holds the buzzers back until Next opens the registration", async () => {
+    // The welcome screen is the first fixed item above the slides, edited in the properties panel.
+    await app.page.click(await app.$(".fixed-items .thumbnail:first-child"));
+    // It is selected in place of any slide, so Delete removes none.
+    const thumbnails = await app.count(".thumbnail");
+    await app.page.keys([Key.Delete]);
+    await sleep(300);
+    expect(await app.count(".thumbnail")).toBe(thumbnails);
+    // The ribbon crawl may have hidden the properties panel.
+    if ((await app.count(".properties-panel")) === 0) {
+      await ribbonTab("ribbonView");
+      await app.press("viewProperties");
+    }
+    // A new quiz has it on already.
+    const on = await app.$(`.properties-panel button[role="switch"][aria-label="${t("welcomeOn")}"]`);
+    expect(await app.page.attribute(on, "aria-checked")).toBe("true");
+    await app.page.type(await app.$(`.properties-panel input[aria-label="${t("welcomeHeading")}"]`), "Friday quiz");
+    await app.page.type(await app.$(`.properties-panel input[aria-label="${t("welcomeFooter")}"]`), "Teams of four");
     await app.page.keys([Key.F5]);
     await app.seeText(t("testRunActive"));
     const welcome = await app.waitView("the welcome screen", (v) => v.phase.phase === "welcome");
     expect(welcome.welcome).toMatchObject({ on: true, heading: "Friday quiz", footer: "Teams of four" });
-    // A press registers a buzzer on the welcome screen already.
+    expect(welcome.buzzersHeld).toBe(true);
+    // A press on the welcome screen registers nobody.
     await app.tab("tabBuzzers");
     await app.page.click(await app.$(".buzzer-grid .buzzer:nth-child(1) .key-big"));
-    await app.waitView("a player", (v) => v.players.length === 1);
     await app.step("next");
     const lobby = await app.waitView("the registration", (v) => v.phase.phase === "lobby");
     expect(lobby.welcome).toBeNull();
+    expect(lobby.players).toHaveLength(0);
+    // In the registration the same press registers.
+    await app.page.click(await app.$(".buzzer-grid .buzzer:nth-child(1) .key-big"));
+    await app.waitView("a player", (v) => v.players.length === 1);
     await app.step("next");
     await app.waitView("the first slide", (v) => v.slide !== null);
     await app.press("backToEditor");

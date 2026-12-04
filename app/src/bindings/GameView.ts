@@ -8,6 +8,7 @@ import type { Phase } from "./Phase";
 import type { PlayerView } from "./PlayerView";
 import type { QuestionEndView } from "./QuestionEndView";
 import type { QuizSettings } from "./QuizSettings";
+import type { ReadAloud } from "./ReadAloud";
 import type { Slide } from "./Slide";
 import type { SoundSlot } from "./SoundSlot";
 import type { TeamView } from "./TeamView";
@@ -94,10 +95,19 @@ autoStep: AutoStepView | null,
  */
 settings: QuizSettings, 
 /**
+ * What the Director reads out in this show (`Game::read_aloud`): the
+ * quiz's `settings.read_aloud` unless the quizmaster switched it.
+ */
+readAloud: ReadAloud, 
+/**
  * The music the show's moment takes (`Game::music`).
  */
 music: SoundSlot | null, 
 /**
  * What the welcome screen shows, while the show is on it (`Phase::Welcome`).
  */
-welcome: Welcome | null, };
+welcome: Welcome | null, 
+/**
+ * See `Game::welcome_holds_buzzers`: presses register nobody yet.
+ */
+buzzersHeld: boolean, };

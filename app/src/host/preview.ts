@@ -15,7 +15,12 @@ export function previewView(slide: Slide, slideIndex: number, slideCount: number
 
 /** The welcome screen the show opens on, before anyone registered, for the editor to draw. */
 export function welcomePreviewView(welcome: Welcome, quizTitle: string, slideCount: number): GameView {
-  return { ...nobodyPlays(quizTitle, slideCount), slideIndex: 0, phase: { phase: "welcome" }, slide: null, answerShares: [], welcome };
+  return { ...nobodyPlays(quizTitle, slideCount), slideIndex: 0, phase: { phase: "welcome" }, slide: null, answerShares: [], welcome, buzzersHeld: true };
+}
+
+/** The registration before anyone pressed a buzzer, for the editor to draw. */
+export function registrationPreviewView(quizTitle: string, slideCount: number): GameView {
+  return { ...nobodyPlays(quizTitle, slideCount), slideIndex: 0, phase: { phase: "lobby" }, slide: null, answerShares: [] };
 }
 
 /** A show before anyone plays, without the slide on screen. */
@@ -42,8 +47,10 @@ function nobodyPlays(quizTitle: string, slideCount: number): Omit<GameView, "sli
     stepNo: 0,
     autoStep: null,
     settings: DEFAULT_QUIZ_SETTINGS,
+    readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,
     welcome: null,
+    buzzersHeld: false,
   };
 }
 

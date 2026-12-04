@@ -302,3 +302,59 @@ Template:
   is still planned; Studio's local AI panel cannot make themes yet.
   Accepted: a link swapped in the MSIX copy between check and copy; an AI
   change to a design a quiz brought makes it made here.
+
+## 2026-12-04 - read-aloud-switch (reading out switched in the Director)
+- Done (Jakub: reading aloud was hidden in Studio › File › Quiz settings;
+  he wants a quick on/off in the Director): the quiz's `readAloud` now
+  only says how a show starts. The quizmaster switches reading for the
+  running show with `Command::SetReadAloud { readAloud }` (journaled, so a
+  resumed show reads as switched; `Game::read_aloud`, `GameView.readAloud`;
+  `waits_for_reading` goes by it, and switching off while a question
+  waits for its reading starts its clock). Three places: a Reading aloud
+  toggle at the foot of the command panel (beside the projector, always
+  in reach), a Reading aloud row with a switch button in the check before
+  a show (shown also when off), and "Reading aloud in this show" in
+  Settings › Voices for reading aloud. Turning it on in a quiz set to off
+  reads the question alone (`readingSwitchedOn`).
+- State: branch `claude/project-thread-4twvjf`; make check green before the PR.
+- show-sim now plays `SetReadAloud` too, which shifts its random stream:
+  a `SOAK_SEED` noted before this change replays another show.
+- Next: Jakub's review and OK to merge.
+
+## 2026-12-04 - welcome-holds-buzzers (waiting screen before the registration)
+
+- Done (Jakub: people handed buzzers early press them out of boredom and
+  register; he wants everyone registered together after the buzzers are
+  handed out): from rules version 9 the welcome screen (SF-3) holds the
+  buzzers back (`Game::welcome_holds_buzzers`): presses there are ignored
+  and not journaled, the buzzers are `BuzzerMode::Off` and dark, and Next
+  (the remote's middle key) opens the registration. Older shows replay as
+  played. The intro video can play its own sound (`welcome.introSound`,
+  a looping clip with music) in place of the welcome music, at the music
+  volume. The AI's default instructions switch a "starting soon" welcome
+  screen on, with the quizmaster's logo when given.
+- Next: Jakub tries it with the 303S receiver (presses on the welcome
+  screen do nothing, Next opens the registration); sound of the intro
+  video on the event laptop's WebView2.
+
+## 2026-12-04 - powerpoint-layout
+- Done: a review of where things live against PowerPoint; a Fable model
+  judged each proposal against the current state (Jakub asked for that)
+  and this branch builds what it chose. Director: Receiver, Lights and
+  Settings apart at the right of the tab row (icons only below 1100 px),
+  a one-line status bar, Settings in two columns from 1200 px, the time
+  left large over the Questions tab's preview and a card with the next
+  slide. Editor: QUESTION is a contextual tab (question slides and the
+  Categories view), the slide type is on HOME, HOME has a font group for
+  the selected text (`fontRows`), QUIZ SHOW has Quiz settings instead of
+  Back to the Director, AI assistants sit apart at the bottom of File,
+  the status bar has Test (F5), property pages always show their names.
+- Not done, by the judge's choice: typing on the canvas (E1, after the
+  event season), thumbnails of recent quizzes (D4), a projector mirror in
+  the Director.
+- State: make check green; buzzdome-layout clean from 960x600 to
+  2560x1360; branch `claude/project-thread-0lapxo`.
+- Open: the editor E2E crawl clicks QUESTION, which now exists only while
+  a question (or the Categories view) is selected; the crawl's quiz holds
+  questions only. The E2E harness finds Director tabs by visible text, so
+  it needs a window of 1100 px or more (default 1280).

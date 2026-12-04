@@ -269,6 +269,8 @@ impl Game {
             return Some(SoundSlot::BetweenMusic);
         }
         match self.phase() {
+            // The intro video's own sound plays instead.
+            Phase::Welcome if self.quiz().welcome.plays_intro_sound() => None,
             Phase::Welcome | Phase::Lobby => Some(SoundSlot::LobbyMusic),
             Phase::Billboard | Phase::Explanation | Phase::EndOfRound => Some(SoundSlot::BetweenMusic),
             Phase::Question(QuestionStep::Running { clock }) if clock.is_running() => Some(SoundSlot::ClockMusic),

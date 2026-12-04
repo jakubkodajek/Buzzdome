@@ -2,6 +2,7 @@
 // so the rules for clicks with Ctrl and Shift are tested without a screen.
 
 import type { ElementId } from "./elements";
+import type { FixedItem } from "./fixed-items";
 import type { Edit } from "./history";
 import type { Slide } from "../types";
 
@@ -9,7 +10,9 @@ import type { Slide } from "../types";
  * The selected slides. `id` is the one shown on the canvas, kept by id so
  * it stays selected as slides move; `index` is the fallback once it is
  * gone. `others` are selected with it (Ctrl or Shift click), `anchor` is
- * where a Shift click's range starts.
+ * where a Shift click's range starts. `fixed` is a fixed item of the
+ * list (the welcome screen, the registration) selected in place of any
+ * slide: while it is, no slide is selected, so no slide action applies.
  */
 export interface Selection {
   id: string | null;
@@ -17,20 +20,26 @@ export interface Selection {
   element: ElementId;
   others: readonly string[];
   anchor: string | null;
+  fixed: FixedItem | null;
 }
 
-export const FIRST: Selection = { id: null, index: 0, element: "slide", others: [], anchor: null };
+export const FIRST: Selection = { id: null, index: 0, element: "slide", others: [], anchor: null, fixed: null };
 
 /** Only the slide at `index` (or the part of it). */
 export function selectOne(slides: Slide[], index: number, element: ElementId = "slide"): Selection {
   const id = slides[index]?.id ?? null;
-  return { id, index, element, others: [], anchor: id };
+  return { id, index, element, others: [], anchor: id, fixed: null };
 }
 
 /** The slides `ids`, the first (at `index`) on the canvas. */
 export function selectIds(ids: string[], index: number): Selection {
   const [id = null, ...others] = ids;
-  return { id, index, element: "slide", others, anchor: id };
+  return { id, index, element: "slide", others, anchor: id, fixed: null };
+}
+
+/** The fixed item `item` alone, no slide with it; the place is kept, so the slide list stays where it was. */
+export function selectFixed(selection: Selection, item: FixedItem): Selection {
+  return { id: null, index: selection.index, element: "slide", others: [], anchor: null, fixed: item };
 }
 
 /**
@@ -47,24 +56,24 @@ export function clickSlide(selection: Selection, slides: Slide[], index: number,
     const [low, high] = from < 0 ? [index, index] : [Math.min(from, index), Math.max(from, index)];
     const range = slides.slice(low, high + 1).map((slide) => slide.id);
     const ids = keys.ctrl ? [...selected, ...range] : range;
-    return { id: clicked, index, element: "slide", others: unique(ids).filter((id) => id !== clicked), anchor: selection.anchor ?? selection.id };
+    return { id: clicked, index, element: "slide", others: unique(ids).filter((id) => id !== clicked), anchor: selection.anchor ?? selection.id, fixed: null };
   }
   if (!keys.ctrl) return selectOne(slides, index);
   if (!selected.includes(clicked)) {
-    return { id: clicked, index, element: "slide", others: selected, anchor: clicked };
+    return { id: clicked, index, element: "slide", others: selected, anchor: clicked, fixed: null };
   }
   const rest = selected.filter((id) => id !== clicked);
   // The last selected slide stays selected.
   if (rest.length === 0) return selection;
   if (clicked !== selection.id) return { ...selection, others: selection.others.filter((id) => id !== clicked) };
   const next = rest[rest.length - 1];
-  return { id: next, index: slides.findIndex((slide) => slide.id === next), element: "slide", others: rest.slice(0, -1), anchor: next };
+  return { id: next, index: slides.findIndex((slide) => slide.id === next), element: "slide", others: rest.slice(0, -1), anchor: next, fixed: null };
 }
 
 /** Every slide, the one on the canvas kept. */
 export function selectAll(selection: Selection, slides: Slide[], index: number): Selection {
   const id = slides[index]?.id ?? null;
-  return { id, index, element: "slide", others: slides.map((slide) => slide.id).filter((other) => other !== id), anchor: selection.anchor ?? id };
+  return { id, index, element: "slide", others: slides.map((slide) => slide.id).filter((other) => other !== id), anchor: selection.anchor ?? id, fixed: null };
 }
 
 /** The ids of the selected slides that still exist, in the quiz's order. */

@@ -10,6 +10,7 @@ import {
   CheckIcon,
   EditIcon,
   FolderIcon,
+  GearIcon,
   NotesIcon,
   PanelIcon,
   PlayIcon,
@@ -29,7 +30,7 @@ import { ThemeContext } from "../theme/context";
 import { useLatest, useWindowTitle } from "../hooks";
 import { createStore, useStore } from "../store";
 import type { StringKey } from "../i18n";
-import type { Checked, EditorDraft, Quiz, QuizChange, Slide, ValidationError } from "../types";
+import type { Checked, EditorDraft, Quiz, QuizChange, Slide, ValidationError, Welcome } from "../types";
 import type { DraftOperation } from "./draft-session";
 import { actionButton, tooltip, useActionKeys, type Action, type ActionId, type Actions } from "./actions";
 import { Backstage, type BackstagePage } from "./Backstage";
@@ -50,10 +51,14 @@ import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPa
 import { slideProperties, type SlideEditing } from "./properties";
 import { selectionPages } from "./property-pages";
 import type { CopiedValue } from "./property-rows";
-import { clickSlide, FIRST, moveToGap, selectIds } from "./selection";
+import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
+import { fixedItemStatus, registrationHeader, registrationPages, welcomeHeader, welcomePages, type FixedItem } from "./fixed-items";
+import { registrationPreviewView, welcomePreviewView } from "../host/preview";
+import { SlideScreen } from "../host/SlideScreen";
+import { Stage } from "../host/Stage";
 import { Ribbon, type RibbonTab } from "./Ribbon";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
-import { styleProperties } from "./style-properties";
+import { fontRows, lookTitle, styledPartOf, styleProperties } from "./style-properties";
 import { TableView } from "./TableView";
 import { Thumbnails } from "./Thumbnails";
 import { useCategories } from "./useCategories";
@@ -187,6 +192,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   );
   const list = useSlideList(editor, quiz);
   const { slides, index, slide, selected, selectedSlides, element } = list;
+  // The fixed item (the welcome screen, the registration) is selected in place of any slide, so no slide action applies to a slide not shown.
+  const fixed = quiz && view === "graphical" ? list.fixed : null;
+  const showFixed = (item: FixedItem) => list.setSelection(selectFixed(list.selection, item));
   const categories = useCategories(editor, quiz);
   const sound = useSoundTools(open, editor.edit);
   const media = useSlideMedia(editor, list, sound);
@@ -359,6 +367,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     },
     notes: { label: t("viewNotes"), icon: <NotesIcon />, checked: notesShown, run: () => setNotesShown(!notesShown) },
     testRun: { label: t("testFromStart"), icon: <PlayIcon />, keys: ["F5"], inFields: true, appliesField: true, disabled: slides.length === 0 || busy, run: () => testRun() },
+    quizSettings: { label: t("quizSettings"), icon: <GearIcon />, disabled: !open, run: () => setBackstage("settings") },
     testRunHere: { label: t("testFromHere"), icon: <PreviewIcon />, keys: ["Shift+F5"], inFields: true, appliesField: true, disabled: noSlide || busy || view === "categories", run: () => testRun(index) },
     importSheet: sheet.importSheet,
     sheetTemplate: sheet.sheetTemplate,
@@ -410,14 +419,30 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const editings = selectedSlides.map((s) => editingFor(s, selected));
   const shared = selectionPages(t, editings, element);
   const properties = editings.length > 0 ? slideProperties(t, editings[0]) : null;
-  const timer = editings.length > 0 ? styleProperties(t, editings[0]).timer : null;
+  const style = editings.length > 0 ? styleProperties(t, editings[0]) : null;
+  const timer = style?.timer ?? null;
   // The panel shows the category in the Categories view, else the selected slides.
+  const changeWelcome = (change: Partial<Welcome>, field?: string) => {
+    if (!quiz) return;
+    const welcome = { ...welcomeOf(quiz), ...change };
+    editor.edit({ type: "setWelcome", welcome }, field === undefined ? fieldsMerge("welcome", welcomeOf(quiz), welcome) : `welcome:${field}`);
+  };
   const panelContent =
     view === "categories"
       ? categories.category && { header: categoryHeader(t, categories.category, categories.slideCount), pages: categories.pages, mixed: NOTHING_MIXED }
-      : slide && { header: selectionHeader(t, slide, selectedSlides.length, element), pages: shared.pages, mixed: shared.mixed };
+      : fixed === "welcome" && quiz
+        ? {
+            header: welcomeHeader(t, welcomeOf(quiz)),
+            pages: welcomePages(t, { welcome: welcomeOf(quiz), quizTitle: quiz.title, change: changeWelcome, pickMedia: (kinds) => editor.pickMedia(kinds) }),
+            mixed: NOTHING_MIXED,
+          }
+        : fixed === "registration"
+          ? { header: registrationHeader(t), pages: registrationPages(t), mixed: NOTHING_MIXED }
+          : slide && { header: selectionHeader(t, slide, selectedSlides.length, element), pages: shared.pages, mixed: shared.mixed };
   const status =
-    view === "categories"
+    fixed && quiz
+      ? fixedItemStatus(t, fixed, welcomeOf(quiz))
+      : view === "categories"
       ? categories.category
         ? t("categoryNumber", { n: categories.index + 1, total: categories.categories.length })
         : t("noCategories")
@@ -426,9 +451,17 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   // The picture, video or sound tab shows only while one is selected, and goes back to HOME once none is.
   const ribbonElement = view === "categories" ? categories.element : element;
   const mediaShown = isMediaElement(ribbonElement);
+  // HOME's font group sets the look of the selected text, the slide's headline when the slide itself is selected.
+  const fontPart = view === "categories" ? null : ribbonElement === "slide" ? "headline" : styledPartOf(ribbonElement);
+  const font = slide && style && fontPart ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) } : null;
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);
+  // QUESTION too, as the Ribbon offers it: for a question, and in the Categories view.
+  const questionShown = view === "categories" || slide?.type === "question";
+  useEffect(() => {
+    if (!questionShown && shownTab.get() === "question") shownTab.set("home");
+  }, [questionShown]);
 
   return (
     <MediaRootContext value={open?.mediaRoot ?? null}>
@@ -473,10 +506,14 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               // Quick changes of one setting are one undo step, of two different ones two.
               onSettings={(settings) => quiz && editor.edit({ type: "setSettings", settings }, fieldsMerge("settings", settingsOf(quiz), settings))}
               onSounds={(sounds) => quiz && editor.edit({ type: "setSounds", sounds }, fieldsMerge("sounds", soundsOf(quiz), sounds))}
-              onWelcome={(welcome) => quiz && editor.edit({ type: "setWelcome", welcome }, fieldsMerge("welcome", welcomeOf(quiz), welcome))}
               onPickMedia={(kinds) => editor.pickMedia(kinds)}
               onShowSlide={(id) => {
                 list.setSelection(selectIds([id], 0));
+                setView("graphical");
+                setBackstage(null);
+              }}
+              onShowWelcome={() => {
+                showFixed("welcome");
                 setView("graphical");
                 setBackstage(null);
               }}
@@ -493,6 +530,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                   element={ribbonElement}
                   properties={properties}
                   timer={timer}
+                  font={font}
                   mixed={shared.mixed}
                   themeChoice={themeChoice}
                   categoryView={view === "categories" ? categories.actions : null}
@@ -512,7 +550,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                         selected={new Set(selected)}
                         problems={slideIds(problems)}
                         warnings={slideIds(warnings)}
-                        onSelect={(i, keys) => list.setSelection(clickSlide(list.selection, slides, i, keys))}
+                        onSelect={(i, keys) => {
+                          list.setSelection(clickSlide(list.selection, slides, i, keys));
+                        }}
                         onOpen={(i) => {
                           list.select(i);
                           setDialog({ id: slides[i].id, focus: "slide" });
@@ -524,9 +564,24 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                           if (moved) editor.edit(moved);
                         }}
                         add={actions.addQuestion}
+                        fixed={fixed}
+                        onFixed={showFixed}
                       />
                       <div className="studio-center">
-                        {slide ? (
+                        {fixed ? (
+                          <ThemeContext value={canvasTheme}>
+                            <div className="design-area">
+                              <Stage className="design-stage" screen="welcome" slide={null} mode="preview">
+                                <SlideScreen
+                                  view={fixed === "welcome" ? welcomePreviewView(welcomeOf(quiz), quiz.title, slides.length) : registrationPreviewView(quiz.title, slides.length)}
+                                  context={NO_CONTEXT}
+                                  clock={null}
+                                  mode="preview"
+                                />
+                              </Stage>
+                            </div>
+                          </ThemeContext>
+                        ) : slide ? (
                           <ThemeContext value={canvasTheme}>
                             <DesignArea
                               quiz={quiz}
@@ -548,7 +603,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                             </button>
                           </div>
                         )}
-                        {notesShown && slide && <NotesBox notes={slide.notes} onChange={(text) => list.update([slide.id], (s) => setNotes(s, text), "notes")} />}
+                        {notesShown && slide && !fixed && <NotesBox notes={slide.notes} onChange={(text) => list.update([slide.id], (s) => setNotes(s, text), "notes")} />}
                       </div>
                     </>
                   ) : view === "table" ? (
@@ -605,6 +660,13 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               <span className="status-path" title={open.sourcePath}>
                 <bdi dir="ltr">{open.sourcePath}</bdi>
               </span>
+            )}
+            {/* Try the quiz from the start, as a slide show starts from the status bar of an office suite. */}
+            {open && (
+              <button type="button" className="status-test" title={tooltip(actions.testRun)} disabled={actions.testRun.disabled} onClick={actions.testRun.run}>
+                <PlayIcon />
+                {t("statusTestRun")}
+              </button>
             )}
             {[actions.graphical, actions.table, actions.categories].map((action) => (
               <button key={action.label} type="button" className="status-view" title={tooltip(action)} aria-label={action.label} aria-pressed={action.checked} onClick={action.run}>

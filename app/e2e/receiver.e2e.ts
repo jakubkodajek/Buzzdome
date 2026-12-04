@@ -165,7 +165,7 @@ describe("a simulated buzzer receiver", () => {
   test("fastest finger goes by the buzzers' own timers, not by when the presses arrive", async () => {
     // Slide 8 of the demo quiz is a fastest-finger question for the big button.
     await app.tab("tabQuestions");
-    await app.page.click(await app.$(".slide-grid tbody tr:nth-child(8) td:nth-child(1)"));
+    await app.clickInView(".slide-grid tbody tr:nth-child(8) td:nth-child(1)");
     await app.answerQuestions(true);
     // The jump shows the question with its clock running; the buzzers go dark, then ready, so their timers start together.
     await app.step("goToSelected");
@@ -253,7 +253,7 @@ describe("a simulated buzzer receiver", () => {
     await buzzersReady(3, 7);
     // Straight from the lobby, where the buzzers are lit ready.
     await app.tab("tabQuestions");
-    await app.page.click(await app.$(".slide-grid tbody tr:nth-child(8) td:nth-child(1)"));
+    await app.clickInView(".slide-grid tbody tr:nth-child(8) td:nth-child(1)");
     fake.written.clear();
     await app.step("goToSelected");
     // The question's clock starts as the jump shows it.

@@ -100,7 +100,8 @@ impl AiSettings {
 pub const SLIDE_WORDS: &str = "The quizmaster's instructions name slides as the app does: an info slide (informační snímek) is a \
      billboard; End of round (Konec kola) is endOfRound; Final ranking (Konečné pořadí) is final; Answer explanation \
      (Vysvětlení odpovědi) is explanation; a question everyone answers (otázka, na kterou odpovídají všichni) has mode \
-     everyone; a fastest-finger question (otázka s rychlou odpovědí) has mode fastestFinger.";
+     everyone; a fastest-finger question (otázka s rychlou odpovědí) has mode fastestFinger; the welcome screen (uvítací \
+     obrazovka) is the quiz's welcome.";
 
 /// The instructions assistants follow until the quizmaster writes their own:
 /// enough for a whole quiz from a topic alone.
@@ -125,13 +126,14 @@ mod tests {
             assert!(instructions.chars().count() < MAX_INSTRUCTIONS_CHARS / 2, "{language:?}");
         }
         // Every kind of slide and question, in the words the app shows, which SLIDE_WORDS gives the format's names of.
-        let words: [(&str, &str, &str); 6] = [
+        let words: [(&str, &str, &str); 7] = [
             ("informačním snímkem", "info slide", "billboard"),
             ("Konec kola", "End of round", "endOfRound"),
             ("Konečné pořadí", "Final ranking", "final"),
             ("Vysvětlení odpovědi", "Answer explanation", "explanation"),
             ("odpovídají všichni", "everyone answers", "everyone"),
             ("rychlou odpovědí", "fastest-finger", "fastestFinger"),
+            ("uvítací obrazovku", "welcome screen", "welcome"),
         ];
         for (cs, en, format) in words {
             assert!(default_instructions(Language::Cs).contains(cs), "{cs}");

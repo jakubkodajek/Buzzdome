@@ -1,8 +1,5 @@
 import { useApp, useRun } from "../app-context";
-import { useVoiceGain, useVoiceModel, useVoicePreview, useVoiceSample, voiceLine, voiceName, VOICE_SPEEDS, VOICES } from "../audio/read-aloud";
-import { welcomePreviewView } from "../host/preview";
-import { SlideScreen } from "../host/SlideScreen";
-import { Stage } from "../host/Stage";
+import { READ_ALOUD_CHOICES, READ_ALOUD_LABEL, useVoiceGain, useVoiceModel, useVoicePreview, useVoiceSample, voiceLine, voiceName, VOICE_SPEEDS, VOICES } from "../audio/read-aloud";
 import { useEffect, useId, useRef } from "react";
 import { BackIcon, CheckIcon, PlayIcon, StopIcon } from "../icons";
 import { keyHint, KEYS } from "../keyboard";
@@ -10,12 +7,12 @@ import { problemText } from "../messages";
 import { DEFAULT_POINTS, DEFAULT_TIME_LIMIT_S, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_JOKERS, QUIZ_LANGUAGES, SHEET_WORDS, TEXT_LIMITS } from "../bindings/Constants";
 import type { StringKey } from "../i18n";
 import type { MediaKind } from "../media";
-import { LANGUAGE_LABEL, NO_CONTEXT, questionCount, settingsOf, soundsOf, welcomeOf } from "../quiz";
+import { LANGUAGE_LABEL, questionCount, settingsOf, soundsOf } from "../quiz";
 import { RecentFileList } from "../recent-files";
-import type { AllAnswered, Quiz, QuizLanguage, QuizSettings, QuizSounds, ReadAloud, TextField, ValidationError, Welcome } from "../types";
+import type { AllAnswered, Quiz, QuizLanguage, QuizSettings, QuizSounds, ReadAloud, ValidationError } from "../types";
 import { actionButton, tooltip, type Action, type Actions } from "./actions";
 import { AiPage } from "./AiPage";
-import { MediaPicker, NumberBox, Select, Switch } from "./controls";
+import { NumberBox, Select, Switch } from "./controls";
 import type { OpenQuiz } from "./editor-state";
 import { exampleSheet, sheetTypes } from "./sheet";
 import { SoundsSettings } from "./SoundsSettings";
@@ -42,11 +39,12 @@ interface BackstageProps {
   onTitle: (title: string) => void;
   onSettings: (settings: QuizSettings) => void;
   onSounds: (sounds: QuizSounds) => void;
-  onWelcome: (welcome: Welcome) => void;
   /** Lets the quizmaster pick a media file of `kinds`, added to the quiz's media; null when none is picked. */
   onPickMedia: (kinds: MediaKind[]) => Promise<string | null>;
   /** Shows a slide (by id) in the editor. */
   onShowSlide: (id: string) => void;
+  /** Shows the welcome screen in the editor's slide list. */
+  onShowWelcome: () => void;
 }
 
 /** Pages shown when no quiz is open. */
@@ -75,6 +73,7 @@ export function Backstage(props: BackstageProps) {
     <button
       type="button"
       className={shown === id ? "backstage-item active" : "backstage-item"}
+      data-page={id}
       title={tooltip({ label, keys })}
       disabled={!open && !WITHOUT_QUIZ.includes(id)}
       onClick={() => onPage(id)}
@@ -99,9 +98,11 @@ export function Backstage(props: BackstageProps) {
         {item(actions.saveAs)}
         {pageItem("import", t("backstageImport"))}
         {pageItem("export", t("backstageExport"))}
-        {pageItem("ai", t("backstageAi"))}
         {item(actions.closeQuiz)}
         <span className="backstage-gap" />
+        {/* This computer's, not the quiz's: apart at the bottom, above the way out. */}
+        <span className="backstage-divider" />
+        {pageItem("ai", t("backstageAi"))}
         {item(actions.exit)}
       </nav>
       <div className="backstage-page">{open ? pageFor(shown, props, open) : shown === "ai" ? <AiPage /> : <OpenPage {...props} />}</div>
@@ -184,7 +185,7 @@ const ALL_ANSWERED_LABEL: Record<AllAnswered, StringKey> = {
 };
 
 /** How the show runs, for the whole quiz (spec QZ-11); each question has its own time, points and answers. */
-function SettingsPage({ open, onSettings, onSounds, onWelcome, onPickMedia }: BackstageProps & { open: OpenQuiz }) {
+function SettingsPage({ open, onSettings, onSounds, onPickMedia, onShowWelcome }: BackstageProps & { open: OpenQuiz }) {
   const { t } = useApp();
   const quiz = open.history.present;
   const settings = settingsOf(quiz);
@@ -259,14 +260,11 @@ function SettingsPage({ open, onSettings, onSounds, onWelcome, onPickMedia }: Ba
       />
       <SettingSwitch label={t("answerChart")} hint={t("answerChartHint")} checked={settings.answerChart} onChange={(answerChart) => set({ answerChart })} />
       <ReadAloudSettings quiz={quiz} settings={settings} set={set} />
-      <WelcomeSettings quiz={quiz} onWelcome={onWelcome} onPickMedia={onPickMedia} />
+      <WelcomeSettings onShowWelcome={onShowWelcome} />
       <SoundsSettings sounds={soundsOf(quiz)} onSounds={onSounds} onPickFile={() => onPickMedia(["audio"])} />
     </>
   );
 }
-
-/** What of a question can be read out. */
-const READ_ALOUD_LABEL: Record<ReadAloud, StringKey> = { off: "readAloudOff", question: "readAloudQuestion", questionAndAnswers: "readAloudQuestionAndAnswers" };
 
 /** Reading questions aloud (spec SN-10): what is read, in which language, by which voice. */
 function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: QuizSettings; set: (change: Partial<QuizSettings>) => void }) {
@@ -276,7 +274,7 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
   const preview = useVoicePreview();
   const sample = useVoiceSample();
   const gain = useVoiceGain(quiz);
-  const reads = (Object.keys(READ_ALOUD_LABEL) as ReadAloud[]).map((value): [ReadAloud, string] => [value, t(READ_ALOUD_LABEL[value])]);
+  const reads = READ_ALOUD_CHOICES.map((value): [ReadAloud, string] => [value, t(READ_ALOUD_LABEL[value])]);
   const languages = QUIZ_LANGUAGES.map((value): [QuizLanguage, string] => [value, t(LANGUAGE_LABEL[value])]);
   const voices = VOICES.map((value): [number, string] => [value, voiceName(t, value)]);
   const speeds = VOICE_SPEEDS.map((value): [number, string] => [value, t("percent", { n: value })]);
@@ -347,38 +345,16 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
   );
 }
 
-/** The welcome screen the show opens on (spec SF-3), drawn as the projector will show it. */
-function WelcomeSettings({ quiz, onWelcome, onPickMedia }: { quiz: Quiz; onWelcome: (welcome: Welcome) => void; onPickMedia: (kinds: MediaKind[]) => Promise<string | null> }) {
+/** Where the welcome screen is edited now: as the first item of the slide list. */
+function WelcomeSettings({ onShowWelcome }: { onShowWelcome: () => void }) {
   const { t } = useApp();
-  const welcome = welcomeOf(quiz);
-  const set = (change: Partial<Welcome>) => onWelcome({ ...welcome, ...change });
-  const text = (label: string, field: TextField, value: string, change: (text: string) => Partial<Welcome>, placeholder?: string) => (
-    <label>
-      <span>{label}</span>
-      <input value={value} placeholder={placeholder} maxLength={TEXT_LIMITS[field]} onChange={(e) => set(change(e.target.value))} />
-    </label>
-  );
-  const file = (label: string, value: string | null, kinds: MediaKind[], change: (file: string | null) => Partial<Welcome>) => (
-    <>
-      <span>{label}</span>
-      <MediaPicker label={label} file={value} onChoose={() => void onPickMedia(kinds).then((picked) => picked && set(change(picked)))} onRemove={() => set(change(null))} />
-    </>
-  );
-  const view = welcomePreviewView(welcome, quiz.title, quiz.slides.length);
   return (
     <>
       <h3>{t("welcomeScreen")}</h3>
-      <SettingSwitch label={t("welcomeOn")} hint={t("welcomeOnHint", { key: keyHint(t, KEYS.next) })} checked={welcome.on} onChange={(on) => set({ on })} />
-      <div className="welcome-fields">
-        {text(t("welcomeHeading"), "welcomeHeading", welcome.heading, (heading) => ({ heading }), quiz.title)}
-        {file(t("welcomeLogo"), welcome.logo, ["image"], (logo) => ({ logo }))}
-        {file(t("welcomeIntro"), welcome.intro, ["image", "video"], (intro) => ({ intro }))}
-        {text(t("welcomeFooter"), "welcomeFooter", welcome.footer, (footer) => ({ footer }))}
-      </div>
-      <p className="backstage-hint">{t("welcomeIntroHint")}</p>
-      <Stage className="thumbnail-stage welcome-preview" screen="welcome" slide={null} mode="thumbnail">
-        <SlideScreen view={view} context={NO_CONTEXT} clock={null} mode="thumbnail" />
-      </Stage>
+      <p className="backstage-hint">{t("welcomeInList")}</p>
+      <button type="button" className="browse" onClick={onShowWelcome}>
+        {t("welcomeEdit")}
+      </button>
     </>
   );
 }

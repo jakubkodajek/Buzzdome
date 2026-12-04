@@ -568,3 +568,34 @@ export function GridIcon(props: IconProps) {
     </LineIcon>
   );
 }
+
+/** The buzzers' receiver: a box with an aerial and its signal. */
+export function ReceiverIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <rect x="4" y="13" width="16" height="7" rx="1.5" />
+      <path d="M8 13V7M8 16.5h.01M12 16.5h4" />
+      <path d="M12 6.5a4 4 0 0 1 4 4M12 3a7.5 7.5 0 0 1 7.5 7.5" />
+    </LineIcon>
+  );
+}
+
+/** Stage lights: a bulb. */
+export function LightIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V17h5v-1.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z" />
+      <path d="M9.5 20h5" />
+    </LineIcon>
+  );
+}
+
+/** Settings: a cog. */
+export function GearIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <path d="M18.4 10.6L21.1 10.6L21.1 13.4L18.4 13.4L17.6 15.5L19.4 17.5L17.5 19.4L15.5 17.6L13.4 18.4L13.4 21.1L10.6 21.1L10.6 18.4L8.5 17.6L6.5 19.4L4.6 17.5L6.4 15.5L5.6 13.4L2.9 13.4L2.9 10.6L5.6 10.6L6.4 8.5L4.6 6.5L6.5 4.6L8.5 6.4L10.6 5.6L10.6 2.9L13.4 2.9L13.4 5.6L15.5 6.4L17.5 4.6L19.4 6.5L17.6 8.5z" />
+      <circle cx="12" cy="12" r="3" />
+    </LineIcon>
+  );
+}
