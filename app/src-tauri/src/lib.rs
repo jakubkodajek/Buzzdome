@@ -235,6 +235,18 @@ fn quizzes_cache(app: &AppHandle) -> CmdResult<PathBuf> {
 /// deleted from it, so neither runs during the other.
 static QUIZZES_CACHE: Mutex<()> = Mutex::new(());
 
+/// Opens the quiz file `path` for a show: unpacks it into `quizzes_cache`
+/// (holding `QUIZZES_CACHE` only while it unpacks) and takes the theme it
+/// carries (`themes::take_carried`).
+fn open_for_show(app: &AppHandle, path: &Path) -> CmdResult<Package> {
+    let package = {
+        let _cache = QUIZZES_CACHE.lock().unwrap();
+        quiz_file::open(path, &quizzes_cache(app)?)?
+    };
+    themes::take_carried(app, &package.root, package.quiz.theme.as_deref());
+    Ok(package)
+}
+
 /// Held while a quiz file opens and its show starts (`one_start`).
 static STARTING: Mutex<()> = Mutex::new(());
 
@@ -653,13 +665,11 @@ async fn start_show_from_recent(app: AppHandle, recent: String) -> CmdResult<()>
         let files = app.state::<RecentFiles>();
         let path = files.get(&recent)?;
         one_start(&STARTING, || {
-            // Unpacking big media takes a moment: it runs before the show is locked.
-            let opened = {
-                let _cache = QUIZZES_CACHE.lock().unwrap();
-                quiz_file::open(&path, &quizzes_cache(&app)?)
-            };
-            let package = opened.map_err(|e| files.explain(&recent, e.into()))?;
-            themes::take_carried(&app, &package.root, package.quiz.theme.as_deref());
+            // Unpacking big media takes a moment: it runs before the show is
+            // locked. `explain` changes an error only when the listed file
+            // is missing, so explaining the cache folder's errors too is the
+            // same as before.
+            let package = open_for_show(&app, &path).map_err(|e| files.explain(&recent, e))?;
             files.remember(&recent);
             start_show(&app, package.quiz, Some(recent.clone()), Some(package.root))
         })
@@ -884,12 +894,7 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
 fn open_edited(app: &AppHandle, root: &Path) -> CmdResult<Package> {
     let meta = Session::latest_meta(root)?.ok_or(AppError::NoShowToResume)?;
     let source = meta.source_path.ok_or(AppError::EditsNotTaken { change: None })?;
-    let package = {
-        let _cache = QUIZZES_CACHE.lock().unwrap();
-        quiz_file::open(Path::new(&source), &quizzes_cache(app)?)?
-    };
-    themes::take_carried(app, &package.root, package.quiz.theme.as_deref());
-    Ok(package)
+    open_for_show(app, Path::new(&source))
 }
 
 /// Closes the running show. Its journal stays on disk, so it can be
