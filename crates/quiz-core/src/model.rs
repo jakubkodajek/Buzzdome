@@ -1785,7 +1785,7 @@ mod tests {
         quiz.sounds.music_volume = 60;
         quiz.sounds.slots.insert(SoundSlot::ClockStart, SoundChoice::None);
         quiz.sounds.slots.insert(SoundSlot::Countdown, SoundChoice::File("media/tick.mp3".into()));
-        quiz.welcome = Welcome { on: true, heading: "Hi".into(), logo: Some("media/logo.png".into()), intro: Some("media/intro.mp4".into()), footer: "Bye".into() };
+        quiz.welcome = Welcome { on: true, heading: "Hi".into(), logo: Some("media/logo.png".into()), intro: Some("media/intro.mp4".into()), intro_sound: true, footer: "Bye".into() };
         let written = serde_json::to_value(&quiz).unwrap();
         // Every field of the quiz is one reading knows (`Quiz::unread_values`).
         let fields: Vec<&str> = written.as_object().unwrap().keys().map(String::as_str).collect();

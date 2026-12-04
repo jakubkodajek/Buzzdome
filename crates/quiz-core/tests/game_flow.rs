@@ -134,13 +134,22 @@ fn a_quiz_with_a_welcome_screen_opens_on_it_and_next_goes_on_to_the_lobby() {
     assert_eq!((game.following(), game.music(), game.stage(0)), (Some(0), Some(SoundSlot::LobbyMusic), quiz_core::Stage::Lobby));
     assert!(game.controls().next && game.controls().go_to && !game.controls().judge);
 
-    // A buzzer pressed meanwhile registers, lit ready as in the lobby.
-    assert_eq!(show.game.buzzer_mode(), BuzzerMode::Register);
-    assert_eq!(show.press(1_000, 4, Button::Big), vec![Effect::Lights { lights: vec![(4, Light::Ready)] }]);
+    // The buzzers are held back: a press registers nobody, lights nothing and is not journaled.
+    assert!(show.game.welcome_holds_buzzers());
+    assert_eq!(show.game.buzzer_mode(), BuzzerMode::Off);
+    let early = Stamped { at_ms: 1_000, command: Command::Press { buzzer: 4, button: Button::Big } };
+    assert!(show.game.ignores(&early), "the app neither journals nor shows it");
+    assert_eq!(show.press(1_000, 4, Button::Big), vec![]);
+    assert_eq!(show.game.players().count(), 0);
+    show.journal.clear();
     let step = show.game.step_no();
     show.run(2_000, Command::Next).unwrap();
     assert_eq!(show.game.phase(), &Phase::Lobby);
     assert_ne!(show.game.step_no(), step, "a window's command for the welcome screen no longer applies");
+    // Next opened the registration: the same press registers now, lit ready.
+    assert!(!show.game.welcome_holds_buzzers());
+    assert_eq!(show.game.buzzer_mode(), BuzzerMode::Register);
+    assert_eq!(show.press(2_500, 4, Button::Big), vec![Effect::Lights { lights: vec![(4, Light::Ready)] }]);
     assert_eq!(show.game.players().map(|p| p.buzzer).collect::<Vec<_>>(), [4]);
     show.run(3_000, Command::Next).unwrap();
     assert_eq!((show.game.phase(), show.game.slide_index()), (&Phase::Question(QuestionStep::Ready), 0));
@@ -154,6 +163,41 @@ fn a_quiz_with_a_welcome_screen_opens_on_it_and_next_goes_on_to_the_lobby() {
     let mut show = Show { game: Game::new(with_welcome), journal: Vec::new() };
     show.run(0, Command::GoTo { slide: 1 }).unwrap();
     assert_eq!((show.game.phase(), show.game.slide_index()), (&Phase::Question(QuestionStep::Ready), 1));
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_registers_buzzers_pressed_on_its_welcome_screen() {
+    let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone)]);
+    with_welcome.welcome.on = true;
+    let mut show = Show { game: Game::replay(with_welcome.clone(), &[], 8), journal: Vec::new() };
+    assert!(!show.game.welcome_holds_buzzers());
+    assert_eq!(show.game.buzzer_mode(), BuzzerMode::Register);
+    assert_eq!(show.press(1_000, 4, Button::Big), vec![Effect::Lights { lights: vec![(4, Light::Ready)] }]);
+    show.run(2_000, Command::Next).unwrap();
+    assert_eq!(show.game.players().map(|p| p.buzzer).collect::<Vec<_>>(), [4]);
+    // It resumes as it was played.
+    assert_eq!(Game::replay(with_welcome.clone(), &show.journal, 8), show.game);
+    // The same journal under today's rules would have nobody registered.
+    assert_eq!(Game::replay(with_welcome, &show.journal, RULES_VERSION).players().count(), 0);
+}
+
+#[test]
+fn a_welcome_video_with_its_own_sound_plays_instead_of_the_welcome_music() {
+    let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone)]);
+    with_welcome.welcome.on = true;
+    with_welcome.welcome.intro_sound = true;
+    // A picture has no sound: the music plays.
+    with_welcome.welcome.intro = Some("media/hall.jpg".into());
+    assert_eq!(Game::new(with_welcome.clone()).music(), Some(SoundSlot::LobbyMusic));
+    with_welcome.welcome.intro = Some("media/loop.MP4".into());
+    let mut show = Show { game: Game::new(with_welcome.clone()), journal: Vec::new() };
+    assert_eq!(show.game.music(), None, "the video's sound plays");
+    // The registration has its music again.
+    show.run(1_000, Command::Next).unwrap();
+    assert_eq!(show.game.music(), Some(SoundSlot::LobbyMusic));
+    // A video kept muted leaves the music on.
+    with_welcome.welcome.intro_sound = false;
+    assert_eq!(Game::new(with_welcome).music(), Some(SoundSlot::LobbyMusic));
 }
 
 fn names(names: &[&str]) -> Vec<String> {
