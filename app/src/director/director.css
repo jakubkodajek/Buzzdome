@@ -653,8 +653,12 @@
   text-overflow: ellipsis;
 }
 
+/* Takes only the room the title and the phase leave over once they show in
+   full: a growing spacer would split the free room with them and cut the
+   phase while it sits empty. */
 .status-bar > .spacer {
-  flex: 1;
+  flex: none;
+  margin-left: auto;
 }
 
 .status-phase {

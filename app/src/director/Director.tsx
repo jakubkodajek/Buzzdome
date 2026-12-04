@@ -670,7 +670,9 @@ function StatusBar({ view, quiz, testRun, projectorOpen, hardware, onTab }: Stat
           {t("colQuestionNo")} {position.n}/{position.total}
         </span>
       )}
-      <span className="status-phase">{phaseLabel(t, view)}</span>
+      <span className="status-phase" title={phaseLabel(t, view)}>
+        {phaseLabel(t, view)}
+      </span>
       {clock && <span className="status-clock">{clock.remainingMs === null ? t("untimed") : t("clockLeft", { s: clockSeconds(clock.remainingMs) })}</span>}
       {view.leaderboardVisible && (
         <span className="status-chip" title={t("leaderboardOnScreen")}>
