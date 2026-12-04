@@ -340,6 +340,8 @@
   align-items: center;
   min-width: 0;
   overflow: hidden;
+  /* The waiting strip sizes its cells to this space (cqw). */
+  container-type: inline-size;
 }
 
 .info-stat {
@@ -369,14 +371,21 @@
   text-shadow: 0 0 18px var(--theme-stat-glow);
 }
 
-/* Up to 20 buzzers in two rows; more take three or four rows of smaller cells (crowd.ts). */
+/* Up to 20 buzzers in two rows; more take three rows of flatter cells in a
+   wider strip (crowd.ts). A cell is --cell-max wide, narrower only when the
+   strip's --columns would not fit beside the clock and the counts (100cqw
+   of .info-middle, less the strip's padding and borders), and its number
+   is drawn as large as the cell allows, up to --cell-font. */
 .responders {
-  --cell-w: 62px;
+  --cell-max: 62px;
   --cell-h: 54px;
+  --cell-gap: 6px;
+  --cell-font: 28px;
+  --cell-w: min(var(--cell-max), (100cqw - 20px - (var(--columns, 10) - 1) * var(--cell-gap)) / var(--columns, 10));
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(var(--rows, 2), var(--cell-h));
-  gap: 6px;
+  gap: var(--cell-gap);
   padding: 8px;
   border-radius: calc(10px * var(--theme-roundness));
   background: rgba(0, 0, 0, 0.35);
@@ -388,25 +397,19 @@
   display: none;
 }
 
+/* Three rows fill the 160px info panel: 3 x 40px, two gaps, padding and borders make 148px. */
 .responders.rows-3 {
   --rows: 3;
-  --cell-w: 54px;
-  --cell-h: 38px;
-  gap: 4px;
-}
-
-.responders.rows-4 {
-  --rows: 4;
-  --cell-w: 46px;
-  --cell-h: 28px;
-  gap: 4px;
+  --cell-max: 54px;
+  --cell-h: 40px;
+  --cell-gap: 4px;
 }
 
 .responders span {
   width: var(--cell-w);
   display: grid;
   place-items: center;
-  font-size: calc(var(--cell-h) * 0.48);
+  font-size: min(var(--cell-font), var(--cell-w) * 0.72);
   font-weight: 700;
   border-radius: calc(6px * var(--theme-roundness));
   background: rgba(0, 0, 0, 0.3);

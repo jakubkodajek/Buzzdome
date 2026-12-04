@@ -6,13 +6,18 @@ describe("waitingStrip", () => {
     expect(waitingStrip(0)).toEqual({ rows: 2, shown: 0, more: 0 });
     expect(waitingStrip(20)).toEqual({ rows: 2, shown: 20, more: 0 });
     expect(waitingStrip(21)).toEqual({ rows: 3, shown: 21, more: 0 });
-    expect(waitingStrip(34)).toEqual({ rows: 4, shown: 34, more: 0 });
-    expect(waitingStrip(MAX_WAITING_CELLS)).toEqual({ rows: 4, shown: MAX_WAITING_CELLS, more: 0 });
+    expect(waitingStrip(34)).toEqual({ rows: 3, shown: 34, more: 0 });
+    expect(waitingStrip(MAX_WAITING_CELLS)).toEqual({ rows: 3, shown: MAX_WAITING_CELLS, more: 0 });
+  });
+
+  it("keeps to three rows of numbers big enough to find one's own, however many wait", () => {
+    for (let waiting = 21; waiting <= 100; waiting += 1) expect(waitingStrip(waiting).rows, `${waiting}`).toBe(3);
   });
 
   it("past the strip's cells counts the rest in its last cell, so no buzzer goes unmentioned", () => {
-    expect(waitingStrip(MAX_WAITING_CELLS + 1)).toEqual({ rows: 4, shown: MAX_WAITING_CELLS - 1, more: 2 });
-    expect(waitingStrip(100)).toEqual({ rows: 4, shown: MAX_WAITING_CELLS - 1, more: 100 - MAX_WAITING_CELLS + 1 });
+    expect(waitingStrip(MAX_WAITING_CELLS + 1)).toEqual({ rows: 3, shown: MAX_WAITING_CELLS - 1, more: 2 });
+    expect(waitingStrip(60)).toEqual({ rows: 3, shown: MAX_WAITING_CELLS - 1, more: 60 - MAX_WAITING_CELLS + 1 });
+    expect(waitingStrip(100)).toEqual({ rows: 3, shown: MAX_WAITING_CELLS - 1, more: 100 - MAX_WAITING_CELLS + 1 });
   });
 });
 

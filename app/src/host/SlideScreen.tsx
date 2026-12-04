@@ -346,8 +346,10 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
 function Waiting({ buzzers }: { buzzers: number[] }) {
   const { t } = useApp();
   const { rows, shown, more } = waitingStrip(buzzers.length);
+  // The columns, so slide.css can narrow the cells to the room beside the clock.
+  const columns = Math.max(1, Math.ceil((shown + (more > 0 ? 1 : 0)) / rows));
   return (
-    <div className={`responders rows-${rows}`}>
+    <div className={`responders rows-${rows}`} style={{ "--columns": columns } as CSSProperties}>
       {buzzers.slice(0, shown).map((buzzer) => (
         <span key={buzzer}>{buzzer}</span>
       ))}

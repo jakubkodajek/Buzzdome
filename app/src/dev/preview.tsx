@@ -486,6 +486,23 @@ const SCENES: Record<string, GameView | null> = {
     answeredCount: 4,
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
   }, "endQuestion"),
+  // The waiting strip's edges: as many waiting as it has cells, and more than that (its last cell counts the rest).
+  crowd52: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
+    players: crowd(52),
+    enabledCount: 52,
+    answeredCount: 0,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
+  crowd60: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
+    players: crowd(60),
+    enabledCount: 60,
+    answeredCount: 0,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
   crowdLeaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: "" } as Quiz["slides"][number], players: crowd(47) }, "nextSlide"),
   crowdOverlay: view({ leaderboardVisible: true, players: crowd(47) }, "startQuestion"),
   // An end of round title as long as it may be (TEXT_LIMITS.title) over a full leaderboard.
