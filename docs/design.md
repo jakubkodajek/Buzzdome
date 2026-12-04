@@ -1305,6 +1305,14 @@ its text, and the answers); `crates/voice` decides how it is said
   command is journaled like any other, so a replay starts the clock at the
   same moment; one for another slide, or once the clock runs, is ignored.
   Next starts the clock sooner, and a restarted question waits for Next.
+  The quiz's `readAloud` only says how a show starts: the quizmaster
+  switches reading for the running show (the Reading aloud button at the
+  foot of the command panel, the check before a show, Settings › Voices for
+  reading aloud), which journals `SetReadAloud { readAloud }` so a resumed
+  show reads as it did. `GameView.readAloud` is what the show reads
+  (`Game::read_aloud`), and `waits_for_reading` goes by it; switched off
+  while a question waits for its reading, the question's clock starts.
+  The quiz file is not changed, and the next show starts as the quiz says.
 - **Listening.** `crates/voice` knows a second model, the one that writes
   down speech for Studio's AI panel (`model::LISTENER`: Whisper large-v3
   turbo, int8, packed for sherpa-onnx, 564 MB; `listen.rs`). It is

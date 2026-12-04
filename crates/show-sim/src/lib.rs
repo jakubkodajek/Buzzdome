@@ -445,6 +445,14 @@ impl Show {
                 assert_eq!(shown, Some(&Light::Locked), "buzzer {} is switched off but lit: {stamped:?}", player.buzzer);
             }
         }
+        // A question waits for its reading only while the show reads: switched off, nothing would ever read it.
+        assert!(
+            !after.controls().reading_done || after.read_aloud() != ReadAloud::Off,
+            "a question waits for a reading the show does not do: {stamped:?}"
+        );
+        if let (Command::SetReadAloud { read_aloud }, Ok(_)) = (&stamped.command, result) {
+            assert_eq!(after.read_aloud(), *read_aloud, "the switch did not take: {stamped:?}");
+        }
         self.check_view(after);
         self.check_scores(after, stamped);
         self.check_results(after, stamped);
@@ -618,8 +626,10 @@ impl Show {
                     }
                 }
             }
-            _ => match rng.between(0, 3) {
+            _ => match rng.between(0, 4) {
                 0 => Command::ShowLeaderboard { visible: rng.chance(50) },
+                // The quizmaster's quick switch of reading out, also while a question waits for its reading.
+                3 => Command::SetReadAloud { read_aloud: *rng.pick(&[ReadAloud::Off, ReadAloud::Question, ReadAloud::QuestionAndAnswers]) },
                 1 => Command::PlayVideo,
                 // A reading that ended late, for any slide.
                 2 => Command::ReadingDone { slide: rng.index(game.quiz().slides.len() + 1) },

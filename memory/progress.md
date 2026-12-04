@@ -302,3 +302,21 @@ Template:
   is still planned; Studio's local AI panel cannot make themes yet.
   Accepted: a link swapped in the MSIX copy between check and copy; an AI
   change to a design a quiz brought makes it made here.
+
+## 2026-12-04 - read-aloud-switch (reading out switched in the Director)
+- Done (Jakub: reading aloud was hidden in Studio › File › Quiz settings;
+  he wants a quick on/off in the Director): the quiz's `readAloud` now
+  only says how a show starts. The quizmaster switches reading for the
+  running show with `Command::SetReadAloud { readAloud }` (journaled, so a
+  resumed show reads as switched; `Game::read_aloud`, `GameView.readAloud`;
+  `waits_for_reading` goes by it, and switching off while a question
+  waits for its reading starts its clock). Three places: a Reading aloud
+  toggle at the foot of the command panel (beside the projector, always
+  in reach), a Reading aloud row with a switch button in the check before
+  a show (shown also when off), and "Reading aloud in this show" in
+  Settings › Voices for reading aloud. Turning it on in a quiz set to off
+  reads the question alone (`readingSwitchedOn`).
+- State: branch `claude/project-thread-4twvjf`; make check green before the PR.
+- show-sim now plays `SetReadAloud` too, which shifts its random stream:
+  a `SOAK_SEED` noted before this change replays another show.
+- Next: Jakub's review and OK to merge.

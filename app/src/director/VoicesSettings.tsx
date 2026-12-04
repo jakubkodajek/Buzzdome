@@ -1,6 +1,6 @@
 import { api } from "../api";
 import { useApp, useRun } from "../app-context";
-import { setVoiceModel, useVoiceModel, useVoiceSample, VOICES, voiceName } from "../audio/read-aloud";
+import { READ_ALOUD_CHOICES, READ_ALOUD_LABEL, setVoiceModel, useVoiceModel, useVoiceSample, VOICES, voiceName, type ReadAloudSwitch } from "../audio/read-aloud";
 import { QUIZ_LANGUAGES } from "../bindings/Constants";
 import { confirmAction } from "../confirm";
 import { diskSize } from "../format";
@@ -8,6 +8,7 @@ import { errorNotice, isAppError } from "../messages";
 import { PlayIcon, StopIcon } from "../icons";
 import { LANGUAGE_LABEL } from "../quiz";
 import { createStore, useStore } from "../store";
+import type { ReadAloud } from "../types";
 import { cancellable, downloadReported, voicesStatus, type VoicesWork } from "./voices";
 
 // The download or removal under way, null when none is. Kept outside the
@@ -27,13 +28,15 @@ function downloadStopped(error: unknown): boolean {
 }
 
 /**
- * The voices questions are read in (spec SN-10): a sample of each voice in
- * each language, which plays before anything is downloaded, and the one
- * download that brings them all. During a show the samples do not play:
- * they would be heard in the hall, and the window's one voice reads the
- * question.
+ * The voices questions are read in (spec SN-10): whether the running show
+ * reads its questions out (`reading`, null while no show runs), a sample
+ * of each voice in each language, which plays before anything is
+ * downloaded, and the one download that brings them all. During a show
+ * the samples do not play: they would be heard in the hall, and the
+ * window's one voice reads the question.
  */
-export function VoicesSettings({ showRunning }: { showRunning: boolean }) {
+export function VoicesSettings({ reading }: { reading: ReadAloudSwitch | null }) {
+  const showRunning = reading !== null;
   const { t, caution } = useApp();
   const run = useRun();
   const model = useVoiceModel();
@@ -60,6 +63,7 @@ export function VoicesSettings({ showRunning }: { showRunning: boolean }) {
   return (
     <fieldset className="voices">
       <legend>{t("voices")}</legend>
+      <ShowReading reading={reading} />
       <p className="muted">{t("voicesHint", { size: diskSize(model?.bytes ?? 0) })}</p>
       <div className="row">
         <span role="status">{voicesStatus(t, now, model)}</span>
@@ -105,5 +109,28 @@ export function VoicesSettings({ showRunning }: { showRunning: boolean }) {
         </section>
       ))}
     </fieldset>
+  );
+}
+
+/**
+ * What the running show reads out, switched here for this show alone; the
+ * quiz's settings say how each show starts.
+ */
+function ShowReading({ reading }: { reading: ReadAloudSwitch | null }) {
+  const { t } = useApp();
+  return (
+    <>
+      <label>
+        <span>{t("showReadAloud")}</span>
+        <select disabled={!reading} value={reading?.what ?? "off"} onChange={(e) => reading?.set(e.target.value as ReadAloud)}>
+          {READ_ALOUD_CHOICES.map((value) => (
+            <option key={value} value={value}>
+              {t(READ_ALOUD_LABEL[value])}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted">{reading ? t("showReadAloudHint", { quiz: t(READ_ALOUD_LABEL[reading.quiz]) }) : t("showReadAloudNoShow")}</p>
+    </>
   );
 }

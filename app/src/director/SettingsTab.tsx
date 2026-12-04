@@ -13,6 +13,7 @@ import { readPreference, writePreference } from "../preferences";
 import { keyboardHelp } from "../keyboard";
 import { stepSelection } from "../media-player";
 import type { IconColor, MonitorInfo } from "../types";
+import type { ReadAloudSwitch } from "../audio/read-aloud";
 import type { LaunchCheckSetting } from "./launch-check";
 import { VoicesSettings } from "./VoicesSettings";
 import { LOOKS, readLook, type DirectorLook, type Look } from "./look";
@@ -102,7 +103,8 @@ export function useProjectorSettings(): ProjectorSettings {
   );
 }
 
-export function SettingsTab({ projector, look, launch, showRunning }: { projector: ProjectorSettings; look: DirectorLook; launch: LaunchCheckSetting; showRunning: boolean }) {
+export function SettingsTab(props: { projector: ProjectorSettings; look: DirectorLook; launch: LaunchCheckSetting; reading: ReadAloudSwitch | null }) {
+  const { projector, look, launch, reading } = props;
   const { t, lang, setLang } = useApp();
   return (
     <div className="settings">
@@ -149,7 +151,7 @@ export function SettingsTab({ projector, look, launch, showRunning }: { projecto
         </select>
         <p className="muted">{t("directorLookHint")}</p>
       </fieldset>
-      <VoicesSettings showRunning={showRunning} />
+      <VoicesSettings reading={reading} />
       <fieldset>
         <legend>{t("launchCheck")}</legend>
         <label>

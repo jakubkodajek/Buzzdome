@@ -1,7 +1,7 @@
 //! The journal contract: every command a show journals reads back as it was
 //! written, and lines written by earlier versions still read.
 
-use quiz_core::{AnswerMode, Button, Command, CorrectAnswer, Question, Quiz, Slide, SlideContent, Stamped};
+use quiz_core::{AnswerMode, Button, Command, CorrectAnswer, Question, Quiz, ReadAloud, Slide, SlideContent, Stamped};
 use std::collections::BTreeSet;
 use ts_rs::{Config, TS};
 
@@ -51,6 +51,12 @@ fn lines() -> Vec<(&'static str, u64, Command)> {
             r#"{"atMs":28,"command":{"type":"takeQuiz","quiz":{"schemaVersion":5,"title":"Q","theme":null,"slides":[{"id":"q1","notes":"","picture":null,"video":null,"sound":null,"background":null,"type":"question","text":"Which?","mode":"everyone","answers":["A","B"],"correct":[{"answer":1,"share":100}],"timeLimitS":20,"points":100,"pointsEnd":null,"penalty":0}]}}}"#,
             28,
             Command::TakeQuiz { quiz: Box::new(one_question()) },
+        ),
+        (r#"{"atMs":29,"command":{"type":"setReadAloud","readAloud":"off"}}"#, 29, Command::SetReadAloud { read_aloud: ReadAloud::Off }),
+        (
+            r#"{"atMs":30,"command":{"type":"setReadAloud","readAloud":"questionAndAnswers"}}"#,
+            30,
+            Command::SetReadAloud { read_aloud: ReadAloud::QuestionAndAnswers },
         ),
     ]
 }
