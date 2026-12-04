@@ -103,3 +103,32 @@ describe("step guard", () => {
     expect(guard.send({ type: "next" }, () => Promise.resolve())).not.toBeNull();
   });
 });
+
+describe("switch guard", () => {
+  it("drops a second flip of a switch made too soon after the first, as in a double click", () => {
+    let ms = 1_000;
+    const guard = createStepGuard(() => ms);
+    let flips = 0;
+    const flip = () => guard.flip(() => flips++);
+    expect(flip()).toBe(true);
+    ms += 50;
+    expect(flip()).toBe(false);
+    expect(flips).toBe(1);
+    ms += STEP_PAUSE_MS;
+    expect(flip()).toBe(true);
+    expect(flips).toBe(2);
+  });
+
+  it("does not hold a switch up for a step, nor a step for a switch", async () => {
+    let ms = 1_000;
+    const guard = createStepGuard(() => ms);
+    let flips = 0;
+    const next = guard.send({ type: "next" }, () => Promise.resolve());
+    expect(guard.flip(() => flips++)).toBe(true);
+    await next;
+    ms += STEP_PAUSE_MS;
+    expect(guard.flip(() => flips++)).toBe(true);
+    expect(guard.send({ type: "next" }, () => Promise.resolve())).not.toBeNull();
+    expect(flips).toBe(2);
+  });
+});
