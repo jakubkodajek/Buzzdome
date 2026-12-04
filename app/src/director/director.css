@@ -385,6 +385,53 @@
   background: transparent;
 }
 
+/* One line always: a label keeps its words together. */
+.director .tab {
+  white-space: nowrap;
+}
+
+/* The setup tabs (receiver, lights, settings) sit apart at the right end,
+   behind a thin line drawn by the first of them (no element of its own, so
+   the tab list holds only tabs). */
+.director .tab:not(.setup-tab) + .setup-tab {
+  position: relative;
+  margin-left: auto;
+}
+
+.director .tab:not(.setup-tab) + .setup-tab::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  width: 1px;
+  height: 20px;
+  transform: translateY(-50%);
+  background: var(--line);
+}
+
+.director .setup-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.director .setup-tab svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* A narrow window shows the setup tabs as icons (their names are their tooltips). */
+@media (max-width: 1099px) {
+  .director .setup-tab {
+    padding-inline: 10px;
+  }
+
+  .director .setup-tab .tab-label {
+    display: none;
+  }
+}
+
 .director .tab.active {
   background: var(--surface);
   border-color: var(--line);
@@ -523,11 +570,12 @@
   color: #cfcfcf;
 }
 
-/* One line: each part keeps its words together and the quiz's title gives
-   way first; only a window too narrow even then takes a second line. */
+/* Always one line: each part keeps its words together; the quiz's title
+   gives way first, then the phase, then the plain chips. Warnings, the clock
+   and the count of logged-in buzzers never shrink. */
 .status-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px 12px;
   align-items: center;
   padding: 4px 10px;
@@ -576,6 +624,14 @@
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 9px;
+}
+
+/* A plain chip shortens after the title and the phase (its whole text is its tooltip). */
+.status-bar > .status-chip {
+  flex: 0 1 auto;
+  min-width: 5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-test-run,
@@ -808,17 +864,6 @@
   flex: none;
 }
 
-.questions-tab .toolbar > .spacer {
-  flex: 1;
-}
-
-.questions-tab .toolbar > .next-up {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 
 @media (max-width: 1279px) {
   .director .tool-button.narrow-label .tool-label {
@@ -972,7 +1017,53 @@
 
 .notes-box p {
   margin: 4px 0 0;
+  font-size: 15px;
   white-space: pre-wrap;
+}
+
+/* The question's time left, large over the preview, readable at a glance. */
+.preview-clock {
+  margin: 10px 10px 0;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slide Next shows, under the notes. */
+.director .next-slide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 10px 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  text-align: left;
+}
+
+.next-slide-thumbnail {
+  position: relative;
+  flex: none;
+  width: 160px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  pointer-events: none;
+}
+
+.next-slide-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.next-slide-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Settings and virtual buzzers */
@@ -981,14 +1072,25 @@
    tabs and the status bar stay where they are. */
 .settings {
   padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 560px);
+  align-items: start;
+  gap: 14px 24px;
   overflow: auto;
 }
 
-.settings > * {
-  max-width: 560px;
+/* A wide window has room for two columns, so less scrolling. */
+@media (min-width: 1200px) {
+  .settings {
+    grid-template-columns: repeat(2, minmax(0, 560px));
+  }
+}
+
+.settings-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .settings fieldset {

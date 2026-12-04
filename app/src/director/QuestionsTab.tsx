@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ANSWER_LETTERS } from "../answers";
 import { FULL_SHARE } from "../bindings/Constants";
 import { useApp, useDispatch, useRun } from "../app-context";
+import { clockSeconds } from "../format";
+import { useClock } from "../hooks";
 import { SlideBoundary } from "../host/SlideBoundary";
 import { SlideThumbnail } from "../host/SlideThumbnail";
 import type { StringKey } from "../i18n";
@@ -37,6 +39,7 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
   // With no slide on the projector and none selected: the slide Next shows (from the registration), else none.
   const upNext = view.nextSlide !== null && view.nextSlide < view.slideCount ? view.nextSlide : null;
   const shown = selected ?? current ?? upNext;
+  const clock = useClock(view);
   const currentRow = useRef<HTMLTableRowElement>(null);
   const [layout, setLayoutState] = useState<Layout>(readLayout);
   const setLayout = (next: Layout) => {
@@ -79,12 +82,6 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
         <ToolButton icon={<LayoutIcon vertical />} title={t("layoutVertical")} narrow pressed={layout === "vertical"} onClick={() => setLayout("vertical")}>
           {t("layoutVertical")}
         </ToolButton>
-        <span className="spacer" />
-        {nextSlide && (
-          <span className="muted next-up" title={slideTitle(nextSlide)}>
-            {t("nextUp", { title: slideTitle(nextSlide) })}
-          </span>
-        )}
       </div>
       <div className={`split ${layout}`}>
         <div className="table-wrap">
@@ -156,14 +153,37 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
               <span>{upNext === null ? t("previewNoSlide", { phase: phaseLabel(t, view) }) : t("previewNextNoSlide", { n: upNext + 1 })}</span>
             </div>
           )}
+          {clock && shown === current && (
+            <div className="preview-clock" role="timer">
+              {clock.remainingMs === null ? t("untimed") : t("clockLeft", { s: clockSeconds(clock.remainingMs) })}
+            </div>
+          )}
           {preview && shown !== null && (
             <SlideBoundary className="preview-card" slide={preview}>
               <SlidePreview slide={preview} context={contexts[shown]} counts={shown === current ? view.answerCounts : null} />
             </SlideBoundary>
           )}
+          {nextSlide && view.nextSlide !== null && view.nextSlide !== shown && (
+            <NextSlideCard slide={nextSlide} index={view.nextSlide} count={quiz.slides.length} context={contexts[view.nextSlide]} onSelect={setSelected} />
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+/** The slide Next shows, always the real one even while looking ahead; a click selects its row. */
+function NextSlideCard({ slide, index, count, context, onSelect }: { slide: Slide; index: number; count: number; context: SlideContext; onSelect: (slide: number) => void }) {
+  const { t } = useApp();
+  return (
+    <button type="button" className="next-slide" title={slideTitle(slide)} onClick={() => onSelect(index)}>
+      <SlideThumbnail className="next-slide-thumbnail" slide={slide} index={index} count={count} context={context} />
+      <span className="next-slide-text">
+        <span className="muted">{t("upNextSlide", { n: index + 1 })}</span>
+        <span className="muted">{t(SLIDE_TYPE_LABEL[slide.type])}</span>
+        <b className="next-slide-title">{slideTitle(slide)}</b>
+      </span>
+    </button>
   );
 }
 
