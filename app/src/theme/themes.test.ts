@@ -5,12 +5,22 @@ import { newSlide } from "../editor/slides";
 import { previewView } from "../host/preview";
 import type { Phase } from "../types";
 import { fontFamily } from "./fonts";
-import { contrast, dimmedAnswer, isThemeMissing, mixColor, pickTheme, readableAccent, readableText, screenOf, statSurfaces, themeStyle, withAlpha } from "./themes";
+import {
+  contrast,
+  dimmedAnswer,
+  isThemeMissing,
+  mixColor,
+  pickTheme,
+  readableAccent,
+  readableText,
+  screenOf,
+  statSurfaces,
+  themeStyle,
+  tileSurfaces,
+  withAlpha,
+} from "./themes";
 
 const THEMES = BUILTIN_THEMES;
-
-/** A leaderboard row's colour at the top and bottom of its sheen (slide.css). */
-const tileSurfaces = (tile: string) => [mixColor(tile, "#ffffff", 0.08), mixColor(tile, "#000000", 0.25)];
 const classic = THEMES.find((theme) => theme.id === DEFAULT_THEME_ID)!;
 
 describe("themes", () => {
@@ -63,6 +73,10 @@ describe("themes", () => {
     const bakchus = themeStyle(THEMES.find((theme) => theme.id === "builtin.bakchus")!) as Record<string, string>;
     expect([bakchus["--theme-roundness"], bakchus["--theme-heading-case"]]).toEqual(["0", "uppercase"]);
     expect(withAlpha("#ffd21f", 0x73)).toBe("#ffd21f73");
+    // The sheens slide.css draws over the bars and the leaderboard rows, written once here.
+    expect(style["--theme-bar-sheen"]).toBe("linear-gradient(180deg, #ffffff29 0%, #ffffff0a 48%, #0000001a 52%, #0000004d 100%)");
+    expect(style["--theme-tile-sheen"]).toBe("linear-gradient(180deg, #ffffff14, #00000040)");
+    expect(style["--theme-stat-glow"]).toBe(style["--theme-accent-glow"]);
     expect(withAlpha("#ffd21f80", 0)).toBe("#ffd21f00");
   });
 
@@ -76,10 +90,11 @@ describe("themes", () => {
       expect(style["--theme-wrong-glow"]).toBe(withAlpha(theme.colors.wrong, 0x99));
       expect(style["--theme-ring"]).toBe(theme.colors.text);
     }
-    // A light stage (dark text) fades wrong answers less, so their light text stays readable on it.
-    const dim = (id: string) => Number((themeStyle(THEMES.find((theme) => theme.id === id)!) as Record<string, string>)["--theme-dim"]);
-    expect(dim("builtin.daylight")).toBeGreaterThan(dim("builtin.classic"));
-    expect(dim("builtin.bakchus")).toBe(dim("builtin.daylight"));
+    // A light stage (dark text) fades wrong answers less (a thinner veil), so their light text stays readable on it.
+    const veil = (id: string) => (themeStyle(THEMES.find((theme) => theme.id === id)!) as Record<string, string>)["--theme-dim-veil"];
+    const shown = (id: string) => 1 - parseInt(veil(id).slice(7), 16) / 255;
+    expect(shown("builtin.daylight")).toBeGreaterThan(shown("builtin.classic"));
+    expect(shown("builtin.bakchus")).toBe(shown("builtin.daylight"));
   });
 
   it("draws the numbers in the accent where it reads, else in a text colour that does", () => {
@@ -99,6 +114,10 @@ describe("themes", () => {
     for (const theme of THEMES) {
       const themed = themeStyle(theme) as Record<string, string>;
       for (const surface of statSurfaces(theme.colors.bar)) expect(contrast(themed["--theme-stat-number"], surface), theme.id).toBeGreaterThanOrEqual(3);
+      for (const surface of tileSurfaces(theme.colors.tile)) expect(contrast(themed["--theme-tile-number"], surface), `${theme.id} row`).toBeGreaterThanOrEqual(3);
+      // The podium's scores on the stage: a light one (its text is dark) taken as white, a dark one as black.
+      const stage = readableText(theme.colors.text) === "#ffffff" ? "#ffffff" : "#000000";
+      expect(contrast(themed["--theme-stage-number"], stage), `${theme.id} stage`).toBeGreaterThanOrEqual(3);
     }
   });
 

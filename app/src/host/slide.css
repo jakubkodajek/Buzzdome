@@ -71,7 +71,7 @@
 .joker-strip {
   color: var(--theme-bar-text);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(0, 0, 0, 0.1) 52%, rgba(0, 0, 0, 0.3) 100%),
+    var(--theme-bar-sheen),
     var(--theme-bar);
 }
 
@@ -916,7 +916,7 @@
   border-radius: calc(10px * var(--theme-roundness));
   overflow: hidden;
   color: var(--theme-tile-text);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.25)), var(--theme-tile);
+  background: var(--theme-tile-sheen), var(--theme-tile);
   border: 2px solid rgba(255, 255, 255, 0.14);
   animation: row-in 0.35s ease-out backwards;
 }

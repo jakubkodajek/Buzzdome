@@ -46,6 +46,12 @@ export function screenOf(view: GameView): ScreenKey {
   }
 }
 
+const WHITE = "#ffffff";
+const BLACK = "#000000";
+/** The text colours a stage picks from (`readableText`). */
+const LIGHT_TEXT = WHITE;
+const DARK_TEXT = "#1a1a1a";
+
 const ANSWER_KEYS: readonly ColorKey[] = ["answerA", "answerB", "answerC", "answerD", "answerE", "answerF"];
 
 /** What every rounded corner on the stage is multiplied by (slide.css). */
@@ -93,27 +99,38 @@ export function dimmedAnswer(theme: Theme, color: string, chart: boolean): strin
 
 /** The veil over a faded answer tile that leaves `share` of it showing, in the stage's colour (`dimmedAnswer`). */
 function dimVeil(theme: Theme, share: number): string {
-  return withAlpha(isLightStage(theme) ? WHITE : BLACK, Math.round((1 - share) * 255));
+  return veilOf(isLightStage(theme) ? WHITE : BLACK, 1 - share);
 }
 
 /**
- * The sheens of slide.css, as shares of white at their top and of black at
- * their bottom: the bars' (the info panel's) and a leaderboard row's. The
- * info panel's boxes (the answers' count and the points) shade the bar
- * under them by `STAT_SHADE`.
+ * The sheens over the bars (the info panel's) and a leaderboard row
+ * (`--theme-bar-sheen`, `--theme-tile-sheen`), as shares of white at their
+ * top and of black at their bottom; a bar's has a sharper edge in the
+ * middle. The info panel's boxes (the answers' count and the points) shade
+ * the bar under them by `STAT_SHADE` (`--theme-stat`).
  */
-const BAR_SHEEN = { light: 0.16, dark: 0.3 } as const;
-const TILE_SHEEN = { light: 0.08, dark: 0.25 } as const;
+const BAR_SHEEN = { top: 0.16, aboveMiddle: 0.04, belowMiddle: 0.1, bottom: 0.3 } as const;
+const TILE_SHEEN = { top: 0.08, bottom: 0.25 } as const;
 const STAT_SHADE = 0.35;
+
+/** `color` showing `share` (0 to 1) of itself over what is under it. */
+function veilOf(color: string, share: number): string {
+  return withAlpha(color, Math.round(share * 255));
+}
+
+/** The bars' sheen as CSS, from `BAR_SHEEN`. */
+const BAR_SHEEN_CSS = `linear-gradient(180deg, ${veilOf(WHITE, BAR_SHEEN.top)} 0%, ${veilOf(WHITE, BAR_SHEEN.aboveMiddle)} 48%, ${veilOf(BLACK, BAR_SHEEN.belowMiddle)} 52%, ${veilOf(BLACK, BAR_SHEEN.bottom)} 100%)`;
+/** A leaderboard row's sheen as CSS, from `TILE_SHEEN`. */
+const TILE_SHEEN_CSS = `linear-gradient(180deg, ${veilOf(WHITE, TILE_SHEEN.top)}, ${veilOf(BLACK, TILE_SHEEN.bottom)})`;
 
 /** The colours the info panel's boxes take over the bar's sheen, top and bottom: what their digits must read on. */
 export function statSurfaces(bar: string): string[] {
-  return [mixColor(bar, WHITE, BAR_SHEEN.light), mixColor(bar, BLACK, BAR_SHEEN.dark)].map((sheen) => mixColor(sheen, BLACK, STAT_SHADE));
+  return [mixColor(bar, WHITE, BAR_SHEEN.top), mixColor(bar, BLACK, BAR_SHEEN.bottom)].map((sheen) => mixColor(sheen, BLACK, STAT_SHADE));
 }
 
 /** The colours of a leaderboard row of `tile` at the top and bottom of its sheen. */
 export function tileSurfaces(tile: string): string[] {
-  return [mixColor(tile, WHITE, TILE_SHEEN.light), mixColor(tile, BLACK, TILE_SHEEN.dark)];
+  return [mixColor(tile, WHITE, TILE_SHEEN.top), mixColor(tile, BLACK, TILE_SHEEN.bottom)];
 }
 
 /** Fonts for text a theme font has no letters for. */
@@ -134,23 +151,26 @@ export function themeStyle(theme: Theme): CSSProperties {
   // Numbers are drawn in the accent wherever it reads on what is under them.
   const statNumber = readableAccent(colors.accent, ...statSurfaces(colors.bar));
   const tileNumber = readableAccent(colors.accent, ...tileSurfaces(colors.tile));
+  const accentGlow = withAlpha(colors.accent, 0x73);
   const vars: Record<string, string> = {
     "--theme-text": colors.text,
     "--theme-shadow": colors.shadow,
     "--theme-glow": colors.glow,
     "--theme-panel": colors.panel,
     "--theme-bar": colors.bar,
+    "--theme-bar-sheen": BAR_SHEEN_CSS,
     "--theme-bar-edge": colors.barEdge,
     "--theme-bar-text": readableText(colors.bar),
     "--theme-tile": colors.tile,
+    "--theme-tile-sheen": TILE_SHEEN_CSS,
     "--theme-tile-text": readableText(colors.tile),
     "--theme-accent": colors.accent,
-    "--theme-accent-glow": withAlpha(colors.accent, 0x73),
+    "--theme-accent-glow": accentGlow,
     // The boxes shade the bar, sheen and all, so they go with any bar colour.
-    "--theme-stat": withAlpha(BLACK, Math.round(STAT_SHADE * 255)),
+    "--theme-stat": veilOf(BLACK, STAT_SHADE),
     "--theme-stat-number": statNumber,
     // The accent's glow round the digits only while they are in the accent: a dark halo would blur dark digits.
-    "--theme-stat-glow": statNumber === colors.accent ? withAlpha(colors.accent, 0x73) : "transparent",
+    "--theme-stat-glow": statNumber === colors.accent ? accentGlow : "transparent",
     "--theme-tile-number": tileNumber,
     // The podium's scores stand on the stage itself: light on a stage with dark text, dark on one with light text.
     "--theme-stage-number": readableAccent(colors.accent, lightStage ? WHITE : BLACK),
@@ -161,7 +181,6 @@ export function themeStyle(theme: Theme): CSSProperties {
     "--theme-wrong-glow": withAlpha(colors.wrong, 0x99),
     // The ring round the right answer, in the stage's text colour, which reads on its background.
     "--theme-ring": colors.text,
-    "--theme-dim": String(dimShare(theme, false)),
     "--theme-dim-veil": dimVeil(theme, dimShare(theme, false)),
     "--theme-dim-veil-chart": dimVeil(theme, dimShare(theme, true)),
     "--theme-dim-veil-own": dimVeil(theme, DIM_OWN_FILL),
@@ -187,11 +206,6 @@ export function themeStyle(theme: Theme): CSSProperties {
 export function withAlpha(color: string, alpha: number): string {
   return color.slice(0, 7) + alpha.toString(16).padStart(2, "0");
 }
-
-const LIGHT_TEXT = "#ffffff";
-const DARK_TEXT = "#1a1a1a";
-const WHITE = "#ffffff";
-const BLACK = "#000000";
 
 /** `color` with `share` (0 to 1) of `toward` mixed in, solid, as a quiz file writes a colour; its own alpha is ignored. */
 export function mixColor(color: string, toward: string, share: number): string {
