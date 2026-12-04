@@ -2,10 +2,12 @@
 // its value for Reset, Copy and Paste and to compare several slides.
 
 import type { ReactNode } from "react";
+import { TEXT_LIMITS } from "../bindings/Constants";
 import type { StringKey, Translate } from "../i18n";
-import type { Color, Gradient, GradientKind } from "../types";
+import { mediaKindOf, type MediaKind } from "../media";
+import type { Color, Gradient, GradientKind, TextField } from "../types";
 import { ColorBox } from "./ColorPicker";
-import { NumberBox, Select, Switch } from "./controls";
+import { MediaPicker, NumberBox, Select, Switch, TextCount } from "./controls";
 import { FontBox } from "./FontPicker";
 import { addMyGradient, GRADIENT_KINDS } from "./gradients";
 import { GradientBox } from "./GradientPicker";
@@ -32,6 +34,40 @@ export function rowBuilders(t: Translate) {
     control,
     ...options,
   });
+
+  /**
+   * A text box as long as its `field` takes, with its count: three lines,
+   * or one with `oneLine` (a `placeholder` shows while it is empty).
+   */
+  const limitedText = (label: StringKey, field: TextField, value: string, onChange: (text: string) => void, options: { oneLine?: boolean; placeholder?: string } = {}) => (
+    <div className="limited-text">
+      {options.oneLine ? (
+        <input type="text" aria-label={t(label)} maxLength={TEXT_LIMITS[field]} placeholder={options.placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <textarea rows={3} aria-label={t(label)} maxLength={TEXT_LIMITS[field]} placeholder={options.placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+      )}
+      <TextCount field={field} text={value} />
+    </div>
+  );
+
+  /** A media file: `choose` asks for one, removing it sets null; Copy and Paste take only a file of `kinds`. */
+  const mediaRow = (
+    id: string,
+    label: StringKey,
+    description: StringKey,
+    media: { file: string | null; kinds: MediaKind[]; choose: () => void; set: (file: string | null) => void },
+    options: RowOptions = {},
+  ) => {
+    const { file, kinds, choose, set } = media;
+    const accepts = (pasted: string) => {
+      const kind = mediaKindOf(pasted);
+      return kind !== null && kinds.includes(kind);
+    };
+    return row(id, label, description, <MediaPicker label={t(label)} file={file} onChoose={choose} onRemove={() => set(null)} />, {
+      ...options,
+      value: { kind: "media", value: file, initial: null, accepts, set },
+    });
+  };
 
   /** A number: its box, with a slider when `slider`. */
   const numberRow = (
@@ -143,5 +179,5 @@ export function rowBuilders(t: Translate) {
     });
   };
 
-  return { row, numberRow, flagRow, choiceRow, colorRow, gradientRow, fontRow };
+  return { row, limitedText, mediaRow, numberRow, flagRow, choiceRow, colorRow, gradientRow, fontRow };
 }

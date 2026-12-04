@@ -13,16 +13,15 @@ import {
   MAX_VIDEO_SPEED,
   MIN_GAIN_DB,
   MIN_VIDEO_SPEED,
-  TEXT_LIMITS,
 } from "../bindings/Constants";
 import { sameSpan, WHOLE_FILE } from "../audio/clip-player";
 import { trackTime } from "../format";
 import type { StringKey, Translate } from "../i18n";
-import { isVideo, mediaKindOf, type MediaKind } from "../media";
+import { isVideo, type MediaKind } from "../media";
 import { isCorrect, plays, shareOf, SLIDE_TYPE_LABEL, type SlideContext } from "../quiz";
-import type { Category, QuestionSlide, Replay, Slide, SlideType, SoundClip, SoundStart, Span, TextField, TitledSlide, VideoClip, VideoEffect } from "../types";
+import type { Category, QuestionSlide, Replay, Slide, SlideType, SoundClip, SoundStart, Span, TitledSlide, VideoClip, VideoEffect } from "../types";
 import { categoryName } from "./categories";
-import { AnswerToggles, MediaPicker, TextCount } from "./controls";
+import { AnswerToggles } from "./controls";
 import type { PropertyRow } from "./property-rows";
 import { rowBuilders } from "./row-builders";
 import {
@@ -82,34 +81,10 @@ const SLIDE_TYPES: SlideType[] = ["question", "billboard", "explanation", "endOf
 /** Every property row of the slide being edited. */
 export function slideProperties(t: Translate, { slide, context, categories, update, chooseMedia, trimSound, trimVideo, normalizeSound }: SlideEditing) {
   const question = (change: (q: QuestionSlide) => QuestionSlide, field?: string) => update((s) => (s.type === "question" ? change(s) : s), field);
-  const { row, numberRow, flagRow, choiceRow } = rowBuilders(t);
+  const { row, limitedText, mediaRow: media, numberRow, flagRow, choiceRow } = rowBuilders(t);
   /** A media file of the slide: choose, remove, and Copy and Paste between slides. */
   const mediaRow = (id: string, label: StringKey, description: StringKey, file: string | null, kinds: MediaKind[], apply: (s: Slide, file: string | null) => Slide) =>
-    row(
-      id,
-      label,
-      description,
-      <MediaPicker label={t(label)} file={file} onChoose={() => chooseMedia(kinds, apply)} onRemove={() => update((s) => apply(s, null))} />,
-      {
-        value: {
-          kind: "media",
-          value: file,
-          initial: null,
-          accepts: (pasted) => {
-            const kind = mediaKindOf(pasted);
-            return kind !== null && kinds.includes(kind);
-          },
-          set: (pasted) => update((s) => apply(s, pasted)),
-        },
-      },
-    );
-  /** A text of the slide, as long as its `field` takes. */
-  const textArea = (label: StringKey, field: TextField, value: string, onChange: (text: string) => void) => (
-    <div className="limited-text">
-      <textarea rows={3} aria-label={t(label)} maxLength={TEXT_LIMITS[field]} value={value} onChange={(e) => onChange(e.target.value)} />
-      <TextCount field={field} text={value} />
-    </div>
-  );
+    media(id, label, description, { file, kinds, choose: () => chooseMedia(kinds, apply), set: (picked) => update((s) => apply(s, picked)) });
   const { clockAndReveal } = plays(slide.type);
   const soundStarts: [SoundStart, string][] = [
     ["onSlide", t("soundOnSlide")],
@@ -285,7 +260,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "questionText",
         "questionField",
         "descQuestionText",
-        textArea("questionField", "question", q.text, (text) => update((s) => setHeadline(s, text), "text")),
+        limitedText("questionField", "question", q.text, (text) => update((s) => setHeadline(s, text), "text")),
         { wide: true },
       ),
     /** How the voice says the question (spec SN-10). */
@@ -294,7 +269,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "readAs",
         "readAsField",
         "descReadAs",
-        textArea("readAsField", "readAs", q.readAs ?? "", (text) => question((s) => setReadAs(s, text), "readAs")),
+        limitedText("readAsField", "readAs", q.readAs ?? "", (text) => question((s) => setReadAs(s, text), "readAs")),
         { wide: true },
       ),
     title: (s: TitledSlide) =>
@@ -302,7 +277,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "title",
         "slideTitleField",
         "descTitle",
-        textArea("slideTitleField", "title", s.title, (title) => update((x) => setHeadline(x, title), "title")),
+        limitedText("slideTitleField", "title", s.title, (title) => update((x) => setHeadline(x, title), "title")),
         { wide: true },
       ),
     bodyText: (s: Extract<Slide, { type: "billboard" }>) =>
@@ -310,7 +285,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "bodyText",
         "slideTextField",
         "descBodyText",
-        textArea("slideTextField", "text", s.text, (text) => update((x) => setBodyText(x, text), "text")),
+        limitedText("slideTextField", "text", s.text, (text) => update((x) => setBodyText(x, text), "text")),
         { wide: true },
       ),
     explanationText: (s: Extract<Slide, { type: "explanation" }>) =>
@@ -318,7 +293,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "explanationText",
         "explanationField",
         "descExplanation",
-        textArea("explanationField", "text", s.text, (text) => update((x) => setHeadline(x, text), "text")),
+        limitedText("explanationField", "text", s.text, (text) => update((x) => setHeadline(x, text), "text")),
         { wide: true },
       ),
     /** Which question an explanation slide explains; set by where it stands. */
@@ -335,7 +310,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
       "notes",
       "notes",
       "descNotes",
-      textArea("notes", "notes", slide.notes, (notes) => update((s) => setNotes(s, notes), "notes")),
+      limitedText("notes", "notes", slide.notes, (notes) => update((s) => setNotes(s, notes), "notes")),
       { wide: true },
     ),
 
@@ -344,7 +319,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         `answer${i}.text`,
         "propAnswerText",
         "descAnswerText",
-        textArea("propAnswerText", "answer", q.answers[i] ?? "", (text) => question((s) => setAnswer(s, i, text), `answer${i}`)),
+        limitedText("propAnswerText", "answer", q.answers[i] ?? "", (text) => question((s) => setAnswer(s, i, text), `answer${i}`)),
         { wide: true },
       ),
     isCorrect: (q: QuestionSlide, i: number) =>

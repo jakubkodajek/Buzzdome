@@ -3,13 +3,11 @@
 // the registration. They are no slides: they cannot be moved, copied or
 // deleted, and the show opens on them in this order.
 
-import { TEXT_LIMITS } from "../bindings/Constants";
 import type { Translate } from "../i18n";
 import { PeopleIcon, ScreenIcon } from "../icons";
 import { keyHint, KEYS } from "../keyboard";
-import { isVideo, mediaKindOf, type MediaKind } from "../media";
+import { isVideo, type MediaKind } from "../media";
 import type { TextField, ValidationError, Welcome } from "../types";
-import { MediaPicker, TextCount } from "./controls";
 import type { PanelHeader } from "./PropertiesPanel";
 import type { Page } from "./property-pages";
 import type { PropertyRow } from "./property-rows";
@@ -46,37 +44,11 @@ export function welcomeHeader(t: Translate, welcome: Welcome): PanelHeader {
 
 /** The welcome screen's rows, on one page: whether the show opens on it, its texts, its pictures and video. */
 export function welcomePages(t: Translate, { welcome, quizTitle, change, pickMedia }: WelcomeEditing): Page[] {
-  const { row, flagRow } = rowBuilders(t);
+  const { row, flagRow, limitedText, mediaRow } = rowBuilders(t);
   const text = (id: string, label: "welcomeHeading" | "welcomeFooter", description: "descWelcomeHeading" | "descWelcomeFooter", field: TextField, value: string, set: (text: string) => Partial<Welcome>, placeholder?: string): PropertyRow =>
-    row(
-      id,
-      label,
-      description,
-      <div className="limited-text">
-        <input type="text" aria-label={t(label)} maxLength={TEXT_LIMITS[field]} placeholder={placeholder} value={value} onChange={(e) => change(set(e.target.value), id)} />
-        <TextCount field={field} text={value} />
-      </div>,
-      { wide: true },
-    );
+    row(id, label, description, limitedText(label, field, value, (typed) => change(set(typed), id), { oneLine: true, placeholder }), { wide: true });
   const media = (id: string, label: "welcomeLogo" | "welcomeIntro", description: "descWelcomeLogo" | "descWelcomeIntro", file: string | null, kinds: MediaKind[], set: (file: string | null) => Partial<Welcome>): PropertyRow =>
-    row(
-      id,
-      label,
-      description,
-      <MediaPicker label={t(label)} file={file} onChoose={() => void pickMedia(kinds).then((picked) => picked && change(set(picked)))} onRemove={() => change(set(null))} />,
-      {
-        value: {
-          kind: "media",
-          value: file,
-          initial: null,
-          accepts: (pasted) => {
-            const kind = mediaKindOf(pasted);
-            return kind !== null && kinds.includes(kind);
-          },
-          set: (pasted) => change(set(pasted)),
-        },
-      },
-    );
+    mediaRow(id, label, description, { file, kinds, choose: () => void pickMedia(kinds).then((picked) => picked && change(set(picked))), set: (picked) => change(set(picked)) });
   // Whether the sound option applies (the media kind); when it sounds in a show is `Game::intro_sound`.
   const video = welcome.intro !== null && isVideo(welcome.intro);
   return [
