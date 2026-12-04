@@ -324,7 +324,10 @@ pub enum Command {
     /// while a question is in play, whose clock and answers go by the quiz
     /// it began with, and for a quiz of another shape
     /// (`Quiz::shape_change`). Only the app gives it, never a window
-    /// (`may_give`).
+    /// (`may_give`). A quiz taken while a question waits for its reading
+    /// leaves it waiting, even if the show then reads nothing (the taken
+    /// quiz reads less and the quizmaster did not switch reading); the
+    /// Director's `ReadingDone` or Next starts it.
     TakeQuiz {
         #[serde(deserialize_with = "journaled_quiz")]
         quiz: Box<Quiz>,
@@ -768,7 +771,9 @@ pub struct Game {
     /// start a question's sound and reading afresh whenever this grows.
     askings: u32,
     /// The question on screen was shown waiting for the Director to read it
-    /// out before its clock starts (`Command::ReadingDone`).
+    /// out before its clock starts (`Command::ReadingDone`). A quiz taken
+    /// meanwhile (`Command::TakeQuiz`) leaves it set even if the show then
+    /// reads nothing; `ReadingDone` or Next ends the wait.
     awaiting_reading: bool,
     /// What the quizmaster switched reading out to in this show
     /// (`Command::SetReadAloud`); None while it reads as the quiz says.

@@ -170,8 +170,10 @@ fn random_question(rng: &mut Rng, n: usize) -> Question {
 }
 
 /// `quiz` as its writer may have saved it while a show of it ran: texts,
-/// points, clocks and right answers changed, the slides kept; now and then
-/// with a slide more or less, which a show refuses (`Quiz::shape_change`).
+/// points, clocks and right answers changed, the slides kept, and now and
+/// then its reading (`read_aloud`, `clock_after_reading`) and
+/// `start_on_next` changed too; now and then with a slide more or less,
+/// which a show refuses (`Quiz::shape_change`).
 pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
     let mut edited = quiz.clone();
     if rng.chance(10) {
@@ -194,6 +196,15 @@ pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
             let answer = rng.index(question.answers.len());
             question.correct = vec![CorrectAnswer { answer, share: FULL_SHARE }];
         }
+    }
+    if rng.chance(20) {
+        edited.settings.read_aloud = [ReadAloud::Off, ReadAloud::Question, ReadAloud::QuestionAndAnswers][rng.index(3)];
+    }
+    if rng.chance(20) {
+        edited.settings.clock_after_reading = !edited.settings.clock_after_reading;
+    }
+    if rng.chance(20) {
+        edited.settings.start_on_next = !edited.settings.start_on_next;
     }
     edited
 }
@@ -445,10 +456,23 @@ impl Show {
                 assert_eq!(shown, Some(&Light::Locked), "buzzer {} is switched off but lit: {stamped:?}", player.buzzer);
             }
         }
-        // A question waits for its reading only while the show reads: switched off, nothing would ever read it.
+        // A question begins to wait for its reading only while the show
+        // reads: switched off, nothing would ever read it.
+        let unread = |game: &Game| game.controls().reading_done && game.read_aloud() == ReadAloud::Off;
         assert!(
-            !after.controls().reading_done || after.read_aloud() != ReadAloud::Off,
-            "a question waits for a reading the show does not do: {stamped:?}"
+            before.controls().reading_done || !after.controls().reading_done || after.read_aloud() != ReadAloud::Off,
+            "a question began to wait for a reading the show does not do: {stamped:?}"
+        );
+        // The one way to wait for a reading the show does not do: a quiz
+        // that reads less, taken while the question waits (the quizmaster
+        // did not switch reading). The core keeps that wait; the Director
+        // ends it (it sends `readingDone` when nothing reads) and Next
+        // starts the question. No other command may bring it about.
+        let taken = matches!(stamped.command, Command::TakeQuiz { .. }) && result.is_ok();
+        assert!(
+            !unread(after) || taken || unread(before),
+            "a question waits for a reading the show does not do: {stamped:?} in {:?}",
+            before.phase()
         );
         if let (Command::SetReadAloud { read_aloud }, Ok(_)) = (&stamped.command, result) {
             assert_eq!(after.read_aloud(), *read_aloud, "the switch did not take: {stamped:?}");

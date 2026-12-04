@@ -2823,6 +2823,75 @@ fn the_quizmaster_switches_reading_out_for_the_show_alone() {
 }
 
 #[test]
+fn the_quizmasters_reading_switch_outlives_a_taken_quiz() {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let quiz = Quiz::new("Test", slides);
+    let mut show = Show { game: Game::new(quiz.clone()), journal: Vec::new() };
+    show.run(0, Command::SetReadAloud { read_aloud: ReadAloud::QuestionAndAnswers }).unwrap();
+    let mut silent = quiz.clone();
+    silent.settings.read_aloud = ReadAloud::Off;
+    show.run(1_000, Command::TakeQuiz { quiz: Box::new(silent) }).unwrap();
+    assert_eq!(show.game.read_aloud(), ReadAloud::QuestionAndAnswers, "the switch stands");
+    assert_eq!(show.game.view(1_000).settings.read_aloud, ReadAloud::Off, "the taken quiz's own setting");
+    assert_eq!(Game::replay(quiz, &show.journal, RULES_VERSION), show.game);
+}
+
+/// A show whose question waits for its reading, as the quiz says
+/// (`read_aloud` Question, `clock_after_reading`), and the quiz it began with.
+fn waiting_for_the_reading() -> (Show, Quiz) {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let mut quiz = Quiz::new("Test", slides);
+    quiz.settings.read_aloud = ReadAloud::Question;
+    quiz.settings.clock_after_reading = true;
+    let mut show = Show { game: Game::new(quiz.clone()), journal: Vec::new() };
+    show.press(0, 1, Button::Big);
+    show.run(1_000, Command::Next).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Ready);
+    assert!(show.game.controls().reading_done);
+    (show, quiz)
+}
+
+/// Takes `taken` while the question waits for its reading, then checks
+/// that it waits on, and that both `ReadingDone` and Next start it.
+fn a_taken_quiz_leaves_the_wait(change: impl Fn(&mut Quiz)) {
+    let (mut show, original) = waiting_for_the_reading();
+    let mut taken = original.clone();
+    change(&mut taken);
+    show.run(2_000, Command::TakeQuiz { quiz: Box::new(taken) }).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Ready, "it waits on");
+    assert!(show.game.controls().reading_done);
+    assert_eq!(show.game.read_aloud(), ReadAloud::Off);
+    assert!(!show.game.waits_for_reading(), "a question shown from now on would not wait");
+
+    let mut by_next = Show { game: show.game.clone(), journal: show.journal.clone() };
+    by_next.run(3_000, Command::Next).unwrap();
+    assert!(matches!(step(&by_next.game), QuestionStep::Running { .. }), "Next starts it");
+    assert_eq!(Game::replay(original.clone(), &by_next.journal, RULES_VERSION), by_next.game);
+
+    let effects = show.run(3_000, Command::ReadingDone { slide: 0 }).unwrap();
+    assert!(matches!(step(&show.game), QuestionStep::Running { .. }), "the Director's ReadingDone starts it");
+    assert!(effects.contains(&Effect::Sound { cue: Cue::ClockStart }));
+    assert_eq!(Game::replay(original, &show.journal, RULES_VERSION), show.game);
+}
+
+#[test]
+fn a_quiz_taken_without_reading_leaves_a_waiting_question_waiting() {
+    a_taken_quiz_leaves_the_wait(|quiz| quiz.settings.read_aloud = ReadAloud::Off);
+}
+
+#[test]
+fn a_quiz_taken_with_other_reading_settings_leaves_a_waiting_question_waiting() {
+    a_taken_quiz_leaves_the_wait(|quiz| {
+        quiz.settings.read_aloud = ReadAloud::Off;
+        quiz.settings.clock_after_reading = false;
+    });
+    a_taken_quiz_leaves_the_wait(|quiz| {
+        quiz.settings.read_aloud = ReadAloud::Off;
+        quiz.settings.start_on_next = true;
+    });
+}
+
+#[test]
 fn a_joker_is_played_between_questions_for_the_next_one() {
     let slides = vec![billboard("announce"), question("q1", AnswerMode::Everyone), billboard("between"), question("q2", AnswerMode::Everyone)];
     let mut quiz = Quiz::new("Test", slides);
