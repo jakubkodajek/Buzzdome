@@ -89,10 +89,14 @@
   text-align: center;
 }
 
+/* A long word or a web address wraps rather than running off the stage;
+   it is first drawn smaller (fit-text.ts measures it unbroken). */
 .slide-title {
+  max-width: 100%;
   margin: 0;
   font-size: calc(110px * var(--text-scale, 1) * var(--fit, 1));
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .slide-title.small {
@@ -100,8 +104,10 @@
 }
 
 .slide-text {
+  max-width: 100%;
   margin: 0;
   font-size: calc(48px * var(--text-scale, 1) * var(--fit, 1));
+  overflow-wrap: anywhere;
   line-height: 1.35;
   white-space: pre-line;
   opacity: 0.9;
@@ -140,7 +146,9 @@
 }
 
 .explained-question {
+  max-width: 100%;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: calc(46px * var(--fit, 1));
   font-weight: 700;
   line-height: 1.2;
@@ -174,7 +182,8 @@
 
 .explanation-text {
   margin: 0;
-  max-width: 1500px;
+  max-width: min(1500px, 100%);
+  overflow-wrap: anywhere;
   font-size: calc(50px * var(--text-scale, 1) * var(--fit, 1));
   line-height: 1.35;
   white-space: pre-line;
@@ -486,7 +495,7 @@
   margin: 0 0 40px;
   font-size: calc(66px * var(--text-scale, 1) * var(--fit, 1));
   line-height: 1.18;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .answers {
@@ -1238,6 +1247,11 @@
 
 /* While fit-text.ts measures a screen: words kept whole, so a text that
    fits only by breaking one counts as too large. */
-.fitting .answer-text {
+.fitting .answer-text,
+.fitting .question-text,
+.fitting .slide-title,
+.fitting .slide-text,
+.fitting .explanation-text,
+.fitting .explained-question {
   overflow-wrap: normal;
 }

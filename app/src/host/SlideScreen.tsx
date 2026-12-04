@@ -113,7 +113,7 @@ function BillboardScreen({ view, slide, clock, mode, placeholder }: ScreenProps<
   const { t } = useApp();
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".slide-text", JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
+  useFitText(screen, ".slide-title, .slide-text", JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
   return (
     <div ref={screen} className="center-slide">
       <h1 className="slide-title" data-element="title" style={styledText(slide, "title")}>
@@ -135,7 +135,7 @@ function ExplanationScreen({ view, slide, context, clock, mode, placeholder }: S
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
   const explains = context.explains;
-  useFitText(screen, ".explanation-text", JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
+  useFitText(screen, ".explanation-text, .explained-question", JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
   return (
     <div ref={screen} className="explanation-screen">
       {explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing">{t("noQuestionToExplain")}</p>}
@@ -237,7 +237,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const hidesAnswer = show && view.settings.hideAnswer;
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".answer", JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, themeId]));
+  useFitText(screen, ".answer, .question-text", JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, themeId]));
 
   let middle: ReactNode = null;
   if (view.results) {

@@ -438,6 +438,9 @@ const SCENES: Record<string, GameView | null> = {
     slide: { ...quiz.slides[1], picture: "media/landscape.svg", sound: SONG },
   }, "nextSlide"),
   billboardPicture: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], picture: "media/landscape.svg" } }, "nextSlide"),
+  // A title that is a web address, and a text with a word as long as a title may be (AD-29): they wrap on the stage.
+  urlBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: "www.hospodskykvizostrava.cz/registrace", text: "Výsledky najdete na https://www.facebook.com/hospodskykvizostravaporuba/posts" } as Quiz["slides"][number] }, "nextSlide"),
+  longWordBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: LONG_WORD, text: `${LONG_WORD} ${LONG_WORD}` } as Quiz["slides"][number] }, "nextSlide"),
   background: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], background: BACKGROUND } }, "nextSlide"),
   // A question's video in each step, with its effect fading over the answer time.
   videoReady: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: VIDEO } }, "startQuestion"),
