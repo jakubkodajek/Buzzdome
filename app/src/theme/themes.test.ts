@@ -5,7 +5,7 @@ import { newSlide } from "../editor/slides";
 import { previewView } from "../host/preview";
 import type { Phase } from "../types";
 import { fontFamily } from "./fonts";
-import { contrast, isThemeMissing, mixColor, pickTheme, readableAccent, readableText, screenOf, statSurfaces, themeStyle, withAlpha } from "./themes";
+import { contrast, dimmedAnswer, isThemeMissing, mixColor, pickTheme, readableAccent, readableText, screenOf, statSurfaces, themeStyle, withAlpha } from "./themes";
 
 const THEMES = BUILTIN_THEMES;
 
@@ -119,6 +119,26 @@ describe("themes", () => {
     expect(mixColor("#ffffff", "#000000", 0.35)).toBe("#A6A6A6");
     expect(mixColor("#102030", "#ffffff", 0)).toBe("#102030");
     expect(mixColor("#10203080", "#000000", 1)).toBe("#000000");
+  });
+
+  it("keeps the text of a faded wrong answer readable on its faded tile", () => {
+    const daylight = THEMES.find((theme) => theme.id === "builtin.daylight")!;
+    for (const theme of [classic, daylight]) {
+      const style = themeStyle(theme) as Record<string, string>;
+      const keys = ["answerA", "answerB", "answerC", "answerD", "answerE", "answerF"] as const;
+      keys.forEach((key, i) => {
+        const text = style[`--theme-answer-${i}-dim-text`];
+        // The tile faded toward the stage, with and without the answer chart (which fades it less).
+        for (const tile of [dimmedAnswer(theme, theme.colors[key], false), dimmedAnswer(theme, theme.colors[key], true)]) {
+          expect(contrast(text, tile), `${theme.id} ${key} on ${tile}`).toBeGreaterThanOrEqual(3);
+        }
+      });
+    }
+    // On a dark stage a tile fades toward black, on a light one toward white.
+    expect(dimmedAnswer(classic, "#ffffff", false)).toBe("#4D4D4D");
+    expect(dimmedAnswer(daylight, "#000000", false)).toBe("#262626");
+    expect((themeStyle(classic) as Record<string, string>)["--theme-dim-veil"]).toBe("#000000b3");
+    expect((themeStyle(daylight) as Record<string, string>)["--theme-dim-veil"]).toBe("#ffffff26");
   });
 
   it("names a font by its file, so themes that share one share the family", () => {

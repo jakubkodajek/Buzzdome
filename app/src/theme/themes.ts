@@ -62,12 +62,39 @@ const HEADING_CASE: Record<HeadingCase, string> = { asWritten: "none", uppercase
 const MEDALS = ["#e5b80b", "#b9c2cf", "#c8803e"] as const;
 
 /**
- * How far a wrong answer fades at the reveal: far on a dark stage, less on
- * a light one, where a faded tile would melt into the background with its
- * light text. A theme with dark text is a light one.
+ * How much of a wrong answer's tile still shows at the reveal: little on a
+ * dark stage, more on a light one, where a faded tile would melt into the
+ * background. A theme with dark text is a light one. The tile fades toward
+ * the stage (black on a dark one, white on a light one) under a veil
+ * (slide.css), and its text takes a colour that reads on the faded tile.
+ * With the answer chart the tiles fade less, so the chart reads on them.
  */
-const DIM_DARK_STAGE = "0.3";
-const DIM_LIGHT_STAGE = "0.85";
+const DIM_DARK_STAGE = 0.3;
+const DIM_LIGHT_STAGE = 0.85;
+const DIM_WITH_CHART = 0.55;
+/** A tile in a fill of the slide's own keeps this much of it, so the text colour chosen for that fill still reads. */
+const DIM_OWN_FILL = 0.85;
+
+/** Whether `theme`'s stage is a light one: its text is dark. */
+function isLightStage(theme: Theme): boolean {
+  return readableText(theme.colors.text) === LIGHT_TEXT;
+}
+
+/** How much of a wrong answer's tile shows at the reveal on `theme`'s stage, with the answer chart or without. */
+function dimShare(theme: Theme, chart: boolean): number {
+  const share = isLightStage(theme) ? DIM_LIGHT_STAGE : DIM_DARK_STAGE;
+  return chart ? Math.max(DIM_WITH_CHART, share) : share;
+}
+
+/** An answer tile of `color` as it shows when faded at the reveal: mixed toward the stage (`dimShare`). */
+export function dimmedAnswer(theme: Theme, color: string, chart: boolean): string {
+  return mixColor(color, isLightStage(theme) ? WHITE : BLACK, 1 - dimShare(theme, chart));
+}
+
+/** The veil over a faded answer tile that leaves `share` of it showing, in the stage's colour (`dimmedAnswer`). */
+function dimVeil(theme: Theme, share: number): string {
+  return withAlpha(isLightStage(theme) ? WHITE : BLACK, Math.round((1 - share) * 255));
+}
 
 /**
  * The sheens of slide.css, as shares of white at their top and of black at
@@ -103,7 +130,7 @@ function fontStack(family: string): string {
  */
 export function themeStyle(theme: Theme): CSSProperties {
   const { colors, fonts } = theme;
-  const lightStage = readableText(colors.text) === LIGHT_TEXT;
+  const lightStage = isLightStage(theme);
   // Numbers are drawn in the accent wherever it reads on what is under them.
   const statNumber = readableAccent(colors.accent, ...statSurfaces(colors.bar));
   const tileNumber = readableAccent(colors.accent, ...tileSurfaces(colors.tile));
@@ -134,7 +161,10 @@ export function themeStyle(theme: Theme): CSSProperties {
     "--theme-wrong-glow": withAlpha(colors.wrong, 0x99),
     // The ring round the right answer, in the stage's text colour, which reads on its background.
     "--theme-ring": colors.text,
-    "--theme-dim": lightStage ? DIM_LIGHT_STAGE : DIM_DARK_STAGE,
+    "--theme-dim": String(dimShare(theme, false)),
+    "--theme-dim-veil": dimVeil(theme, dimShare(theme, false)),
+    "--theme-dim-veil-chart": dimVeil(theme, dimShare(theme, true)),
+    "--theme-dim-veil-own": dimVeil(theme, DIM_OWN_FILL),
     "--theme-font-heading": fontStack(fontFamily(fonts.heading)),
     "--theme-font-body": fontStack(fontFamily(fonts.body)),
     "--theme-roundness": ROUNDNESS[theme.corners],
@@ -143,6 +173,8 @@ export function themeStyle(theme: Theme): CSSProperties {
   ANSWER_KEYS.forEach((key, i) => {
     vars[`--theme-answer-${i}`] = colors[key];
     vars[`--theme-answer-${i}-text`] = readableText(colors[key]);
+    // Readable on the faded tile both with the answer chart and without.
+    vars[`--theme-answer-${i}-dim-text`] = readableText(dimmedAnswer(theme, colors[key], false), dimmedAnswer(theme, colors[key], true));
   });
   MEDALS.forEach((medal, i) => {
     vars[`--theme-medal-${i + 1}`] = medal;

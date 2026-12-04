@@ -485,7 +485,9 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.12)), var(--answer-fill, var(--answer));
   border: 4px solid rgba(255, 255, 255, 0.55);
   box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.45);
-  transition: opacity 0.4s, transform 0.4s, filter 0.4s;
+  transition: opacity 0.4s, transform 0.4s, filter 0.4s, color 0.4s, box-shadow 0.4s;
+  /* Its own layer, so the veil of a faded answer (below) lies over the tile and under its text. */
+  z-index: 0;
 }
 
 .answer .letter {
@@ -510,12 +512,12 @@
   overflow-wrap: break-word;
 }
 
-.answer-0 { --answer: var(--theme-answer-0); --answer-text: var(--theme-answer-0-text); }
-.answer-1 { --answer: var(--theme-answer-1); --answer-text: var(--theme-answer-1-text); }
-.answer-2 { --answer: var(--theme-answer-2); --answer-text: var(--theme-answer-2-text); }
-.answer-3 { --answer: var(--theme-answer-3); --answer-text: var(--theme-answer-3-text); }
-.answer-4 { --answer: var(--theme-answer-4); --answer-text: var(--theme-answer-4-text); }
-.answer-5 { --answer: var(--theme-answer-5); --answer-text: var(--theme-answer-5-text); }
+.answer-0 { --answer: var(--theme-answer-0); --answer-text: var(--theme-answer-0-text); --answer-dim-text: var(--theme-answer-0-dim-text); }
+.answer-1 { --answer: var(--theme-answer-1); --answer-text: var(--theme-answer-1-text); --answer-dim-text: var(--theme-answer-1-dim-text); }
+.answer-2 { --answer: var(--theme-answer-2); --answer-text: var(--theme-answer-2-text); --answer-dim-text: var(--theme-answer-2-dim-text); }
+.answer-3 { --answer: var(--theme-answer-3); --answer-text: var(--theme-answer-3-text); --answer-dim-text: var(--theme-answer-3-dim-text); }
+.answer-4 { --answer: var(--theme-answer-4); --answer-text: var(--theme-answer-4-text); --answer-dim-text: var(--theme-answer-4-dim-text); }
+.answer-5 { --answer: var(--theme-answer-5); --answer-text: var(--theme-answer-5-text); --answer-dim-text: var(--theme-answer-5-dim-text); }
 
 .answer-count {
   position: absolute;
@@ -569,15 +571,47 @@
   bottom: 30px;
 }
 
-/* The wrong answers fade as far as the theme lets them stay readable (--theme-dim). */
-.answer.is-dim {
-  opacity: var(--theme-dim);
-  filter: grayscale(0.6);
+/* The wrong answers fade at the reveal: a veil in the stage's colour
+   (--theme-dim-veil, lighter with the chart, so it reads on them too) lies
+   over each tile and its letter, and the text takes a colour that reads on
+   the faded tile (--answer-dim-text), unless the slide's style gives it
+   one. */
+.answer::before,
+.answer .letter::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--dim-veil, var(--theme-dim-veil));
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
 }
 
-/* The chart reads on the wrong answers too. */
-.answer.has-chart.is-dim {
-  opacity: max(0.55, var(--theme-dim));
+.answer .letter {
+  z-index: 0;
+}
+
+.answer.has-chart {
+  --dim-veil: var(--theme-dim-veil-chart);
+}
+
+/* A fill of the slide's own, under a text colour of its own (or one chosen
+   to read on that fill): a light veil, so that colour still reads. */
+.answer.own-fill {
+  --dim-veil: var(--theme-dim-veil-own);
+}
+
+.answer.is-dim::before,
+.answer.is-dim .letter::before {
+  opacity: 1;
+}
+
+.answer.is-dim {
+  color: var(--style-color, var(--answer-dim-text));
+  filter: grayscale(0.6);
+  box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.15);
 }
 
 .answer.is-correct {

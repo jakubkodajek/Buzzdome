@@ -503,6 +503,8 @@ const SCENES: Record<string, GameView | null> = {
     answeredCount: 0,
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
   }, "endQuestion"),
+  // A question with its own answer style, revealed: the wrong answers fade on the slide's own fill.
+  styledRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: STYLE } }, "nextSlide"),
   crowdLeaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: "" } as Quiz["slides"][number], players: crowd(47) }, "nextSlide"),
   crowdOverlay: view({ leaderboardVisible: true, players: crowd(47) }, "startQuestion"),
   // An end of round title as long as it may be (TEXT_LIMITS.title) over a full leaderboard.
