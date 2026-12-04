@@ -5,7 +5,7 @@
 import type { CSSProperties } from "react";
 import { DEFAULT_THEME_ID } from "../bindings/Constants";
 import type { ColorKey, Corners, GameView, HeadingCase, ScreenKey, Theme } from "../types";
-import { parseColor } from "./color";
+import { formatColor, parseColor } from "./color";
 import { fontFamily } from "./fonts";
 
 /**
@@ -69,6 +69,26 @@ const MEDALS = ["#e5b80b", "#b9c2cf", "#c8803e"] as const;
 const DIM_DARK_STAGE = "0.3";
 const DIM_LIGHT_STAGE = "0.85";
 
+/**
+ * The sheens of slide.css, as shares of white at their top and of black at
+ * their bottom: the bars' (the info panel's) and a leaderboard row's. The
+ * info panel's boxes (the answers' count and the points) shade the bar
+ * under them by `STAT_SHADE`.
+ */
+const BAR_SHEEN = { light: 0.16, dark: 0.3 } as const;
+const TILE_SHEEN = { light: 0.08, dark: 0.25 } as const;
+const STAT_SHADE = 0.35;
+
+/** The colours the info panel's boxes take over the bar's sheen, top and bottom: what their digits must read on. */
+export function statSurfaces(bar: string): string[] {
+  return [mixColor(bar, WHITE, BAR_SHEEN.light), mixColor(bar, BLACK, BAR_SHEEN.dark)].map((sheen) => mixColor(sheen, BLACK, STAT_SHADE));
+}
+
+/** The colours of a leaderboard row of `tile` at the top and bottom of its sheen. */
+export function tileSurfaces(tile: string): string[] {
+  return [mixColor(tile, WHITE, TILE_SHEEN.light), mixColor(tile, BLACK, TILE_SHEEN.dark)];
+}
+
 /** Fonts for text a theme font has no letters for. */
 const FALLBACK_FONTS = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
 
@@ -83,6 +103,10 @@ function fontStack(family: string): string {
  */
 export function themeStyle(theme: Theme): CSSProperties {
   const { colors, fonts } = theme;
+  const lightStage = readableText(colors.text) === LIGHT_TEXT;
+  // Numbers are drawn in the accent wherever it reads on what is under them.
+  const statNumber = readableAccent(colors.accent, ...statSurfaces(colors.bar));
+  const tileNumber = readableAccent(colors.accent, ...tileSurfaces(colors.tile));
   const vars: Record<string, string> = {
     "--theme-text": colors.text,
     "--theme-shadow": colors.shadow,
@@ -95,6 +119,14 @@ export function themeStyle(theme: Theme): CSSProperties {
     "--theme-tile-text": readableText(colors.tile),
     "--theme-accent": colors.accent,
     "--theme-accent-glow": withAlpha(colors.accent, 0x73),
+    // The boxes shade the bar, sheen and all, so they go with any bar colour.
+    "--theme-stat": withAlpha(BLACK, Math.round(STAT_SHADE * 255)),
+    "--theme-stat-number": statNumber,
+    // The accent's glow round the digits only while they are in the accent: a dark halo would blur dark digits.
+    "--theme-stat-glow": statNumber === colors.accent ? withAlpha(colors.accent, 0x73) : "transparent",
+    "--theme-tile-number": tileNumber,
+    // The podium's scores stand on the stage itself: light on a stage with dark text, dark on one with light text.
+    "--theme-stage-number": readableAccent(colors.accent, lightStage ? WHITE : BLACK),
     "--theme-correct": colors.correct,
     "--theme-correct-text": readableText(colors.correct),
     "--theme-wrong": colors.wrong,
@@ -102,7 +134,7 @@ export function themeStyle(theme: Theme): CSSProperties {
     "--theme-wrong-glow": withAlpha(colors.wrong, 0x99),
     // The ring round the right answer, in the stage's text colour, which reads on its background.
     "--theme-ring": colors.text,
-    "--theme-dim": readableText(colors.text) === LIGHT_TEXT ? DIM_LIGHT_STAGE : DIM_DARK_STAGE,
+    "--theme-dim": lightStage ? DIM_LIGHT_STAGE : DIM_DARK_STAGE,
     "--theme-font-heading": fontStack(fontFamily(fonts.heading)),
     "--theme-font-body": fontStack(fontFamily(fonts.body)),
     "--theme-roundness": ROUNDNESS[theme.corners],
@@ -126,6 +158,25 @@ export function withAlpha(color: string, alpha: number): string {
 
 const LIGHT_TEXT = "#ffffff";
 const DARK_TEXT = "#1a1a1a";
+const WHITE = "#ffffff";
+const BLACK = "#000000";
+
+/** `color` with `share` (0 to 1) of `toward` mixed in, solid, as a quiz file writes a colour; its own alpha is ignored. */
+export function mixColor(color: string, toward: string, share: number): string {
+  const from = parseColor(color) ?? { r: 0, g: 0, b: 0 };
+  const to = parseColor(toward) ?? { r: 0, g: 0, b: 0 };
+  const mix = (a: number, b: number) => a + (b - a) * share;
+  return formatColor({ r: mix(from.r, to.r), g: mix(from.g, to.g), b: mix(from.b, to.b), a: 1 });
+}
+
+/**
+ * A number's colour on `surfaces` (one colour, or a gradient's ends): the
+ * theme's `accent` while it is readable on every one of them (3:1, as
+ * `readableText`), else the text colour that reads (`readableText`).
+ */
+export function readableAccent(accent: string, ...surfaces: string[]): string {
+  return Math.min(...surfaces.map((surface) => contrast(accent, surface))) >= 3 ? accent : readableText(...surfaces);
+}
 
 /**
  * White text when it is readable on every one of `backgrounds` (one

@@ -5,9 +5,12 @@ import { newSlide } from "../editor/slides";
 import { previewView } from "../host/preview";
 import type { Phase } from "../types";
 import { fontFamily } from "./fonts";
-import { contrast, isThemeMissing, pickTheme, readableText, screenOf, themeStyle, withAlpha } from "./themes";
+import { contrast, isThemeMissing, mixColor, pickTheme, readableAccent, readableText, screenOf, statSurfaces, themeStyle, withAlpha } from "./themes";
 
 const THEMES = BUILTIN_THEMES;
+
+/** A leaderboard row's colour at the top and bottom of its sheen (slide.css). */
+const tileSurfaces = (tile: string) => [mixColor(tile, "#ffffff", 0.08), mixColor(tile, "#000000", 0.25)];
 const classic = THEMES.find((theme) => theme.id === DEFAULT_THEME_ID)!;
 
 describe("themes", () => {
@@ -77,6 +80,45 @@ describe("themes", () => {
     const dim = (id: string) => Number((themeStyle(THEMES.find((theme) => theme.id === id)!) as Record<string, string>)["--theme-dim"]);
     expect(dim("builtin.daylight")).toBeGreaterThan(dim("builtin.classic"));
     expect(dim("builtin.bakchus")).toBe(dim("builtin.daylight"));
+  });
+
+  it("draws the numbers in the accent where it reads, else in a text colour that does", () => {
+    const daylight = THEMES.find((theme) => theme.id === "builtin.daylight")!;
+    expect([daylight.colors.bar, daylight.colors.tile, daylight.colors.accent]).toEqual(["#ffffff", "#e8eef8", "#d9480f"]);
+    const style = themeStyle(daylight) as Record<string, string>;
+    // The clock's and the answers' digits on their box, the scores on a leaderboard row (both ends of its sheen).
+    // The boxes shade the white bar by 35%, at the sheen's top (16% white) and bottom (30% black).
+    expect(style["--theme-stat"]).toBe("#00000059");
+    for (const surface of ["#A6A6A6", mixColor(mixColor("#ffffff", "#000000", 0.3), "#000000", 0.35)]) {
+      expect(contrast(style["--theme-stat-number"], surface)).toBeGreaterThanOrEqual(3);
+    }
+    for (const surface of tileSurfaces(daylight.colors.tile)) expect(contrast(style["--theme-tile-number"], surface)).toBeGreaterThanOrEqual(3);
+    // Classic's yellow reads on its dark boxes and rows, so it stays.
+    const classicStyle = themeStyle(classic) as Record<string, string>;
+    expect([classicStyle["--theme-stat-number"], classicStyle["--theme-tile-number"], classicStyle["--theme-stage-number"]]).toEqual([classic.colors.accent, classic.colors.accent, classic.colors.accent]);
+    for (const theme of THEMES) {
+      const themed = themeStyle(theme) as Record<string, string>;
+      for (const surface of statSurfaces(theme.colors.bar)) expect(contrast(themed["--theme-stat-number"], surface), theme.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("never picks a number colour that reads worse than both white and dark text", () => {
+    const samples = ["#000000", "#ffffff", "#777777", "#d9480f", "#e8eef8", "#ffd21f", "#1b4aa6", "#a6a6a6", "#2b9348", "#f5c211"];
+    for (const accent of samples) {
+      for (const surface of samples) {
+        const picked = readableAccent(accent, surface);
+        const best = Math.max(contrast("#ffffff", surface), contrast("#1a1a1a", surface));
+        expect(contrast(picked, surface) >= 3 || contrast(picked, surface) >= best - 1e-9, `${accent} on ${surface}`).toBe(true);
+      }
+    }
+    expect(readableAccent("#ffd21f", "#0b1f4a")).toBe("#ffd21f");
+    expect(readableAccent("#d9480f", "#a6a6a6")).toBe("#1a1a1a");
+  });
+
+  it("mixes a colour toward another", () => {
+    expect(mixColor("#ffffff", "#000000", 0.35)).toBe("#A6A6A6");
+    expect(mixColor("#102030", "#ffffff", 0)).toBe("#102030");
+    expect(mixColor("#10203080", "#000000", 1)).toBe("#000000");
   });
 
   it("names a font by its file, so themes that share one share the family", () => {
