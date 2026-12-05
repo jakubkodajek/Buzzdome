@@ -249,8 +249,9 @@ pub fn web_address(typed: &str) -> Option<Url> {
         .then_some(url)
 }
 
-/// Elements whose content is no text of the page.
-const SKIPPED: [&str; 9] = ["script", "style", "noscript", "svg", "template", "iframe", "nav", "form", "button"];
+/// Elements whose content is no text of the page. Not a form: a site may
+/// hold its whole page in one (ASP.NET WebForms); its controls give no text.
+const SKIPPED: [&str; 10] = ["script", "style", "noscript", "svg", "template", "iframe", "nav", "button", "textarea", "select"];
 /// Elements that begin a new line.
 const BLOCKS: [&str; 29] = [
     "p", "div", "br", "li", "ul", "ol", "tr", "td", "th", "table", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "header", "footer", "main", "aside",
@@ -591,6 +592,17 @@ mod tests {
         assert_eq!(page.text, "Naše pekárna\nChléb pečeme v peci na dřevo.\nDenně 2 000 bochníků – už 100 let.\nPec z roku 1921\nKváskový chléb\nRohlíky\nKontakt Jinde Ceník\nProdukty E-mail");
         // Links in the menu are skipped with it; the others are kept as written.
         assert_eq!(page.links, ["kontakt.html", "https://jinde.cz/x", "/cenik.pdf", "/produkty#chleb", "mailto:info@example.com"]);
+    }
+
+    #[test]
+    fn a_page_whose_content_is_in_a_form_gives_its_text_and_links() {
+        // As an ASP.NET WebForms site wraps its whole body; the form's own controls give no text.
+        let page = read_page(r#"<html><head><title>Pekárna Novák s.r.o.</title></head><body><form method="post" action="./Default.aspx" id="form1">
+            <input type="hidden" name="__VIEWSTATE" value="abc"><div><h1>O nás</h1><p>Pekárnu založil Jan Novák v roce 1921 v Brně.</p>
+            <a href="/historie.aspx">Historie</a><textarea name="q">napište nám</textarea><select name="s"><option>Brno</option></select>
+            <button>Odeslat</button></div></form></body></html>"#);
+        assert_eq!(page.text, "O nás\nPekárnu založil Jan Novák v roce 1921 v Brně.\nHistorie");
+        assert_eq!(page.links, ["/historie.aspx"]);
     }
 
     #[test]
