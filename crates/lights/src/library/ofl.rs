@@ -16,7 +16,9 @@
 //! - a shutter opens while a look lights the fixture and closes otherwise
 //!   (`Shutter`, never its strobe range); it needs an open value (an "Open"
 //!   range, or a lamp switch's "bright" one) and a dark one (a "Closed"
-//!   range, or an `Intensity` range that starts dark);
+//!   range, or an `Intensity` range that starts dark); one that also dims
+//!   over a range is instead the dimmer over that range (`DimmerRange`)
+//!   in a mode where no other channel dims or colours the fixture;
 //! - a dimmer whose top range does something else (strobe, a program)
 //!   dims only below it (`DimmerRange`): the app strobes only through a
 //!   look's strobe effect, which is limited (`MIN_EFFECT_MS`);
@@ -196,6 +198,8 @@ impl<'a> Definition<'a> {
     /// it cannot be read.
     fn mode(&self, mode: &Value, name: String) -> Option<LibraryMode> {
         let mut out = LibraryMode { name, channels: Vec::new(), labels: Vec::new(), check: Vec::new() };
+        // Shutters that also dim, by their place in the mode (`shutter_that_dims`).
+        let mut shutters = Vec::new();
         for entry in mode.get("channels")?.as_array()? {
             let keys = match entry {
                 Value::String(key) => vec![key.clone()],
@@ -208,6 +212,9 @@ impl<'a> Definition<'a> {
             }
             for key in keys {
                 let (channel, check) = self.channel(&key);
+                if let Some(shutter) = self.shutter_that_dims(&key) {
+                    shutters.push((out.channels.len(), shutter));
+                }
                 out.channels.push(channel);
                 if check {
                     out.check.push(fitted(&key));
@@ -215,7 +222,31 @@ impl<'a> Definition<'a> {
                 out.labels.push(fitted(&key));
             }
         }
+        // A shutter that also dims is the fixture's dimmer only when no
+        // other channel of the mode dims or colours it: the looks and the
+        // master reach the fixture through one channel, never two.
+        for &(index, shutter) in &shutters {
+            let dims_elsewhere = out.channels.iter().enumerate().any(|(other, channel)| other != index && dims(*channel));
+            if dims_elsewhere {
+                out.channels[index] = shutter;
+            }
+        }
         Some(out)
+    }
+
+    /// The shutter a channel that `channel` made a dimmer is when another
+    /// channel of the mode dims (`dimmer_within`).
+    fn shutter_that_dims(&self, key: &str) -> Option<Channel> {
+        if self.is_fine(key) {
+            return None;
+        }
+        let channel = self.definition(key)?;
+        let capabilities = capabilities(channel, resolution_shift(channel));
+        if whole_range(&capabilities).is_some() {
+            return None;
+        }
+        dimmer_within(&capabilities)?;
+        shutter(&capabilities)
     }
 
     /// The channels a matrix insert stands for, in order: each template
@@ -259,7 +290,8 @@ impl<'a> Definition<'a> {
         };
         let shift = resolution_shift(channel);
         let capabilities = capabilities(channel, shift);
-        if let Some(kind) = whole_range(&capabilities).or_else(|| shutter(&capabilities)).or_else(|| dimmer_below_the_top(&capabilities)) {
+        let dims_as_shutter = || shutter(&capabilities).map(|shutter| dimmer_within(&capabilities).unwrap_or(shutter));
+        if let Some(kind) = whole_range(&capabilities).or_else(dims_as_shutter).or_else(|| dimmer_below_the_top(&capabilities)) {
             return (kind, false);
         }
         let default = default_value(channel, shift);
@@ -537,6 +569,32 @@ fn shutter(capabilities: &[Capability]) -> Option<Channel> {
     Some(Channel::Shutter { open, closed })
 }
 
+/// A channel that also opens, closes or strobes the fixture but dims it
+/// over one run of `Intensity` ranges: our dimmer over that run, from its
+/// dark end to its bright one, so that the looks' intensity and the master
+/// reach a fixture lit only through it (spec LT-9). Ranges of fixed
+/// brightness only switch (`shutter`).
+fn dimmer_within(capabilities: &[Capability]) -> Option<Channel> {
+    let start = capabilities.iter().position(|c| c.kind == "Intensity" && c.text("brightness").is_none())?;
+    let run: Vec<&Capability> = capabilities[start..].iter().take_while(|c| c.kind == "Intensity" && c.text("brightness").is_none()).collect();
+    let (first, last) = (run.first()?, run.last()?);
+    if first.from >= last.to {
+        return None;
+    }
+    if run.iter().all(|c| c.falling()) {
+        (first.lights(first.from) && last.dark_at(last.to)).then_some(Channel::DimmerRange { dark: last.to, bright: first.from })
+    } else if run.iter().all(|c| !c.falling()) {
+        (first.dark_at(first.from) && last.lights(last.to)).then_some(Channel::DimmerRange { dark: first.from, bright: last.to })
+    } else {
+        None
+    }
+}
+
+/// Whether a channel of ours dims or colours its fixture.
+fn dims(channel: Channel) -> bool {
+    matches!(channel, Channel::Dimmer | Channel::DimmerRange { .. } | Channel::Red | Channel::Green | Channel::Blue | Channel::White)
+}
+
 /// A channel that dims from dark at 0 and does something else above: our
 /// dimmer, up to its brightest value before that.
 fn dimmer_below_the_top(capabilities: &[Capability]) -> Option<Channel> {
@@ -621,7 +679,42 @@ mod tests {
             "modes": [{ "name": "2-channel", "channels": ["Shutter / Dimmer", "Strobe"] }]
         });
         // Without a dark value the strobe channel is no shutter: it rests open, at 0.
-        assert_eq!(channels(definition), [Channel::Shutter { open: 0, closed: 10 }, Channel::Unused]);
+        // With no other channel to dim the fixture, the range that dims is its dimmer.
+        assert_eq!(channels(definition), [Channel::DimmerRange { dark: 10, bright: 99 }, Channel::Unused]);
+    }
+
+    #[test]
+    fn a_shutter_that_also_dims_is_the_dimmer_of_a_mode_without_another() {
+        let definition = json!({
+            "name": "Scanner",
+            "availableChannels": {
+                "Dimmer / Strobe": { "capabilities": [
+                    { "dmxRange": [0, 5], "type": "ShutterStrobe", "shutterEffect": "Closed" },
+                    { "dmxRange": [6, 127], "type": "Intensity" },
+                    { "dmxRange": [128, 159], "type": "ShutterStrobe", "shutterEffect": "Open" },
+                    { "dmxRange": [160, 239], "type": "ShutterStrobe", "shutterEffect": "Strobe" },
+                    { "dmxRange": [240, 255], "type": "ShutterStrobe", "shutterEffect": "Open" }
+                ] },
+                "Falling": { "capabilities": [
+                    { "dmxRange": [0, 7], "type": "ShutterStrobe", "shutterEffect": "Closed" },
+                    { "dmxRange": [8, 134], "type": "Intensity", "brightnessStart": "100%", "brightnessEnd": "0%" },
+                    { "dmxRange": [135, 239], "type": "ShutterStrobe", "shutterEffect": "Strobe" },
+                    { "dmxRange": [240, 255], "type": "ShutterStrobe", "shutterEffect": "Open" }
+                ] },
+                "Dimmer": { "capability": { "type": "Intensity" } },
+                "Gobo": { "capability": { "type": "WheelSlot" } }
+            },
+            "modes": [
+                { "name": "2ch", "channels": ["Dimmer / Strobe", "Gobo"] },
+                { "name": "Falling", "channels": ["Falling", "Gobo"] },
+                { "name": "With a dimmer", "channels": ["Dimmer", "Dimmer / Strobe"] }
+            ]
+        });
+        let modes = fixture(&definition).modes;
+        assert_eq!(modes[0].channels, [Channel::DimmerRange { dark: 6, bright: 127 }, Channel::Unused]);
+        assert_eq!(modes[1].channels, [Channel::DimmerRange { dark: 134, bright: 8 }, Channel::Unused]);
+        // Another channel dims: this one opens and closes as a shutter.
+        assert_eq!(modes[2].channels, [Channel::Dimmer, Channel::Shutter { open: 128, closed: 0 }]);
     }
 
     #[test]
