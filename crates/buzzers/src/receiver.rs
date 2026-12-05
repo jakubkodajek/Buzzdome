@@ -358,19 +358,25 @@ impl<E: From<ReceiverEvent>> Worker<E> {
     fn run(mut self, rx: ChannelRx<Control>) {
         let mut buf = [0u8; 256];
         loop {
-            loop {
-                match rx.try_recv() {
-                    Ok(Control::Shutdown) | Err(TryRecvError::Disconnected) => return,
-                    Ok(c) => self.control(c),
-                    Err(TryRecvError::Empty) => break,
-                }
+            if !self.take_controls(&rx) {
+                return;
             }
             self.write_due();
             let timeout_ms = self.read_timeout_ms();
             if let Some(conn) = self.conn.as_mut() {
                 match conn.device.read_timeout(&mut buf, timeout_ms) {
                     Ok(0) => {}
-                    Ok(n) => self.report(&buf[..n]),
+                    Ok(n) => {
+                        // A report is read in the mode the app set by the
+                        // time it came: a press made while dark and read as
+                        // the round begins must meet the round's checks, not
+                        // pass under the mode before (`Protocol::decode`).
+                        let at_ms = self.config.clock.now_ms();
+                        if !self.take_controls(&rx) {
+                            return;
+                        }
+                        self.report(&buf[..n], at_ms);
+                    }
                     Err(e) => self.lost(ReceiverProblem::ConnectionLost, &e),
                 }
                 let now_ms = self.config.clock.now_ms();
@@ -393,6 +399,17 @@ impl<E: From<ReceiverEvent>> Worker<E> {
                 Ok(Control::Shutdown) | Err(RecvTimeoutError::Disconnected) => return,
                 Ok(c) => self.control(c),
                 Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+    }
+
+    /// Takes the control messages waiting; false once the thread is to end.
+    fn take_controls(&mut self, rx: &ChannelRx<Control>) -> bool {
+        loop {
+            match rx.try_recv() {
+                Ok(Control::Shutdown) | Err(TryRecvError::Disconnected) => return false,
+                Ok(c) => self.control(c),
+                Err(TryRecvError::Empty) => return true,
             }
         }
     }
@@ -436,17 +453,16 @@ impl<E: From<ReceiverEvent>> Worker<E> {
                 if !mode.takes_buzzes() {
                     let held = self.order.flush();
                     self.send_presses(held);
-                } else {
-                    // A press the game did not take (before the round, or
-                    // while a buzz was judged) must not hide the next one
-                    // as a held button's repeat: the round goes on afresh
-                    // after a wrong buzz under rules before version 8 (BF115).
-                    if mode == BuzzerMode::FastestFinger {
-                        self.edge.reset();
-                    }
-                    if began {
-                        self.round_from_ms = self.config.clock.now_ms();
-                    }
+                }
+                // A press the game did not take (before the round, or
+                // while a buzz was judged) must not hide the next one
+                // as a held button's repeat: the round goes on afresh
+                // after a wrong buzz under rules before version 8 (BF115).
+                if mode == BuzzerMode::FastestFinger {
+                    self.edge.reset();
+                }
+                if began {
+                    self.round_from_ms = self.config.clock.now_ms();
                 }
                 if let Some(conn) = self.conn.as_mut() {
                     let reports = conn.protocol.encode_mode(mode);
@@ -509,9 +525,8 @@ impl<E: From<ReceiverEvent>> Worker<E> {
         self.set_status(status);
     }
 
-    fn report(&mut self, bytes: &[u8]) {
+    fn report(&mut self, bytes: &[u8], at_ms: u64) {
         let Some(conn) = self.conn.as_mut() else { return };
-        let at_ms = self.config.clock.now_ms();
         self.heard_ms = at_ms;
         let read = conn.protocol.decode(bytes);
         self.decoded(bytes, read, at_ms);

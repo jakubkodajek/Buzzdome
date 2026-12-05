@@ -29,6 +29,9 @@ struct Wire {
     opens: usize,
     /// Makes the next read fail, as when the cable is pulled.
     break_link: bool,
+    /// A read returns as soon as a report comes, as hidapi's does, instead
+    /// of after its whole timeout.
+    early_reads: bool,
 }
 
 #[derive(Clone, Default)]
@@ -85,6 +88,17 @@ impl HidDevice for FakeDevice {
             Some(r) => {
                 buf[..r.len()].copy_from_slice(&r);
                 Ok(r.len())
+            }
+            None if self.0.lock().unwrap().early_reads => {
+                let deadline = Instant::now() + Duration::from_millis(timeout_ms as u64);
+                while Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(1));
+                    if let Some(r) = self.0.lock().unwrap().inbox.pop_front() {
+                        buf[..r.len()].copy_from_slice(&r);
+                        return Ok(r.len());
+                    }
+                }
+                Ok(0)
             }
             None => {
                 std::thread::sleep(Duration::from_millis(timeout_ms as u64));
@@ -689,6 +703,25 @@ fn a_press_just_before_a_round_begins_does_not_hide_the_first_one_in_it() {
     backend.0.lock().unwrap().inbox.push_back(buzz_303s(5, 8));
     let ReceiverEvent::Press { press, .. } = wait_for(&rx, |e| matches!(e, ReceiverEvent::Press { .. })) else { unreachable!() };
     assert_eq!(press, Press::timed(5, Button::Big, 8));
+    handle.shutdown();
+}
+
+#[test]
+fn a_press_made_dark_and_read_as_the_round_begins_is_dropped() {
+    let backend = FakeBackend::default();
+    // A long read that returns as soon as a report comes: the mode comes
+    // while it waits, the press right after.
+    let (handle, rx) = start_303s(&backend, ReceiverConfig { read_timeout_ms: 1_000, ..config() });
+    backend.0.lock().unwrap().early_reads = true;
+    set_mode_now(&handle, &backend, &rx, BuzzerMode::Off);
+    std::thread::sleep(Duration::from_millis(50));
+    handle.set_mode(BuzzerMode::FastestFinger);
+    std::thread::sleep(Duration::from_millis(5));
+    backend.0.lock().unwrap().inbox.push_back(buzz_303s_showing(5, 30_000, 0x00));
+    let pressed = |e: &ReceiverEvent| matches!(e, ReceiverEvent::Raw(r) if r.bytes.get(4) == Some(&0x32));
+    let ReceiverEvent::Raw(raw) = wait_for(&rx, pressed) else { unreachable!() };
+    assert!(raw.decoded.is_empty(), "the press is read in the round, as made while dark");
+    assert_eq!(raw.dropped, [Press::timed(5, Button::Big, 30_000)]);
     handle.shutdown();
 }
 
