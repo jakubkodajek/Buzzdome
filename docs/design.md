@@ -492,27 +492,42 @@ on their own. When Resume is pressed, the Director asks the backend again
 for the last show (`last_session`): its `edited` says that the file
 (`meta.json`'s `sourcePath`) reads and differs from the show's quiz, and
 whether the show can take it (`Quiz::shape_change`). It can when the slides
-are the same in number and order, each of the same type and, as a
-question, of the same mode and number of answers, since what the show has
-done is kept by slide number and by answer; texts, points, right answers,
-media, looks and settings may all differ. The quizmaster then chooses With
+are the same in number and order (the same slide ids at the same places),
+each of the same type and, as a question, of the same mode and number of
+answers, since what the show has done is kept by slide number and by
+answer; texts, points, right answers, media, looks and settings may all
+differ. Slides moved, or one removed and another added, are refused
+(`slideMoved`): the show would ask one question twice and skip another.
+Shows begun under rules version 8 or before took such a quiz in their
+core, which compared each place's shape alone, and replay so; the shell
+checks every show by id before it journals the quiz (`take_edited`). The quizmaster then chooses With
 the edits, Without them, or Cancel; edits it cannot take are said and the
 show resumes without them. With the edits, the file is unpacked as for a
 new show, and after the recovery the show journals `TakeQuiz` with the
-whole edited quiz, so the journal replays without the file. That quiz is
+whole edited quiz, so the journal replays without the file. Then the
+recovery runs once more (`hold_after_edits`): settings that switch on a
+step the show takes by itself (`allAnswered`, `nextAfterReveal`) would
+count its wait from the run before, so it would come at once; it is held
+(`PauseClock`, journaled) and waits for Next, and the Director says so
+once (`autoStepHeld`). A hold the journal refuses is tried again as a
+refused recovery is. That quiz is
 read as a quiz file is (`Quiz::read_value`, migrated from an older schema
 version), so a migration must read journals too (`docs/quiz-format.md`).
 `meta.json` then names the new media folder and title. What the show did
 stands: scores, questions that ended and jokers are not worked out again,
 so a right answer changed on a question already played changes no score.
+From rules version 9 a quiz that gives fewer jokers (`jokers`) takes
+back the jokers played on questions that have not ended beyond its count,
+all of them when it has none, so no joker doubles a question of a quiz
+shown without jokers (`Game::trim_jokers`); those on questions that ended
+stand.
 The question on screen once it has results (closed or its answer shown,
 `Game::scored_slide`) keeps its slide as played, since its lights, counts
 and marks on screen are judged by its answers, and the Director says so
 (`editedSlideKept`); a later resume offers the edit again, once the show
 has left it. A question in play refuses it, but none is after the
 recovery; when the journal refuses the recovery, the edits are not taken
-either (`editsNotTaken`). No rules version is needed: older journals hold
-no `TakeQuiz`.
+either (`editsNotTaken`).
 
 The windows load media through Tauri's asset protocol. Its scope is empty
 in `tauri.conf.json`; at startup the shell allows the folder of unpacked
@@ -553,7 +568,13 @@ table view toggle. It edits a quiz; it never touches a running show.
   given meanwhile, such as Ctrl+S while a big quiz opens, does not run, and
   while another quiz takes the open one's place the editor takes no edits.
   A write that fails is tried again every 2 s until it or a later one
-  works, with a banner meanwhile; one for a replaced draft is let go. The
+  works, with a banner meanwhile; one for a replaced draft is let go.
+  Edits stay allowed during a save, media, import, export or test run;
+  each write carries a number, and an unsaved one that waits behind such
+  an operation is told to the backend at once (`editor_pending`, no lock),
+  so `UnkeptEdits` and closing the app count it as unsaved until a write
+  with that number or a higher one arrives. `draft.json` is marked unsaved
+  before the edited `quiz.json` is written and saved only after it. The
   slide clipboard and a copied property value belong to their draft, so
   a slide never brings a media name into another quiz. A test run holds
   the draft folder it plays from: switching drafts keeps it.
@@ -564,6 +585,25 @@ table view toggle. It edits a quiz; it never touches a running show.
   it meanwhile. The backend refuses a new or opened quiz while `draft.json`
   or the draft's `quiz.json` does not read, so its folder is not pruned
   unseen.
+- **A quiz file changed on disk.** The draft outlives the app, and the
+  quiz file it came from may be replaced meanwhile (a colleague's corrected
+  copy over the same path). `draft.json` keeps the file's stamp
+  (`quiz_file::FileStamp`: size and modification time in ms, no hash, as
+  quiz files with video are large), taken when the file is opened (before
+  it is read) and again after each save; a new quiz and a `draft.json` of
+  an older build have none. Save over that file (`editor_save` in place)
+  is refused with `quizFileChanged` when the file is there and its stamp
+  differs, unless `overwrite`; a file that is gone is saved without asking,
+  and a file picked in the save dialog is not checked (the dialog asked).
+  The check runs under the drafts' lock right before anything is written,
+  so a refused save writes neither `quiz.json` nor the pointer.
+  `editor/save-draft.ts` is the one save flow (Save, the save before
+  another quiz takes the draft's place, and Save when the app is closed):
+  on that refusal it asks once in a system dialog (Save as, Overwrite,
+  Cancel; Cancel saves nothing, like a cancelled file picker). A restored
+  draft whose file changed says so once with an amber notice
+  (`EditorDraft::source_changed`; not looked up for a network or device
+  path).
 - **State.** `history.ts` is a pure undo history of `Edit`s (set title,
   set theme, insert, update, remove, move a slide; insert, update, remove
   and apply a category). Typing into one field of one slide
@@ -905,6 +945,10 @@ packages users will install are read the same way.
   the quizmaster has taken over, and a show resumed after a crash holds it
   (`recovery_command`), so the quizmaster first sees where it stands. A question closed by
   time up or by the quizmaster has no `auto_step_from` and always waits.
+  From rules version 9 so does one that closes for having nobody left to
+  answer while the quizmaster has its clock paused (answers still count
+  during a pause): the pause holds the step as Hold would
+  (`Game::close_answered`).
   With `settings.nextAfterReveal` the reveal starts the same count
   (`Game::reveal`, also for a fastest finger judged right): after
   `nextAfterRevealDelayS` the show takes the next slide's step the same
@@ -939,6 +983,13 @@ packages users will install are read the same way.
   while it answers is still judged and scored. Once
   nobody waits the clock goes on without moving `presses_from_ms`, so a
   press made during the judging and applied just after still counts.
+  From rules version 9 a clock the quizmaster paused before the buzz
+  (`Clock::quizmaster_paused`, set by `PauseClock`, cleared by
+  `ResumeClock` and a new start) stays paused then, also where buzzes do
+  not queue (`Clock::go_on_after_buzz`) and when the judged team is
+  switched off: the question runs on paused, the Director offers Resume,
+  and no time up comes (`Game::runs_after_buzz`). Before, the clock went
+  on as if nobody had paused it.
   `JudgeRight` lights the others locked. A buzz's points and answer time
   are the paused clock's, as before. `GameView.buzzes` gives the windows
   every buzz with its state (`BuzzState`); the projector's bar
@@ -990,7 +1041,13 @@ packages users will install are read the same way.
   a new show. Both are refused while a question is in play, as the jumps
   are (`Controls::go_to`), so no question's score changes are split by
   them. They only exist in shows played since, so no rules version is
-  needed. The Director's buttons for them ask first.
+  needed. The Director's buttons for them ask first. From rules version 9
+  `StartOver` is also refused before the slides (welcome screen and
+  lobby, where it would only skip the welcome screen) and `GoToFinal` in
+  the final ranking (where it would only enter it again from its start);
+  `Controls::start_over` and `Controls::go_to_final` say so, and the
+  Director's buttons read them. The show's own step past the last slide
+  is a `GoToFinal` from a question, so it is never refused.
 - **Welcome screen (SF-3).** A quiz with `welcome.on` starts its show in
   `Phase::Welcome` (`Game::new`), and Next enters `Phase::Lobby`; nothing
   else leads there, so Start over goes to the registration. The welcome
@@ -1004,8 +1061,14 @@ packages users will install are read the same way.
   is handed its buzzers on the welcome screen and registers together).
   Shows begun under an older version still register there, as played.
   The music is `lobbyMusic`, unless the intro is a video with
-  `introSound`: then none (`Game::music`), and the projector plays the
-  video's sound at the music volume.
+  `introSound`: then the video's own sound plays in its place
+  (`Game::intro_sound`, `GameView::intro_sound`), and `Game::music` gives
+  none, so the two never sound together. The leaderboard shown over the
+  welcome screen takes the sound back and plays its own music. The
+  projector keeps one looping video element and switches only its sound,
+  at the music volume, off also while the media player plays a sound or a
+  video (`otherSoundPlays`); a web view that refuses to start the sound
+  plays the video muted and tells the Director (`introSoundRefused`).
   Its logo and intro are the quiz's media like a slide's (`media_files`,
   `rename_media`, `validate`, the missing-file check), so a quiz whose
   welcome file is missing or of the wrong kind does not play.
@@ -1249,7 +1312,8 @@ its text, and the answers); `crates/voice` decides how it is said
   Supertonic 3, quantized to 8 bits and packed for sherpa-onnx, 129 MB,
   ten voices, 31 languages of which the app offers Czech and English). It
   is not shipped: Settings › Voices for reading aloud downloads it over
-  HTTPS (`read_aloud.rs`, `voice_install`), hashing it as it arrives, and only
+  HTTPS (`voice_install`, through `model_install.rs`'s `ModelFiles`, which
+  the speech recognition model shares), hashing it as it arrives, and only
   an archive with the SHA-256 written in `model.rs` is unpacked, taking
   only the model's own files into a staging folder that then replaces the
   model's folder in `<app local data>/voice/`. Samples of every voice in
@@ -1271,13 +1335,14 @@ its text, and the answers); `crates/voice` decides how it is said
   (`voice::server`), at most 4 KiB a line; a line that is not a reply is logged and passed
   over. The process loads the model once and stays up. It gives way to
   the show: it starts below normal priority (Windows) or lowers its own
-  (`nice`, macOS and Linux), and the engine takes at most two CPU threads.
+  (`nice`, macOS and Linux; both in `helper_process.rs`, which the
+  listening process shares), and the engine takes at most two CPU threads.
   A load past 60 s, or a clip past 20 s and 60 ms for each character, ends
   it, and the next clip starts another; a process that could not start or
   load the model is not started again until the model is installed again
   or removed, so every clip after fails at once. The download is refused
-  again after it arrives if a show began meanwhile. The locks in `read_aloud.rs` are taken
-  in one order, the model's install lock and then the process's; the show
+  again after it arrives if a show began meanwhile. The locks of the voice are taken
+  in one order, the model's install lock (`ModelFiles`) and then the process's; the show
   thread takes neither, and a window's line is checked first (its words
   only, a voice the model has).
 - **Clips.** A clip is a 16-bit mono WAV in `<app local data>/voice-clips/`,
@@ -1323,8 +1388,9 @@ its text, and the answers); `crates/voice` decides how it is said
 - **Listening.** `crates/voice` knows a second model, the one that writes
   down speech for Studio's AI panel (`model::LISTENER`: Whisper large-v3
   turbo, int8, packed for sherpa-onnx, 564 MB; `listen.rs`). It is
-  downloaded, checked and unpacked by the same `ModelSource` code as the
-  voice, from the AI panel, and is refused during a show. It runs only in
+  downloaded, checked and unpacked by the same code as the voice
+  (`ModelSource`, `model_install::ModelFiles`), from the AI panel, and is
+  refused during a show. It runs only in
   its own process, the app started with `--listen <folder> <cs|en>`
   (`app/src-tauri/src/listen.rs`, `listen::serve_if_asked` in `main.rs`),
   one process per recording: the app writes the samples (16 kHz, 32-bit
@@ -1527,9 +1593,15 @@ between the two could go wrong mid-show.
 - A message is two header bytes, the payload's length, the payload and the
   XOR of the payload's bytes: `35 96` from the PC, `27 A5` from the
   receiver. A stream that does not line up, or a message whose check fails,
-  is read on a byte at a time; the start of a message that cannot be whole
-  is skipped when a whole one follows it, so a spoiled length byte holds up
-  no press.
+  is read on a byte at a time. The start of a message waits for its rest,
+  even when what came of it holds a whole message, as a press's timer and
+  clock bytes can look like one (a remote key, say); a length above the
+  longest payload the receiver sends (10, a press) is noise at once, so a
+  spoiled length byte holds up a press behind it at most until its own
+  end has come. A message's bytes come in one burst, so a start whose rest
+  has not come 100 ms after the last report is read on a byte at a time
+  too: a spoiled header or a message cut short holds a shorter message
+  behind it, such as a remote key, for 100 ms at most.
 - Set-up: connect `10 00` (the answer starts `10`; it was `10 82`), take
   buzzers 1 to 64 (`14 3F`: radio IDs 0 to 63, answer `14 01`), open the
   receiver `12 00` (answer `12 01`). Each step waits for the answer to the
@@ -1750,7 +1822,10 @@ closes a question `PRESS_GRACE_MS` (250 ms) after time up, and only after it
 has handled every event received by that moment (`pump::Pump::once`), so a
 press that came in on time counts however far behind the thread is; the
 grace covers presses the receiver thread has read but not yet passed on.
-Later presses are refused. Each round, the thread reads the clock once,
+Later presses are refused. A question the quizmaster ends (or a switch
+closes) in that grace ends timed out, as by time up, and gives the
+time's-up cue too (`Game::close_question`): sound, stage-light flash and
+the OSC/MIDI cue, once whichever way it closes. Each round, the thread reads the clock once,
 handles the events received up to then and ticks at that moment; events
 that come in meanwhile wait for the next round, so a burst of presses never
 holds the clock or time up back.
@@ -1795,10 +1870,15 @@ thread holds the first timed press for `timer_window` (100 ms, kept until
 a test with buzzers far apart in ID measures their gap; a test keeps it
 under `PRESS_GRACE_MS`), takes in those that arrive meanwhile, and then
 passes them all on, the lowest timer first, equal timers in arrival order
-(`timer_order.rs`). They are all stamped with the first one's arrival, the
-earliest the app knew of a buzz, and the window is well under
-`PRESS_GRACE_MS`, so a buzz on time is still applied before the question
-closes. The window ends early when the round does (the buzzer mode changes)
+(`timer_order.rs`). The window only orders them: each keeps its own
+arrival as its time (the owner's decision of 2026-12-05, replacing
+stamping all of them with the first one's arrival), so a press that
+arrives after time up does not count because an earlier one opened the
+window just before it; `PRESS_GRACE_MS` covers the receiver's delay. The
+times of one batch can so go back by up to the window; the show thread
+holds only events later than its clock (`pump.rs`), and the game's clock
+arithmetic saturates. The window is well under `PRESS_GRACE_MS`, so a
+buzz on time is still applied before the question closes. The window ends early when the round does (the buzzer mode changes)
 or the receiver goes. That is the hardware's order, as BZ-5 asks; the PC
 clock is never used for ranking. A keyboard or on-screen buzzer press
 competes with the buzzers by the order the presses are applied in, so one
@@ -2200,20 +2280,34 @@ change what a replay does.
 - `crates/lights` is an I/O adapter that knows quiz-core's `Stage` and `Cue`
   but not the game: `setup` (the venue's setup and its checks), `look`
   (draws a look into a universe at a moment), `desk` (blackout > hold >
-  flash > stage look, and fades as a blend of the old and new universe),
+  flash > stage look, and fades: channels that dim or colour a fixture
+  blend from the old universe to the new, every other channel switches,
+  at the fade's start where the new look lights the fixture and at its end
+  where it leaves it dark, so a shutter or strobe channel never runs
+  through the values between two looks; the kind of each slot comes from
+  the setup's fixtures, `look::Slots`),
   `dmx` (frame formats as pure functions, tested byte for byte, and the
   outputs that move them), `signals` (OSC and MIDI) and `engine` (the
   lights thread). Serial and USB outputs sit behind the `devices` feature,
   so the crate's tests need no device libraries.
 - `app/src-tauri/src/stage_lights.rs` keeps the setup in `lights.json`
   (`AppFile`, checked with `LightsSetup::check` before it is kept or used;
+  one refused at start is copied to `lights.json.refused` and the default
+  stands in for it, without rewriting `lights-live.json` against that;
   `lights_store` writes off the windows' thread under a lock of its own
   held until the lights have the setup, so the last kept is the one used),
   keeps the quizmaster's blackout and held look in `lights-live.json`
   (`lights_hold`, `lights_blackout`), which the lights take again at
   the next start, so a restart or crash does not light a blacked-out room
   (a held look the setup no longer has is let go of when the setup is kept
-  and at start, as look ids are reused),
+  and at start, as look ids are reused), and the look the running show's
+  stage shows (`Live::stage_look`, by the desk's own rule,
+  `lights::StageLooks`): handed to a thread of its own that writes it,
+  so the show thread never waits for the disk; once the show ends its last
+  look stays kept, and is cleared when a new show begins. A show resumed
+  after a crash or after End show gives the lights its stage with that
+  look (`Control::Resume`), so a stage that keeps the look before shows the
+  look it had, never the no-show look while a show runs; a new show ignores it,
   and tells the lights thread what the show did: after every show change and
   every tick of the show thread it queues the cues of the change's effects,
   then the stage, slide and buzz, only when they changed. Sending is a

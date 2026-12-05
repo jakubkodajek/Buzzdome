@@ -700,6 +700,15 @@ pub enum Problem {
 }
 
 impl Problem {
+    /// Whether it is on the welcome screen: one of its texts or files.
+    pub fn on_welcome(&self) -> bool {
+        match self {
+            Problem::WelcomeMedia { .. } => true,
+            Problem::TextTooLong { text, .. } => text.on_welcome(),
+            _ => false,
+        }
+    }
+
     /// A warning (`Quiz::warnings`): what looks unfinished but plays, so
     /// it never keeps the quiz from being saved or played; the editor
     /// shows it so a half-written quiz does not read as ready.
@@ -738,6 +747,22 @@ pub struct ValidationError {
     /// The slide it is on; none for problems of the whole quiz.
     pub slide_id: Option<String>,
     pub problem: Problem,
+    /// It is on the welcome screen (`Problem::on_welcome`): the editor
+    /// shows that screen for it. Never with a `slide_id`.
+    #[serde(default)]
+    pub welcome: bool,
+}
+
+impl ValidationError {
+    /// A problem of the whole quiz, on the welcome screen when it is one of its own.
+    pub fn of_quiz(problem: Problem) -> ValidationError {
+        ValidationError { slide_id: None, welcome: problem.on_welcome(), problem }
+    }
+
+    /// A problem on the slide `id`.
+    pub fn on_slide(id: impl Into<String>, problem: Problem) -> ValidationError {
+        ValidationError { slide_id: Some(id.into()), problem, welcome: false }
+    }
 }
 
 impl std::fmt::Display for ValidationError {
@@ -792,8 +817,8 @@ fn migrate(quiz: &mut serde_json::Value, version: u64) {
 /// Why a show cannot take a quiz edited since it began in place of its
 /// copy (`Quiz::shape_change`, `Command::TakeQuiz`): what the show has
 /// done is kept by slide number and by answer, so the edited quiz must
-/// have the same slides, in the same order, each of the same type, and its
-/// questions the same mode and number of answers.
+/// have the same slides (by `Slide::id`), in the same order, each of the
+/// same type, and its questions the same mode and number of answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(tag = "change", rename_all = "camelCase")]
@@ -805,14 +830,34 @@ pub enum ShapeChange {
     /// mode or number of answers.
     #[serde(rename_all = "camelCase")]
     Slide { slide: usize },
+    /// Slide `slide` (from 0) is another slide than the show's there (its
+    /// `Slide::id` differs), though of the same shape: the slides were
+    /// moved, or one was removed and another added.
+    #[serde(rename_all = "camelCase")]
+    SlideMoved { slide: usize },
 }
 
 impl Quiz {
     /// How `edited` differs from this quiz in what a show of it keeps
     /// (`ShapeChange`), if it does: none when a show can take it in this
     /// quiz's place. Texts, points, right answers, media, looks and
-    /// settings may all differ.
+    /// settings may all differ. A different count of slides is said first;
+    /// else the first place where the slides differ, as another shape
+    /// there (`ShapeChange::Slide`), or as another slide of the same shape
+    /// (`ShapeChange::SlideMoved`).
     pub fn shape_change(&self, edited: &Quiz) -> Option<ShapeChange> {
+        self.shape_change_where(edited, true)
+    }
+
+    /// `shape_change` by each place's shape alone, without the slides'
+    /// ids: what a show begun before rules version 9 took
+    /// (`Command::TakeQuiz`), so its journal replays as it was played.
+    pub(crate) fn shape_change_by_place(&self, edited: &Quiz) -> Option<ShapeChange> {
+        self.shape_change_where(edited, false)
+    }
+
+    /// `shape_change`, comparing the slides' ids (`by_id`) or not.
+    fn shape_change_where(&self, edited: &Quiz, by_id: bool) -> Option<ShapeChange> {
         let (was, now) = (self.slides.len(), edited.slides.len());
         if was != now {
             return Some(ShapeChange::SlideCount { was, now });
@@ -821,8 +866,13 @@ impl Quiz {
             SlideContent::Question(question) => (slide.content.slide_type(), Some((question.mode, question.answers.len()))),
             content => (content.slide_type(), None),
         };
-        let slide = self.slides.iter().zip(&edited.slides).position(|(old, new)| shape(old) != shape(new))?;
-        Some(ShapeChange::Slide { slide })
+        self.slides.iter().zip(&edited.slides).enumerate().find_map(|(slide, (old, new))| {
+            if shape(old) != shape(new) {
+                Some(ShapeChange::Slide { slide })
+            } else {
+                (by_id && old.id != new.id).then_some(ShapeChange::SlideMoved { slide })
+            }
+        })
     }
 
     /// A quiz of the current schema version in the default look.
@@ -869,23 +919,26 @@ impl Quiz {
         let written = value.get("slides").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
         let mut dropped = Vec::new();
         if quiz.theme.is_none() && value.get("theme").is_some_and(|theme| !theme.is_null()) {
-            dropped.push(ValidationError { slide_id: None, problem: Problem::ThemeUnread });
+            dropped.push(ValidationError::of_quiz(Problem::ThemeUnread));
         }
         let written_categories = value.get("categories").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
         for (category, written) in quiz.categories.iter().zip(written_categories) {
             for path in category.style.left_out(written.get("style").unwrap_or(&Value::Null)) {
-                dropped.push(ValidationError { slide_id: None, problem: Problem::CategoryStyleUnread { name: category.name.clone(), path } });
+                dropped.push(ValidationError::of_quiz(Problem::CategoryStyleUnread { name: category.name.clone(), path }));
             }
         }
         for path in quiz.unread_values(&value) {
-            dropped.push(ValidationError { slide_id: None, problem: Problem::ValueUnread { path } });
+            dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path }));
         }
         let categories: HashSet<&str> = quiz.categories.iter().map(|category| category.id.as_str()).collect();
         for (slide, written) in quiz.slides.iter_mut().zip(written) {
             let id = slide.id.clone();
-            let mut found = |problem: Problem| dropped.push(ValidationError { slide_id: Some(id.clone()), problem });
+            let mut found = |problem: Problem| dropped.push(ValidationError::on_slide(id.clone(), problem));
             for path in slide.style.left_out(written.get("style").unwrap_or(&Value::Null)) {
                 found(Problem::StyleUnread { path });
+            }
+            if written.get("sound").and_then(|sound| sound.get("gainDb")).is_some_and(|gain| !crate::media::gain_reads(gain)) {
+                found(Problem::SoundGainOutOfRange { min: MIN_GAIN_DB, max: MAX_GAIN_DB });
             }
             slide.drop_unplayable(&mut found);
             // A category that is gone gives the slide nothing to apply again; the look stays.
@@ -967,11 +1020,11 @@ impl Quiz {
     pub fn warnings(&self) -> Vec<ValidationError> {
         let mut warnings = Vec::new();
         if self.slides.is_empty() {
-            warnings.push(ValidationError { slide_id: None, problem: Problem::NoSlides });
+            warnings.push(ValidationError::of_quiz(Problem::NoSlides));
         }
         for slide in &self.slides {
             let SlideContent::Question(question) = &slide.content else { continue };
-            let mut found = |problem| warnings.push(ValidationError { slide_id: Some(slide.id.clone()), problem });
+            let mut found = |problem| warnings.push(ValidationError::on_slide(slide.id.clone(), problem));
             if question.text.trim().is_empty() {
                 found(Problem::QuestionTextEmpty);
             }
@@ -984,11 +1037,11 @@ impl Quiz {
 
     pub fn validate(&self) -> Result<(), Vec<ValidationError>> {
         let mut errors = Vec::new();
-        category_problems(&self.categories, &mut |problem| errors.push(ValidationError { slide_id: None, problem }));
+        category_problems(&self.categories, &mut |problem| errors.push(ValidationError::of_quiz(problem)));
         let categories: HashSet<&str> = self.categories.iter().map(|category| category.id.as_str()).collect();
         let mut ids = HashSet::new();
         for slide in &self.slides {
-            let mut found = |problem: Problem| errors.push(ValidationError { slide_id: Some(slide.id.clone()), problem });
+            let mut found = |problem: Problem| errors.push(ValidationError::on_slide(slide.id.clone(), problem));
             if !ids.insert(slide.id.as_str()) {
                 found(Problem::DuplicateSlideId);
             }
@@ -1036,20 +1089,20 @@ impl Quiz {
         }
         let quiz_texts = [(TextField::QuizTitle, &self.title), (TextField::WelcomeHeading, &self.welcome.heading), (TextField::WelcomeFooter, &self.welcome.footer)];
         for (text, _) in quiz_texts.into_iter().filter(|(text, value)| text.too_long(value)) {
-            errors.push(ValidationError { slide_id: None, problem: Problem::TextTooLong { text, max: text.max_chars() } });
+            errors.push(ValidationError::of_quiz(Problem::TextTooLong { text, max: text.max_chars() }));
         }
         for (slot, file, issue) in self.sounds.problems() {
-            errors.push(ValidationError { slide_id: None, problem: Problem::SoundMedia { slot, file: file.to_string(), issue } });
+            errors.push(ValidationError::of_quiz(Problem::SoundMedia { slot, file: file.to_string(), issue }));
         }
         for (place, file, issue) in self.welcome.problems() {
-            errors.push(ValidationError { slide_id: None, problem: Problem::WelcomeMedia { place, file: file.to_string(), issue } });
+            errors.push(ValidationError::of_quiz(Problem::WelcomeMedia { place, file: file.to_string(), issue }));
         }
         let mut by_key: HashMap<String, &str> = HashMap::new();
         for file in self.media_files() {
             match by_key.entry(file_key(file)) {
                 Entry::Occupied(other) => {
                     let problem = Problem::MediaNameClash { file: file.to_string(), other: other.get().to_string() };
-                    errors.push(ValidationError { slide_id: None, problem });
+                    errors.push(ValidationError::of_quiz(problem));
                 }
                 Entry::Vacant(free) => {
                     free.insert(file);
@@ -1132,7 +1185,7 @@ mod tests {
             {"id": "b", "type": "question", "mode": "everyone", "text": "?", "answers": ["a", "b"], "correct": [{"answer": 1, "share": 50}]}
         ]}"#;
         let ReadQuiz { quiz, dropped } = Quiz::read_json(json).unwrap();
-        assert_eq!(dropped, [ValidationError { slide_id: Some("a".into()), problem: Problem::ShareNotOnEveryone }]);
+        assert_eq!(dropped, [ValidationError::on_slide("a", Problem::ShareNotOnEveryone)]);
         let correct = |i: usize| match &quiz.slides[i].content {
             SlideContent::Question(q) => q.correct.clone(),
             _ => unreachable!(),
@@ -1222,7 +1275,7 @@ mod tests {
     #[test]
     fn a_theme_that_is_not_a_theme_id_reads_as_none_and_says_so() {
         let long = format!("cz.{}", "a".repeat(crate::theme::MAX_THEME_ID_LEN));
-        let unread = vec![ValidationError { slide_id: None, problem: Problem::ThemeUnread }];
+        let unread = vec![ValidationError::of_quiz(Problem::ThemeUnread)];
         for theme in [json!("Autumn"), json!("../themes"), json!(long), json!(7), json!({ "id": "cz.example.x" })] {
             let read = Quiz::read_json(&json!({ "schemaVersion": 3, "title": "x", "theme": theme }).to_string()).unwrap();
             assert_eq!((read.quiz.theme, read.dropped), (None, unread.clone()), "{theme}");
@@ -1268,7 +1321,7 @@ mod tests {
     fn an_unfinished_quiz_warns_but_saves_and_plays() {
         let empty = Quiz::new("x", vec![]);
         assert_eq!(empty.validate(), Ok(()));
-        assert_eq!(empty.warnings(), [ValidationError { slide_id: None, problem: Problem::NoSlides }]);
+        assert_eq!(empty.warnings(), [ValidationError::of_quiz(Problem::NoSlides)]);
         let blank = question_slide(|q| (q.text, q.answers[1]) = (" ".into(), String::new()));
         let quiz = Quiz::new("x", vec![blank]);
         assert_eq!(quiz.validate(), Ok(()), "no warning keeps it from being saved");
@@ -1530,6 +1583,29 @@ mod tests {
     }
 
     #[test]
+    fn a_sound_gain_beyond_what_the_app_holds_reads_as_no_gain_and_is_listed() {
+        let quiz = |gain: &str| {
+            format!(r#"{{"schemaVersion":5,"title":"t","slides":[{{"id":"a","type":"billboard","title":"x","text":"","sound":{{"file":"media/a.mp3","gainDb":{gain}}}}}]}}"#)
+        };
+        let gain = Problem::SoundGainOutOfRange { min: MIN_GAIN_DB, max: MAX_GAIN_DB };
+        // Past f32 either way, or null as a build before this fix wrote it.
+        for written in ["1e39", "-1e39", "3.5e38", "null"] {
+            let read = Quiz::read_json(&quiz(written)).unwrap();
+            assert_eq!(read.quiz.slides[0].sound.as_ref().unwrap().gain_db, 0.0, "{written}");
+            assert_eq!(read.dropped, [ValidationError::on_slide("a", gain.clone())], "{written}");
+            let again = Quiz::read_json(&serde_json::to_string(&read.quiz).unwrap()).unwrap();
+            assert_eq!((again.quiz, again.dropped), (read.quiz, Vec::new()), "{written}");
+        }
+        // Past f64: serde_json refuses the number, so the file does not open at all.
+        assert!(matches!(Quiz::read_json(&quiz("1e400")), Err(QuizJsonError::Syntax(_))));
+        // A finite value out of range opens as before and validate reports it.
+        let loud = Quiz::read_json(&quiz("3e38")).unwrap();
+        assert_eq!((loud.quiz.slides[0].sound.as_ref().unwrap().gain_db, loud.dropped), (3e38, Vec::new()));
+        assert!(loud.quiz.validate().unwrap_err().iter().any(|e| e.problem == gain));
+        assert_eq!(Quiz::read_json(&serde_json::to_string(&loud.quiz).unwrap()).unwrap().quiz, loud.quiz);
+    }
+
+    #[test]
     fn reads_a_background_as_any_version_wrote_it() {
         let slide = |background: &str| {
             let json = format!(r#"{{"schemaVersion": 2, "title": "x", "slides": [{{"id": "a", "type": "endOfRound", "title": "", "background": {background}}}]}}"#);
@@ -1574,7 +1650,7 @@ mod tests {
         let ReadQuiz { quiz, dropped } = Quiz::read_json(json).unwrap();
         assert_eq!(quiz.slides[1].style.headline.bold, Some(true));
         let path = "style.headline.color".to_owned();
-        assert_eq!(dropped, [ValidationError { slide_id: Some("b".into()), problem: Problem::StyleUnread { path } }]);
+        assert_eq!(dropped, [ValidationError::on_slide("b", Problem::StyleUnread { path })]);
         // What reading left out is not in the file it saves, so that reads whole.
         assert_eq!(Quiz::read_json(&serde_json::to_string(&quiz).unwrap()).unwrap().dropped, []);
     }
@@ -1614,7 +1690,7 @@ mod tests {
         .unwrap();
         assert_eq!(quiz.validate(), Ok(()));
         // Each drop is the problem it fixed, so the editor can tell the author.
-        let on = |id: &str, problem| ValidationError { slide_id: Some(id.into()), problem };
+        let on = |id: &str, problem| ValidationError::on_slide(id, problem);
         let (audio, video) = (MediaKind::Audio, MediaKind::Video);
         assert_eq!(
             dropped,
@@ -1686,7 +1762,7 @@ mod tests {
         broken.slides[0].background = Some(Background::new("media/stage.txt"));
         let issue = MediaIssue::WrongType { expected: vec![MediaKind::Image, MediaKind::Video] };
         let problem = Problem::Media { file: "media/stage.txt".into(), issue };
-        assert_eq!(broken.validate().unwrap_err(), [ValidationError { slide_id: Some("q1".into()), problem }]);
+        assert_eq!(broken.validate().unwrap_err(), [ValidationError::on_slide("q1", problem)]);
     }
 
     #[test]
@@ -1718,7 +1794,7 @@ mod tests {
         let unread = Problem::CategoryStyleUnread { name: "Music".into(), path: "style.headline.color".into() };
         assert_eq!(
             dropped,
-            [ValidationError { slide_id: None, problem: unread }, ValidationError { slide_id: Some("a".into()), problem: Problem::UnknownCategory }]
+            [ValidationError::of_quiz(unread), ValidationError::on_slide("a", Problem::UnknownCategory)]
         );
         assert_eq!(quiz.slides[0].category, None);
         assert_eq!(Quiz::read_json(&serde_json::to_string(&quiz).unwrap()).unwrap().dropped, []);
@@ -1810,9 +1886,9 @@ mod tests {
         assert_eq!(
             quiz.validate().unwrap_err(),
             [
-                ValidationError { slide_id: None, problem: Problem::CategoryMedia { name: "Sport".into(), file: "media/stage.txt".into(), issue } },
-                ValidationError { slide_id: None, problem: Problem::CategoryNameTaken { name: "sport".into() } },
-                ValidationError { slide_id: Some("a".into()), problem: Problem::UnknownCategory },
+                ValidationError::of_quiz(Problem::CategoryMedia { name: "Sport".into(), file: "media/stage.txt".into(), issue }),
+                ValidationError::of_quiz(Problem::CategoryNameTaken { name: "sport".into() }),
+                ValidationError::on_slide("a", Problem::UnknownCategory),
             ]
         );
     }

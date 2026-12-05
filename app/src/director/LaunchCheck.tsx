@@ -8,7 +8,7 @@ import { useBackendEvent, usePlayerVolume, useProjectorWindow, useReceiverInfo, 
 import type { StringKey, Translate } from "../i18n";
 import { CheckIcon, CrossIcon, QuestionIcon, WarningIcon } from "../icons";
 import { LANGUAGE_LABEL, settingsOf, soundsOf } from "../quiz";
-import { usePreparing, useSystemVoice, type ReadAloudSwitch } from "../audio/read-aloud";
+import { readingSwitchedOn, usePreparing, useSystemVoice, type ReadAloudSwitch } from "../audio/read-aloud";
 import type { GameView, Quiz } from "../types";
 import { launchCheck, projectorScreen, type CheckFix, type CheckItem, type CheckPart, type CheckState, type Muted, type SoundTry } from "./launch-check";
 import type { ProjectorSettings } from "./SettingsTab";
@@ -48,11 +48,11 @@ export function LaunchCheck(props: LaunchCheckProps) {
 }
 
 const PART_LABEL: Record<CheckPart, StringKey> = {
-  receiver: "launchPartReceiver",
+  receiver: "tabReceiver",
   buzzers: "launchPartBuzzers",
-  projector: "launchPartProjector",
+  projector: "projector",
   sound: "launchPartSound",
-  voice: "launchPartVoice",
+  voice: "settingsVoice",
   disk: "launchPartDisk",
 };
 
@@ -90,7 +90,7 @@ interface LaunchItems {
 }
 
 function useLaunchItems(view: GameView, quiz: Quiz | null): LaunchItems {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const receiver = useReceiverInfo();
   const projectorWindow = useProjectorWindow();
   const freeDiskBytes = useShowDiskSpace();
@@ -105,7 +105,7 @@ function useLaunchItems(view: GameView, quiz: Quiz | null): LaunchItems {
   const language = quiz ? settingsOf(quiz).language : DEFAULT_QUIZ_SETTINGS.language;
   const systemVoice = useSystemVoice(language);
   const voice = { preparing, systemVoice: systemVoice && systemVoice.name, language: t(LANGUAGE_LABEL[language]) };
-  const items = launchCheck(t, { receiver, view, projector: projectorWindow, muted, sound, freeDiskBytes, voice });
+  const items = launchCheck(t, lang, { receiver, view, projector: projectorWindow, muted, sound, freeDiskBytes, voice });
   // The app's own sound, so a quiz whose sound for the moment is missing still tests the speakers.
   return { items, setSound, playTestSound: () => preview.play("correct", defaultChoice("correct")) };
 }
@@ -135,9 +135,11 @@ function LaunchCheckPanel(props: LaunchCheckProps & { check: LaunchItems; open: 
         return setSound((tried) => (tried === "heard" ? tried : "played"));
       case "soundHeard":
         return setSound(() => "heard");
+      // What the fix says, not a toggle: a second click must not switch it back.
       case "readAloudOn":
+        return reading.set(readingSwitchedOn(reading.quiz));
       case "readAloudOff":
-        return reading.toggle();
+        return reading.set("off");
     }
   };
 

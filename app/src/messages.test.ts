@@ -31,11 +31,27 @@ describe("errorText", () => {
     expect(errorNotice(cs, { code: "notNow" })).toEqual({ text: "V tomto kroku to nejde." });
   });
 
+  it("words Tauri's refusal of a value the command cannot hold, keeping its own words as the detail", () => {
+    const tauri = "invalid args `buzzer` for command `receiver_learn_start`: invalid value: integer `70000`, expected u16";
+    expect(errorNotice(cs, tauri)).toEqual({ text: "Tuhle hodnotu aplikace nepřijala.", detail: tauri });
+    expect(errorNotice(en, tauri)).toEqual({ text: "The app did not take this value.", detail: tauri });
+    expect(errorText(en, tauri)).toBe(`The app did not take this value. (${tauri})`);
+    // Any other string stays as it is.
+    expect(errorNotice(en, "command not found")).toEqual({ text: "command not found" });
+  });
+
   it("says a recent quiz is gone, or where it was when its folder is away too", () => {
     expect(errorText(cs, { code: "quizFileGone", name: "Hospoda.quiz" })).toBe(
       "Kvíz Hospoda.quiz byl smazán nebo přesunut, a tak zmizel ze seznamu Naposledy otevřené.",
     );
     expect(errorText(en, { code: "quizFileUnreachable", name: "Hospoda.quiz", folder: "E:\\Quizzes" })).toContain("nor its folder E:\\Quizzes can be found.");
+  });
+
+  it("says a quiz file changed on disk was not saved over, naming the file", () => {
+    expect(errorText(cs, { code: "quizFileChanged", name: "final.quiz" })).toBe(
+      "Soubor final.quiz se od otevření v editoru změnil, a tak se přes něj neuložil. Uložte kvíz jako jiný soubor, nebo potvrďte přepsání.",
+    );
+    expect(errorText(en, { code: "quizFileChanged", name: "final.quiz" })).toContain("The file final.quiz has changed since it was opened in the editor");
   });
 
   it("names the button that resumes a show as the Director labels it", () => {
@@ -49,7 +65,7 @@ describe("errorText", () => {
 
   it("names the button of a learn conflict and the first problem of an invalid quiz", () => {
     expect(errorText(en, { code: "learnConflict", buzzer: 2, button: "big" })).toContain(`buzzer 2 (${en("bigButton")})`);
-    const problems = [{ slideId: "q1", problem: { code: "noCorrectAnswer" } }] as const;
+    const problems = [{ slideId: "q1", welcome: false, problem: { code: "noCorrectAnswer" } }] as const;
     expect(errorText(en, { code: "quizInvalid", problems: [...problems] })).toBe(
       "The quiz cannot be played; problems: 1. An everyone-answers question needs a correct answer.",
     );

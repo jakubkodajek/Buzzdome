@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { defaultChoice } from "../audio/library";
 import { DEFAULT_QUIZ_SETTINGS, DEFAULT_QUIZ_SOUNDS, DEFAULT_WELCOME } from "../bindings/Constants";
-import type { Category, Quiz } from "../types";
+import type { Category, Quiz, QuizSounds, Welcome } from "../types";
 import { applyEdit, fieldsMerge, historyReducer, MERGE_MS, startHistory, UNDO_LIMIT, type History } from "./history";
 import { newSlide, setTextStyle } from "./slides";
 
@@ -96,6 +97,16 @@ describe("history", () => {
     expect(h.present.welcome).toBeUndefined();
   });
 
+  it("applies a change to the welcome screen as it is when the change lands", () => {
+    // The intro's change was made before the heading's (a file dialog was open meanwhile): both stay.
+    const heading = { type: "updateWelcome" as const, update: (w: Welcome) => ({ ...w, heading: "Hello" }) };
+    const intro = { type: "updateWelcome" as const, update: (w: Welcome) => ({ ...w, intro: "media/hall.mp4" }) };
+    const changed = applyEdit(applyEdit(quiz, heading), intro);
+    expect(changed.welcome).toEqual({ ...DEFAULT_WELCOME, heading: "Hello", intro: "media/hall.mp4" });
+    expect(applyEdit(changed, { type: "updateWelcome", update: (w) => ({ ...w }) })).toBe(changed);
+    expect(applyEdit(quiz, { type: "updateWelcome", update: (w) => ({ ...w, heading: DEFAULT_WELCOME.heading }) })).toBe(quiz);
+  });
+
   it("applies a batch of edits as one undo step", () => {
     const rename = (id: string, notes: string) => ({ type: "updateSlide" as const, id, update: (s: (typeof quiz.slides)[number]) => (s.notes === notes ? s : { ...s, notes }) });
     let h = startHistory(quiz);
@@ -123,6 +134,41 @@ describe("history", () => {
     }
     expect(h.present.slides).toHaveLength(3 + UNDO_LIMIT + 10);
     expect(h.past).toHaveLength(UNDO_LIMIT);
+  });
+});
+
+describe("sound choices", () => {
+  const fanfare = { file: "media/fanfare.mp3" };
+  const choose = (h: History, at: number) => historyReducer(h, { type: "edit", edit: { type: "setSoundChoice", slot: "correct", choice: fanfare }, at });
+  const volume = (h: History, effectsVolume: number) =>
+    historyReducer(h, { type: "edit", edit: { type: "setSounds", sounds: { ...soundsOfQuiz(h.present), effectsVolume } }, at: 0 });
+  const soundsOfQuiz = (q: Quiz): QuizSounds => q.sounds ?? DEFAULT_QUIZ_SOUNDS;
+
+  it("puts a sound picked into its slot of the sounds as they are when the edit lands, so a volume set meanwhile stays", () => {
+    const h = choose(volume(startHistory(quiz), 40), 1);
+    expect(soundsOfQuiz(h.present).effectsVolume).toBe(40);
+    expect(soundsOfQuiz(h.present).slots.correct).toEqual(fanfare);
+  });
+
+  it("keeps another slot's choice made while a sound file was picked", () => {
+    let h = historyReducer(startHistory(quiz), { type: "edit", edit: { type: "setSoundChoice", slot: "wrong", choice: "none" }, at: 0 });
+    h = choose(h, 1);
+    expect(soundsOfQuiz(h.present).slots).toEqual({ wrong: "none", correct: fanfare });
+  });
+
+  it("does not bring back a change undone while a sound file was picked", () => {
+    let h = volume(startHistory(quiz), 40);
+    h = historyReducer(h, { type: "undo" });
+    h = choose(h, 1);
+    expect(soundsOfQuiz(h.present).effectsVolume).toBe(DEFAULT_QUIZ_SOUNDS.effectsVolume);
+    expect(soundsOfQuiz(h.present).slots).toEqual({ correct: fanfare });
+  });
+
+  it("changes nothing when the slot already has the choice, and keeps a default choice out of the file", () => {
+    const h = choose(startHistory(quiz), 0);
+    expect(applyEdit(h.present, { type: "setSoundChoice", slot: "correct", choice: fanfare })).toBe(h.present);
+    const back = applyEdit(h.present, { type: "setSoundChoice", slot: "correct", choice: defaultChoice("correct") });
+    expect(soundsOfQuiz(back).slots).toEqual({});
   });
 });
 

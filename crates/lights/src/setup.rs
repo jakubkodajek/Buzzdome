@@ -43,6 +43,16 @@ pub const MIN_FLASH_MS: u32 = 100;
 pub const MAX_FLASH_MS: u32 = 10_000;
 /// The highest Art-Net port-address (15 bits: net, sub-net, universe).
 pub const MAX_ARTNET_UNIVERSE: u16 = 32_767;
+/// The lights' master and a look's intensity are in percent, up to this.
+pub const MAX_PERCENT: u8 = 100;
+/// The highest value a DMX channel takes.
+pub const MAX_DMX_VALUE: u8 = u8::MAX;
+/// The MIDI channels the show's notes go out on.
+pub const MIN_MIDI_CHANNEL: u8 = 1;
+pub const MAX_MIDI_CHANNEL: u8 = 16;
+/// The UDP ports OSC messages go to (0 is none).
+pub const MIN_OSC_PORT: u16 = 1;
+pub const MAX_OSC_PORT: u16 = u16::MAX;
 /// The sACN universes a source may send (ANSI E1.31).
 pub const MIN_SACN_UNIVERSE: u16 = 1;
 pub const MAX_SACN_UNIVERSE: u16 = 63_999;
@@ -404,7 +414,7 @@ impl LightsSetup {
             ensure(looks.contains(&flash.look), SetupError::Missing)?;
             ensure((MIN_FLASH_MS..=MAX_FLASH_MS).contains(&flash.ms), out_of_range(Part::Flash))?;
         }
-        ensure(self.master <= 100, out_of_range(Part::Master))?;
+        ensure(self.master <= MAX_PERCENT, out_of_range(Part::Master))?;
         check_output(&self.output)?;
         check_messages(&self.messages)
     }
@@ -449,9 +459,12 @@ impl LightsSetup {
             ensure(name_fits(&look.name), out_of_range(Part::Look))?;
             ensure(!look.colors.is_empty(), out_of_range(Part::Color))?;
             ensure(look.colors.len() <= MAX_LOOK_COLORS, SetupError::TooMany { what: Part::Color })?;
-            ensure(look.intensity <= 100, out_of_range(Part::Look))?;
+            ensure(look.intensity <= MAX_PERCENT, out_of_range(Part::Look))?;
             ensure((MIN_EFFECT_MS..=MAX_EFFECT_MS).contains(&look.step_ms), out_of_range(Part::Look))?;
             ensure(look.fade_ms <= MAX_FADE_MS, out_of_range(Part::Look))?;
+            ensure(look.fixtures.len() <= MAX_FIXTURES, SetupError::TooMany { what: Part::Fixture })?;
+            let mut lit = BTreeSet::new();
+            ensure(look.fixtures.iter().all(|id| lit.insert(*id)), SetupError::SameId { what: Part::Fixture })?;
             ensure(look.fixtures.iter().all(|id| fixtures.contains(id)), SetupError::Missing)?;
             ensure(look.channels.len() <= MAX_LOOK_CHANNELS, SetupError::TooMany { what: Part::Channel })?;
             ensure(look.channels.iter().all(|c| in_universe(usize::from(c.address))), out_of_range(Part::Channel))?;
@@ -481,10 +494,10 @@ fn check_output(output: &OutputChoice) -> Result<(), SetupError> {
 fn check_messages(messages: &MessageSetup) -> Result<(), SetupError> {
     if let Some(osc) = &messages.osc {
         check_ipv4(&osc.host)?;
-        ensure(osc.port != 0, out_of_range(Part::Message))?;
+        ensure(osc.port >= MIN_OSC_PORT, out_of_range(Part::Message))?;
     }
     if let Some(midi) = &messages.midi {
-        ensure(port_fits(&midi.port) && (1..=16).contains(&midi.channel), out_of_range(Part::Message))?;
+        ensure(port_fits(&midi.port) && (MIN_MIDI_CHANNEL..=MAX_MIDI_CHANNEL).contains(&midi.channel), out_of_range(Part::Message))?;
     }
     Ok(())
 }
@@ -547,6 +560,19 @@ mod tests {
         let mut setup = LightsSetup::default();
         setup.flashes.insert(Cue::Buzz, Flash { look: 5, ms: 50 });
         assert_eq!(setup.check(), Err(SetupError::OutOfRange { what: Part::Flash }));
+    }
+
+    #[test]
+    fn a_look_lists_each_fixture_once_and_no_more_than_a_setup_has() {
+        let fixtures: Vec<Fixture> = (0..MAX_FIXTURES as u32).map(|i| par(i + 1, 1 + 3 * i as u16 % 500)).collect();
+        let mut setup = LightsSetup { fixtures, ..LightsSetup::default() };
+        // Every fixture listed once, as the Lights tab never does (it lists none then), still passes.
+        setup.looks[1].fixtures = (1..=MAX_FIXTURES as u32).collect();
+        assert_eq!(setup.check(), Ok(()));
+        setup.looks[1].fixtures = vec![MAX_FIXTURES as u32; 200_000];
+        assert_eq!(setup.check(), Err(SetupError::TooMany { what: Part::Fixture }));
+        setup.looks[1].fixtures = vec![3, 4, 3];
+        assert_eq!(setup.check(), Err(SetupError::SameId { what: Part::Fixture }));
     }
 
     #[test]

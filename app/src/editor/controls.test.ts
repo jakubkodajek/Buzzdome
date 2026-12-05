@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProvider } from "../app-context";
-import { Dialog, Popup } from "./controls";
+import { Dialog, NumberBox, Popup } from "./controls";
 import { useCurrentItem } from "./Thumbnails";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ ask: vi.fn(), message: vi.fn() }));
@@ -94,5 +94,84 @@ describe("useCurrentItem", () => {
     elsewhere.focus();
     act(() => root.render(createElement(List, { items: ["b"], current: 0 })));
     expect(document.activeElement).toBe(elsewhere);
+  });
+});
+
+/** A list in two parts, as the slide list's fixed items above its slides: one Tab stop over both. */
+function TwoPartList({ current }: { current: string | number }) {
+  const item = useCurrentItem<string | number>(current);
+  return createElement(
+    "nav",
+    { className: "thumbnails" },
+    createElement("ol", null, ["welcome", "registration"].map((id) => createElement("li", { key: id, ...item(id) }, id))),
+    createElement("ol", null, ["a", "b"].map((id, i) => createElement("li", { key: id, ...item(i) }, id))),
+  );
+}
+
+describe("useCurrentItem over a list in parts", () => {
+  it("takes the focus from a fixed item to the first slide as the current item moves there", () => {
+    act(() => root.render(createElement(TwoPartList, { current: "registration" })));
+    const registration = document.querySelectorAll("li")[1];
+    act(() => registration.focus());
+    expect([...document.querySelectorAll("li")].map((li) => li.tabIndex)).toEqual([-1, 0, -1, -1]);
+    act(() => root.render(createElement(TwoPartList, { current: 0 })));
+    expect(document.activeElement?.textContent).toBe("a");
+    act(() => root.render(createElement(TwoPartList, { current: "welcome" })));
+    expect(document.activeElement?.textContent).toBe("welcome");
+  });
+});
+
+describe("NumberBox", () => {
+  /** Draws a box of `value`, every number it gives going to `given`, and returns its text field. */
+  function numberBox(value: number, given: number[], limits: { min?: number; max?: number; step?: number } = {}) {
+    const box = createElement(NumberBox, { label: "Number", value, onChange: (n: number) => given.push(n), ...limits });
+    act(() => root.render(createElement(AppProvider, { show: () => undefined, children: box })));
+    return document.querySelector<HTMLInputElement>("input[type=number]")!;
+  }
+  /** Types `text` into `field` as the browser would, one change at a time. */
+  function type(field: HTMLInputElement, text: string) {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    for (let i = 1; i <= text.length; i++) {
+      act(() => {
+        setValue.call(field, text.slice(0, i));
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+  }
+  const leave = (field: HTMLInputElement) => act(() => void field.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+
+  it("never gives a fraction for whole steps: none while typing, the nearest whole number on leaving", () => {
+    const given: number[] = [];
+    const field = numberBox(20, given, { min: 0, max: 100 });
+    type(field, "50.5");
+    expect(given.every(Number.isInteger)).toBe(true);
+    leave(field);
+    expect(given[given.length - 1]).toBe(51);
+  });
+
+  it("rounds a negative fraction to the nearest whole number, not toward 0", () => {
+    const given: number[] = [];
+    const field = numberBox(0, given, { min: -10, max: 10 });
+    type(field, "-2.7");
+    leave(field);
+    expect(given.every(Number.isInteger)).toBe(true);
+    expect(given[given.length - 1]).toBe(-3);
+  });
+
+  it("brings a rounded number within its limits", () => {
+    const given: number[] = [];
+    const field = numberBox(5, given, { min: 0, max: 100, step: 5 });
+    type(field, "100.7");
+    leave(field);
+    expect(given[given.length - 1]).toBe(100);
+  });
+
+  it("gives fractions for a fractional step, as typed", () => {
+    const given: number[] = [];
+    const field = numberBox(1, given, { min: 0, max: 10, step: 0.1 });
+    type(field, "2.35");
+    expect(given[given.length - 1]).toBe(2.35);
+    leave(field);
+    expect(given[given.length - 1]).toBe(2.35);
   });
 });

@@ -1,7 +1,7 @@
 import { memo } from "react";
-import { sameContext, type SlideContext } from "../quiz";
+import { NO_CONTEXT, sameContext, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
-import type { Slide } from "../types";
+import type { GameView, Slide } from "../types";
 import { previewView } from "./preview";
 import { SlideBoundary } from "./SlideBoundary";
 import { SlideScreen } from "./SlideScreen";
@@ -41,3 +41,18 @@ function sameThumbnail(a: SlideThumbnailProps, b: SlideThumbnailProps): boolean 
     a.className === b.className && a.slide === b.slide && a.index === b.index && a.count === b.count && sameContext(a.context, b.context)
   );
 }
+
+/**
+ * A screen without a slide (the welcome screen, the registration) drawn
+ * small from its `view`, as a slide's thumbnail is. Drawn again only when
+ * the view changes.
+ */
+export const ScreenThumbnail = memo(function ScreenThumbnail({ className, view }: { className: string; view: GameView }) {
+  return (
+    <SlideBoundary className={className} view={view}>
+      <Stage className={className} screen={screenOf(view)} slide={null} mode="thumbnail">
+        <SlideScreen view={view} context={NO_CONTEXT} clock={null} mode="thumbnail" />
+      </Stage>
+    </SlideBoundary>
+  );
+});

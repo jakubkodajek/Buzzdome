@@ -1,8 +1,8 @@
 // Which slides are selected, and the edits that act on all of them: pure,
 // so the rules for clicks with Ctrl and Shift are tested without a screen.
 
-import type { ElementId } from "./elements";
-import type { FixedItem } from "./fixed-items";
+import { hasElement, type ElementId } from "./elements";
+import { FIXED_ITEMS, type FixedItem } from "./fixed-items";
 import type { Edit } from "./history";
 import type { Slide } from "../types";
 
@@ -10,36 +10,149 @@ import type { Slide } from "../types";
  * The selected slides. `id` is the one shown on the canvas, kept by id so
  * it stays selected as slides move; `index` is the fallback once it is
  * gone. `others` are selected with it (Ctrl or Shift click), `anchor` is
- * where a Shift click's range starts. `fixed` is a fixed item of the
- * list (the welcome screen, the registration) selected in place of any
- * slide: while it is, no slide is selected, so no slide action applies.
+ * where a Shift click's range starts.
  */
-export interface Selection {
+export interface SlideSelection {
+  kind: "slides";
   id: string | null;
   index: number;
   element: ElementId;
   others: readonly string[];
   anchor: string | null;
-  fixed: FixedItem | null;
 }
 
-export const FIRST: Selection = { id: null, index: 0, element: "slide", others: [], anchor: null, fixed: null };
+/**
+ * A fixed item of the list (the welcome screen, the registration) selected
+ * in place of any slide; `index` keeps the place of the slide selected
+ * before, which a view without the fixed items shows instead.
+ */
+export interface FixedSelection {
+  kind: "fixed";
+  item: FixedItem;
+  index: number;
+}
+
+export type Selection = SlideSelection | FixedSelection;
+
+export const FIRST: SlideSelection = { kind: "slides", id: null, index: 0, element: "slide", others: [], anchor: null };
+
+/** What a selection selects in a quiz's slides as they are now. */
+export interface ResolvedSelection {
+  /** The fixed item shown in place of a slide, else null. */
+  fixed: FixedItem | null;
+  /** The place of the slide on the canvas; -1 without slides or while a fixed item is shown. */
+  index: number;
+  /** The slide on the canvas. */
+  slide: Slide | null;
+  /** The ids of the selected slides in the quiz's order, the one on the canvas always among them. */
+  selected: string[];
+  /** The selected slides, the one on the canvas first. */
+  selectedSlides: Slide[];
+  /** The selected part of the slide on the canvas; the slide when several are selected. */
+  element: ElementId;
+}
+
+/**
+ * What `selection` selects in `slides`, where the list shows the fixed
+ * items or not (`fixedShown`). The slide shown is always selected: the one
+ * kept by id, else (gone, or none yet) the one at the kept place.
+ */
+export function resolveSelection(selection: Selection, slides: Slide[], fixedShown: boolean): ResolvedSelection {
+  if (selection.kind === "fixed" && fixedShown) {
+    return { fixed: selection.item, index: -1, slide: null, selected: [], selectedSlides: [], element: "slide" };
+  }
+  const held = slidesOf(selection);
+  const found = held.id === null ? -1 : slides.findIndex((s) => s.id === held.id);
+  const index = slides.length === 0 ? -1 : found >= 0 ? found : Math.max(0, Math.min(held.index, slides.length - 1));
+  const slide = slides[index] ?? null;
+  const ids = new Set([...held.others, ...(slide ? [slide.id] : [])]);
+  const selected = slides.filter((s) => ids.has(s.id)).map((s) => s.id);
+  const selectedSlides = slide ? [slide, ...slides.filter((s) => s !== slide && ids.has(s.id))] : [];
+  const element = slide && selected.length <= 1 && hasElement(slide, held.element) ? held.element : "slide";
+  return { fixed: null, index, slide, selected, selectedSlides, element };
+}
+
+/** The selection as slides: a fixed item's selects none, its place kept. */
+function slidesOf(selection: Selection): SlideSelection {
+  return selection.kind === "slides" ? selection : { ...FIRST, index: selection.index };
+}
 
 /** Only the slide at `index` (or the part of it). */
-export function selectOne(slides: Slide[], index: number, element: ElementId = "slide"): Selection {
+export function selectOne(slides: Slide[], index: number, element: ElementId = "slide"): SlideSelection {
   const id = slides[index]?.id ?? null;
-  return { id, index, element, others: [], anchor: id, fixed: null };
+  return { kind: "slides", id, index, element, others: [], anchor: id };
 }
 
 /** The slides `ids`, the first (at `index`) on the canvas. */
-export function selectIds(ids: string[], index: number): Selection {
+export function selectIds(ids: string[], index: number): SlideSelection {
   const [id = null, ...others] = ids;
-  return { id, index, element: "slide", others, anchor: id, fixed: null };
+  return { kind: "slides", id, index, element: "slide", others, anchor: id };
 }
 
-/** The fixed item `item` alone, no slide with it; the place is kept, so the slide list stays where it was. */
-export function selectFixed(selection: Selection, item: FixedItem): Selection {
-  return { id: null, index: selection.index, element: "slide", others: [], anchor: null, fixed: item };
+/**
+ * The fixed item `item` alone, no slide with it; the place of the slide
+ * shown is kept (where it is now, after any move), so the slide list stays
+ * where it was.
+ */
+export function selectFixed(selection: Selection, slides: Slide[], item: FixedItem): FixedSelection {
+  const { index } = resolveSelection(selection, slides, false);
+  return { kind: "fixed", item, index: index < 0 ? selection.index : index };
+}
+
+/**
+ * The selection as a list that shows the fixed items or not (`fixedShown`)
+ * has it: a fixed item's, where the list has none, is the slide at its place.
+ */
+export function asShown(selection: Selection, slides: Slide[], fixedShown: boolean): Selection {
+  return selection.kind === "fixed" && !fixedShown ? selectOne(slides, selection.index) : selection;
+}
+
+/**
+ * `part` of the slide at `index` alone; the selection as it is while a
+ * fixed item is shown (`selection` as `asShown` gives it) or no slide is,
+ * so nothing is left selected then.
+ */
+export function selectPartOf(selection: Selection, slides: Slide[], index: number, part: ElementId): Selection {
+  if (selection.kind === "fixed" || slides[index] === undefined) return selection;
+  return selectOne(slides, index, part);
+}
+
+/** One item of the list in its order: a fixed item, or the slide at a place. */
+type ListItem = { fixed: FixedItem } | { slide: number };
+
+/** The list's items in order: the fixed items (where shown), then the slides. */
+function listItems(slides: Slide[], fixedShown: boolean): ListItem[] {
+  return [...(fixedShown ? FIXED_ITEMS.map((fixed) => ({ fixed })) : []), ...slides.map((_, slide) => ({ slide }))];
+}
+
+/** The list item at `to` selected, or null when it is `from` or there is none. */
+function goTo(selection: Selection, slides: Slide[], fixedShown: boolean, from: number, to: number): Selection | null {
+  const item = listItems(slides, fixedShown)[to];
+  if (item === undefined || to === from) return null;
+  return "fixed" in item ? selectFixed(selection, slides, item.fixed) : selectOne(slides, item.slide);
+}
+
+/** The place of what is selected in the list's order; -1 for nothing. */
+function placeIn(selection: Selection, slides: Slide[], fixedShown: boolean): number {
+  const { fixed, index } = resolveSelection(selection, slides, fixedShown);
+  if (fixed !== null) return FIXED_ITEMS.indexOf(fixed);
+  return index < 0 ? -1 : index + (fixedShown ? FIXED_ITEMS.length : 0);
+}
+
+/** The item before (-1) or after (1) the one selected in the list's order; null at its end. */
+export function step(selection: Selection, slides: Slide[], direction: -1 | 1, fixedShown: boolean): Selection | null {
+  const from = placeIn(selection, slides, fixedShown);
+  return from < 0 && direction < 0 ? null : goTo(selection, slides, fixedShown, from, from + direction);
+}
+
+/** The list's first item; null when it is selected. */
+export function firstItem(selection: Selection, slides: Slide[], fixedShown: boolean): Selection | null {
+  return goTo(selection, slides, fixedShown, placeIn(selection, slides, fixedShown), 0);
+}
+
+/** The list's last item; null when it is selected. */
+export function lastItem(selection: Selection, slides: Slide[], fixedShown: boolean): Selection | null {
+  return goTo(selection, slides, fixedShown, placeIn(selection, slides, fixedShown), listItems(slides, fixedShown).length - 1);
 }
 
 /**
@@ -50,36 +163,40 @@ export function selectFixed(selection: Selection, item: FixedItem): Selection {
 export function clickSlide(selection: Selection, slides: Slide[], index: number, keys: { ctrl: boolean; shift: boolean }): Selection {
   const clicked = slides[index]?.id;
   if (clicked === undefined) return selection;
-  const selected = selectedIds(selection, slides);
+  // The slide shown counts as selected even before it was clicked; a fixed item selects none.
+  const { selected, slide } = resolveSelection(selection, slides, true);
+  const shown = slide?.id ?? null;
+  const anchor = selection.kind === "slides" ? (selection.anchor ?? shown) : null;
   if (keys.shift) {
-    const from = slides.findIndex((slide) => slide.id === (selection.anchor ?? selection.id));
+    const from = slides.findIndex((s) => s.id === anchor);
     const [low, high] = from < 0 ? [index, index] : [Math.min(from, index), Math.max(from, index)];
-    const range = slides.slice(low, high + 1).map((slide) => slide.id);
+    const range = slides.slice(low, high + 1).map((s) => s.id);
     const ids = keys.ctrl ? [...selected, ...range] : range;
-    return { id: clicked, index, element: "slide", others: unique(ids).filter((id) => id !== clicked), anchor: selection.anchor ?? selection.id, fixed: null };
+    return { kind: "slides", id: clicked, index, element: "slide", others: unique(ids).filter((id) => id !== clicked), anchor };
   }
   if (!keys.ctrl) return selectOne(slides, index);
   if (!selected.includes(clicked)) {
-    return { id: clicked, index, element: "slide", others: selected, anchor: clicked, fixed: null };
+    return { kind: "slides", id: clicked, index, element: "slide", others: selected, anchor: clicked };
   }
   const rest = selected.filter((id) => id !== clicked);
   // The last selected slide stays selected.
   if (rest.length === 0) return selection;
-  if (clicked !== selection.id) return { ...selection, others: selection.others.filter((id) => id !== clicked) };
+  if (clicked !== shown) return { ...slidesOf(selection), id: shown, others: rest.filter((id) => id !== shown) };
   const next = rest[rest.length - 1];
-  return { id: next, index: slides.findIndex((slide) => slide.id === next), element: "slide", others: rest.slice(0, -1), anchor: next, fixed: null };
+  return { kind: "slides", id: next, index: slides.findIndex((s) => s.id === next), element: "slide", others: rest.slice(0, -1), anchor: next };
 }
 
 /** Every slide, the one on the canvas kept. */
 export function selectAll(selection: Selection, slides: Slide[], index: number): Selection {
   const id = slides[index]?.id ?? null;
-  return { id, index, element: "slide", others: slides.map((slide) => slide.id).filter((other) => other !== id), anchor: selection.anchor ?? id, fixed: null };
+  const anchor = selection.kind === "slides" ? (selection.anchor ?? id) : id;
+  return { kind: "slides", id, index, element: "slide", others: slides.map((slide) => slide.id).filter((other) => other !== id), anchor };
 }
 
-/** The ids of the selected slides that still exist, in the quiz's order. */
-export function selectedIds(selection: Selection, slides: Slide[]): string[] {
-  const ids = new Set([...selection.others, ...(selection.id === null ? [] : [selection.id])]);
-  return slides.filter((slide) => ids.has(slide.id)).map((slide) => slide.id);
+/** Where copies of the slides `ids` go: after the last of them; null without one. */
+export function afterLast(slides: Slide[], ids: readonly string[]): number | null {
+  const at = positions(slides, ids);
+  return at.length === 0 ? null : at[at.length - 1] + 1;
 }
 
 /** The positions of `ids` in `slides`, in order. */

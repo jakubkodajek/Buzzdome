@@ -1,8 +1,8 @@
 // What the voices download or removal in the Settings is doing (`VoicesSettings`).
 
 import { diskSize } from "../format";
-import type { Translate } from "../i18n";
-import type { VoiceDownload, VoiceModel } from "../types";
+import type { Lang, Translate } from "../i18n";
+import type { QuizLanguage, VoiceDownload, VoiceModel } from "../types";
 
 /**
  * A download or removal under way: connecting until the first bytes come,
@@ -10,6 +10,11 @@ import type { VoiceDownload, VoiceModel } from "../types";
  * once the quizmaster asked to (until the download ends), or removing.
  */
 export type VoicesWork = { phase: "connecting" } | { phase: "downloading"; got: VoiceDownload } | { phase: "unpacking" } | { phase: "cancelling" } | { phase: "removing" };
+
+/** The double-click guard's switch of one voice's sample button: each voice is its own switch, so playing one never drops a click on another. */
+export function voiceSampleKey(language: QuizLanguage, voice: number): string {
+  return `voiceSample ${language} ${voice}`;
+}
 
 /** The work after the download reports `got`: a cancel asked for stays until the download ends. */
 export function downloadReported(work: VoicesWork | null, got: VoiceDownload): VoicesWork {
@@ -23,15 +28,15 @@ export function cancellable(work: VoicesWork | null): boolean {
 }
 
 /** The status line: what `work` does, or, with nothing under way, whether `model` is downloaded. */
-export function voicesStatus(t: Translate, work: VoicesWork | null, model: VoiceModel | null): string {
+export function voicesStatus(t: Translate, lang: Lang, work: VoicesWork | null, model: VoiceModel | null): string {
   switch (work?.phase) {
     case "connecting":
       return t("voicesConnecting");
     case "downloading":
       return t("voicesDownloading", {
         percent: Math.floor((100 * work.got.received) / work.got.total),
-        received: diskSize(work.got.received),
-        total: diskSize(work.got.total),
+        received: diskSize(work.got.received, lang),
+        total: diskSize(work.got.total, lang),
       });
     case "unpacking":
       return t("voicesUnpacking");

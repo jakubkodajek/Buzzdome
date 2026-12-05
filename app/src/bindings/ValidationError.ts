@@ -8,4 +8,9 @@ export type ValidationError = {
 /**
  * The slide it is on; none for problems of the whole quiz.
  */
-slideId: string | null, problem: Problem, };
+slideId: string | null, problem: Problem, 
+/**
+ * It is on the welcome screen (`Problem::on_welcome`): the editor
+ * shows that screen for it. Never with a `slide_id`.
+ */
+welcome: boolean, };

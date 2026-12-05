@@ -58,8 +58,8 @@ fn effect_level(effect: LookEffect, phase: f32) -> f32 {
 fn light(universe: &mut Universe, fixture: &Fixture, [red, green, blue]: [u8; 3], level: f32, strobe: u8) {
     let has_dimmer = fixture.channels.iter().any(|channel| matches!(channel, Channel::Dimmer | Channel::DimmerRange { .. }));
     let scaled = |value: u8| if has_dimmer && level > 0.0 { value } else { (f32::from(value) * level).round() as u8 };
-    for (offset, channel) in fixture.channels.iter().enumerate() {
-        let value = match *channel {
+    for (address, channel) in addressed(fixture) {
+        let value = match channel {
             Channel::Dimmer => (255.0 * level).round() as u8,
             Channel::DimmerRange { dark, bright } => (f32::from(dark) + (f32::from(bright) - f32::from(dark)) * level).round() as u8,
             Channel::Red => scaled(red),
@@ -77,7 +77,94 @@ fn light(universe: &mut Universe, fixture: &Fixture, [red, green, blue]: [u8; 3]
             Channel::Fixed { value } => value,
             Channel::Unused => 0,
         };
-        universe.set(usize::from(fixture.address) + offset, value);
+        universe.set(address, value);
+    }
+}
+
+/// Each channel of `fixture` with its DMX address, from 1.
+fn addressed(fixture: &Fixture) -> impl Iterator<Item = (usize, Channel)> + '_ {
+    fixture.channels.iter().enumerate().map(|(offset, channel)| (usize::from(fixture.address) + offset, *channel))
+}
+
+/// What a DMX slot is to a fade between looks (`Slots::fade`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    /// No fixture's channel: at most a look's extra channel.
+    Free,
+    /// A channel that dims the fixture at this index of the setup, or
+    /// gives its colour: it fades.
+    Dims(usize),
+    /// Any other channel of the fixture at this index (shutter, strobe,
+    /// fixed, unused): it switches at once.
+    Switches(usize),
+}
+
+/// What each slot of the universe is to a fade, from a setup's fixtures,
+/// so a fade dims and colours gradually but never runs a shutter or a
+/// strobe channel through the values between two looks (spec LT-3, LT-9).
+#[derive(Debug, Clone)]
+pub struct Slots {
+    slots: Vec<Slot>,
+    /// Per fixture of the setup: whether it has a channel that dims.
+    dims: Vec<bool>,
+    /// The universe with every fixture dark (`dark`).
+    dark: Universe,
+}
+
+impl Slots {
+    pub fn new(setup: &LightsSetup) -> Slots {
+        let mut slots = vec![Slot::Free; crate::dmx::UNIVERSE_SIZE];
+        let mut dims = vec![false; setup.fixtures.len()];
+        for (index, fixture) in setup.fixtures.iter().enumerate() {
+            for (address, channel) in addressed(fixture) {
+                let dimming = matches!(channel, Channel::Dimmer | Channel::DimmerRange { .. } | Channel::Red | Channel::Green | Channel::Blue | Channel::White);
+                if let Some(slot) = address.checked_sub(1).and_then(|i| slots.get_mut(i)) {
+                    *slot = if dimming { Slot::Dims(index) } else { Slot::Switches(index) };
+                }
+                if let Some(has) = dims.get_mut(index) {
+                    *has |= dimming;
+                }
+            }
+        }
+        Slots { slots, dims, dark: dark(setup) }
+    }
+
+    /// The frame `progress` (0 to 1) of the way from `from` to `to`, with
+    /// `extra` the addresses of the target look's own channels. Channels
+    /// that dim or colour a fixture blend. Every other channel of a fixture
+    /// switches: at the start when `to` lights the fixture, so its shutter
+    /// opens before the dimmer rises, and at the end when `to` leaves it
+    /// dark, so the dimmer falls before the shutter closes. A look's extra
+    /// channels and channels of no fixture switch at the start.
+    pub fn fade(&self, from: &Universe, to: &Universe, progress: f32, extra: &[u16]) -> Universe {
+        if progress >= 1.0 {
+            return to.clone();
+        }
+        // Whether `to` lights each fixture: a dimming channel off its dark value.
+        let mut lit: Vec<bool> = self.dims.iter().map(|dims| !dims).collect();
+        for (i, slot) in self.slots.iter().enumerate() {
+            if let Slot::Dims(index) = *slot {
+                if to.get(i + 1) != self.dark.get(i + 1) {
+                    if let Some(lit) = lit.get_mut(index) {
+                        *lit = true;
+                    }
+                }
+            }
+        }
+        let mut frame = from.blend(to, progress);
+        for (i, slot) in self.slots.iter().enumerate() {
+            let address = i + 1;
+            let now = match *slot {
+                Slot::Dims(_) => continue,
+                Slot::Switches(index) if !lit.get(index).copied().unwrap_or(true) => from.get(address),
+                Slot::Switches(_) | Slot::Free => to.get(address),
+            };
+            frame.set(address, now);
+        }
+        for &address in extra {
+            frame.set(usize::from(address), to.get(usize::from(address)));
+        }
+        frame
     }
 }
 

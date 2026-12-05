@@ -192,7 +192,7 @@ shorten. The JSON Schema gives each as `maxLength`.
 | `sound.repeat` | yes/no | `false` | Plays `part` again from its start until the slide ends. |
 | `sound.volume` | 0 to 100 | `100` | Percent. |
 | `sound.part` | span | whole file | The part of the file that plays. The file itself is not changed. |
-| `sound.gainDb` | -30 to 20 | `0` | Loudness gain in dB on top of `volume`, to 0.1 dB: normalizing sets it so all sounds play equally loud (spec SN-9). |
+| `sound.gainDb` | -30 to 20 | `0` | Loudness gain in dB on top of `volume`, to 0.1 dB: normalizing sets it so all sounds play equally loud (spec SN-9). A number too large for the app to hold (beyond about ±3.4e38), or `null`, reads as `0` and opening lists it as left out; a number within that but outside -30 to 20 opens and is reported as a problem. |
 | `sound.replay` | object | none | Questions only: played once after the answer is revealed. |
 | `sound.replay.part` | span | required | The part to play then. |
 | `sound.replay.delayMs` | 0 to 60000 | `0` | Milliseconds between the reveal and the replay. |

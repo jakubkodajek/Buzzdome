@@ -10,7 +10,9 @@ import { createStore, useStore, type Store } from "../store";
 import { editorReducer, isUnsaved, LOADING, type EditorState, type OpenQuiz } from "./editor-state";
 import type { Edit } from "./history";
 import { listSeparator } from "./sheet";
-import { confirmAction, confirmSave } from "../confirm";
+import { confirmAction, confirmChanged, confirmSave } from "../confirm";
+import { fileName } from "../format";
+import { saveDraft } from "./save-draft";
 
 // One draft for the whole app, so one session, outliving the editor screen:
 // whatever it wrote is on disk before the screen opens again and loads it.
@@ -24,6 +26,9 @@ export function loadDraftAfterWrites(): Promise<EditorDraft | null> {
   return drafts.peek();
 }
 
+/** The draft whose quiz file changed on disk the quizmaster was told of, so the editor opening again does not tell it again. */
+let toldChanged: string | null = null;
+
 /** The open quiz with its undo as the screen last had it, to go on from when it opens again (after a test run, say). */
 const lastOpen = createStore<OpenQuiz | null>(null);
 
@@ -31,8 +36,14 @@ export interface QuizEditor {
   state: EditorState;
   /** The file operation under way, and why the latest change is not in the draft, if it is not. */
   status: DraftStatus;
-  /** Changes the quiz; `merge` joins quick changes of one field into one undo step. */
-  edit: (edit: Edit, merge?: string) => void;
+  /**
+   * Changes the quiz; `merge` joins quick changes of one field into one undo
+   * step. Whether the edit was taken: not while another draft is taking the
+   * open one's place (File › New, Open or Close runs).
+   */
+  edit: (edit: Edit, merge?: string) => boolean;
+  /** Once edits are taken again, the id of the draft open then (null for none); at once when they are now. */
+  whenEditable: () => Promise<string | null>;
   undo: () => void;
   redo: () => void;
   // File operations resolve to whether they happened (not cancelled, not
@@ -85,6 +96,12 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
   // The quiz the backend has; nothing is written back that came from it.
   const written = useRef<Quiz | null>(null);
   const [loads, setLoads] = useState(0);
+  // A restored draft whose quiz file another program changed since: Save will ask, so say so once now.
+  const tellChanged = useLatest((draft: EditorDraft | null) => {
+    if (!draft?.sourceChanged || !draft.sourcePath || toldChanged === draft.id) return;
+    toldChanged = draft.id;
+    caution(t("sourceChangedNotice", { name: fileName(draft.sourcePath) }));
+  });
 
   useEffect(() => {
     let alive = true;
@@ -93,6 +110,7 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
         if (!alive) return;
         written.current = draft?.quiz ?? null;
         dispatch({ type: "loaded", draft, kept: lastOpen.get() });
+        tellChanged.current(draft);
       },
       // Not "no draft": the quizmaster chooses what becomes of it.
       (error: unknown) => {
@@ -102,7 +120,7 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
     return () => {
       alive = false;
     };
-  }, [loads]);
+  }, [loads, tellChanged]);
 
   const open = state.status === "open" ? state : null;
   useEffect(() => {
@@ -142,14 +160,17 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
     dispatch({ type: "loaded", draft });
   };
 
-  /** Saves over the quiz file the draft came from, unless `saveAs`, else where the quizmaster picks; whether it was saved. */
+  /**
+   * Saves over the quiz file the draft came from, unless `saveAs`, else where the quizmaster picks; whether it was saved.
+   * Asks first when that file changed on disk since it was opened (`saveDraft`).
+   */
   const saveWith = async (draftApi: DraftApi, saveAs: boolean) => {
     if (!open) return false;
     const quiz = open.history.present;
     // Typing on while the file is written starts a step of its own, so one step is the quiz as saved.
     dispatch({ type: "closeStep" });
     const picker = quizPicker(t, quizName(t, quiz));
-    const saved = await draftApi.editorSave(open.draftId, quiz, saveAs, picker);
+    const saved = await saveDraft({ editorSave: draftApi.editorSave, confirmChanged: (name) => confirmChanged(t, name) }, open.draftId, quiz, saveAs, picker);
     if (saved === null) return false;
     drafts.saved(open.draftId, quiz);
     dispatch({ type: "saved", quiz, ...saved });
@@ -181,9 +202,12 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
     state,
     status,
     edit: (edit, merge) => {
+      if (!editable()) return false;
       // eslint-disable-next-line no-restricted-properties -- when the author typed, to merge quick edits into one undo step
-      if (editable()) dispatch({ type: "edit", edit, merge, at: Date.now() });
+      dispatch({ type: "edit", edit, merge, at: Date.now() });
+      return true;
     },
+    whenEditable: () => drafts.whenEditable(),
     undo: () => {
       if (editable()) dispatch({ type: "undo" });
     },

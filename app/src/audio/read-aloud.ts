@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api } from "../api";
-import { useDispatch, useReport } from "../app-context";
+import { useApp, useDispatch, useReport } from "../app-context";
 import { DEFAULT_QUIZ_SETTINGS, DEFAULT_QUIZ_SOUNDS, FIRST_MALE_VOICE, MAX_VOICE, MAX_VOICE_SPEED, MIN_VOICE_SPEED, VOICE_SPEED_STEP } from "../bindings/Constants";
 import { useLatest, usePlayerVolume } from "../hooks";
 import { fileUrl } from "../media";
@@ -447,20 +447,21 @@ export interface ReadAloudSwitch {
   /** What the quiz's settings read, which each new show starts with. */
   quiz: ReadAloud;
   set: (what: ReadAloud) => void;
-  /** Off, or on as `readingSwitchedOn` reads. */
+  /** Off, or on as `readingSwitchedOn` reads; a second toggle right after one is dropped (`StepGuard.flip`). */
   toggle: () => void;
 }
 
 /** The switch of reading out in `view`'s show; null while no show runs. */
 export function useReadAloudSwitch(view: GameView | null): ReadAloudSwitch | null {
   const dispatch = useDispatch();
+  const { steps } = useApp();
   if (!view) return null;
   const { readAloud: what } = view;
   const quiz = view.settings.readAloud;
   const set = (readAloud: ReadAloud) => {
     if (readAloud !== what) dispatch({ type: "setReadAloud", readAloud });
   };
-  return { what, quiz, set, toggle: () => set(what === "off" ? readingSwitchedOn(quiz) : "off") };
+  return { what, quiz, set, toggle: () => void steps.flip("readAloud", () => set(what === "off" ? readingSwitchedOn(quiz) : "off")) };
 }
 
 /** How loud the voice reads: as the quiz's effects, at the player's volume. */

@@ -911,6 +911,164 @@
         "theme": null,
         "title": "Q"
       }
+    },
+    {
+      "name": "slides added after a slide, that slide deleted, and more added after it: they keep the written order",
+      "quiz": {
+        "schemaVersion": 5,
+        "slides": [
+          {
+            "background": null,
+            "id": "a",
+            "notes": "",
+            "picture": null,
+            "sound": null,
+            "text": "",
+            "title": "A",
+            "type": "billboard",
+            "video": null
+          },
+          {
+            "background": null,
+            "id": "b",
+            "notes": "",
+            "picture": null,
+            "sound": null,
+            "text": "",
+            "title": "B",
+            "type": "billboard",
+            "video": null
+          },
+          {
+            "background": null,
+            "id": "c",
+            "notes": "",
+            "picture": null,
+            "sound": null,
+            "text": "",
+            "title": "C",
+            "type": "billboard",
+            "video": null
+          }
+        ],
+        "theme": null,
+        "title": "Q"
+      },
+      "edits": {
+        "changes": [
+          {
+            "action": "add",
+            "after": 2,
+            "slides": [
+              {
+                "text": "first",
+                "type": "explanation"
+              }
+            ]
+          },
+          {
+            "action": "delete",
+            "slide": 2
+          },
+          {
+            "action": "add",
+            "after": 2,
+            "slides": [
+              {
+                "text": "second",
+                "type": "explanation"
+              }
+            ]
+          }
+        ]
+      },
+      "changes": [
+        {
+          "after": "b",
+          "slides": [
+            {
+              "background": null,
+              "id": "ai-new-1",
+              "notes": "",
+              "picture": null,
+              "sound": null,
+              "text": "first",
+              "type": "explanation",
+              "video": null
+            }
+          ],
+          "type": "insertSlides"
+        },
+        {
+          "id": "b",
+          "type": "removeSlide"
+        },
+        {
+          "after": "ai-new-1",
+          "slides": [
+            {
+              "background": null,
+              "id": "ai-new-2",
+              "notes": "",
+              "picture": null,
+              "sound": null,
+              "text": "second",
+              "type": "explanation",
+              "video": null
+            }
+          ],
+          "type": "insertSlides"
+        }
+      ],
+      "expected": {
+        "schemaVersion": 5,
+        "slides": [
+          {
+            "background": null,
+            "id": "a",
+            "notes": "",
+            "picture": null,
+            "sound": null,
+            "text": "",
+            "title": "A",
+            "type": "billboard",
+            "video": null
+          },
+          {
+            "background": null,
+            "id": "new-1",
+            "notes": "",
+            "picture": null,
+            "sound": null,
+            "text": "first",
+            "type": "explanation",
+            "video": null
+          },
+          {
+            "background": null,
+            "id": "new-2",
+            "notes": "",
+            "picture": null,
+            "sound": null,
+            "text": "second",
+            "type": "explanation",
+            "video": null
+          },
+          {
+            "background": null,
+            "id": "c",
+            "notes": "",
+            "picture": null,
+            "sound": null,
+            "text": "",
+            "title": "C",
+            "type": "billboard",
+            "video": null
+          }
+        ],
+        "theme": null,
+        "title": "Q"
+      }
     }
   ]
 }

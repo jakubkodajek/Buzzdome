@@ -7,13 +7,14 @@ import { scoreDigits, signed } from "../format";
 import { playerName } from "../i18n";
 import { CheckIcon, CrossIcon, PeopleIcon, QuestionIcon, TrophyIcon } from "../icons";
 import { rightAnswers, type QuestionPosition, type SlideContext } from "../quiz";
-import { SlideMedia, type ScreenMode } from "../slide-media";
+import { drawnMedia, SlideMedia, useFailedFiles, type ScreenMode } from "../slide-media";
+import { useMediaUrl } from "../media";
 import { useTheme } from "../theme/context";
-import { styleOf, textStyleCss, type StyledText } from "../theme/slide-style";
+import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/slide-style";
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
 import { podiumBlocks } from "./podium";
 import { chartShares } from "./answer-chart";
-import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, queueStrip, waitingStrip } from "./crowd";
+import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
@@ -51,7 +52,7 @@ export function SlideScreen(props: { view: GameView; context: SlideContext; cloc
     case "endOfRound": {
       const title = view.slide?.type === "endOfRound" ? heading(view.slide.title, t("endOfRound")) : t("endOfRound");
       return (
-        <RankingScreen fit={[title, ranked(view).length]}>
+        <RankingScreen fit={[title, ranked(view).length, view.slide?.style ?? null]}>
           <h1 className="slide-title small" data-element="title" style={view.slide?.type === "endOfRound" ? look("title") : undefined}>
             {title}
           </h1>
@@ -91,7 +92,7 @@ export function SlideScreen(props: { view: GameView; context: SlideContext; cloc
 function RankingScreen({ fit, children }: { fit: unknown[]; children: ReactNode }) {
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".slide-title", JSON.stringify([...fit, themeId]));
+  useFitText(screen, { texts: ".slide-title" }, JSON.stringify([...fit, themeId]));
   return (
     <div ref={screen} className="center-slide">
       {children}
@@ -113,7 +114,7 @@ function BillboardScreen({ view, slide, clock, mode, placeholder }: ScreenProps<
   const { t } = useApp();
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".slide-text", JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
+  useFitText(screen, { texts: ".slide-title, .slide-text", media: ".slide-media" }, JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
   return (
     <div ref={screen} className="center-slide">
       <h1 className="slide-title" data-element="title" style={styledText(slide, "title")}>
@@ -135,7 +136,7 @@ function ExplanationScreen({ view, slide, context, clock, mode, placeholder }: S
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
   const explains = context.explains;
-  useFitText(screen, ".explanation-text", JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
+  useFitText(screen, { texts: ".explanation-text, .explained-question", media: ".explanation-media" }, JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
   return (
     <div ref={screen} className="explanation-screen">
       {explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing">{t("noQuestionToExplain")}</p>}
@@ -168,17 +169,25 @@ function Registration({ view }: { view: GameView }) {
       <div className="welcome-body">
         <p className="slide-text">{t("lobbyHint")}</p>
         <div className={cells.length > ROOMY_REGISTER_CELLS ? "register-grid dense" : "register-grid"}>
-          {cells.map((n) => (
-            <span key={n} className={names.has(n) ? "on" : ""}>
-              {n}
-              {names.get(n) && <small>{names.get(n)}</small>}
-            </span>
-          ))}
+          {cells.map((n) => {
+            const name = names.get(n);
+            return (
+              <span key={n} className={names.has(n) ? "on" : ""}>
+                {n}
+                {name && <TeamName name={name} />}
+              </span>
+            );
+          })}
         </div>
       </div>
       <footer className="welcome-footer">{t("registered", { n: view.players.length })}</footer>
     </div>
   );
+}
+
+/** A team's name in its registration cell, small enough for its longest word to fit a line (`longestWord`). */
+function TeamName({ name }: { name: string }) {
+  return <small style={{ "--longest": longestWord(name) } as CSSProperties}>{name}</small>;
 }
 
 /** The question an explanation slide explains, with its right answers. */
@@ -227,9 +236,13 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   // a hidden answer hides the counts that would give it away too.
   const show = mode === "show";
   const hidesAnswer = show && view.settings.hideAnswer;
+  // The picture or video as drawn: one that failed to load leaves the layout of a question without one.
+  const files = useFailedFiles();
+  const toUrl = useMediaUrl();
+  const hasMedia = drawnMedia(question, toUrl, files.failed) !== null;
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".answer", JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, themeId]));
+  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId]));
 
   let middle: ReactNode = null;
   if (view.results) {
@@ -243,8 +256,9 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const winner = view.players.find((p) => p.buzzer === winnerId);
   const barPlayer = buzzed ?? winner;
   const buzzedAnswer = view.phase.phase === "question" && view.phase.step === "buzzed" ? answerIndex(view.phase.button) : null;
-  const hasMedia = question.picture !== null || question.video !== null;
   const answerStyle = styledText(question, "answer");
+  // Answers in a text colour of the slide's own fade less at the reveal; on a tile that mostly shows through, in the stage's text colour (slide.css).
+  const look = answerLook(styleOf(question.style, "answer")) ?? "";
   const marksAnswer = step === "revealed" && !hidesAnswer;
   const chart = chartShares(view);
   const buzzPoints = barPlayer?.delta ?? 0;
@@ -281,7 +295,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
       <h1 className="question-text" data-element="question" style={styledText(question, "question")}>
         {placeholder(question.text, t("questionPlaceholder"))}
       </h1>
-      {hasMedia && <SlideMedia slide={question} className="question-media" mode={mode} live={{ view, clock }} />}
+      {hasMedia && <SlideMedia slide={question} className="question-media" mode={mode} live={{ view, clock }} files={files} />}
 
       {question.answers.length > 0 && (
         <div className={question.answers.length > MAX_EVERYONE_ANSWERS ? "answers answers-6" : "answers"}>
@@ -291,7 +305,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
             return (
               <div
                 key={i}
-                className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : ""].join(" ")}
+                className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : "", look].join(" ")}
                 data-element={`answer-${i}`}
                 style={answerStyle}
               >
@@ -346,13 +360,24 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
 function Waiting({ buzzers }: { buzzers: number[] }) {
   const { t } = useApp();
   const { rows, shown, more } = waitingStrip(buzzers.length);
+  // The columns, so slide.css can narrow the cells to the room beside the clock.
+  const columns = Math.max(1, Math.ceil((shown + (more > 0 ? 1 : 0)) / rows));
   return (
-    <div className={`responders rows-${rows}`}>
+    <div className={`responders rows-${rows}`} style={{ "--columns": columns } as CSSProperties}>
       {buzzers.slice(0, shown).map((buzzer) => (
-        <span key={buzzer}>{buzzer}</span>
+        <WaitingCell key={buzzer} text={String(buzzer)} />
       ))}
-      {more > 0 && <span className="more">{t("respondersMore", { n: more })}</span>}
+      {more > 0 && <WaitingCell className="more" text={t("respondersMore", { n: more })} />}
     </div>
+  );
+}
+
+/** A cell of the waiting strip; its length lets slide.css fit a longer text (`+12`, `100`) in the same cell. */
+function WaitingCell({ text, className }: { text: string; className?: string }) {
+  return (
+    <span className={className} style={{ "--chars": text.length } as CSSProperties}>
+      {text}
+    </span>
   );
 }
 
@@ -412,10 +437,12 @@ export function Leaderboard({ players }: { players: PlayerView[] }) {
   const columns = pages[page] ?? [];
   const first = pages.slice(0, page).flat(2).length;
   const count = columns.flat().length;
+  // The longest score on the page, so slide.css gives the scores a column that holds it in every row.
+  const scoreChars = Math.max(0, ...columns.flat().map((p) => scoreDigits(p.score).length));
   return (
     <div className={pages.length > 1 ? "leaderboard paged" : "leaderboard"}>
       {/* A new element for each page, so its rows come in afresh. */}
-      <div key={page} className="leaderboard-columns">
+      <div key={page} className="leaderboard-columns" style={{ "--score-chars": scoreChars } as CSSProperties}>
         {columns.map((column, c) => (
           <ol key={c}>
             {column.map((p) => {
@@ -471,7 +498,7 @@ function FinalScores({ players, step, title, titled, titleStyle, sample }: Final
   );
   if (step >= FINAL_LAST_STEP) {
     return (
-      <RankingScreen fit={[title, players.length, step]}>
+      <RankingScreen fit={[title, players.length, step, titleStyle]}>
         {heading(title)}
         <Leaderboard players={players} />
       </RankingScreen>
@@ -480,7 +507,7 @@ function FinalScores({ players, step, title, titled, titleStyle, sample }: Final
   // Steps 1..3 reveal third, second, then first place on a podium. Players
   // who share a place stand on its block with the score they share.
   return (
-    <RankingScreen fit={[step === 0 ? t("drumroll") : title, players.length, step]}>
+    <RankingScreen fit={[step === 0 ? t("drumroll") : title, players.length, step, titleStyle]}>
       {heading(step === 0 ? t("drumroll") : title)}
       <div className="podium">
         {podiumBlocks(players).map(({ place, named, more }) => {

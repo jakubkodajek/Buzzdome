@@ -99,7 +99,8 @@ event order, `app_windows.rs` the Director and projector windows, `remote.rs` wh
 `themes.rs` built-in themes, `fonts.rs` installed fonts, `app_file.rs` settings files,
 `app_icon.rs` the windows' icon colour, `stage_lights.rs` the lights setup and what the show tells them,
 `fixture_library.rs` the fixture library in use and its download, `ai.rs` `--mcp` and File › AI assistants, `local_model.rs` Studio's AI assistant asking a model on this computer, `listen.rs` the speech recognition model and the listening process,
-`updates.rs` checking for and installing app updates, `read_aloud.rs` the voice model and the voice process),
+`updates.rs` checking for and installing app updates, `read_aloud.rs` the voice model and the voice process,
+`model_install.rs` downloading, checking and removing those two models, `helper_process.rs` starting and ending the app's helper processes),
 `app/src` (React UI: `director/`, `host/`, `editor/`; `browser-guard.ts` and `error-boundary.tsx`
 keep the windows from acting as a browser or going blank), `app/e2e` (E2E tests through WebDriver),
 `samples/demo-quiz.json`.

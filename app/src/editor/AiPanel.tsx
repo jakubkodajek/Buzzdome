@@ -21,6 +21,7 @@ import { NoticeBox } from "../notice";
 import { LocalModelPicker } from "./LocalModelPicker";
 import type { Translate } from "../i18n";
 import { createStore, useStore } from "../store";
+import type { AskedResult } from "./ai-changes";
 import type { Attachment, ListenerModel, LocalModelInfo, LocalModelProgress, QuestionRequest, Quiz, QuizChange, QuizLanguage, VoiceDownload } from "../types";
 import { MAX_DROPPED_MB } from "../bindings/Constants";
 import { keyCombo } from "../keyboard";
@@ -78,17 +79,18 @@ export interface AiPanelProps {
   /**
    * Makes the model's changes, written for the quiz `asked`, in the draft
    * `draft` as one undo step: how many it made and skipped (the
-   * quizmaster changed the same meanwhile), or null when another draft is
-   * open now.
+   * quizmaster changed the same meanwhile), or why none was made (another
+   * draft is open now, or none, or the reply is no longer `wanted`); once
+   * a file operation under way ends.
    */
-  onChange: (draft: string, asked: Quiz, changes: QuizChange[]) => { made: number; skipped: number } | null;
+  onChange: (draft: string, asked: Quiz, changes: QuizChange[], wanted: () => boolean) => Promise<AskedResult>;
   /** Opens File › AI assistants, where the model is chosen. */
   onChooseModel: () => void;
   onClose: () => void;
 }
 
 export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseModel, onClose }: AiPanelProps) {
-  const { t, caution } = useApp();
+  const { t, lang, caution } = useApp();
   const { entries, message, files, internet, job, saying, failed, listenerDownload } = useStore(panelState);
   const [info, setInfo] = useState<LocalModelInfo | null>(null);
   const [listener, setListener] = useState<ListenerModel | null>(null);
@@ -237,10 +239,11 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
       if (making) {
         const made = await api.editorAskLocalModel(draft, asked, progress);
         if (!current()) return;
-        const changed = onChange(draft, quiz, made.changes);
+        const changed = await onChange(draft, quiz, made.changes, current);
+        if (!current()) return;
         if (made.webFailed) caution(t(made.sources.length > 0 ? "aiPanelWebPartly" : "aiPanelWebFailed"));
-        // Said in the conversation, where the quizmaster looks; a quiz opened meanwhile is told apart.
-        if (changed === null) caution(t("aiPanelOtherQuiz"));
+        // Said in the conversation, where the quizmaster looks; a quiz opened or closed meanwhile is told apart.
+        if ("notMade" in changed) caution(t(changed.notMade === "closed" ? "aiPanelQuizClosed" : "aiPanelOtherQuiz"));
         else {
           const summary = made.summary === "" ? [] : [entry({ role: "assistant", text: made.summary, cutOff: false, sources: made.sources })];
           const done = t(changed.made > 0 ? "aiPanelChanged" : "aiPanelNothingChanged", { n: changed.made });
@@ -367,10 +370,10 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
             <footer className="ai-panel-footer">
               {listener && !listener.installed && files.some((file) => hasSound(file.kind)) && (
                 <div className="ai-listener">
-                  <p>{t("aiPanelListenerNeeded", { size: diskSize(listener.bytes) })}</p>
+                  <p>{t("aiPanelListenerNeeded", { size: diskSize(listener.bytes, lang) })}</p>
                   {downloading ? (
                     <div className="ai-listener-progress">
-                      <span role="status">{t("aiPanelListenerDownloading", { done: diskSize(listenerDownload?.received ?? 0), total: diskSize(listener.bytes) })}</span>
+                      <span role="status">{t("aiPanelListenerDownloading", { done: diskSize(listenerDownload?.received ?? 0, lang), total: diskSize(listener.bytes, lang) })}</span>
                       <button type="button" className="browse" onClick={() => void api.listenerInstallCancel()}>
                         {t("aiPanelListenerCancel")}
                       </button>

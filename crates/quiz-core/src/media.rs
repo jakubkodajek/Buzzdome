@@ -195,12 +195,27 @@ pub struct SoundClip {
     #[serde(default)]
     pub part: Span,
     /// Loudness gain in dB, on top of `volume`, that brings the sound to the
-    /// quiz's loudness (SN-9). `MIN_GAIN_DB` to `MAX_GAIN_DB`.
-    #[serde(default)]
+    /// quiz's loudness (SN-9). `MIN_GAIN_DB` to `MAX_GAIN_DB`. A value
+    /// past what an f32 holds, or null, reads as 0 (`finite_gain`).
+    #[serde(default, deserialize_with = "finite_gain")]
     pub gain_db: f32,
     /// Played once when the answer is revealed; questions only (SN-8).
     #[serde(default)]
     pub replay: Option<Replay>,
+}
+
+/// A sound's gain as a quiz file has it: a number past what an f32 holds,
+/// which would read as infinity and be written back as null, reads as 0,
+/// and so does null, which builds before this check wrote for one. A quiz
+/// in memory then always writes a number. `Quiz::read_value` lists it.
+fn finite_gain<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    Ok(Option::<f64>::deserialize(deserializer)?.map(|db| db as f32).filter(|db| db.is_finite()).unwrap_or(0.0))
+}
+
+/// Whether `written`, a sound's `gainDb` as its file has it, reads as
+/// `finite_gain` reads it: a number an f32 holds.
+pub(crate) fn gain_reads(written: &serde_json::Value) -> bool {
+    written.as_f64().is_some_and(|db| (db as f32).is_finite())
 }
 
 impl SoundClip {

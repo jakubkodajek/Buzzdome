@@ -97,8 +97,13 @@ export function AnswerToggles(props: { label: string; count: number; value: numb
 /**
  * A number, whole unless `step` is a fraction. The text may be empty or half
  * typed while focused; the value changes whenever the text is a number in
- * [min, max], and leaving the field brings a number outside to its nearest
- * limit (so typing 150 into a box from 25 does not stop at 25 after the 1).
+ * [min, max] (a whole one for a whole `step`), and leaving the field brings
+ * a number outside to its nearest limit (so typing 150 into a box from 25
+ * does not stop at 25 after the 1) and a fraction typed for a whole `step`
+ * to the nearest whole number: what the field stands for (a byte of a
+ * lights setup, say) cannot hold a fraction, and the backend would refuse
+ * it. A whole step of more than 1 is how far the arrows go; a whole
+ * number between its steps is kept as typed.
  * With `slider`, a slider over [min, max] comes before the box.
  */
 export function NumberBox(props: {
@@ -115,6 +120,9 @@ export function NumberBox(props: {
   const { t } = useApp();
   const mixed = useContext(MixedContext);
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  const whole = Number.isInteger(step);
+  /** `n` as the box gives it: within its limits, and whole for a whole step. */
+  const settled = (n: number) => clamp(whole ? Math.round(n) : n);
   const shownText = mixed ? "" : String(value);
   const [text, setText] = useState(shownText);
   const [shown, setShown] = useState(shownText);
@@ -139,7 +147,7 @@ export function NumberBox(props: {
       )}
       <input
         type="number"
-        inputMode={Number.isInteger(step) ? "numeric" : "decimal"}
+        inputMode={whole ? "numeric" : "decimal"}
         step={step}
         min={Number.isFinite(min) ? min : undefined}
         max={Number.isFinite(max) ? max : undefined}
@@ -150,11 +158,11 @@ export function NumberBox(props: {
           const next = e.target.value;
           setText(next);
           const typed = typedNumber(next);
-          if (typed !== null && typed === clamp(typed)) onChange(typed);
+          if (typed !== null && typed === settled(typed)) onChange(typed);
         }}
         onBlur={() => {
           const typed = typedNumber(text);
-          if (typed !== null && (mixed || clamp(typed) !== value)) onChange(clamp(typed));
+          if (typed !== null && (mixed || settled(typed) !== value)) onChange(settled(typed));
           setText(shownText);
         }}
       />

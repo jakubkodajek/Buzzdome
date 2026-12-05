@@ -211,6 +211,32 @@ fn a_welcome_video_with_its_own_sound_plays_instead_of_the_welcome_music() {
     assert_eq!(Game::new(with_welcome).music(), Some(SoundSlot::LobbyMusic));
 }
 
+#[test]
+fn the_intro_videos_sound_makes_way_for_the_leaderboards_music_and_ends_with_the_welcome_screen() {
+    let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone)]);
+    with_welcome.welcome.on = true;
+    with_welcome.welcome.intro_sound = true;
+    with_welcome.welcome.intro = Some("media/loop.mp4".into());
+    let mut show = Show { game: Game::new(with_welcome.clone()), journal: Vec::new() };
+    let sound = |show: &Show| (show.game.view(0).intro_sound, show.game.intro_sound(), show.game.music());
+    assert_eq!(sound(&show), (true, true, None), "the video's sound plays in place of the music");
+    show.run(500, Command::ShowLeaderboard { visible: true }).unwrap();
+    assert_eq!(sound(&show), (false, false, Some(SoundSlot::BetweenMusic)), "never both");
+    show.run(600, Command::ShowLeaderboard { visible: false }).unwrap();
+    assert_eq!(sound(&show), (true, true, None));
+    show.run(1_000, Command::Next).unwrap();
+    assert_eq!(sound(&show), (false, false, Some(SoundSlot::LobbyMusic)), "the registration has its music");
+    // A picture has no sound, and a video kept muted leaves the music on.
+    let mut picture = with_welcome.clone();
+    picture.welcome.intro = Some("media/hall.jpg".into());
+    let mut muted = with_welcome;
+    muted.welcome.intro_sound = false;
+    for quiz in [picture, muted] {
+        let game = Game::new(quiz);
+        assert_eq!((game.view(0).intro_sound, game.intro_sound(), game.music()), (false, false, Some(SoundSlot::LobbyMusic)));
+    }
+}
+
 fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| name.to_string()).collect()
 }
@@ -368,6 +394,53 @@ fn everyone_answers_closes_on_time_up() {
     assert_eq!((show.score(1), show.score(2)), (95, 0));
 }
 
+/// The time's-up cues among `effects`.
+fn time_up_cues(effects: &[Effect]) -> usize {
+    effects.iter().filter(|&effect| *effect == Effect::Sound { cue: Cue::TimeUp }).count()
+}
+
+/// Two players, team 1 answered, in an everyone-answers question whose
+/// 10 s run from 1 000 to 11 000.
+fn ten_seconds_from_1_000() -> Show {
+    let mut show = Show::new(vec![question("q1", AnswerMode::Everyone)]);
+    show.press(0, 1, Button::Big);
+    show.press(0, 2, Button::Big);
+    show.run(0, Command::Next).unwrap();
+    show.run(1_000, Command::Next).unwrap();
+    show.press(2_000, 1, Button::B);
+    show
+}
+
+#[test]
+fn a_question_ended_in_the_grace_after_time_up_is_timed_out_and_gets_its_cue() {
+    // The quizmaster ends it 100 ms after zero, before the show thread would.
+    let mut show = ten_seconds_from_1_000();
+    assert_eq!(show.game.due_command(11_100), None);
+    let effects = show.run(11_100, Command::Next).unwrap();
+    assert!(show.game.question_end().unwrap().timed_out);
+    assert_eq!(time_up_cues(&effects), 1);
+    // So does switching off the last team left to answer.
+    let mut show = ten_seconds_from_1_000();
+    let effects = show.run(11_100, Command::SetPlayerEnabled { buzzer: 2, enabled: false }).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert!(show.game.question_end().unwrap().timed_out);
+    assert_eq!(time_up_cues(&effects), 1);
+}
+
+#[test]
+fn a_question_ended_before_time_up_gets_no_time_up_cue_and_time_up_gives_it_once() {
+    let mut show = ten_seconds_from_1_000();
+    let effects = show.run(10_900, Command::Next).unwrap();
+    assert!(!show.game.question_end().unwrap().timed_out);
+    assert_eq!(time_up_cues(&effects), 0);
+    // Time up from the show thread: one cue, after the lights.
+    let mut show = ten_seconds_from_1_000();
+    let due = show.game.due_command(11_000 + PRESS_GRACE_MS).unwrap();
+    let effects = show.run(11_000 + PRESS_GRACE_MS, due).unwrap();
+    assert_eq!(time_up_cues(&effects), 1);
+    assert_eq!(effects.last(), Some(&Effect::Sound { cue: Cue::TimeUp }));
+}
+
 #[test]
 fn a_press_counts_by_when_it_was_received() {
     let mut show = Show::new(vec![question("q1", AnswerMode::Everyone)]);
@@ -409,6 +482,24 @@ fn a_buzz_received_while_another_team_answers_did_not_count_before_rules_version
     assert!(matches!(step(&show.game), QuestionStep::Running { .. }));
     show.press(2_100, 2, Button::Big);
     assert!(matches!(step(&show.game), QuestionStep::Buzzed { buzzer: 2, .. }));
+}
+
+#[test]
+fn a_buzzer_judged_wrong_turns_locked_when_another_is_judged_right_before_rules_version_8() {
+    let mut show = Show::under(7, vec![question("q1", AnswerMode::FastestFinger)]);
+    let mut shown = std::collections::BTreeMap::new();
+    for buzzer in 1..=3 {
+        shown.extend(Effect::lights(&show.press(0, buzzer, Button::Big)));
+    }
+    shown.extend(Effect::lights(&show.run(0, Command::Next).unwrap()));
+    shown.extend(Effect::lights(&show.run(0, Command::Next).unwrap()));
+    shown.extend(Effect::lights(&show.press(1_000, 1, Button::Big)));
+    shown.extend(Effect::lights(&show.run(2_000, Command::JudgeWrong).unwrap()));
+    shown.extend(Effect::lights(&show.press(3_000, 2, Button::Big)));
+    assert_eq!(shown.get(&1), Some(&Light::Wrong), "wrong while the question runs");
+    shown.extend(Effect::lights(&show.run(4_000, Command::JudgeRight).unwrap()));
+    assert_eq!(show.game.lights(), [(1, Light::Locked), (2, Light::Correct), (3, Light::Locked)]);
+    assert_eq!(shown.into_iter().collect::<Vec<_>>(), show.game.lights(), "the buzzers show the show's lights");
 }
 
 /// A fastest-finger question running from 1 000 with players 1 to `players`.
@@ -692,6 +783,94 @@ fn fastest_finger_wrong_locked_out_and_resumed_then_right_ended_before_rules_ver
     assert_eq!(step(&show.game), QuestionStep::Revealed { winner: Some(3) });
 }
 
+/// A fastest-finger question of three players begun under `rules_version`,
+/// its clock running from 1 000, paused by the quizmaster at 3 000 (2 s
+/// used, 8 s left) and buzzed by team 1 at 4 000.
+fn paused_then_buzzed(rules_version: u32, settings: QuizSettings) -> Show {
+    let quiz = Quiz { settings, ..quiz(vec![question("q1", AnswerMode::FastestFinger)]) };
+    let mut show = Show { game: Game::replay(quiz, &[], rules_version), journal: Vec::new() };
+    for buzzer in 1..=3 {
+        show.press(0, buzzer, Button::Big);
+    }
+    show.run(0, Command::Next).unwrap();
+    show.run(1_000, Command::Next).unwrap();
+    show.run(3_000, Command::PauseClock).unwrap();
+    show.press(4_000, 1, Button::Big);
+    assert!(matches!(step(&show.game), QuestionStep::Buzzed { buzzer: 1, .. }), "a buzz counts while paused");
+    show
+}
+
+/// The question runs on with its clock still paused at 8 s left, whatever
+/// the time, and waits for the quizmaster's Resume, which runs it.
+fn assert_still_paused(show: &mut Show, now: u64) {
+    assert!(matches!(step(&show.game), QuestionStep::Running { .. }), "{:?}", show.game.phase());
+    let clock = *show.game.clock().unwrap();
+    assert!(!clock.is_running(), "the quizmaster's pause was lifted");
+    assert_eq!((clock.remaining_ms(now), clock.remaining_ms(now + 600_000)), (Some(8_000), Some(8_000)));
+    assert_eq!(show.game.due_command(now + 600_000), None, "no time up while paused");
+    let controls = show.game.controls();
+    assert!(controls.resume_clock && !controls.pause_clock);
+    show.run(now + 1_000, Command::ResumeClock).unwrap();
+    assert!(show.game.clock().unwrap().is_running());
+    assert_eq!(show.game.clock().unwrap().remaining_ms(now + 3_000), Some(6_000));
+}
+
+#[test]
+fn the_quizmasters_pause_survives_a_buzz_judged_wrong() {
+    let mut show = paused_then_buzzed(RULES_VERSION, stepped());
+    show.run(5_000, Command::JudgeWrong).unwrap();
+    assert_still_paused(&mut show, 5_000);
+}
+
+#[test]
+fn the_quizmasters_pause_survives_a_buzz_judged_wrong_where_buzzes_do_not_queue() {
+    // One buzz a team, the clock left to run out: the question goes on after the wrong buzz.
+    let settings = QuizSettings { one_buzz: true, run_clock_out: true, ..stepped() };
+    let mut show = paused_then_buzzed(RULES_VERSION, settings);
+    assert!(!show.game.queues_buzzes());
+    show.run(5_000, Command::JudgeWrong).unwrap();
+    assert_still_paused(&mut show, 5_000);
+}
+
+#[test]
+fn the_quizmasters_pause_survives_switching_off_the_team_being_judged() {
+    let mut show = paused_then_buzzed(RULES_VERSION, stepped());
+    show.run(5_000, Command::SetPlayerEnabled { buzzer: 1, enabled: false }).unwrap();
+    assert_still_paused(&mut show, 5_000);
+}
+
+#[test]
+fn a_clock_that_ran_before_the_buzz_goes_on_after_it_is_judged_wrong() {
+    let mut show = fastest_finger_running(3, stepped());
+    show.press(4_000, 1, Button::Big);
+    show.run(5_000, Command::JudgeWrong).unwrap();
+    let clock = *show.game.clock().unwrap();
+    assert!(clock.is_running());
+    assert_eq!(clock.remaining_ms(6_000), Some(6_000), "3 s used before the buzz, 1 s after");
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_runs_a_paused_clock_on_after_a_wrong_buzz_or_a_switch() {
+    // Under 8 the wrong buzz and the switch pass the turn on; under 7 the clock goes on after the buzz.
+    let after_wrong = |rules_version| {
+        let mut show = paused_then_buzzed(rules_version, stepped());
+        show.run(5_000, Command::JudgeWrong).unwrap();
+        show
+    };
+    let after_switch = |rules_version| {
+        let mut show = paused_then_buzzed(rules_version, stepped());
+        show.run(5_000, Command::SetPlayerEnabled { buzzer: 1, enabled: false }).unwrap();
+        show
+    };
+    for show in [after_wrong(8), after_wrong(7), after_switch(8)] {
+        let clock = *show.game.clock().unwrap();
+        assert!(clock.is_running(), "rules {}", show.game.rules_version());
+        assert_eq!(clock.remaining_ms(6_000), Some(7_000));
+        // The journal resumes as it was played.
+        assert_eq!(Game::replay(quiz(vec![question("q1", AnswerMode::FastestFinger)]), &show.journal, show.game.rules_version()), show.game);
+    }
+}
+
 #[test]
 fn a_fastest_finger_reveal_names_the_winner_whatever_the_points() {
     let mut slide = question("q1", AnswerMode::FastestFinger);
@@ -851,8 +1030,8 @@ fn assert_controls_match_apply(game: &Game, at_ms: u64) {
         (controls.close_question, Command::CloseQuestion),
         (controls.play_video, Command::PlayVideo),
         (controls.go_to, Command::GoTo { slide: 0 }),
-        (controls.go_to, Command::GoToFinal),
-        (controls.go_to, Command::StartOver),
+        (controls.go_to_final, Command::GoToFinal),
+        (controls.start_over, Command::StartOver),
         (controls.go_to, Command::ResetScores),
         (controls.restart_question, Command::RestartQuestion),
     ];
@@ -1442,6 +1621,80 @@ fn the_music_follows_the_shows_moment() {
     assert_eq!(music(&show), Some(SoundSlot::WinnerMusic));
 }
 
+#[test]
+fn start_over_is_refused_before_the_slides_and_go_to_final_in_the_final() {
+    let mut with_welcome = quiz(vec![question("q1", AnswerMode::Everyone), final_slide("end")]);
+    with_welcome.welcome.on = true;
+    let taken = |game: &Game, command: Command| game.clone().apply(&Stamped { at_ms: 1_000, command });
+    let mut show = Show { game: Game::new(with_welcome.clone()), journal: Vec::new() };
+    // On the welcome screen and in the lobby nothing is there to start over.
+    for phase in [Phase::Welcome, Phase::Lobby] {
+        assert_eq!(show.game.phase(), &phase);
+        let controls = show.game.controls();
+        assert!(!controls.start_over && controls.go_to && controls.go_to_final, "{phase:?}");
+        assert_eq!(taken(&show.game, Command::StartOver), Err(GameError::NotNow), "{phase:?}");
+        for command in [Command::GoTo { slide: 0 }, Command::GoToFinal, Command::ResetScores] {
+            assert!(taken(&show.game, command.clone()).is_ok(), "{command:?} in {phase:?}");
+        }
+        show.run(500, Command::Next).unwrap();
+    }
+    // In the final, Go to final would only enter it again from its start.
+    show.run(2_000, Command::GoToFinal).unwrap();
+    show.run(2_500, Command::Next).unwrap();
+    assert_eq!(show.game.phase(), &Phase::Final { step: 1 });
+    let refuses_go_to_final = |game: &Game| {
+        let controls = game.controls();
+        assert!(!controls.go_to_final && controls.start_over && controls.go_to, "{:?}", game.phase());
+        assert_eq!(taken(game, Command::GoToFinal), Err(GameError::NotNow));
+        assert!(taken(game, Command::StartOver).is_ok() && taken(game, Command::GoTo { slide: 0 }).is_ok());
+    };
+    refuses_go_to_final(&show.game);
+    // Past the last slide of a quiz without a final slide, too.
+    let mut without = Show::new(vec![question("q1", AnswerMode::Everyone)]);
+    without.run(0, Command::GoToFinal).unwrap();
+    assert_eq!(without.game.phase(), &Phase::Final { step: 0 });
+    refuses_go_to_final(&without.game);
+
+    // A show begun before rules version 9 takes both as it did.
+    let mut old = Show { game: Game::replay(with_welcome, &[], 8), journal: Vec::new() };
+    for _ in 0..2 {
+        let controls = old.game.controls();
+        assert!(controls.start_over && controls.go_to_final, "{:?}", old.game.phase());
+        assert!(taken(&old.game, Command::StartOver).is_ok() && taken(&old.game, Command::GoToFinal).is_ok());
+        old.run(500, Command::Next).unwrap();
+    }
+    old.run(2_000, Command::GoToFinal).unwrap();
+    let controls = old.game.controls();
+    assert!(controls.go_to_final && controls.start_over);
+    old.run(2_500, Command::Next).unwrap();
+    assert_eq!(old.run(3_000, Command::GoToFinal).map(|_| old.game.phase().clone()), Ok(Phase::Final { step: 0 }));
+}
+
+#[test]
+fn go_to_final_jumps_from_an_interim_final_ranking_to_the_real_one() {
+    let mut show = Show::new(vec![question("q1", AnswerMode::Everyone), final_slide("interim"), question("q2", AnswerMode::Everyone), final_slide("end")]);
+    show.run(0, Command::GoTo { slide: 1 }).unwrap();
+    assert_eq!(show.game.phase(), &Phase::Final { step: 0 });
+    assert!(show.game.controls().go_to_final, "the final ranking it goes to is another slide");
+    show.run(1_000, Command::GoToFinal).unwrap();
+    assert_eq!((show.game.slide_index(), show.game.phase()), (3, &Phase::Final { step: 0 }));
+    // On the real final it would only enter it again.
+    assert!(!show.game.controls().go_to_final);
+    assert_eq!(show.run(2_000, Command::GoToFinal), Err(GameError::NotNow));
+}
+
+#[test]
+fn the_show_goes_on_to_the_final_ranking_by_itself_past_the_last_slide() {
+    // The step the show takes by itself is a Go to final from a question, never refused.
+    let mut show = running(show_with(vec![question("q1", AnswerMode::Everyone)], AllAnswered::NextSlide, 0));
+    show.press(3_000, 1, Button::B);
+    show.press(3_000, 2, Button::B);
+    assert_eq!(show.game.due_command(3_000), Some(Command::GoToFinal));
+    assert!(matches!(show.game.phase(), Phase::Question(_)) && show.game.controls().go_to_final);
+    run_due(&mut show, 3_000);
+    assert_eq!(show.game.phase(), &Phase::Final { step: 0 });
+}
+
 fn final_slide(id: &str) -> Slide {
     Slide::new(id, SlideContent::Final { title: "Winners".into() })
 }
@@ -1983,6 +2236,64 @@ fn once_everyone_answered_the_show_goes_on_without_the_answer() {
     assert_eq!(show.game.due_command(6_000), Some(Command::GoToFinal));
     run_due(&mut show, 6_000);
     assert_eq!(show.game.phase(), &Phase::Final { step: 0 });
+}
+
+/// Two players in `show`'s running question: team 1 answers at 3 000, the
+/// quizmaster pauses the clock at 3 500 (if `paused`), and team 2 answers
+/// last at 4 000, which closes the question.
+fn everyone_answered_while(mut show: Show, paused: bool) -> Show {
+    show.press(3_000, 1, Button::B);
+    if paused {
+        show.run(3_500, Command::PauseClock).unwrap();
+    }
+    show.press(4_000, 2, Button::A);
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    show
+}
+
+#[test]
+fn a_question_the_quizmaster_paused_waits_for_next_once_everyone_answered() {
+    for all_answered in [AllAnswered::Reveal, AllAnswered::NextSlide] {
+        let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+        let mut show = everyone_answered_while(running(show_with(slides, all_answered, 3)), true);
+        assert_eq!(show.game.due_command(4_000 + 3_000 + 1), None, "{all_answered:?} came by itself");
+        assert_eq!(show.game.due_command(600_000), None);
+        assert_eq!(show.game.view(5_000).auto_step, None);
+        // Next still takes the step.
+        assert_eq!(show.game.controls().next_step, Some(NextStep::ShowAnswer));
+        show.run(8_000, Command::Next).unwrap();
+        assert_eq!((show.game.slide_index(), step(&show.game)), (0, QuestionStep::Revealed { winner: None }));
+    }
+}
+
+#[test]
+fn a_question_switched_off_to_nobody_left_while_paused_waits_for_next() {
+    let mut show = running(show_with(vec![question("q1", AnswerMode::Everyone)], AllAnswered::Reveal, 3));
+    show.press(3_000, 1, Button::B);
+    show.run(3_500, Command::PauseClock).unwrap();
+    show.run(4_000, Command::SetPlayerEnabled { buzzer: 2, enabled: false }).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert_eq!(show.game.due_command(600_000), None);
+}
+
+#[test]
+fn a_question_everyone_answered_without_a_pause_takes_its_step_after_the_wait() {
+    for all_answered in [AllAnswered::Reveal, AllAnswered::NextSlide] {
+        let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+        let show = everyone_answered_while(running(show_with(slides, all_answered, 3)), false);
+        assert!(show.game.due_command(7_000).is_some(), "{all_answered:?}");
+    }
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_takes_the_all_answered_step_of_a_paused_question() {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let settings = QuizSettings { all_answered: AllAnswered::NextSlide, all_answered_delay_s: 3, ..stepped() };
+    let quiz = Quiz { settings, ..quiz(slides) };
+    let older = Show { game: Game::replay(quiz.clone(), &[], 8), journal: Vec::new() };
+    let show = everyone_answered_while(running(older), true);
+    assert_eq!(show.game.due_command(7_000), Some(Command::GoTo { slide: 1 }));
+    assert_eq!(Game::replay(quiz, &show.journal, 8), show.game);
 }
 
 #[test]
@@ -2823,6 +3134,75 @@ fn the_quizmaster_switches_reading_out_for_the_show_alone() {
 }
 
 #[test]
+fn the_quizmasters_reading_switch_outlives_a_taken_quiz() {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let quiz = Quiz::new("Test", slides);
+    let mut show = Show { game: Game::new(quiz.clone()), journal: Vec::new() };
+    show.run(0, Command::SetReadAloud { read_aloud: ReadAloud::QuestionAndAnswers }).unwrap();
+    let mut silent = quiz.clone();
+    silent.settings.read_aloud = ReadAloud::Off;
+    show.run(1_000, Command::TakeQuiz { quiz: Box::new(silent) }).unwrap();
+    assert_eq!(show.game.read_aloud(), ReadAloud::QuestionAndAnswers, "the switch stands");
+    assert_eq!(show.game.view(1_000).settings.read_aloud, ReadAloud::Off, "the taken quiz's own setting");
+    assert_eq!(Game::replay(quiz, &show.journal, RULES_VERSION), show.game);
+}
+
+/// A show whose question waits for its reading, as the quiz says
+/// (`read_aloud` Question, `clock_after_reading`), and the quiz it began with.
+fn waiting_for_the_reading() -> (Show, Quiz) {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let mut quiz = Quiz::new("Test", slides);
+    quiz.settings.read_aloud = ReadAloud::Question;
+    quiz.settings.clock_after_reading = true;
+    let mut show = Show { game: Game::new(quiz.clone()), journal: Vec::new() };
+    show.press(0, 1, Button::Big);
+    show.run(1_000, Command::Next).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Ready);
+    assert!(show.game.controls().reading_done);
+    (show, quiz)
+}
+
+/// Takes `taken` while the question waits for its reading, then checks
+/// that it waits on, and that both `ReadingDone` and Next start it.
+fn a_taken_quiz_leaves_the_wait(change: impl Fn(&mut Quiz)) {
+    let (mut show, original) = waiting_for_the_reading();
+    let mut taken = original.clone();
+    change(&mut taken);
+    show.run(2_000, Command::TakeQuiz { quiz: Box::new(taken) }).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Ready, "it waits on");
+    assert!(show.game.controls().reading_done);
+    assert_eq!(show.game.read_aloud(), ReadAloud::Off);
+    assert!(!show.game.waits_for_reading(), "a question shown from now on would not wait");
+
+    let mut by_next = Show { game: show.game.clone(), journal: show.journal.clone() };
+    by_next.run(3_000, Command::Next).unwrap();
+    assert!(matches!(step(&by_next.game), QuestionStep::Running { .. }), "Next starts it");
+    assert_eq!(Game::replay(original.clone(), &by_next.journal, RULES_VERSION), by_next.game);
+
+    let effects = show.run(3_000, Command::ReadingDone { slide: 0 }).unwrap();
+    assert!(matches!(step(&show.game), QuestionStep::Running { .. }), "the Director's ReadingDone starts it");
+    assert!(effects.contains(&Effect::Sound { cue: Cue::ClockStart }));
+    assert_eq!(Game::replay(original, &show.journal, RULES_VERSION), show.game);
+}
+
+#[test]
+fn a_quiz_taken_without_reading_leaves_a_waiting_question_waiting() {
+    a_taken_quiz_leaves_the_wait(|quiz| quiz.settings.read_aloud = ReadAloud::Off);
+}
+
+#[test]
+fn a_quiz_taken_with_other_reading_settings_leaves_a_waiting_question_waiting() {
+    a_taken_quiz_leaves_the_wait(|quiz| {
+        quiz.settings.read_aloud = ReadAloud::Off;
+        quiz.settings.clock_after_reading = false;
+    });
+    a_taken_quiz_leaves_the_wait(|quiz| {
+        quiz.settings.read_aloud = ReadAloud::Off;
+        quiz.settings.start_on_next = true;
+    });
+}
+
+#[test]
 fn a_joker_is_played_between_questions_for_the_next_one() {
     let slides = vec![billboard("announce"), question("q1", AnswerMode::Everyone), billboard("between"), question("q2", AnswerMode::Everyone)];
     let mut quiz = Quiz::new("Test", slides);
@@ -2929,6 +3309,139 @@ fn a_show_refuses_an_edited_quiz_of_other_slides_and_while_a_question_is_in_play
     show.run(6_000, Command::Next).unwrap();
     assert_eq!(show.run(6_500, Command::TakeQuiz { quiz: Box::new(original.clone()) }), Err(GameError::NotNow));
     assert_eq!(show.game.quiz(), &original);
+}
+
+/// Four everyone-answers questions, q1 to q4.
+fn four_questions() -> Vec<Slide> {
+    ["q1", "q2", "q3", "q4"].into_iter().map(|id| question(id, AnswerMode::Everyone)).collect()
+}
+
+/// `show` played to the answer of its second question, both answered
+/// right by buzzer 1.
+fn played_to_the_second_answer(mut show: Show) -> Show {
+    show.press(0, 1, Button::Big);
+    for (at, slide) in [(1_000, 0), (4_000, 1)] {
+        show.run(at, Command::Next).unwrap(); // the question, ready
+        show.run(at + 1_000, Command::Next).unwrap(); // its clock
+        show.press(at + 1_000, 1, Button::B);
+        show.run(at + 2_000, Command::Next).unwrap(); // its answer
+        assert_eq!(show.game.slide_index(), slide);
+    }
+    show
+}
+
+#[test]
+fn a_show_refuses_an_edited_quiz_whose_slides_moved_though_every_place_keeps_its_shape() {
+    use quiz_core::ShapeChange;
+    let mut show = played_to_the_second_answer(Show::new(four_questions()));
+    let original = show.game.quiz().clone();
+    // A played question deleted and another added at the end: the same count, and each place still a question of four answers.
+    let mut replaced = original.clone();
+    replaced.slides.remove(0);
+    replaced.slides.push(question("q5", AnswerMode::Everyone));
+    assert_eq!(original.shape_change(&replaced), Some(ShapeChange::SlideMoved { slide: 0 }));
+    assert_eq!(show.run(8_000, Command::TakeQuiz { quiz: Box::new(replaced) }), Err(GameError::OtherShape(ShapeChange::SlideMoved { slide: 0 })));
+    // Two questions swapped.
+    let mut swapped = original.clone();
+    swapped.slides.swap(1, 2);
+    assert_eq!(show.run(8_000, Command::TakeQuiz { quiz: Box::new(swapped) }), Err(GameError::OtherShape(ShapeChange::SlideMoved { slide: 1 })));
+    assert_eq!(show.game.quiz(), &original, "the show keeps its quiz");
+    // The next question is still q3, asked once.
+    show.run(9_000, Command::Next).unwrap();
+    assert_eq!(show.game.current_slide().map(|slide| slide.id.as_str()), Some("q3"));
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_replays_an_edited_quiz_with_moved_slides_as_taken() {
+    let mut show = played_to_the_second_answer(Show::under(8, four_questions()));
+    let mut replaced = show.game.quiz().clone();
+    replaced.slides.remove(0);
+    replaced.slides.push(question("q5", AnswerMode::Everyone));
+    // Version 8 compared each place's shape alone, so it took the quiz; its journal replays so.
+    show.run(8_000, Command::TakeQuiz { quiz: Box::new(replaced.clone()) }).unwrap();
+    let replayed = Game::replay(quiz(four_questions()), &show.journal, 8);
+    // The answer on screen kept its slide as played (`Game::scored_slide`).
+    let ids: Vec<&str> = replayed.quiz().slides.iter().map(|slide| slide.id.as_str()).collect();
+    assert_eq!(ids, ["q2", "q2", "q4", "q5"]);
+    assert_eq!(replayed, show.game);
+    // Under today's rules the same journal leaves the quiz as it began.
+    assert_eq!(Game::replay(quiz(four_questions()), &show.journal, RULES_VERSION).quiz(), &quiz(four_questions()));
+}
+
+/// `show`'s quiz with `jokers` jokers a team, as an edited quiz to take.
+fn with_jokers_now(show: &Show, jokers: u8) -> Box<Quiz> {
+    let mut edited = show.game.quiz().clone();
+    edited.settings.jokers = jokers;
+    Box::new(edited)
+}
+
+/// Team 1 answers the question on screen right: Next starts it, B is right.
+fn answered_right(show: &mut Show, at: u64) {
+    show.run(at, Command::Next).unwrap();
+    show.press(at, 1, Button::B);
+    show.run(at + 500, Command::Next).unwrap(); // its answer
+}
+
+#[test]
+fn an_edited_quiz_without_jokers_takes_back_a_joker_played_for_the_next_question() {
+    let mut show = with_jokers(vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)], 1);
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    assert!(show.game.joker_chosen(1), "played from the lobby for q1");
+    show.run(600, Command::TakeQuiz { quiz: with_jokers_now(&show, 0) }).unwrap();
+    assert!(!show.game.joker_chosen(1));
+    let joker = show.game.view(600).players[0].joker;
+    assert!(!joker.on && !joker.chosen && joker.left == 0);
+    show.run(1_000, Command::Next).unwrap(); // q1, ready
+    assert!(!show.game.plays_joker(1));
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 100, "a quiz without jokers doubles nothing");
+}
+
+#[test]
+fn an_edited_quiz_with_fewer_jokers_takes_back_the_ones_on_questions_not_ended_beyond_the_new_count() {
+    let slides = || vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone), question("q3", AnswerMode::Everyone)];
+    // Team 1 plays a joker on q1, which ends, then one for q2: two of two.
+    let mut show = with_jokers(slides(), 2);
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    show.run(1_000, Command::Next).unwrap(); // q1, ready
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 200);
+    show.run(3_000, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    assert!(show.game.joker_chosen(1), "played for q2");
+    // One joker a team now: the one on q1 ended and stands, the one for q2 goes.
+    show.run(3_100, Command::TakeQuiz { quiz: with_jokers_now(&show, 1) }).unwrap();
+    assert!(!show.game.joker_chosen(1));
+    assert_eq!(show.game.jokers_left(1), 0);
+    assert_eq!(show.score(1), 200, "what q1 gave stands");
+    show.run(4_000, Command::Next).unwrap(); // q2, ready
+    answered_right(&mut show, 5_000);
+    assert_eq!(show.score(1), 300);
+
+    // A team within the new count keeps the joker it played for the next question.
+    let mut show = with_jokers(slides(), 2);
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    show.run(600, Command::TakeQuiz { quiz: with_jokers_now(&show, 1) }).unwrap();
+    assert!(show.game.joker_chosen(1));
+    show.run(1_000, Command::Next).unwrap();
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 200);
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_keeps_a_joker_played_for_the_next_question_in_an_edited_quiz_without_jokers() {
+    let quiz = Quiz { settings: QuizSettings { jokers: 1, ..stepped() }, ..quiz(vec![question("q1", AnswerMode::Everyone)]) };
+    let mut show = Show { game: Game::replay(quiz.clone(), &[], 8), journal: Vec::new() };
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    show.run(600, Command::TakeQuiz { quiz: with_jokers_now(&show, 0) }).unwrap();
+    assert!(show.game.joker_chosen(1));
+    show.run(1_000, Command::Next).unwrap();
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 200, "as it was played");
+    assert_eq!(Game::replay(quiz, &show.journal, 8), show.game);
 }
 
 #[test]

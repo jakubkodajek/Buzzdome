@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { DEFAULT_QUIZ_SETTINGS } from "../bindings/Constants";
 import type { Quiz, QuizChange, Slide } from "../types";
-import { changeCount, changeEdits } from "./ai-changes";
+import { addedSelection, changeCount, changeEdits } from "./ai-changes";
+import { resolveSelection } from "./selection";
 import { newCategory } from "./categories";
 import { applyEdit, historyReducer, startHistory } from "./history";
 import { newSlide } from "./slides";
@@ -122,4 +123,17 @@ describe("the AI assistant's changes", () => {
       expect(JSON.parse(JSON.stringify(named))).toEqual(expected);
     });
   }
+
+  it("select the first slide added, by id, also when it was added between slides", () => {
+    const five: Quiz = { ...quiz, slides: ["a", "b", "c", "d", "e"].map((id) => ({ ...newSlide("billboard", id), id })) };
+    const result = made(five, [{ type: "insertSlides", after: "c", slides: [newSlide("question", ""), newSlide("question", "")] }]);
+    const selection = addedSelection(five, result);
+    expect(selection?.id).toBe(result.added[0]);
+    // Whatever slides it is read over, before or after the edit lands, it is that slide once it is there.
+    const resolved = resolveSelection(selection!, result.quiz.slides, false);
+    expect(resolved.index).toBe(3);
+    expect(resolved.slide?.id).toBe(result.added[0]);
+    expect(resolved.selected).toEqual([result.added[0]]);
+    expect(addedSelection(five, made(five, [{ type: "replaceSlide", slide: { ...five.slides[0], notes: "x" } }]))).toBeNull();
+  });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error type error without @types/node package
 import { readFileSync } from "node:fs";
-import { gradientCss, styleOf, textStyleCss, THEME_TEXT, type StyledText } from "./slide-style";
+import { answerLook, gradientCss, ownTextColor, styleOf, textStyleCss, THEME_TEXT, type StyledText } from "./slide-style";
 
 describe("slide styles as CSS", () => {
   it("draws each kind of gradient, with its transparency", () => {
@@ -85,5 +85,35 @@ describe("slide styles as CSS", () => {
     expect(color({ fill: fill("#FFFFFF20", "#FFFFFF20") }, "question")).toBeUndefined();
     expect(color({ fill: fill("#FFFFFFCC", "#FFFFFFCC"), transparency: 40 }, "question")).toBeUndefined();
     expect(color({ fill: fill("#FFFFFFCC", "#FFFFFF") }, "question")).toBe("#1a1a1a");
+  });
+
+  it("fades a wrong answer under the light veil exactly when its text has a colour of the slide's own, and reads on a tile that shows through", () => {
+    const fill = (from: string, to: string) => ({ from, to, kind: "vertical" }) as const;
+    // The class SlideScreen gives such an answer, and what slide.css draws for it and for a faded answer's text.
+    const css = (readFileSync(new URL("../host/slide.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.answer\.own-look\s*\{[^}]*--dim-veil:\s*var\(--theme-dim-veil-own\)/);
+    expect(css).toMatch(/\.answer\.is-dim\s*\{[^}]*color:\s*var\(--style-color, var\(--answer-dim-text\)\)/);
+    // An own colour on the theme's fill keeps that colour, so it needs the light veil too.
+    expect(ownTextColor({ color: "#FFD54A" })).toBe("rgba(255, 213, 74, 1)");
+    expect(ownTextColor({ fill: fill("#3A1C71", "#D76D77") })).toBe("#ffffff");
+    expect(ownTextColor({ fill: fill("#3A1C71", "#D76D77"), color: "#102030", transparency: 80 })).toBe("rgba(16, 32, 48, 1)");
+    // A fill that mostly shows through and no colour: the theme's faded text under the full veil.
+    expect(ownTextColor({ fill: fill("#3A1C71", "#D76D77"), transparency: 70 })).toBeNull();
+    expect(ownTextColor({ bold: true })).toBeNull();
+    expect(ownTextColor(undefined)).toBeNull();
+    // The class SlideScreen gives the answers: the light veil for a colour of the slide's own, the stage's text on a tile that mostly shows through.
+    expect(answerLook({ color: "#FFD54A" })).toBe("own-look");
+    expect(answerLook({ fill: fill("#3A1C71", "#D76D77") })).toBe("own-look");
+    expect(answerLook({ fill: fill("#3A1C71", "#D76D77"), transparency: 70 })).toBe("see-through");
+    expect(answerLook({ fill: fill("#3A1C7140", "#D76D7740") })).toBe("see-through");
+    expect(answerLook({ transparency: 60 })).toBe("see-through");
+    expect(answerLook({ transparency: 30 })).toBeNull();
+    expect(answerLook({ bold: true })).toBeNull();
+    expect(answerLook(undefined)).toBeNull();
+    expect(css).toMatch(/\.answer\.see-through\s*\{[^}]*--answer-text:\s*var\(--theme-text\);[^}]*--answer-dim-text:\s*var\(--theme-text\)/);
+    // The same colour the answer's text takes.
+    for (const style of [{ color: "#FFD54A" }, { fill: fill("#FFFFFF", "#FFF4C2") }, { fill: fill("#FFFFFF", "#FFFFFF"), transparency: 60 }]) {
+      expect(ownTextColor(style) ?? undefined).toBe((textStyleCss(style, "answer") as Record<string, unknown>)["--style-color"]);
+    }
   });
 });

@@ -8,6 +8,7 @@
 //! and opening the same file twice reuses the same folder.
 
 mod sheet;
+mod stamp;
 pub mod theme_package;
 mod zip_end;
 
@@ -15,6 +16,7 @@ pub use sheet::{
     decode_text, decode_text_start, export_results, export_sheet, import_sheet, read_tables, team_names, SheetExport, SheetImport, SheetRead, CSV_EXTENSION, MAX_SHEET_BYTES, MAX_SHEET_COLUMNS, MAX_SHEET_REPORT_BYTES,
     MAX_SHEET_ROWS, MAX_SHEET_TEXT_BYTES, SHEET_EXTENSIONS,
 };
+pub use stamp::{file_stamp, FileStamp};
 pub use zip_end::MAX_END_RECORDS;
 
 use quiz_core::{
@@ -249,7 +251,7 @@ struct Unpacked {
 /// finds the earlier file, which is another picture or sound, or none.
 fn clashing_media(quiz: &Quiz, clashes: &BTreeMap<String, String>) -> Vec<ValidationError> {
     let clash = |file: &str| clashes.get(file).map(|other| Problem::MediaNameClash { file: file.to_string(), other: other.clone() });
-    quiz.media_files().into_iter().filter_map(clash).map(|problem| ValidationError { slide_id: None, problem }).collect()
+    quiz.media_files().into_iter().filter_map(clash).map(ValidationError::of_quiz).collect()
 }
 
 /// Unpacks a quiz file into `dest` without checking the quiz.
@@ -420,21 +422,21 @@ fn problems_where(quiz: &Quiz, has: impl Fn(&str) -> bool, counts: impl Fn(&Prob
     let slides = quiz.slides.iter().flat_map(|slide| {
         slide.media().into_iter().map(move |(file, _)| {
             let problem = Problem::Media { file: file.to_string(), issue: MediaIssue::Missing };
-            (file, ValidationError { slide_id: Some(slide.id.clone()), problem })
+            (file, ValidationError::on_slide(slide.id.clone(), problem))
         })
     });
     let categories = quiz.categories.iter().filter_map(|category| {
         let file = category.media()?;
         let problem = Problem::CategoryMedia { name: category.name.clone(), file: file.to_string(), issue: MediaIssue::Missing };
-        Some((file, ValidationError { slide_id: None, problem }))
+        Some((file, ValidationError::of_quiz(problem)))
     });
     let sounds = quiz.sounds.files().map(|(slot, file)| {
         let problem = Problem::SoundMedia { slot, file: file.to_string(), issue: MediaIssue::Missing };
-        (file, ValidationError { slide_id: None, problem })
+        (file, ValidationError::of_quiz(problem))
     });
     let welcome = quiz.welcome.files().map(|(place, file)| {
         let problem = Problem::WelcomeMedia { place, file: file.to_string(), issue: MediaIssue::Missing };
-        (file, ValidationError { slide_id: None, problem })
+        (file, ValidationError::of_quiz(problem))
     });
     // Only the references that count are known to be safe paths now, so
     // only they are looked up, which keeps a join to a folder inside it.
@@ -608,8 +610,8 @@ pub fn import_media(root: &Path, source: MediaSource) -> Result<String> {
 /// and the copy gets a number added (see `numbered`). A name is taken by
 /// a file whose name is one file with it on Windows or macOS
 /// (`quiz_core::file_key`), so a folder made on Linux opens on them. A copy
-/// that fails leaves nothing behind: it is written under a name no media
-/// file has (`.part`) and renamed when complete.
+/// that fails leaves nothing behind: it is written under a short name no
+/// media file has (`partial_name`) and renamed when complete.
 fn place_file(folder: &Path, name: &str, source: MediaSource) -> Result<String> {
     let existing = names_by_key(folder, name)?;
     for n in 1.. {
@@ -617,7 +619,7 @@ fn place_file(folder: &Path, name: &str, source: MediaSource) -> Result<String> 
         match existing.get(&file_key(&name)) {
             None => {
                 let path = folder.join(&name);
-                let partial = format!("{name}.part");
+                let partial = partial_name(&name);
                 let copied = source.write_to(folder, &partial).and_then(|_| fs::rename(folder.join(&partial), &path).context(FileAction::Move, &path));
                 if copied.is_err() {
                     let _ = fs::remove_file(folder.join(&partial));
@@ -654,19 +656,42 @@ fn names_by_key(folder: &Path, name: &str) -> Result<HashMap<String, String>> {
 }
 
 /// The `n`th name to try for a file: `name` itself, then with `-n` before its
-/// extension, which keeps a portable name portable.
+/// extension, which keeps a portable name portable; its stem shortened
+/// where the name would be longer than a file system allows.
 fn numbered(name: &str, n: u32) -> String {
-    if n == 1 {
-        return name.to_string();
-    }
     let file_name = name.rfind('/').map_or(0, |slash| slash + 1);
-    match name[file_name..].rfind('.') {
-        Some(dot) if dot > 0 => {
-            let (stem, extension) = name.split_at(file_name + dot);
-            format!("{stem}-{n}{extension}")
-        }
-        _ => format!("{name}-{n}"),
+    let (stem, extension) = match name[file_name..].rfind('.') {
+        Some(dot) if dot > 0 => name.split_at(file_name + dot),
+        _ => (name, ""),
+    };
+    let number = if n == 1 { String::new() } else { format!("-{n}") };
+    // A file name is at most MAX_FILE_NAME_BYTES on every system: the stem
+    // gives way to the number, on a character boundary.
+    let room = MAX_FILE_NAME_BYTES.saturating_sub(number.len() + extension.len());
+    let mut end = stem.len().min(file_name + room);
+    while !stem.is_char_boundary(end) {
+        end -= 1;
     }
+    if end <= file_name {
+        // No room for the stem at all: the name is left as it is, and writing it fails cleanly.
+        return format!("{stem}{number}{extension}");
+    }
+    format!("{}{number}{extension}", &stem[..end])
+}
+
+/// The bytes a file's name may have on Windows, macOS and Linux (NTFS
+/// counts UTF-16 units, which are never more than UTF-8 bytes).
+const MAX_FILE_NAME_BYTES: usize = 255;
+
+/// The name a copy into the folder of `name` is written under until it is
+/// complete: short whatever `name` is, so it fits where `name` does; hidden
+/// and ending `.part`, which no media file has (the media library leaves it
+/// out); and unique to this process and copy, so two imports never meet.
+fn partial_name(name: &str) -> String {
+    static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let within = name.rfind('/').map_or("", |slash| &name[..=slash]);
+    let copy = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{within}.copy-{}-{copy}.part", std::process::id())
 }
 
 /// New names for media, from `renames`.
@@ -1064,7 +1089,7 @@ mod tests {
     /// The problem `check` reports when the quiz's flag picture is missing.
     fn flag_missing() -> Vec<ValidationError> {
         let problem = Problem::Media { file: "media/flag.png".into(), issue: MediaIssue::Missing };
-        vec![ValidationError { slide_id: Some("intro".into()), problem }]
+        vec![ValidationError::on_slide("intro", problem)]
     }
 
     /// A fresh, empty folder for one test.
@@ -1412,7 +1437,7 @@ mod tests {
         assert_eq!((&opened, changed, dropped), (&quiz, false, vec![]));
         assert!(!draft.join("media").exists());
         let problem = Problem::Media { file: "media/../../secret.png".into(), issue: MediaIssue::BadName };
-        assert_eq!(problems(&opened, &draft), [ValidationError { slide_id: Some("intro".into()), problem }]);
+        assert_eq!(problems(&opened, &draft), [ValidationError::on_slide("intro", problem)]);
     }
 
     #[cfg(unix)]
@@ -1519,9 +1544,20 @@ mod tests {
         let draft = temp("left-out-draft").join("draft");
         let Opened { quiz: opened, changed, dropped } = open_into(&file, &draft).unwrap();
         assert_eq!((&opened, changed), (&quiz, true));
-        assert_eq!(dropped, [ValidationError { slide_id: Some("end".into()), problem: Problem::MediaOnRanking }]);
+        assert_eq!(dropped, [ValidationError::on_slide("end", Problem::MediaOnRanking)]);
         assert_eq!(read_quiz_json(&draft).unwrap(), opened);
         assert_eq!(read_quiz(&draft).unwrap().dropped, []);
+    }
+
+    #[test]
+    fn a_draft_opened_from_a_sound_gain_past_what_the_app_holds_reads_again() {
+        let json = r#"{"schemaVersion":5,"title":"t","futureField":1,"slides":[{"id":"a","type":"billboard","title":"x","text":"","sound":{"file":"media/a.mp3","gainDb":1e39}}]}"#;
+        let file = zip_of("huge-gain", &[(QUIZ_JSON, json.as_bytes()), ("media/a.mp3", b"mp3")]);
+        let draft = temp("huge-gain-draft").join("draft");
+        let Opened { quiz, changed, dropped } = open_into(&file, &draft).unwrap();
+        assert!(changed);
+        assert!(dropped.contains(&ValidationError::on_slide("a", Problem::SoundGainOutOfRange { min: quiz_core::MIN_GAIN_DB, max: quiz_core::MAX_GAIN_DB })));
+        assert_eq!(read_quiz_json(&draft).unwrap(), quiz);
     }
 
     #[test]
@@ -1701,6 +1737,25 @@ mod tests {
     }
 
     #[test]
+    fn a_media_file_whose_name_is_as_long_as_a_file_system_allows_is_imported_and_numbered() {
+        let root = temp("import-long");
+        let dropped = |name: &str, bytes: &[u8]| import_media(&root, MediaSource::Bytes { name, bytes });
+        let long = format!("{}.mp3", "a".repeat(251));
+        assert_eq!(long.len(), 255);
+        assert_eq!(dropped(&long, b"one").unwrap(), format!("media/{long}"));
+        // Another file of that name is numbered within the limit.
+        let second = dropped(&long, b"two").unwrap();
+        assert_eq!(second, format!("media/{}-2.mp3", "a".repeat(249)));
+        assert_eq!(fs::read(root.join(&second)).unwrap(), b"two");
+        // Two bytes a letter: shortened on a character boundary.
+        let czech = format!("{}.mp3", "ř".repeat(125));
+        assert_eq!(dropped(&czech, b"one").unwrap(), format!("media/{czech}"));
+        assert_eq!(dropped(&czech, b"two").unwrap(), format!("media/{}-2.mp3", "ř".repeat(124)));
+        // Nothing but the media is left in the folder.
+        assert_eq!(fs::read_dir(root.join("media")).unwrap().count(), 4);
+    }
+
+    #[test]
     fn a_draft_is_written_and_reopened_for_editing() {
         let media = media_folder("draft-media", &[("media/flag.png", b"png")]);
         let file = temp("draft-file").join("test.quiz");
@@ -1737,7 +1792,7 @@ mod tests {
 
         fs::remove_file(package.root.join("media/stadium.mp4")).unwrap();
         let problem = Problem::CategoryMedia { name: "Sport".into(), file: "media/stadium.mp4".into(), issue: MediaIssue::Missing };
-        assert_eq!(problems(&package.quiz, &package.root), [ValidationError { slide_id: None, problem }]);
+        assert_eq!(problems(&package.quiz, &package.root), [ValidationError::of_quiz(problem)]);
         // A show reads no categories, so it plays without their problems.
         let mut quiz = package.quiz;
         quiz.categories.push(Category::new("c2", " "));
@@ -1748,7 +1803,7 @@ mod tests {
         assert!(check_playable(&quiz, &package.root).is_ok());
         fs::remove_file(package.root.join("media/flag.png")).unwrap();
         let missing = Problem::Media { file: "media/flag.png".into(), issue: MediaIssue::Missing };
-        assert!(matches!(check_playable(&quiz, &package.root), Err(QuizFileError::Invalid(found)) if found == [ValidationError { slide_id: Some("intro".into()), problem: missing }]));
+        assert!(matches!(check_playable(&quiz, &package.root), Err(QuizFileError::Invalid(found)) if found == [ValidationError::on_slide("intro", missing)]));
     }
 
     #[test]
@@ -1764,7 +1819,7 @@ mod tests {
 
         fs::remove_file(package.root.join("media/intro.mp3")).unwrap();
         let problem = Problem::SoundMedia { slot: SoundSlot::LobbyMusic, file: "media/intro.mp3".into(), issue: MediaIssue::Missing };
-        assert_eq!(problems(&package.quiz, &package.root), [ValidationError { slide_id: None, problem }]);
+        assert_eq!(problems(&package.quiz, &package.root), [ValidationError::of_quiz(problem)]);
         assert!(check_playable(&package.quiz, &package.root).is_err());
     }
 
@@ -1782,7 +1837,9 @@ mod tests {
 
         fs::remove_file(package.root.join("media/intro.mp4")).unwrap();
         let problem = Problem::WelcomeMedia { place: WelcomeFile::Intro, file: "media/intro.mp4".into(), issue: MediaIssue::Missing };
-        assert_eq!(problems(&package.quiz, &package.root), [ValidationError { slide_id: None, problem }]);
+        let found = problems(&package.quiz, &package.root);
+        assert_eq!(found, [ValidationError::of_quiz(problem)]);
+        assert!(found[0].welcome, "the editor shows the welcome screen for it");
         assert!(check_playable(&package.quiz, &package.root).is_err());
     }
 

@@ -196,7 +196,7 @@ pub fn team_names(bytes: &[u8], csv: bool) -> Result<Vec<String>> {
         return Err(QuizFileError::TeamFileTooLarge);
     }
     let names: Vec<String> = if csv {
-        csv_table(bytes, Room::FULL)?.rows.into_iter().filter_map(|row| row.into_iter().next()).collect()
+        csv_cells(bytes, Room::FULL, Cells::Names)?.rows.into_iter().filter_map(|row| row.into_iter().next()).collect()
     } else {
         decode_text(bytes).split(['\r', '\n']).map(str::to_owned).collect()
     };
@@ -438,25 +438,67 @@ fn iso_duration_seconds(iso: &str) -> Option<i64> {
 /// A CSV file as a table. Excel writes it in the system's code page and
 /// list separator unless told otherwise, so both are recognised: UTF-8
 /// (with or without a byte order mark) or UTF-16 with one, else Windows-1250
-/// (Central European); semicolons, commas or tabs, by the headings row.
+/// (Central European); semicolons, commas or tabs, by the headings row,
+/// and one column when the headings row has none of them (`ONE_COLUMN`).
 /// Refused at the first record that does not fit in `room` or spans more
 /// than `MAX_SHEET_COLUMNS` columns.
 fn csv_table(bytes: &[u8], room: Room) -> Result<Table> {
+    csv_cells(bytes, room, Cells::Table)
+}
+
+/// What a CSV file holds, which decides what in its first row separates
+/// cells (`separators`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cells {
+    /// A table under a headings row (`csv_table`).
+    Table,
+    /// Team names, one a line, maybe with more columns and no headings row
+    /// (`team_names`), so the first row can be a team. A comma followed by
+    /// a space is part of a name there (`Sokoli, Praha`, which Czech Excel
+    /// leaves unquoted); Excel writes a separator with no space after it.
+    Names,
+}
+
+/// `csv_table`, with the first row's separators read as `cells` says.
+fn csv_cells(bytes: &[u8], room: Room, cells: Cells) -> Result<Table> {
     let decoded = decode_text(bytes);
     let (skipped, named, text) = leading_lines(&decoded);
-    let mut reader = csv::ReaderBuilder::new().has_headers(false).flexible(true).delimiter(named.unwrap_or_else(|| separator(text))).from_reader(text.as_bytes());
+    let delimiter = named.unwrap_or_else(|| if has_separator(text, cells) { separator(text, cells) } else { ONE_COLUMN });
+    let mut reader = csv::ReaderBuilder::new().has_headers(false).flexible(true).delimiter(delimiter).from_reader(text.as_bytes());
     let mut rows: Vec<Vec<String>> = Vec::new();
     let mut text_bytes = 0;
-    for record in reader.records() {
-        let record = record.map_err(unreadable)?;
+    // Where the last record's bytes ended, and whether in a carriage return.
+    let (mut read_to, mut in_crlf) = (0, false);
+    let mut record = csv::StringRecord::new();
+    while reader.read_record(&mut record).map_err(unreadable)? {
+        // The csv reader skips blank lines; Excel shows each as an empty
+        // row, so they are kept and an import note names the row Excel
+        // shows. They are the line ends in front of the record's bytes. A
+        // quoted cell over several lines is one row in Excel, so the lines
+        // inside it are not rows.
+        let end = usize::try_from(reader.position().byte()).map_or(text.len(), |end| end.min(text.len()));
+        let blank = blank_lines(&text.as_bytes()[read_to.min(end)..end], in_crlf);
+        (read_to, in_crlf) = (end, text.as_bytes()[..end].ends_with(b"\r"));
         let row: Vec<String> = record.iter().map(|cell| cell.replace("\r\n", "\n")).collect();
         text_bytes += row.iter().map(String::len).sum::<usize>();
-        if rows.len() == room.rows || row.len() > MAX_SHEET_COLUMNS || text_bytes > room.text {
+        if rows.len().saturating_add(blank) >= room.rows || row.len() > MAX_SHEET_COLUMNS || text_bytes > room.text {
             return Err(QuizFileError::SpreadsheetTooLarge);
         }
+        rows.extend((0..blank).map(|_| Vec::new()));
         rows.push(row);
     }
     Ok(Table { name: String::new(), first_row: skipped + 1, rows })
+}
+
+/// The blank lines at the start of `bytes`, the bytes the csv reader read
+/// for one record: each line end before the record's first cell (`\r\n`,
+/// `\n` or `\r`). `in_crlf`: the bytes before ended in a carriage return,
+/// so a line feed first only ends that line.
+fn blank_lines(bytes: &[u8], in_crlf: bool) -> usize {
+    let bytes = if in_crlf { bytes.strip_prefix(b"\n").unwrap_or(bytes) } else { bytes };
+    let ends = &bytes[..bytes.iter().take_while(|&&c| matches!(c, b'\r' | b'\n')).count()];
+    // A line feed right after a carriage return ends the same line.
+    ends.iter().enumerate().filter(|&(i, &c)| c == b'\r' || i == 0 || ends[i - 1] != b'\r').count()
 }
 
 /// The lines before a CSV file's headings that hold no cell: blank lines,
@@ -508,17 +550,42 @@ pub fn decode_text_start(bytes: &[u8]) -> Cow<'_, str> {
     }
 }
 
-/// The separator the headings row uses most, outside quotes; a comma if none.
-fn separator(text: &str) -> u8 {
-    let mut counts = [(b';', 0), (b'\t', 0), (b',', 0)];
-    let mut quoted = false;
-    for c in text.bytes() {
+/// The delimiter a CSV file whose headings row has no separator is read
+/// with: a byte that UTF-8 text never holds, so each line is one cell.
+/// Czech Excel separates cells with `;` and leaves a comma in a cell
+/// unquoted, so a one-column file of `Sokoli, Praha` must not be cut there.
+const ONE_COLUMN: u8 = 0xFF;
+
+/// The separators (`;`, tab or `,`) in the headings row, the first line,
+/// outside quotes. The line ends at a line feed or a carriage return, as
+/// the csv reader ends a record at either (Excel's `CSV (Macintosh)` ends
+/// lines with `\r` alone). In a file of team names (`Cells::Names`) a
+/// comma followed by a space is not one.
+fn separators(text: &str, cells: Cells) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let (mut found, mut quoted) = (Vec::new(), false);
+    for (i, &c) in bytes.iter().enumerate() {
         match c {
             b'"' => quoted = !quoted,
-            b'\n' if !quoted => break,
-            _ if !quoted => counts.iter_mut().filter(|(separator, _)| *separator == c).for_each(|(_, n)| *n += 1),
+            b'\n' | b'\r' if !quoted => break,
+            b',' if !quoted && cells == Cells::Names && bytes.get(i + 1) == Some(&b' ') => {}
+            b';' | b'\t' | b',' if !quoted => found.push(c),
             _ => {}
         }
+    }
+    found
+}
+
+/// Whether the headings row holds a separator (`separators`).
+fn has_separator(text: &str, cells: Cells) -> bool {
+    !separators(text, cells).is_empty()
+}
+
+/// The separator the headings row uses most (`separators`); a comma if none.
+fn separator(text: &str, cells: Cells) -> u8 {
+    let mut counts = [(b';', 0), (b'\t', 0), (b',', 0)];
+    for c in separators(text, cells) {
+        counts.iter_mut().filter(|(separator, _)| *separator == c).for_each(|(_, n)| *n += 1);
     }
     // The last of equal counts wins: a comma, as CSV means.
     counts.iter().max_by_key(|(_, n)| *n).map_or(b',', |&(separator, _)| separator)
@@ -623,6 +690,19 @@ mod tests {
     }
 
     #[test]
+    fn a_team_file_without_headings_keeps_a_first_name_with_a_comma() {
+        // A team file has no headings row: its first line is the first team.
+        let names = team_names("Sokoli, Praha\r\nSokoli, Brno\r\nOrli\r\n".as_bytes(), true).unwrap();
+        assert_eq!(names, ["Sokoli, Praha", "Sokoli, Brno", "Orli"]);
+        assert_eq!(quiz_core::team_names(names.iter().map(String::as_str)).unwrap().len(), 3, "three teams, none dropped");
+        let mac = team_names("Kvízoví mágové, s.r.o.\rPivo, víno a my\r".as_bytes(), true).unwrap();
+        assert_eq!(mac, ["Kvízoví mágové, s.r.o.", "Pivo, víno a my"]);
+        // A separator with no space after it still splits, beside such a comma.
+        assert_eq!(team_names("Sokoli, Praha;1\nOrli;2\n".as_bytes(), true).unwrap(), ["Sokoli, Praha", "Orli"]);
+        assert_eq!(team_names("Sokoli,1\nOrli, Brno,2\n".as_bytes(), true).unwrap(), ["Sokoli", "Orli"]);
+    }
+
+    #[test]
     fn team_names_are_read_from_utf16_and_windows_1250_files() {
         // Excel's "Unicode text": UTF-16 little endian with a byte-order mark.
         let utf16: Vec<u8> = [0xFF, 0xFE].into_iter().chain("Žluťáci\r\nSokoli".encode_utf16().flat_map(u16::to_le_bytes)).collect();
@@ -678,7 +758,53 @@ mod tests {
 
         let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain("Q\tA1\nŽ\tx\n".encode_utf16().flat_map(u16::to_le_bytes)).collect();
         assert_eq!(csv_table(&utf16, Room::FULL).unwrap().rows[1], ["Ž", "x"]);
-        assert_eq!((separator("Q"), separator("\"a;b\",c")), (b',', b','));
+        assert_eq!((separator("Q", Cells::Table), separator("\"a;b\",c", Cells::Table)), (b',', b','));
+    }
+
+    #[test]
+    fn a_one_column_csv_keeps_the_commas_czech_excel_leaves_unquoted() {
+        let names = team_names("Tým\r\nSokoli, Praha\r\nSokoli, Brno\r\n".as_bytes(), true).unwrap();
+        assert_eq!(names, ["Tým", "Sokoli, Praha", "Sokoli, Brno"]);
+        let teams = quiz_core::team_names(names.iter().skip(1).map(String::as_str)).unwrap();
+        assert_eq!(teams.len(), 2, "two teams, none dropped");
+        // Excel's `CSV (Macintosh)` ends each line with a carriage return alone.
+        let mac = team_names("Tým\rSokoli, Praha\rSokoli, Brno\r".as_bytes(), true).unwrap();
+        assert_eq!(mac, ["Tým", "Sokoli, Praha", "Sokoli, Brno"]);
+        let mac_question = csv_table("Otázka\rKolik je 1,5 + 2,5?\r".as_bytes(), Room::FULL).unwrap();
+        assert_eq!(mac_question.rows, [vec!["Otázka"], vec!["Kolik je 1,5 + 2,5?"]]);
+        assert_eq!(csv_table(b"Q;A\r1;2,5\r", Room::FULL).unwrap().rows[1], ["1", "2,5"], "a Macintosh CSV with separators");
+
+        let question = csv_table("Otázka\r\nKolik je 1,5 + 2,5?\r\n".as_bytes(), Room::FULL).unwrap();
+        assert_eq!(question.rows, [vec!["Otázka"], vec!["Kolik je 1,5 + 2,5?"]]);
+        let imported = import_tables(&[question], &[], 1).unwrap();
+        let SlideContent::Question(question) = &imported.slides[0].1.content else { panic!("a question") };
+        assert_eq!(question.text, "Kolik je 1,5 + 2,5?");
+        assert!(imported.notes.into_vec().is_empty(), "no unknown column");
+
+        let quoted = csv_table("Otázka\r\n\"Dva řádky,\r\nse středníkem; a čárkou\"\r\nDalší, otázka\r\n".as_bytes(), Room::FULL).unwrap();
+        assert_eq!(quoted.rows, [vec!["Otázka"], vec!["Dva řádky,\nse středníkem; a čárkou"], vec!["Další, otázka"]]);
+
+        let named = csv_table(b"sep=,\r\nQuestion\r\na,b\r\n", Room::FULL).unwrap();
+        assert_eq!(named.rows[1], ["a", "b"], "a sep= line still wins");
+        assert!(matches!(csv_table(b"Q\r\na\r\nb\r\n", room(2)), Err(QuizFileError::SpreadsheetTooLarge)), "the row limit holds");
+    }
+
+    #[test]
+    fn import_notes_name_the_row_excel_shows_in_a_csv_with_blank_lines() {
+        let blank_lines = csv_table(b"Question;Answer 1;Answer 2;Points\r\nQ1?;[a];b;10\r\n\r\n\r\nQ2?;[a];b;lots\r\n", Room::FULL).unwrap();
+        let imported = import_tables(&[blank_lines], &[], 1).unwrap();
+        assert_eq!(imported.slides.iter().map(|(place, _)| place.row).collect::<Vec<_>>(), [2, 5]);
+        let notes = imported.notes.into_vec();
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].places, [Place { sheet: String::new(), row: 5 }], "{notes:?}");
+
+        // A quoted cell over two lines is one row in Excel, as in the notes.
+        let spanning = csv_table(b"\r\nQuestion;Points\r\n\"Two\r\nlines?\";[a];1\r\n\r\nQ2?;[a];lots\r\n", Room::FULL).unwrap();
+        assert_eq!((spanning.first_row, spanning.rows.len()), (2, 4));
+        assert_eq!(csv_table(b"Q\n\n\nb\n", Room::FULL).unwrap().rows, [vec!["Q"], vec![], vec![], vec!["b"]]);
+        assert_eq!(csv_table(b"Q\r\rb\r", Room::FULL).unwrap().rows, [vec!["Q"], vec![], vec!["b"]]);
+        assert_eq!(csv_table(b"Q;A\r\n1;2\r\n\r\n", Room::FULL).unwrap().rows.len(), 2, "no row after the last");
+        assert!(matches!(csv_table(b"Q\r\n\r\n\r\nb\r\n", room(3)), Err(QuizFileError::SpreadsheetTooLarge)), "blank rows count");
     }
 
     #[test]

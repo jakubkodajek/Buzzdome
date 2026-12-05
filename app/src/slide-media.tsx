@@ -20,39 +20,62 @@ export interface LiveShow {
   clock: ClockView | null;
 }
 
+/** What a slide's media draws: its video or its picture, as a URL and as the quiz names it. */
+export interface DrawnMedia {
+  kind: "video" | "picture";
+  url: string;
+  file: string;
+}
+
 /**
- * The slide's video, or else its picture; nothing if it has neither. A file
- * that fails leaves no empty frame: a failed video gives way to the
- * picture, a failed picture to nothing. In the show (`live`) the video
- * plays along with the show (`ShowVideo`).
+ * The slide's video, or else its picture, unless its file `failed`: a
+ * failed video gives way to the picture, a failed picture to nothing.
+ * Null for nothing, so the screen lays out as for a slide without media.
  */
-export function SlideMedia(props: { slide: Slide; className: string; mode?: ScreenMode; live?: LiveShow }) {
-  const { slide, className, mode = "show", live } = props;
-  const toUrl = useMediaUrl();
-  const files = useFailedFiles();
-  const video = slide.video;
-  const videoUrl = toUrl(video?.file ?? null);
+export function drawnMedia(slide: Slide, toUrl: (reference: string | null) => string | null, failed: (url: string) => boolean): DrawnMedia | null {
+  const videoUrl = toUrl(slide.video?.file ?? null);
+  if (slide.video && videoUrl && !failed(videoUrl)) return { kind: "video", url: videoUrl, file: slide.video.file };
   const pictureUrl = toUrl(slide.picture);
-  if (video && videoUrl && !files.failed(videoUrl)) {
-    const onError = () => files.fail(videoUrl);
+  if (slide.picture && pictureUrl && !failed(pictureUrl)) return { kind: "picture", url: pictureUrl, file: slide.picture };
+  return null;
+}
+
+/**
+ * The slide's media (`drawnMedia`); nothing if it has none. A file that
+ * fails leaves no empty frame, and in the show the Director is told once
+ * for each file (`firstFailure`). The screen that lays out around it
+ * passes its `files`, so the two agree on what failed. In the show
+ * (`live`) the video plays along with the show (`ShowVideo`).
+ */
+export function SlideMedia(props: { slide: Slide; className: string; mode?: ScreenMode; live?: LiveShow; files?: FailedFiles }) {
+  const { slide, className, mode = "show", live } = props;
+  const { t, fail } = useApp();
+  const toUrl = useMediaUrl();
+  const own = useFailedFiles();
+  const files = props.files ?? own;
+  const drawn = drawnMedia(slide, toUrl, files.failed);
+  if (!drawn) return null;
+  const onError = () => {
+    files.fail(drawn.url);
+    if (mode === "show" && firstFailure(files.root, drawn.url)) fail(t("slideMediaFailed", { file: mediaFileName(drawn.file) }));
+  };
+  const video = slide.video;
+  if (drawn.kind === "video" && video) {
     return (
       <div className={className} data-element="video">
         {mode === "show" && live ? (
-          <ShowVideo key={`${live.view.slideIndex}:${videoUrl}`} clip={video} url={videoUrl} view={live.view} clock={live.clock} onError={onError} />
+          <ShowVideo key={`${live.view.slideIndex}:${drawn.url}`} clip={video} url={drawn.url} view={live.view} clock={live.clock} onError={onError} />
         ) : (
-          <video key={videoUrl} src={videoUrl} muted controls={mode === "preview"} preload="metadata" playsInline onError={onError} />
+          <video key={drawn.url} src={drawn.url} muted controls={mode === "preview"} preload="metadata" playsInline onError={onError} />
         )}
       </div>
     );
   }
-  if (pictureUrl && !files.failed(pictureUrl)) {
-    return (
-      <div className={className} data-element="picture">
-        <img key={pictureUrl} src={pictureUrl} alt="" onError={() => files.fail(pictureUrl)} />
-      </div>
-    );
-  }
-  return null;
+  return (
+    <div className={className} data-element="picture">
+      <img key={drawn.url} src={drawn.url} alt="" onError={onError} />
+    </div>
+  );
 }
 
 /** The files that failed with the media folder `root`. */
@@ -61,12 +84,19 @@ interface Failed {
   urls: ReadonlySet<string>;
 }
 
+/** The media files that failed to load in a part of a window (`useFailedFiles`). */
+export interface FailedFiles {
+  root: string | null;
+  failed: (url: string) => boolean;
+  fail: (url: string) => void;
+}
+
 /**
  * The media files that failed to load here, with the media folder open
  * (`root`). Another show or draft tries every file again, so a file
  * mended since loads.
  */
-function useFailedFiles(): { root: string | null; failed: (url: string) => boolean; fail: (url: string) => void } {
+export function useFailedFiles(): FailedFiles {
   const root = useContext(MediaRootContext);
   const [failed, setFailed] = useState<Failed>({ root, urls: new Set() });
   const now = failed.root === root ? failed.urls : null;
@@ -78,10 +108,18 @@ function useFailedFiles(): { root: string | null; failed: (url: string) => boole
 }
 
 /**
- * Files whose background failed in this window, with the media folder open
- * then; each is reported once while that folder is open.
+ * Files whose background or slide media failed in this window, with the
+ * media folder open then; each is reported once while that folder is open.
  */
 const reported = new Set<string>();
+
+/** Whether the file `url` failed for the first time in this window with the media folder `root`; it is reported only then. */
+export function firstFailure(root: string | null, url: string): boolean {
+  const once = `${root}\n${url}`;
+  if (reported.has(once)) return false;
+  reported.add(once);
+  return true;
+}
 
 /** A theme's background video loops silently, as a new slide background does (BG-4). */
 const THEME_VIDEO: Pick<Background, "repeat" | "muted" | "sync"> = { repeat: true, muted: true, sync: false };
@@ -129,10 +167,7 @@ export function StageBackground(props: { layers: BackgroundLayer[]; mode?: Scree
   const draw = (item: Drawn, playsHere: boolean) => {
     const onFailed = () => {
       files.fail(item.url);
-      const once = `${files.root}\n${item.url}`;
-      if (reported.has(once)) return;
-      reported.add(once);
-      fail(t(item.level === "theme" ? "themeBackgroundFailed" : "backgroundFailed", { file: item.name }));
+      if (firstFailure(files.root, item.url)) fail(t(item.level === "theme" ? "themeBackgroundFailed" : "backgroundFailed", { file: item.name }));
     };
     if (!item.video) return <img key={item.url} src={item.url} alt="" onError={onFailed} />;
     return (

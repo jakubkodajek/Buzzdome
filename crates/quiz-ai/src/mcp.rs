@@ -12,7 +12,7 @@
 use crate::roots::Roots;
 use crate::settings::AiSettings;
 use crate::workbench::{self, Check, WorkError};
-use quiz_core::Quiz;
+use quiz_core::{Quiz, ReadQuiz};
 use base64::Engine;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
@@ -338,7 +338,7 @@ const TOOLS: [Tool; 13] = [
         name: "save_theme",
         title: "Save a design",
         description: "Makes a new named design (theme) for the quizmaster's quizzes, or changes one made before (give its id), and saves \
-                      it in Buzzdome, where Studio's Design gallery offers it. A design starts from one of the app's own themes (parent) \
+                      it in Buzzdome, where the quiz editor's Design gallery offers it. A design starts from one of the app's own themes (parent) \
                       and sets only what it changes: colours, corners, how headings are written, buzzer light colours, a background \
                       for each screen (default is every screen without its own) and fonts. A background is a picture or video from the \
                       folders, such as the quizmaster's photo, or an SVG picture you draw; from photos, look at them (look_at_picture) and \
@@ -354,7 +354,7 @@ const TOOLS: [Tool; 13] = [
             let saved = crate::theme_design::save_theme(&args.values, &args.context.roots, &args.context.builtin_themes, folder, tag)?;
             let mut content = json_block(&saved);
             content.push(text_block(&format!(
-                "Saved the design {}. Set a quiz's theme to \"{}\" to use it; Buzzdome shows it in Studio's Design gallery once its window is active again.",
+                "Saved the design {}. Set a quiz's theme to \"{}\" to use it; Buzzdome shows it in the quiz editor's Design gallery once its window is active again.",
                 saved.name.en, saved.id
             )));
             Ok(content)
@@ -436,7 +436,8 @@ const TOOLS: [Tool; 13] = [
                       the others stay); {\"action\":\"delete\",\"slide\":N}; {\"action\":\"move\",\"slide\":N,\"after\":M}; \
                       {\"action\":\"quiz\",\"set\":{\"title\"|\"theme\"|\"settings\"|\"sounds\"|\"welcome\"|\"categories\": ...}}. \
                       Slides and fields are written as quiz_format describes them. It returns how many changes were made, how many \
-                      could not be read and were left out, and the check of the changed quiz.",
+                      could not be read and were left out, and the check of the changed quiz; its leftOut names values quiz.json had \
+                      that the app cannot read, which the rewritten quiz.json no longer has.",
         read_only: false,
         input: || {
             let changes = crate::quiz_edits::edits_schema()["properties"]["changes"].clone();
@@ -451,7 +452,8 @@ const TOOLS: [Tool; 13] = [
                 None => changes.clone(),
             };
             let edits = crate::quiz_edits::read_edits(&json!({ "changes": changes }).to_string()).ok_or("changes is not a list of changes")?;
-            let quiz = Quiz::read_json(&workbench::read_quiz(&folder).map_err(worded)?).map_err(|e| e.to_string())?.quiz;
+            // What the file has that the app cannot read is not written back: the assistant is told.
+            let ReadQuiz { quiz, dropped } = Quiz::read_json(&workbench::read_quiz(&folder).map_err(worded)?).map_err(|e| e.to_string())?;
             let themes: Vec<String> = args.context.themes().into_iter().map(|theme| theme.id).collect();
             let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.as_nanos() as u64);
             let resolved = crate::quiz_edits::resolve(&quiz, &edits, &[], None, &themes, seed);
@@ -464,7 +466,8 @@ const TOOLS: [Tool; 13] = [
             }
             let changed = crate::quiz_edits::apply(&quiz, &resolved.changes);
             let json = serde_json::to_string_pretty(&changed).expect("a quiz serializes");
-            let check = workbench::write_quiz(&folder, &json).map_err(worded)?;
+            let mut check = workbench::write_quiz(&folder, &json).map_err(worded)?;
+            check.left_out.splice(0..0, workbench::dropped_words(&dropped));
             let mut content = vec![text_block(&told)];
             content.extend(checked(&noted(check, args.context), "The quiz is ready: save_quiz_file makes the .quiz file."));
             Ok(content)
@@ -713,6 +716,33 @@ mod tests {
         assert_eq!(replies[0]["result"]["isError"], false, "{}", text(&replies[0]));
         assert_eq!(Quiz::read_json(&crate::workbench::read_quiz(&folder).unwrap()).unwrap().quiz.slides.len(), 2);
         assert_eq!((replies[1]["result"]["isError"].clone(), replies[2]["result"]["isError"].clone()), (json!(true), json!(true)));
+    }
+
+    #[test]
+    fn a_change_says_which_values_the_rewritten_quiz_lost_because_they_cannot_be_read() {
+        let dir = scratch("mcp-change-dropped");
+        let folder = dir.join("quiz");
+        std::fs::create_dir_all(&folder).unwrap();
+        let quiz = json!({
+            "schemaVersion": quiz_core::SCHEMA_VERSION, "title": "Capitals",
+            "slides": [
+                { "id": "r1", "type": "billboard", "title": "Round 1", "style": { "headline": { "color": "gold" } } },
+                { "id": "q1", "type": "question", "mode": "everyone", "text": "Capital of Moravia?", "answers": ["Brno", "Olomouc"], "correct": [{ "answer": 0 }] }
+            ]
+        });
+        std::fs::write(folder.join("quiz.json"), quiz.to_string()).unwrap();
+        let title = json!([{ "action": "quiz", "set": { "title": "Cities" } }]);
+        let replies = session(&[&dir], &[call_tool(1, "check_quiz", json!({ "path": folder })), call_tool(2, "change_quiz", json!({ "folder": folder, "changes": title }))]);
+        let left_out = |reply: &Value| -> Value {
+            let check = reply["result"]["content"].as_array().unwrap().iter().find_map(|c| c["text"].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok())).unwrap();
+            check["leftOut"].clone()
+        };
+        let lost = json!(["slide r1: the style value style.headline cannot be read"]);
+        assert_eq!(left_out(&replies[0]), lost);
+        assert_eq!(left_out(&replies[1]), lost, "{}", text(&replies[1]));
+        // Once rewritten, nothing more is lost, and a change says so.
+        let replies = session(&[&dir], &[call_tool(1, "change_quiz", json!({ "folder": folder, "changes": [{ "action": "quiz", "set": { "title": "Towns" } }] }))]);
+        assert_eq!(left_out(&replies[0]), json!([]));
     }
 
     /// Two of the app's own themes, as the app has them.

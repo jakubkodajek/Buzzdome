@@ -251,7 +251,9 @@ export function PropertiesPanel({ header, pages, mixed, copied, onCopy, focusSea
             <b>{header.title}</b>
             {header.chip && <span className="chip">{header.chip}</span>}
           </div>
-          <small>{header.subtitle || " "}</small>
+          <small className={header.wraps ? "wraps" : undefined} title={header.subtitle || undefined}>
+            {header.subtitle || " "}
+          </small>
         </div>
         <button
           type="button"
@@ -423,6 +425,8 @@ export interface PanelHeader {
   title: string;
   chip?: string;
   subtitle: string;
+  /** The subtitle is a sentence to read whole: it wraps to a second line (a slide's text is cut at one). */
+  wraps?: boolean;
 }
 
 /** The header for the selected slides: the slide on the canvas, or the part of it selected (`element`), or how many are selected. */

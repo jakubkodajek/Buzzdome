@@ -103,3 +103,58 @@ describe("step guard", () => {
     expect(guard.send({ type: "next" }, () => Promise.resolve())).not.toBeNull();
   });
 });
+
+describe("switch guard", () => {
+  it("drops a second flip of a switch made too soon after the first, as in a double click", () => {
+    let ms = 1_000;
+    const guard = createStepGuard(() => ms);
+    let flips = 0;
+    const flip = () => guard.flip("reading", () => flips++);
+    expect(flip()).toBe(true);
+    ms += 50;
+    expect(flip()).toBe(false);
+    expect(flips).toBe(1);
+    ms += STEP_PAUSE_MS;
+    expect(flip()).toBe(true);
+    expect(flips).toBe(2);
+  });
+
+  it("does not hold a switch up for a step, nor a step for a switch", async () => {
+    let ms = 1_000;
+    const guard = createStepGuard(() => ms);
+    let flips = 0;
+    const next = guard.send({ type: "next" }, () => Promise.resolve());
+    expect(guard.flip("reading", () => flips++)).toBe(true);
+    await next;
+    ms += STEP_PAUSE_MS;
+    expect(guard.flip("reading", () => flips++)).toBe(true);
+    expect(guard.send({ type: "next" }, () => Promise.resolve())).not.toBeNull();
+    expect(flips).toBe(2);
+  });
+
+  it("keeps each switch apart: a flip of one does not drop a flip of another", () => {
+    let ms = 1_000;
+    const guard = createStepGuard(() => ms);
+    const flipped: string[] = [];
+    expect(guard.flip("joker:1", () => flipped.push("joker:1"))).toBe(true);
+    ms += 50;
+    expect(guard.flip("joker:2", () => flipped.push("joker:2"))).toBe(true);
+    expect(guard.flip("blackout", () => flipped.push("blackout"))).toBe(true);
+    ms += 50;
+    expect(guard.flip("joker:1", () => flipped.push("joker:1"))).toBe(false);
+    expect(guard.flip("blackout", () => flipped.push("blackout"))).toBe(false);
+    expect(flipped).toEqual(["joker:1", "joker:2", "blackout"]);
+  });
+
+  it("flips a switch again once the pause after its own last flip has passed", () => {
+    let ms = 1_000;
+    const guard = createStepGuard(() => ms);
+    let flips = 0;
+    expect(guard.flip("hold:3", () => flips++)).toBe(true);
+    ms += STEP_PAUSE_MS - 1;
+    expect(guard.flip("hold:3", () => flips++)).toBe(false);
+    ms += 1;
+    expect(guard.flip("hold:3", () => flips++)).toBe(true);
+    expect(flips).toBe(2);
+  });
+});

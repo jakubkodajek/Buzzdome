@@ -26,7 +26,7 @@ pub struct ImportCounts {
     pub redirects: usize,
     pub lasers: usize,
     pub without_modes: usize,
-    /// Definitions that are not JSON.
+    /// Definitions that are not JSON, not text or too long.
     pub unreadable: usize,
 }
 
@@ -53,8 +53,14 @@ impl Import {
             Ok(Converted::Redirect) => self.counts.redirects += 1,
             Ok(Converted::Laser) => self.counts.lasers += 1,
             Ok(Converted::NoModes) => self.counts.without_modes += 1,
-            Err(_) => self.counts.unreadable += 1,
+            Err(_) => self.unreadable(),
         }
+    }
+
+    /// Counts a definition that could not be read: not JSON, not text, or
+    /// too long.
+    pub fn unreadable(&mut self) {
+        self.counts.unreadable += 1;
     }
 
     /// The library, sorted by manufacturer and model.
@@ -74,38 +80,72 @@ pub enum ArchiveError {
     FormatChanged { version: String },
 }
 
+/// How much a zip may unpack to.
+#[derive(Debug, Clone, Copy)]
+struct Limits {
+    /// Most bytes of one definition; a longer one is counted unreadable.
+    definition: u64,
+    /// Most bytes of `manufacturers.json` and the definitions together.
+    archive: u64,
+}
+
 /// The library in `zip` (bytes of the Open Fixture Library's download),
 /// credited to `source`.
 pub fn from_zip(zip: &[u8], source: LibrarySource) -> Result<(Library, ImportCounts), ArchiveError> {
+    from_zip_within(zip, source, Limits { definition: MAX_DEFINITION_BYTES, archive: MAX_ARCHIVE_BYTES })
+}
+
+/// `from_zip` within `limits`. Only `manufacturers.json` and the entries
+/// named as definitions (`definition_of`) are unpacked; other files, such
+/// as pictures or notes, are passed over unread.
+fn from_zip_within(zip: &[u8], source: LibrarySource, limits: Limits) -> Result<(Library, ImportCounts), ArchiveError> {
     let not_read = |e: &dyn std::fmt::Display| ArchiveError::NotRead(e.to_string());
     let mut archive = zip::ZipArchive::new(Cursor::new(zip)).map_err(|e| not_read(&e))?;
     let mut unpacked = 0;
-    let mut read = |archive: &mut zip::ZipArchive<Cursor<&[u8]>>, index: usize| -> Result<(String, String), ArchiveError> {
+    // At most one byte past the definition limit, counted against the archive's.
+    let mut read = |archive: &mut zip::ZipArchive<Cursor<&[u8]>>, index: usize, name: &str| -> Result<Vec<u8>, ArchiveError> {
         let entry = archive.by_index(index).map_err(|e| not_read(&e))?;
-        let name = entry.name().map_err(|e| not_read(&e))?.into_owned();
-        let mut text = String::new();
-        entry.take(MAX_DEFINITION_BYTES).read_to_string(&mut text).map_err(|e| not_read(&format!("{name}: {e}")))?;
-        unpacked += text.len() as u64;
-        if unpacked > MAX_ARCHIVE_BYTES {
+        let mut bytes = Vec::new();
+        entry.take(limits.definition + 1).read_to_end(&mut bytes).map_err(|e| not_read(&format!("{name}: {e}")))?;
+        unpacked += bytes.len() as u64;
+        if unpacked > limits.archive {
             return Err(not_read(&"it unpacks to too much"));
         }
-        Ok((name, text))
+        Ok(bytes)
     };
-    let manufacturers = archive.index_for_name("manufacturers.json").ok_or_else(|| not_read(&"no manufacturers.json"))?;
-    let (_, manufacturers) = read(&mut archive, manufacturers)?;
+    let index = archive.index_for_name(MANUFACTURERS).ok_or_else(|| not_read(&"no manufacturers.json"))?;
+    let mut manufacturers = read(&mut archive, index, MANUFACTURERS)?;
+    manufacturers.truncate(limits.definition as usize);
+    let manufacturers = String::from_utf8(manufacturers).map_err(|e| not_read(&format!("{MANUFACTURERS}: {e}")))?;
     check_format(&manufacturers)?;
-    let mut import = Import::new(&manufacturers).map_err(|e| not_read(&format!("manufacturers.json: {e}")))?;
+    let mut import = Import::new(&manufacturers).map_err(|e| not_read(&format!("{MANUFACTURERS}: {e}")))?;
     for index in 0..archive.len() {
-        let (name, text) = read(&mut archive, index)?;
-        let Some((maker, model)) = name.strip_suffix(".json").and_then(|path| path.split_once('/')) else { continue };
-        if model.contains('/') {
+        let name = archive.name_for_index(index).ok_or_else(|| not_read(&"an entry is missing"))?.map_err(|e| not_read(&e))?.into_owned();
+        let Some((maker, model)) = definition_of(&name) else { continue };
+        let bytes = read(&mut archive, index, &name)?;
+        if bytes.len() as u64 > limits.definition {
+            import.unreadable();
             continue;
         }
+        let Ok(text) = String::from_utf8(bytes) else {
+            import.unreadable();
+            continue;
+        };
         check_format(&text)?;
         import.add(maker, model, &text);
     }
     let counts = import.counts;
     Ok((import.finish(source), counts))
+}
+
+/// The manufacturers' names in a zip of the Open Fixture Library.
+const MANUFACTURERS: &str = "manufacturers.json";
+
+/// The manufacturer and model keys of the definition at `name` in a zip
+/// (`<manufacturer>/<model>.json`); none for any other file.
+fn definition_of(name: &str) -> Option<(&str, &str)> {
+    let (maker, model) = name.strip_suffix(".json")?.split_once('/')?;
+    (!maker.is_empty() && !model.is_empty() && !model.contains('/')).then_some((maker, model))
 }
 
 /// Refuses a file whose `$schema` link (".../schema-12.6.0/schemas/fixture.json")
@@ -138,13 +178,21 @@ mod tests {
     use std::io::Write;
 
     fn zip(files: &[(&str, &str)]) -> Vec<u8> {
+        let files: Vec<(&str, &[u8])> = files.iter().map(|(name, text)| (*name, text.as_bytes())).collect();
+        zip_bytes(&files)
+    }
+
+    fn zip_bytes(files: &[(&str, &[u8])]) -> Vec<u8> {
         let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        for (name, text) in files {
+        for (name, bytes) in files {
             out.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
-            out.write_all(text.as_bytes()).unwrap();
+            out.write_all(bytes).unwrap();
         }
         out.finish().unwrap().into_inner()
     }
+
+    /// Not UTF-8.
+    const BINARY: &[u8] = &[0x89, b'P', b'N', b'G', 0xff, 0xfe, 0x00, 0xc3];
 
     fn source() -> LibrarySource {
         LibrarySource { name: "Test".into(), copyright: String::new(), url: String::new(), origin: LibraryOrigin::Downloaded, date_ms: 1, licence: String::new() }
@@ -202,5 +250,55 @@ mod tests {
         assert_eq!(from_zip(&bytes, source()).map(|_| ()), none());
         let bytes = zip(&[("manufacturers.json", "{}"), ("acme/par.json", &definition("Par", ""))]);
         assert_eq!(from_zip(&bytes, source()).map(|_| ()), none());
+    }
+
+    #[test]
+    fn files_that_are_not_definitions_are_passed_over_unread() {
+        let manufacturers = manufacturers(r#""acme": { "name": "Acme" }"#);
+        let wash = definition("Wash", r#""Color Changer""#);
+        let bytes = zip_bytes(&[
+            ("manufacturers.json", manufacturers.as_bytes()),
+            ("acme/wash.json", wash.as_bytes()),
+            ("README.bin", BINARY),
+            ("acme/picture.png", BINARY),
+            ("acme/broken.json", BINARY),
+        ]);
+        let (library, counts) = from_zip(&bytes, source()).unwrap();
+        assert_eq!(library.fixtures.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Wash"]);
+        assert_eq!(counts, ImportCounts { unreadable: 1, ..ImportCounts::default() });
+    }
+
+    #[test]
+    fn only_definitions_count_against_the_archive_s_size_and_a_long_one_is_unreadable() {
+        let manufacturers = manufacturers(r#""acme": { "name": "Acme" }"#);
+        let wash = definition("Wash", r#""Color Changer""#);
+        let long = definition(&"L".repeat(1000), r#""Color Changer""#);
+        let big = vec![b'x'; 4000];
+        let limits = Limits { definition: 1000, archive: (manufacturers.len() + wash.len() + 1001) as u64 };
+        let bytes = zip_bytes(&[
+            ("manufacturers.json", manufacturers.as_bytes()),
+            ("notes/big.txt", &big),
+            ("acme/wash.json", wash.as_bytes()),
+            ("acme/long.json", long.as_bytes()),
+        ]);
+        let (library, counts) = from_zip_within(&bytes, source(), limits).unwrap();
+        assert_eq!(library.fixtures.len(), 1);
+        assert_eq!(counts, ImportCounts { unreadable: 1, ..ImportCounts::default() });
+        // A definition cut inside a character at the limit is not read either.
+        let cut = format!("{}é", " ".repeat(999));
+        let bytes = zip_bytes(&[("manufacturers.json", manufacturers.as_bytes()), ("acme/cut.json", cut.as_bytes())]);
+        assert_eq!(from_zip_within(&bytes, source(), limits).unwrap().1.unreadable, 1);
+        // Definitions past the archive's size are refused.
+        let tight = Limits { archive: (manufacturers.len() + wash.len()) as u64, ..limits };
+        let bytes = zip_bytes(&[("manufacturers.json", manufacturers.as_bytes()), ("acme/wash.json", wash.as_bytes()), ("acme/par.json", wash.as_bytes())]);
+        assert!(matches!(from_zip_within(&bytes, source(), tight), Err(ArchiveError::NotRead(_))));
+    }
+
+    #[test]
+    fn a_definition_path_is_one_maker_and_one_model() {
+        assert_eq!(definition_of("acme/wash.json"), Some(("acme", "wash")));
+        for name in ["manufacturers.json", "acme/wash.png", "acme/sub/wash.json", "/wash.json", "acme/.json", "acme/", "README.md"] {
+            assert_eq!(definition_of(name), None, "{name}");
+        }
     }
 }

@@ -5,15 +5,18 @@
 /** How many cells the waiting strip holds at most; past that the last one counts the rest. */
 export const MAX_WAITING_CELLS = 52;
 
-/** The strip's rows for a number of cells: more rows of smaller cells as more wait, so it keeps to its place in the bar. */
-const WAITING_ROWS: readonly { upTo: number; rows: 2 | 3 | 4 }[] = [
+/**
+ * The strip's rows for a number of cells: three rows of flatter cells once
+ * two rows would not fit, never more, so each number stays big enough for
+ * its team to find; more cells make the strip wider (slide.css).
+ */
+const WAITING_ROWS: readonly { upTo: number; rows: 2 | 3 }[] = [
   { upTo: 20, rows: 2 },
-  { upTo: 33, rows: 3 },
-  { upTo: MAX_WAITING_CELLS, rows: 4 },
+  { upTo: MAX_WAITING_CELLS, rows: 3 },
 ];
 
 export interface WaitingStrip {
-  rows: 2 | 3 | 4;
+  rows: 2 | 3;
   /** How many buzzers get a cell. */
   shown: number;
   /** How many more wait than have a cell (the last cell says so). */
@@ -24,8 +27,17 @@ export interface WaitingStrip {
 export function waitingStrip(waiting: number): WaitingStrip {
   const shown = waiting > MAX_WAITING_CELLS ? MAX_WAITING_CELLS - 1 : waiting;
   const cells = shown + (waiting > shown ? 1 : 0);
-  const rows = WAITING_ROWS.find((size) => cells <= size.upTo)?.rows ?? 4;
+  const rows = WAITING_ROWS.find((size) => cells <= size.upTo)?.rows ?? 3;
   return { rows, shown, more: waiting - shown };
+}
+
+/**
+ * How many characters a team name's longest word has, a word ending where
+ * a line may break (a space, after a dash), so slide.css can draw the name
+ * small enough for that word to fit a line of its registration cell.
+ */
+export function longestWord(name: string): number {
+  return Math.max(0, ...name.split(/\s+|(?<=[-–—/])/).map((word) => [...word].length));
 }
 
 /** Rows in a leaderboard column, and columns on a page. */

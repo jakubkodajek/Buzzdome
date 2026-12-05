@@ -348,6 +348,16 @@ export class App {
     await this.press(label);
   }
 
+  /**
+   * Presses a switch (Blackout, Hold, media Pause, a joker) as a person
+   * would: not within `STEP_PAUSE_MS` of the last flip, which the Director
+   * drops as a double click (step-guard.ts `flip`).
+   */
+  async flip(label: StringKey | { text: string }): Promise<void> {
+    await sleep(STEP_PAUSE_MS + 100);
+    await this.press(label);
+  }
+
   /** Presses the quizmaster's `keys` in the Director, after the step pause as `step` does. */
   async stepKeys(...keys: string[]): Promise<void> {
     await this.stepPause();

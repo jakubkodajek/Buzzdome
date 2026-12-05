@@ -6,10 +6,11 @@ import { useSlideSound, type SlideSound } from "../audio/slide-sound";
 import { usePrepareVoice, useReadAloud, useReadAloudSwitch, useVoiceSpeaks, type ReadAloudControl, type ReadAloudSwitch } from "../audio/read-aloud";
 import { clockSeconds } from "../format";
 import { EditorScreen } from "../editor/EditorScreen";
-import { ErrorBoundary, RenderFailed } from "../error-boundary";
+import { ErrorBoundary, QuietBoundary, RenderFailed } from "../error-boundary";
 import { errorNotice, errorText } from "../messages";
 import { NoticeBox, NotSavedBanner } from "../notice";
 import {
+  resumableShow,
   useBackendEvent,
   useClock,
   useGameView,
@@ -68,7 +69,7 @@ import { TeamsTab } from "./TeamsTab";
 import { UpdateBanner } from "./UpdateBanner";
 import { confirmAction } from "../confirm";
 import { useMediaPlayer, type MediaPlayer } from "./useMediaPlayer";
-import { restartOutcome } from "./restart";
+import { restartOutcome, restartPause } from "./restart";
 import { autoStepBar, type AutoStepBar } from "./auto-step";
 import { resumeInfo, staleFile, useShowStart, type ShowStart } from "./show-start";
 import { ToastStack, useToasts } from "./Toasts";
@@ -204,8 +205,20 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
 
   return (
     // `data-step`: the step on screen, which the E2E tests wait for before a step press (StepGuard.shown).
+    // Each part below has its own error boundary: one that fails to render
+    // leaves the rest of the window, and the hooks above (the show's keys,
+    // the remote, the sounds), working.
     <div className={look.dark ? "director dark" : "director"} data-step={view?.stepNo}>
-      <CommandPanel view={view} projector={projector} sound={sound} voice={voice} reading={reading} showStart={showStart} testRun={testRun} onEditor={onEditor} />
+      {/* The commands cannot just vanish: they say they failed and try again (the keys work meanwhile). */}
+      <ErrorBoundary
+        fallback={(message, retry) => (
+          <aside className="command-panel">
+            <RenderFailed t={t} text={t("partFailed")} detail={message} retry={retry} />
+          </aside>
+        )}
+      >
+        <CommandPanel view={view} projector={projector} sound={sound} voice={voice} reading={reading} showStart={showStart} testRun={testRun} onEditor={onEditor} />
+      </ErrorBoundary>
       <div className="workspace">
         <nav className="tabs" role="tablist">
           {tabs.map(([id, label]) => (
@@ -220,13 +233,22 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
             </button>
           ))}
         </nav>
-        <ShowNotSaved />
-        <LearnBanner />
-        {view && reading && beforeSlides(view.phase) && launch.on && <LaunchCheck view={view} quiz={quiz} projector={projector} reading={reading} onTab={setTab} />}
-        <UpdateBanner showRunning={view !== null} />
+        <QuietPart>
+          <ShowNotSaved />
+        </QuietPart>
+        <QuietPart>
+          <LearnBanner />
+        </QuietPart>
+        {/* Tried again at each step of the show. */}
+        <QuietPart resetOn={view?.stepNo}>
+          {view && reading && beforeSlides(view.phase) && launch.on && <LaunchCheck view={view} quiz={quiz} projector={projector} reading={reading} onTab={setTab} />}
+        </QuietPart>
+        <QuietPart>
+          <UpdateBanner showRunning={view !== null} />
+        </QuietPart>
         <div className="tab-body" role="tabpanel">
           <ThemeContext value={theme}>
-            {/* A tab that fails to render keeps the rest of the window, and its keys, working. */}
+            {/* A tab that fails to render says so in its place; another tab is drawn afresh. */}
             <ErrorBoundary key={tab} fallback={(message, retry) => <RenderFailed t={t} text={t("partFailed")} detail={message} retry={retry} />}>
               <TabBody
                 tab={tab}
@@ -244,9 +266,25 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
             </ErrorBoundary>
           </ThemeContext>
         </div>
-        <StatusBar view={view} quiz={quiz} testRun={testRun} projectorOpen={projector.isOpen} hardware={hardware} onTab={setTab} />
+        <QuietPart resetOn={view?.stepNo}>
+          <StatusBar view={view} quiz={quiz} testRun={testRun} projectorOpen={projector.isOpen} hardware={hardware} onTab={setTab} />
+        </QuietPart>
       </div>
     </div>
+  );
+}
+
+/**
+ * A part of the show controls that the window does without when it fails
+ * to render (a banner, the launch check, the status bar): nothing in its
+ * place, and one red message saying so.
+ */
+function QuietPart({ resetOn, children }: { resetOn?: unknown; children: ReactNode }) {
+  const { t, fail } = useApp();
+  return (
+    <QuietBoundary onError={(message) => fail({ text: t("partFailed"), detail: message })} resetOn={resetOn}>
+      {children}
+    </QuietBoundary>
   );
 }
 
@@ -329,15 +367,15 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
   const { t } = useApp();
   const run = useRun();
   const { recent } = showStart;
-  const stale = staleFile(showStart.draft);
+  const stale = staleFile(showStart.draft.state === "read" ? showStart.draft.draft : null);
   return (
     <div className="start-pane">
       {showStart.starting ? (
         <p className="muted" role="status">
-          {t("quizOpening")}
+          {t(showStart.reading ? "showStartReading" : "quizOpening")}
         </p>
       ) : (
-        <p className="muted">{t(showStart.last.session ? "welcome" : "welcomeNoResume")}</p>
+        <p className="muted">{t(resumableShow(showStart.last) ? "welcome" : "welcomeNoResume")}</p>
       )}
       {stale && (
         <div className="start-stale">
@@ -358,10 +396,30 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
   );
 }
 
-/** A command; `pressed`: a toggle, pressed while what it shows is on (the ranking on the projector). */
-function CommandButton(props: { icon: ReactNode; label: string; hint?: string; tone?: "good" | "bad"; pressed?: boolean; disabled?: boolean; onClick: () => void }) {
+/**
+ * A command; `pressed`: a toggle, pressed while what it shows is on (the
+ * ranking on the projector); `compact`: one of a row, its label under its
+ * icon and in full as its tooltip.
+ */
+function CommandButton(props: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  tone?: "good" | "bad";
+  pressed?: boolean;
+  disabled?: boolean;
+  compact?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <button className={`command ${props.tone ?? ""}`} aria-pressed={props.pressed} disabled={props.disabled} onClick={props.onClick}>
+    <button
+      className={`command ${props.tone ?? ""} ${props.compact ? "compact" : ""}`}
+      aria-pressed={props.pressed}
+      title={props.compact ? props.label : undefined}
+      aria-label={props.compact ? props.label : undefined}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
       <span className="command-icon">{props.icon}</span>
       <span className="command-label">
         {props.label}
@@ -410,7 +468,7 @@ function CommandPanel(props: {
   onEditor: (ask: boolean) => void;
 }) {
   const { view, projector, sound, voice, reading, showStart, testRun, onEditor } = props;
-  const { t, lang, notify, caution } = useApp();
+  const { t, lang, notify, caution, steps } = useApp();
   const dispatch = useDispatch();
   const run = useRun();
   const { last } = showStart;
@@ -423,7 +481,8 @@ function CommandPanel(props: {
       setResumeProblem(null);
       return api.resumeLastSession(takeEdits).then((warnings) => warnings.length > 0 && caution(warnings.map((w) => errorText(t, w)).join(" ")), setResumeProblem);
     });
-  const problem = resumeProblem ?? last.problem;
+  const problem = resumeProblem ?? (last.state === "failed" ? last.problem : null);
+  const resumable = resumableShow(last);
 
   const latestView = useLatest(view);
   const hint = (key: string) => keyHint(t, key);
@@ -433,8 +492,10 @@ function CommandPanel(props: {
   // then (`restartOutcome`).
   const restartQuestion = () => {
     if (!view) return;
-    const asked = { slideIndex: view.slideIndex, pausedClock: view.controls.pauseClock };
-    if (asked.pausedClock) dispatch({ type: "pauseClock" });
+    // The clock stops before the question is asked: past the window's step guard, for the step shown (`restartPause`).
+    const pause = restartPause(view);
+    const asked = { slideIndex: view.slideIndex, pausedClock: pause !== null };
+    if (pause) run(api.dispatch(pause.command, pause.seen));
     const answered = (yes: boolean) => {
       const outcome = restartOutcome(yes, asked, latestView.current);
       if (outcome && "command" in outcome) dispatch(outcome.command);
@@ -450,11 +511,11 @@ function CommandPanel(props: {
         {!view ? (
           <>
             {/* First while it is offered: after a crash it is the way back. */}
-            {last.session && (
+            {resumable && (
               <CommandButton
                 icon={<NextIcon />}
                 label={t("resume")}
-                hint={resumeInfo(t, lang, last.session)}
+                hint={resumeInfo(t, lang, resumable)}
                 disabled={showStart.starting}
                 onClick={resume}
               />
@@ -468,19 +529,24 @@ function CommandPanel(props: {
           <>
             <StepCommands view={view} onRestart={restartQuestion} />
             {view.autoStep && <AutoStepNote view={view} step={view.autoStep} />}
-            {sound.available &&
-              (sound.playing ? (
-                <CommandButton icon={<StopIcon />} label={t("stopSound")} onClick={sound.stop} />
-              ) : (
-                <CommandButton icon={<SoundIcon />} label={t("playSound")} onClick={sound.play} />
-              ))}
-            {voice.available &&
-              (voice.speaking ? (
-                <CommandButton icon={<StopIcon />} label={t("stopReading")} onClick={voice.stop} />
-              ) : (
-                <CommandButton icon={<SpeakIcon />} label={t("readQuestion")} onClick={voice.read} />
-              ))}
-            {view.controls.playVideo && <CommandButton icon={<VideoIcon />} label={t("playVideo")} onClick={() => dispatch({ type: "playVideo" })} />}
+            {/* The slide's media side by side in one row (`.command-row`). */}
+            {(sound.available || voice.available || view.controls.playVideo) && (
+              <div className="command-row">
+                {sound.available &&
+                  (sound.playing ? (
+                    <CommandButton compact icon={<StopIcon />} label={t("stopSound")} onClick={() => steps.flip("slideSound", sound.stop)} />
+                  ) : (
+                    <CommandButton compact icon={<SoundIcon />} label={t("playSound")} onClick={() => steps.flip("slideSound", sound.play)} />
+                  ))}
+                {voice.available &&
+                  (voice.speaking ? (
+                    <CommandButton compact icon={<StopIcon />} label={t("stopReading")} onClick={() => steps.flip("reading", voice.stop)} />
+                  ) : (
+                    <CommandButton compact icon={<SpeakIcon />} label={t("readQuestion")} onClick={() => steps.flip("reading", voice.read)} />
+                  ))}
+                {view.controls.playVideo && <CommandButton compact icon={<VideoIcon />} label={t("playVideo")} onClick={() => dispatch({ type: "playVideo" })} />}
+              </div>
+            )}
             <CommandButton
               icon={<ListIcon />}
               label={t(view.leaderboardVisible ? "leaderboardHide" : "leaderboardShow")}
@@ -496,7 +562,7 @@ function CommandPanel(props: {
         {reading && (
           <CommandButton
             icon={<SpeakIcon />}
-            label={t("readAloudSwitch")}
+            label={t("settingsVoice")}
             hint={t(READING_NOW[reading.what])}
             pressed={reading.what !== "off"}
             onClick={reading.toggle}
@@ -607,7 +673,9 @@ function StatusBar({ view, quiz, testRun, projectorOpen, hardware, onTab }: Stat
           {t("colQuestionNo")} {position.n}/{position.total}
         </span>
       )}
-      <span className="status-phase">{phaseLabel(t, view)}</span>
+      <span className="status-phase" title={phaseLabel(t, view)}>
+        {phaseLabel(t, view)}
+      </span>
       {clock && <span className="status-clock">{clock.remainingMs === null ? t("untimed") : t("clockLeft", { s: clockSeconds(clock.remainingMs) })}</span>}
       {view.leaderboardVisible && (
         <span className="status-chip" title={t("leaderboardOnScreen")}>

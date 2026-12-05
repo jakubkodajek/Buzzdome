@@ -8,7 +8,7 @@ import type { Slide } from "../types";
 import { answerIndex, type ElementId } from "./elements";
 import { slideProperties, type SlideEditing, type SlideProperties } from "./properties";
 import { commonRows, type PropertyRow } from "./property-rows";
-import { STYLED_PARTS, styledParts, type StyledPart } from "./slides";
+import { headlinePart, STYLED_PARTS, styledParts, type StyledPart } from "./slides";
 import { lookTitle, styledPartOf, styleProperties, type StyleProperties } from "./style-properties";
 
 export type PageId = "gameplay" | "scoring" | "text" | "media" | "design" | "advanced";
@@ -49,14 +49,30 @@ export function withRows(pages: Page[], keep: (row: PropertyRow) => boolean): Pa
     .filter((p) => p.sections.length > 0);
 }
 
+/**
+ * The look the selection on `slide` sets: of the selected text, of the
+ * headline when the slide itself is selected (an explanation's is its
+ * text); null when the slide draws no such look.
+ */
+export function lookPartOf(slide: Slide, element: ElementId): StyledPart | null {
+  const part = element === "slide" ? headlinePart(slide.type) : styledPartOf(element);
+  return part !== null && styledParts(slide).includes(part) ? part : null;
+}
+
+/** The look the selection sets on every one of `slides` alike (see `lookPartOf`); null when one draws another or none. */
+export function sharedLookPart(slides: readonly Slide[], element: ElementId): StyledPart | null {
+  const parts = slides.map((slide) => lookPartOf(slide, element));
+  return parts.length > 0 && parts.every((part) => part === parts[0]) ? parts[0] : null;
+}
+
 /** The pages for the selected part of the slide, the most used first. */
 function propertyPages(slide: Slide, element: ElementId, { slide: rows, style }: { slide: SlideProperties; style: StyleProperties }): Page[] {
   const page = (id: PageId, sections: Section[]): Page => ({ id, sections });
   const answer = answerIndex(element);
   const look = (part: StyledPart): Section => ({ title: lookTitle(slide, part), rows: style.look(part) });
   // A text selected on the canvas has its look on the design page.
-  const part = styledPartOf(element);
-  const lookPage = part && styledParts(slide).includes(part) ? [page("design", [look(part)])] : [];
+  const part = lookPartOf(slide, element);
+  const lookPage = part ? [page("design", [look(part)])] : [];
 
   if (answer !== null && slide.type === "question") {
     return [

@@ -73,3 +73,15 @@ fn a_compact_manifest_near_its_limit_can_still_be_changed() {
     let changed = save_theme(&json!({ "id": "custom.wide-00000001", "colors": { "accent": "#123456" } }), &roots(&dir), &builtin(), &themes, 1);
     assert!(changed.is_ok(), "an installed design cannot be changed: its own theme.json written again is too large");
 }
+
+/// A Hangul filler shows nothing, so it neither makes a built-in theme's name new nor fills a blank name.
+#[test]
+fn a_design_named_like_a_builtin_or_blank_with_a_filler_is_refused() {
+    let dir = scratch("filler");
+    let themes = dir.join("themes");
+    let builtin = builtin();
+    assert!(save_theme(&json!({ "name": { "cs": "Noc", "en": "Night" } }), &roots(&dir), &builtin, &themes, 1).is_err());
+    assert!(save_theme(&json!({ "name": { "cs": "Noc\u{3164}", "en": "Night\u{3164}" } }), &roots(&dir), &builtin, &themes, 2).is_err());
+    assert!(save_theme(&json!({ "name": "\u{3164}" }), &roots(&dir), &builtin, &themes, 3).is_err());
+    assert!(save_theme(&json!({ "name": "Moře" }), &roots(&dir), &builtin, &themes, 4).is_ok());
+}

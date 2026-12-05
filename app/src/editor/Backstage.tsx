@@ -9,7 +9,7 @@ import type { StringKey } from "../i18n";
 import type { MediaKind } from "../media";
 import { LANGUAGE_LABEL, questionCount, settingsOf, soundsOf } from "../quiz";
 import { RecentFileList } from "../recent-files";
-import type { AllAnswered, Quiz, QuizLanguage, QuizSettings, QuizSounds, ReadAloud, ValidationError } from "../types";
+import type { AllAnswered, Quiz, QuizLanguage, QuizSettings, QuizSounds, ReadAloud, SoundChoice, SoundSlot, ValidationError } from "../types";
 import { actionButton, tooltip, type Action, type Actions } from "./actions";
 import { AiPage } from "./AiPage";
 import { NumberBox, Select, Switch } from "./controls";
@@ -39,6 +39,8 @@ interface BackstageProps {
   onTitle: (title: string) => void;
   onSettings: (settings: QuizSettings) => void;
   onSounds: (sounds: QuizSounds) => void;
+  /** Puts `choice` into `slot` of the quiz's sounds as they are then. */
+  onSoundChoice: (slot: SoundSlot, choice: SoundChoice) => void;
   /** Lets the quizmaster pick a media file of `kinds`, added to the quiz's media; null when none is picked. */
   onPickMedia: (kinds: MediaKind[]) => Promise<string | null>;
   /** Shows a slide (by id) in the editor. */
@@ -127,7 +129,7 @@ function pageFor(page: BackstagePage, props: BackstageProps, open: OpenQuiz) {
   }
 }
 
-function InfoPage({ open, unsaved, onTitle, onShowSlide }: BackstageProps & { open: OpenQuiz }) {
+function InfoPage({ open, unsaved, onTitle, onShowSlide, onShowWelcome }: BackstageProps & { open: OpenQuiz }) {
   const { t } = useApp();
   const quiz = open.history.present;
   const { problems, warnings } = open;
@@ -156,21 +158,21 @@ function InfoPage({ open, unsaved, onTitle, onShowSlide }: BackstageProps & { op
       ) : (
         <>
           <h2>{t("problems", { n: problems.length })}</h2>
-          <ProblemList problems={problems} quiz={quiz} onShowSlide={onShowSlide} />
+          <ProblemList problems={problems} quiz={quiz} onShowSlide={onShowSlide} onShowWelcome={onShowWelcome} />
         </>
       )}
       {warnings.length > 0 && (
         <>
           <h2>{t("warnings", { n: warnings.length })}</h2>
           <p>{t("warningsHint")}</p>
-          <ProblemList problems={warnings} quiz={quiz} onShowSlide={onShowSlide} />
+          <ProblemList problems={warnings} quiz={quiz} onShowSlide={onShowSlide} onShowWelcome={onShowWelcome} />
         </>
       )}
       {open.dropped.length > 0 && (
         <>
           <h2>{t("leftOut", { n: open.dropped.length })}</h2>
           <p>{t("leftOutHint")}</p>
-          <ProblemList problems={open.dropped} quiz={quiz} onShowSlide={onShowSlide} />
+          <ProblemList problems={open.dropped} quiz={quiz} onShowSlide={onShowSlide} onShowWelcome={onShowWelcome} />
         </>
       )}
     </>
@@ -185,7 +187,7 @@ const ALL_ANSWERED_LABEL: Record<AllAnswered, StringKey> = {
 };
 
 /** How the show runs, for the whole quiz (spec QZ-11); each question has its own time, points and answers. */
-function SettingsPage({ open, onSettings, onSounds, onPickMedia, onShowWelcome }: BackstageProps & { open: OpenQuiz }) {
+function SettingsPage({ open, onSettings, onSounds, onSoundChoice, onPickMedia, onShowWelcome }: BackstageProps & { open: OpenQuiz }) {
   const { t } = useApp();
   const quiz = open.history.present;
   const settings = settingsOf(quiz);
@@ -261,7 +263,7 @@ function SettingsPage({ open, onSettings, onSounds, onPickMedia, onShowWelcome }
       <SettingSwitch label={t("answerChart")} hint={t("answerChartHint")} checked={settings.answerChart} onChange={(answerChart) => set({ answerChart })} />
       <ReadAloudSettings quiz={quiz} settings={settings} set={set} />
       <WelcomeSettings onShowWelcome={onShowWelcome} />
-      <SoundsSettings sounds={soundsOf(quiz)} onSounds={onSounds} onPickFile={() => onPickMedia(["audio"])} />
+      <SoundsSettings sounds={soundsOf(quiz)} onSounds={onSounds} onChoice={onSoundChoice} onPickFile={() => onPickMedia(["audio"])} />
     </>
   );
 }
@@ -371,8 +373,18 @@ function SettingSwitch(props: { label: string; hint: string; checked: boolean; o
   );
 }
 
-/** Problems with the slide each is on, which shows that slide. */
-function ProblemList({ problems, quiz, onShowSlide }: { problems: ValidationError[]; quiz: Quiz; onShowSlide: (id: string) => void }) {
+/** Problems with the slide each is on (or the welcome screen), which shows it. */
+function ProblemList({
+  problems,
+  quiz,
+  onShowSlide,
+  onShowWelcome,
+}: {
+  problems: ValidationError[];
+  quiz: Quiz;
+  onShowSlide: (id: string) => void;
+  onShowWelcome: () => void;
+}) {
   const { t } = useApp();
   const slideNumber = new Map(quiz.slides.map((slide, i) => [slide.id, i + 1]));
   return (
@@ -385,6 +397,10 @@ function ProblemList({ problems, quiz, onShowSlide }: { problems: ValidationErro
             {id !== null && n !== undefined ? (
               <button type="button" className="link" onClick={() => onShowSlide(id)}>
                 {t("slide", { n, total: quiz.slides.length })}
+              </button>
+            ) : problem.welcome ? (
+              <button type="button" className="link" onClick={onShowWelcome}>
+                {t("welcomeScreen")}
               </button>
             ) : (
               <b>{t("wholeQuiz")}</b>

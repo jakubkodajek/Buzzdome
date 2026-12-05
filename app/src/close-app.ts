@@ -2,7 +2,8 @@
 // something would be left behind (`close-requested`, `CloseReason`).
 
 import { api } from "./api";
-import { confirmAction, confirmSave, tellFailure, type SaveChoice } from "./confirm";
+import { confirmAction, confirmChanged, confirmSave, tellFailure, type ChangedChoice, type SaveChoice } from "./confirm";
+import { saveDraft } from "./editor/save-draft";
 import { loadDraftAfterWrites } from "./editor/useQuizEditor";
 import type { Translate } from "./i18n";
 import { errorText } from "./messages";
@@ -13,11 +14,13 @@ import type { CloseReason, EditorDraft, Picker, SavedDraft } from "./types";
 export interface CloseDeps {
   /** The editor's draft, after its changes still being written. */
   loadDraft: () => Promise<EditorDraft | null>;
-  editorSave: (draft: string, quiz: EditorDraft["quiz"], saveAs: boolean, picker: Picker) => Promise<SavedDraft | null>;
+  editorSave: (draft: string, quiz: EditorDraft["quiz"], saveAs: boolean, overwrite: boolean, picker: Picker) => Promise<SavedDraft | null>;
   quitApp: () => Promise<void>;
   closeDeclined: () => Promise<void>;
   confirm: (question: string, ok: string) => Promise<boolean>;
   confirmSave: (question: string) => Promise<SaveChoice>;
+  /** Asks what to do with the quiz file `name` that changed on disk since the editor opened it. */
+  confirmChanged: (name: string) => Promise<ChangedChoice>;
   /** Shows why saving failed. */
   failed: (text: string) => Promise<unknown>;
 }
@@ -31,6 +34,7 @@ export function closeDeps(t: Translate): CloseDeps {
     closeDeclined: api.closeDeclined,
     confirm: (question, ok) => confirmAction(t, question, ok),
     confirmSave: (question) => confirmSave(t, question),
+    confirmChanged: (name) => confirmChanged(t, name),
     failed: tellFailure,
   };
 }
@@ -59,10 +63,14 @@ export async function answerClose(t: Translate, reason: CloseReason, deps: Close
   await (quit ? deps.quitApp() : deps.closeDeclined());
 }
 
-/** Saves the editor's draft as the editor's Save does; whether it was saved (not when the quizmaster cancels the file picker, or it failed, which is shown). */
+/**
+ * Saves the editor's draft as the editor's Save does (`saveDraft`); whether
+ * it was saved (not when the quizmaster cancels the file picker or the
+ * question about a changed file, or it failed, which is shown).
+ */
 async function saved(t: Translate, draft: EditorDraft, title: string, deps: CloseDeps): Promise<boolean> {
   try {
-    return (await deps.editorSave(draft.id, draft.quiz, false, quizPicker(t, title))) !== null;
+    return (await saveDraft(deps, draft.id, draft.quiz, false, quizPicker(t, title))) !== null;
   } catch (error) {
     await deps.failed(errorText(t, error));
     return false;

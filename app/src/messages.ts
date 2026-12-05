@@ -54,6 +54,7 @@ const ERROR_KEYS: Record<Exclude<AppError["code"], WordedApart>, StringKey> = {
   mediaDuringShow: "errMediaDuringShow",
   showStarting: "errShowStarting",
   noShowToResume: "errNoShowToResume",
+  unfinishedShow: "errUnfinishedShow",
   notNow: "errNotNow",
   noSuchTheme: "errNoSuchTheme",
   notFromProjector: "errNotFromProjector",
@@ -81,6 +82,7 @@ const ERROR_KEYS: Record<Exclude<AppError["code"], WordedApart>, StringKey> = {
   noDraft: "errNoDraft",
   notRecent: "errNotRecent",
   quizFileGone: "errQuizFileGone",
+  quizFileChanged: "errQuizFileChanged",
   quizFileUnreachable: "errQuizFileUnreachable",
   draftChanged: "errDraftChanged",
   draftNotRead: "errDraftNotRead",
@@ -208,9 +210,14 @@ export function systemWords(detail: string): string {
 
 /**
  * A failed backend call for the quizmaster. Anything that is not an
- * `AppError` (a failure inside Tauri's own IPC, a script error) is shown as it is.
+ * `AppError` (a failure inside Tauri's own IPC, a script error) is shown as
+ * it is, except Tauri's refusal of an argument the command cannot hold
+ * ("invalid args ..."), which is worded with its own text as the detail:
+ * a last resort, as the Director's number fields keep to the bounds the
+ * backend exports (`bindings/Constants.ts`, `bindings/LightsConstants.ts`).
  */
 export function errorNotice(t: Translate, error: unknown): Notice {
+  if (typeof error === "string" && error.startsWith("invalid args")) return { text: t("errValueNotTaken"), detail: error };
   if (!isAppError(error)) return { text: thrownText(error) };
   if (error.code === "file") {
     const text = t(FILE_ACTION_KEYS[error.action], { name: fileName(error.path) });
@@ -234,6 +241,8 @@ function shapeChangeText(t: Translate, change: ShapeChange): string {
       return t("shapeSlideCount", { was: change.was, now: change.now });
     case "slide":
       return t("shapeSlide", { slide: change.slide + 1 });
+    case "slideMoved":
+      return t("shapeSlideMoved", { slide: change.slide + 1 });
   }
 }
 

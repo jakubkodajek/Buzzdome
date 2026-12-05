@@ -52,12 +52,12 @@ const ready: LaunchFacts = {
 
 /** The check's item for `part` with `facts` changed from a ready show. */
 function item(part: CheckItem["part"], facts: Partial<LaunchFacts>): CheckItem | undefined {
-  return launchCheck(t, { ...ready, ...facts }).find((found) => found.part === part);
+  return launchCheck(t, "en", { ...ready, ...facts }).find((found) => found.part === part);
 }
 
 describe("launchCheck", () => {
   it("lists every part in order, all ready, with nothing to fix", () => {
-    const items = launchCheck(t, ready);
+    const items = launchCheck(t, "en", ready);
     expect(items.map((found) => [found.part, found.state, found.fixes])).toEqual([
       ["receiver", "ok", []],
       ["buzzers", "ok", []],

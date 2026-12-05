@@ -97,13 +97,18 @@ export const api = {
   // The backend opens the file pickers: a window names no file to write.
   /** Picks a quiz file to play, which goes first in `recentFiles` so `startShowFromRecent` starts it; null when they cancel. */
   pickQuizFile: (picker: Picker) => invoke<string | null>("pick_quiz_file", { picker }),
-  /** Starts a show of `recent`, a file in `recentFiles`. */
-  startShowFromRecent: (recent: string) => invoke<void>("start_show_from_recent", { recent }),
+  /**
+   * Starts a show of `recent`, a file in `recentFiles`. Over a last show not
+   * finished (or not readable) only when `replaceUnfinished`: the
+   * quizmaster agreed to it (`startQuestion`); else `unfinishedShow`.
+   */
+  startShowFromRecent: (recent: string, replaceUnfinished: boolean) => invoke<void>("start_show_from_recent", { recent, replaceUnfinished }),
   /** Quiz files opened, saved or played lately, latest first. */
   recentFiles: () => invoke<string[]>("recent_files"),
   /** Takes `path` off the recent quiz files; the file stays where it is. */
   forgetRecentFile: (path: string) => invoke<void>("forget_recent_file", { path }),
-  startDemoShow: () => invoke<void>("start_demo_show"),
+  /** Starts a show of the demo quiz; `replaceUnfinished` as for `startShowFromRecent`. */
+  startDemoShow: (replaceUnfinished: boolean) => invoke<void>("start_demo_show", { replaceUnfinished }),
   lastSession: () => invoke<SessionSummary | null>("last_session"),
   /**
    * Resumes the last show, with its quiz file as saved since the show began
@@ -259,10 +264,16 @@ export const api = {
   editorNew: (title: string) => invoke<EditorDraft>("editor_new", { title }),
   /** Opens `recent`, a file in `recentFiles`, or a quiz file the quizmaster picks; null when they cancel. */
   editorOpen: (recent: string | null, picker: Picker) => invoke<EditorDraft | null>("editor_open", { recent, picker }),
-  /** Stores the edited quiz; returns what keeps it from being played. */
-  editorUpdate: (draft: string, quiz: Quiz, unsaved: boolean) => invoke<Checked>("editor_update", { draft, quiz, unsaved }),
-  /** Saves over the quiz file the draft came from, unless `saveAs`, else where the quizmaster picks; returns the path, null when they cancel. */
-  editorSave: (draft: string, quiz: Quiz, saveAs: boolean, picker: Picker) => invoke<SavedDraft | null>("editor_save", { draft, quiz, saveAs, picker }),
+  /** Stores the edited quiz, its write numbered `edit`; returns what keeps it from being played. */
+  editorUpdate: (draft: string, quiz: Quiz, unsaved: boolean, edit: number) => invoke<Checked>("editor_update", { draft, quiz, unsaved, edit }),
+  /** An unsaved edit numbered `edit` waits for a file operation to end: closing the app asks until its write arrives. */
+  editorPending: (draft: string, edit: number) => invoke<void>("editor_pending", { draft, edit }),
+  /**
+   * Saves over the quiz file the draft came from, unless `saveAs`, else where the quizmaster picks; returns the path, null when they cancel.
+   * Saving over that file is refused with `quizFileChanged` when another program changed it since, unless `overwrite` (`editor/save-draft.ts`).
+   */
+  editorSave: (draft: string, quiz: Quiz, saveAs: boolean, overwrite: boolean, picker: Picker) =>
+    invoke<SavedDraft | null>("editor_save", { draft, quiz, saveAs, overwrite, picker }),
   /** Copies a media file of `kinds` the quizmaster picks into the draft; returns its reference (`media/...`), null when they cancel. */
   editorAddMedia: (draft: string, kinds: MediaKind[], picker: Picker) => invoke<string | null>("editor_add_media", { draft, kinds, picker }),
   /** A name for a new category, "`base` 2" or so, that none of `categories` has. */

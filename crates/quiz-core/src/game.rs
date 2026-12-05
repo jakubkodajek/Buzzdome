@@ -14,6 +14,10 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 pub type BuzzerId = u16;
 
+/// The largest buzzer number a command holds: the Director's buzzer fields
+/// take no more (`MAX_BUZZER_ID` in Constants.ts).
+pub const MAX_BUZZER_ID: BuzzerId = BuzzerId::MAX;
+
 /// The version of the rules a journal is replayed with. Bump it whenever
 /// the same commands give another show: a show begun under another
 /// version replays and runs to its end with that version's rules
@@ -46,7 +50,16 @@ pub type BuzzerId = u16;
 /// 9: the welcome screen holds the buzzers back (`Game::welcome_holds_buzzers`):
 /// a press there registers nobody and does nothing, so players handed
 /// their buzzers early cannot join before the quizmaster opens the
-/// registration.
+/// registration. `StartOver` is refused before the slides and `GoToFinal`
+/// in the final ranking, where they only skipped the welcome screen or
+/// entered the final again (`Controls::start_over`, `Controls::go_to_final`).
+/// An edited quiz whose slides moved is refused (`Command::TakeQuiz`).
+/// The quizmaster's pause stands after a buzz judged wrong or a judged
+/// player switched off (`Game::runs_after_buzz`), and a paused question
+/// that closes for having nobody left to answer holds its step
+/// (`QuizSettings::all_answered`) for the quizmaster's Next. A quiz taken
+/// with fewer jokers takes back jokers played on questions not ended
+/// (`Command::TakeQuiz`).
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -323,8 +336,18 @@ pub enum Command {
     /// (`Game::scored_slide`), which keeps its slide as played. Refused
     /// while a question is in play, whose clock and answers go by the quiz
     /// it began with, and for a quiz of another shape
-    /// (`Quiz::shape_change`). Only the app gives it, never a window
-    /// (`may_give`).
+    /// (`Quiz::shape_change`): from rules version 9 also one whose slides
+    /// moved, were removed or added keeping each place's shape (compared by
+    /// `Slide::id`); a show begun before compared each place's shape alone,
+    /// and replays so, while the app checks every show by id before it
+    /// journals the quiz (`take_edited`). Only the app gives it, never a window
+    /// (`may_give`). A quiz taken while a question waits for its reading
+    /// leaves it waiting, even if the show then reads nothing (the taken
+    /// quiz reads less and the quizmaster did not switch reading); the
+    /// Director's `ReadingDone` or Next starts it. From rules version 9 a
+    /// quiz that gives fewer jokers takes back those played on questions
+    /// that have not ended beyond its count, all of them in a quiz without
+    /// jokers (`Game::trim_jokers`); before, they stayed and doubled.
     TakeQuiz {
         #[serde(deserialize_with = "journaled_quiz")]
         quiz: Box<Quiz>,
@@ -344,8 +367,11 @@ pub struct Stamped {
     /// When the command was given or the press received, in milliseconds
     /// since the Unix epoch on the app's show clock (`buzzers::clock`): it
     /// reads the wall clock once and counts on from a monotonic clock, so
-    /// within a run it never goes back, whatever the system clock does.
-    /// Across a restart it may: a resumed show restarts a question that was
+    /// within a run that clock never goes back, whatever the system clock
+    /// does. Commands still may, by up to the receiver's timer window:
+    /// fastest-finger presses held for it go on in the order of the
+    /// buzzers' timers, each stamped with its own arrival
+    /// (`buzzers::timer_order`). Across a restart it may: a resumed show restarts a question that was
     /// in play (`Game::recovery_command`), so no clock spans two runs.
     pub at_ms: u64,
     pub command: Command,
@@ -388,9 +414,16 @@ pub struct Controls {
     pub resume_clock: bool,
     pub close_question: bool,
     pub play_video: bool,
-    /// `GoTo`, `GoToFinal`, `StartOver` and `ResetScores`: not while a
-    /// question is in play, whose score changes would go with it.
+    /// `GoTo` and `ResetScores`: not while a question is in play, whose
+    /// score changes would go with it.
     pub go_to: bool,
+    /// `GoToFinal`: as `go_to`, and from rules version 9 not in the final
+    /// ranking it goes to, which it would only enter again from its start
+    /// (an interim final-ranking slide still goes on to it).
+    pub go_to_final: bool,
+    /// `StartOver`: as `go_to`, and from rules version 9 not on the welcome
+    /// screen or in the lobby, before the slides began.
+    pub start_over: bool,
     /// `RestartQuestion`: while a question is in play, the way to leave it
     /// without scoring it and ask it again. Not once it closed, as its
     /// results are on screen; a show begun before rules version 4 also
@@ -446,11 +479,19 @@ pub struct Clock {
     /// or when it went on after a player's buzz. The quizmaster's pause does
     /// not move it.
     pub presses_from_ms: u64,
+    /// The quizmaster paused the clock (`Command::PauseClock`) and has not
+    /// resumed it, apart from the pause a buzz makes: from rules version 9
+    /// a clock stopped by a buzz goes on after it only if it ran before
+    /// (`Game::runs_after_buzz`). The show's own: the windows go by
+    /// `Game::controls`, so it is left out of what they get.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub quizmaster_paused: bool,
 }
 
 impl Clock {
     fn start(limit_ms: Option<u64>, now: u64) -> Clock {
-        Clock { limit_ms, elapsed_before_ms: 0, running_since_ms: Some(now), presses_from_ms: now }
+        Clock { limit_ms, elapsed_before_ms: 0, running_since_ms: Some(now), presses_from_ms: now, quizmaster_paused: false }
     }
 
     pub fn elapsed_ms(&self, now: u64) -> u64 {
@@ -484,11 +525,14 @@ impl Clock {
         self.remaining_ms(now) == Some(0)
     }
 
-    /// The clock goes on after a player's buzz was judged wrong where buzzes
-    /// do not queue (`Game::queues_buzzes`); presses received while that
-    /// player answered do not count.
-    fn go_on_after_buzz(&mut self, now: u64) {
-        self.resume(now);
+    /// The question goes on after a player's buzz was judged wrong where
+    /// buzzes do not queue (`Game::queues_buzzes`), its clock running if
+    /// `runs` (`Game::runs_after_buzz`); presses received while that player
+    /// answered do not count.
+    fn go_on_after_buzz(&mut self, now: u64, runs: bool) {
+        if runs {
+            self.resume(now);
+        }
         self.presses_from_ms = now;
     }
 
@@ -548,8 +592,10 @@ pub enum QuestionStep {
 #[serde(tag = "phase", rename_all = "camelCase")]
 pub enum Phase {
     /// The quiz's welcome screen, which the show opens on when the quiz has
-    /// one switched on (`Quiz::welcome`); Next goes on to the lobby. A
-    /// buzzer pressed meanwhile registers, as in the lobby.
+    /// one switched on (`Quiz::welcome`); Next goes on to the lobby. From
+    /// rules version 9 it holds the buzzers back
+    /// (`Game::welcome_holds_buzzers`); before, a press there registered as
+    /// in the lobby.
     Welcome,
     /// Before the first slide: buzzers register by pressing any button.
     Lobby,
@@ -766,7 +812,9 @@ pub struct Game {
     /// start a question's sound and reading afresh whenever this grows.
     askings: u32,
     /// The question on screen was shown waiting for the Director to read it
-    /// out before its clock starts (`Command::ReadingDone`).
+    /// out before its clock starts (`Command::ReadingDone`). A quiz taken
+    /// meanwhile (`Command::TakeQuiz`) leaves it set even if the show then
+    /// reads nothing; `ReadingDone` or Next ends the wait.
     awaiting_reading: bool,
     /// What the quizmaster switched reading out to in this show
     /// (`Command::SetReadAloud`); None while it reads as the quiz says.
@@ -1131,6 +1179,8 @@ impl Game {
             close_question: running.is_some(),
             play_video: self.shows_video(),
             go_to: self.can_jump(),
+            go_to_final: self.can_go_to_final(),
+            start_over: self.can_start_over(),
             restart_question: self.question_restartable(),
             set_joker: self.open_joker_slide().is_some(),
             reading_done: self.awaiting_reading,
@@ -1454,9 +1504,14 @@ impl Game {
                 }
                 self.jump_to(*slide, now)
             }
-            Command::GoToFinal => self.jump_to(self.final_index(), now),
+            Command::GoToFinal => {
+                if !self.can_go_to_final() {
+                    return Err(GameError::NotNow);
+                }
+                self.jump_to(self.final_index(), now)
+            }
             Command::StartOver => {
-                if !self.can_jump() {
+                if !self.can_start_over() {
                     return Err(GameError::NotNow);
                 }
                 self.reset_scores();
@@ -1471,6 +1526,7 @@ impl Game {
             Command::PauseClock => match &mut self.phase {
                 Phase::Question(QuestionStep::Running { clock }) if clock.is_running() => {
                     clock.pause(now);
+                    clock.quizmaster_paused = true;
                     Ok(vec![])
                 }
                 _ => Err(GameError::NotNow),
@@ -1478,20 +1534,16 @@ impl Game {
             Command::ResumeClock => match &mut self.phase {
                 Phase::Question(QuestionStep::Running { clock }) if !clock.is_running() => {
                     clock.resume(now);
+                    clock.quizmaster_paused = false;
                     Ok(vec![])
                 }
                 _ => Err(GameError::NotNow),
             },
             Command::CloseQuestion => match &self.phase {
                 Phase::Question(QuestionStep::Running { clock }) => {
-                    let timed_out = clock.expired(now);
                     // A clock left to run out with nobody left to answer (`closes_as_answered`).
-                    let answered = timed_out && self.quiz.settings.run_clock_out && self.nobody_left_to_answer();
-                    let mut effects = if answered { self.close_answered(now) } else { self.close_question(now) };
-                    if timed_out {
-                        effects.push(Effect::Sound { cue: Cue::TimeUp });
-                    }
-                    Ok(effects)
+                    let answered = clock.expired(now) && self.quiz.settings.run_clock_out && self.nobody_left_to_answer();
+                    Ok(if answered { self.close_answered(now) } else { self.close_question(now) })
                 }
                 _ => Err(GameError::NotNow),
             },
@@ -1581,7 +1633,9 @@ impl Game {
                 if self.question_in_play() {
                     return Err(GameError::NotNow);
                 }
-                if let Some(change) = self.quiz.shape_change(quiz) {
+                // A show begun before rules version 9 took moved slides of the same shape.
+                let change = if self.rules_version >= 9 { self.quiz.shape_change(quiz) } else { self.quiz.shape_change_by_place(quiz) };
+                if let Some(change) = change {
                     return Err(GameError::OtherShape(change));
                 }
                 let mut taken = (**quiz).clone();
@@ -1590,6 +1644,9 @@ impl Game {
                     taken.slides[slide] = self.quiz.slides[slide].clone();
                 }
                 self.quiz = taken;
+                if self.rules_version >= 9 {
+                    self.trim_jokers();
+                }
                 Ok(vec![])
             }
             Command::PlayVideo => {
@@ -1599,6 +1656,28 @@ impl Game {
                 self.video_plays = self.video_plays.saturating_add(1);
                 self.hold_pending_step();
                 Ok(vec![])
+            }
+        }
+    }
+
+    /// Takes back the jokers played on questions that have not ended
+    /// (`closed_questions`) beyond what the quiz's settings now give a
+    /// player (`QuizSettings::jokers`), all of them in a quiz without
+    /// jokers, where none could be taken back by hand: a quiz taken during
+    /// the show (`Command::TakeQuiz`) may give fewer. Those on questions
+    /// that ended stand, as their scores do; the later ones go first.
+    fn trim_jokers(&mut self) {
+        let allowed = usize::from(self.quiz.settings.jokers);
+        let mut played: BTreeMap<BuzzerId, usize> = BTreeMap::new();
+        for &(_, buzzer) in &self.jokers {
+            *played.entry(buzzer).or_default() += 1;
+        }
+        let unended: Vec<(usize, BuzzerId)> = self.jokers.iter().rev().copied().filter(|(slide, _)| !self.closed_questions.contains(slide)).collect();
+        for joker in unended {
+            let count = played.entry(joker.1).or_default();
+            if *count > allowed {
+                *count -= 1;
+                self.jokers.remove(&joker);
             }
         }
     }
@@ -1760,18 +1839,27 @@ impl Game {
 
     /// Closes the running question at `now` for having nobody left to
     /// answer it, for the step the quiz's settings then take (`pending_step`).
+    /// From rules version 9 a question whose clock the quizmaster paused
+    /// holds that step, as `PauseClock` would: it waits for their Next. A
+    /// running question's clock stands still only by their pause.
     fn close_answered(&mut self, now: u64) -> Vec<Effect> {
-        self.auto_step_from = Some(now);
+        let paused = self.rules_version >= 9 && self.clock().is_some_and(|clock| !clock.is_running());
+        self.auto_step_from = (!paused).then_some(now);
         self.close_question(now)
     }
 
     /// Closes the running question. An everyone-answers question counts
     /// the players switched on now (`counted`) and scores their answers;
-    /// a right answer adds its time to the player's answering time.
+    /// a right answer adds its time to the player's answering time. One
+    /// whose time is up gives the time's-up cue, after its lights, however
+    /// it closes: by time up, or by the quizmaster or a switch in the
+    /// grace after it (`PRESS_GRACE_MS`), as it ends timed out
+    /// (`QuestionEnd::timed_out`).
     fn close_question(&mut self, now: u64) -> Vec<Effect> {
         let Some(q) = self.question().cloned() else {
             return vec![];
         };
+        let timed_out = self.clock().is_some_and(|clock| clock.expired(now));
         self.end_question(QuestionStep::Closed, now);
         if q.mode == AnswerMode::Everyone {
             self.counted = self.enabled_buzzers().collect();
@@ -1786,7 +1874,11 @@ impl Game {
                 }
             }
         }
-        vec![self.lights_now()]
+        let mut effects = vec![self.lights_now()];
+        if timed_out {
+            effects.push(Effect::Sound { cue: Cue::TimeUp });
+        }
+        effects
     }
 
     /// Ends the current question at `step`: closed, or won by a fastest
@@ -1840,8 +1932,21 @@ impl Game {
         if right {
             self.credit(buzzer, buzz, true, q.points_at(elapsed));
             self.reveal(Some(buzzer), now);
-            // The others were locked while the buzz was judged, unless they could still buzz or waited their turn.
-            let others = if self.queues_buzzes() { vec![self.lights_now()] } else { vec![] };
+            // The others were locked while the buzz was judged, unless they
+            // could still buzz or waited their turn, or showed a buzz judged
+            // wrong before, which the reveal locks too (`light_of`); a
+            // switched-off player's buzzer showed locked already.
+            let others = if self.queues_buzzes() {
+                vec![self.lights_now()]
+            } else {
+                let judged_wrong: Vec<_> = self
+                    .locked_out
+                    .iter()
+                    .filter(|&&lit| lit != buzzer && self.players.get(&lit).is_some_and(|p| p.enabled))
+                    .map(|&lit| (lit, self.light_of(lit)))
+                    .collect();
+                if judged_wrong.is_empty() { vec![] } else { vec![Effect::Lights { lights: judged_wrong }] }
+            };
             return Ok(others
                 .into_iter()
                 .chain([
@@ -1858,7 +1963,7 @@ impl Game {
             self.pass_turn(clock, now);
         } else {
             let mut clock = clock;
-            clock.go_on_after_buzz(now);
+            clock.go_on_after_buzz(now, self.runs_after_buzz(&clock));
             self.phase = Phase::Question(QuestionStep::Running { clock });
         }
         let mut effects = vec![
@@ -1881,16 +1986,27 @@ impl Game {
 
     /// Passes the question on from the buzz judged now (`queues_buzzes`):
     /// the next buzz waiting is judged with `clock` still stopped, or, once
-    /// nobody waits, the clock goes on with the time it had left. Presses
-    /// made while the buzzes were judged were queued, so all of them count.
+    /// nobody waits, the clock goes on with the time it had left, unless
+    /// the quizmaster had paused it (`runs_after_buzz`). Presses made while
+    /// the buzzes were judged were queued, so all of them count.
     fn pass_turn(&mut self, mut clock: Clock, now: u64) {
         self.phase = match self.next_in_turn() {
             Some(next) => Phase::Question(QuestionStep::Buzzed { buzzer: next.buzzer, button: next.button, clock }),
             None => {
-                clock.resume(now);
+                if self.runs_after_buzz(&clock) {
+                    clock.resume(now);
+                }
                 Phase::Question(QuestionStep::Running { clock })
             }
         };
+    }
+
+    /// Whether `clock`, stopped by a buzz, runs again once the question goes
+    /// on without a buzz to judge: from rules version 9 only if it ran
+    /// before the buzz, so the quizmaster's pause stands until their Resume
+    /// (`Clock::quizmaster_paused`); before, always.
+    fn runs_after_buzz(&self, clock: &Clock) -> bool {
+        self.rules_version < 9 || !clock.quizmaster_paused
     }
 
     /// Shows the question's answer at `now`, which ends it if it had not
@@ -1995,6 +2111,22 @@ impl Game {
     /// while a question is in play.
     fn can_jump(&self) -> bool {
         self.jumps_out_of_a_question() || !self.question_in_play()
+    }
+
+    /// Whether `GoToFinal` applies: as `can_jump`, and from rules version 9
+    /// not in the final ranking it goes to (`final_index`), which it would
+    /// enter again from its start; from an interim final-ranking slide it
+    /// still goes on to the final. The show's own step past the last slide
+    /// comes from a question.
+    fn can_go_to_final(&self) -> bool {
+        let in_the_final = matches!(self.phase, Phase::Final { .. }) && self.slide == self.final_index();
+        self.can_jump() && !(self.rules_version >= 9 && in_the_final)
+    }
+
+    /// Whether `StartOver` applies: as `can_jump`, and from rules version 9
+    /// not before the slides, where it would only skip the welcome screen.
+    fn can_start_over(&self) -> bool {
+        self.can_jump() && !(self.rules_version >= 9 && self.before_slides())
     }
 
     /// Whether a jump may leave a question in play, as before rules version

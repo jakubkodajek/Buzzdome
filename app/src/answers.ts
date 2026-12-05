@@ -17,11 +17,6 @@ export function answerIndex(button: Button): number | null {
   return index < 0 ? null : index;
 }
 
-/** How a button is written on screen: its letter, or a dot for the big button. */
-export function buttonLabel(button: Button): string {
-  return button === "big" ? "●" : button.toUpperCase();
-}
-
 /** A button in words, where a dot would not say which it is (a list, a log): its letter, or "big button". */
 export function buttonName(t: Translate, button: Button): string {
   return button === "big" ? t("bigButton") : button.toUpperCase();

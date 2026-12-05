@@ -4,7 +4,7 @@
  * Why a show cannot take a quiz edited since it began in place of its
  * copy (`Quiz::shape_change`, `Command::TakeQuiz`): what the show has
  * done is kept by slide number and by answer, so the edited quiz must
- * have the same slides, in the same order, each of the same type, and its
- * questions the same mode and number of answers.
+ * have the same slides (by `Slide::id`), in the same order, each of the
+ * same type, and its questions the same mode and number of answers.
  */
-export type ShapeChange = { "change": "slideCount", was: number, now: number, } | { "change": "slide", slide: number, };
+export type ShapeChange = { "change": "slideCount", was: number, now: number, } | { "change": "slide", slide: number, } | { "change": "slideMoved", slide: number, };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NO_CONTROLS, previewView } from "./host/preview";
 import { translator } from "./i18n";
 import { KEY_BUZZERS, PROJECTOR_COMMANDS } from "./bindings/ProjectorCommands";
-import { commandForAction, commandForKey, commandForRemote, ESC_AGAIN_MS, isFieldTarget, isHeldButtonPress, isPlainKey, isProjectorCloseKey, isTypingTarget, keyboardHelp, keyCombo, keyHint, KEYS, projectorKeyActs, showKey } from "./keyboard";
+import { commandForAction, commandForKey, commandForRemote, ESC_AGAIN_MS, isFieldTarget, isHeldButtonPress, isPlainKey, isProjectorCloseKey, isTypingTarget, keyboardHelp, keyCombo, keyHint, KEYS, pointerFocusToDrop, projectorKeyActs, showKey } from "./keyboard";
 import type { Controls, GameView, Phase } from "./types";
 
 const slide = { id: "q1", type: "billboard", title: "Round 1", text: "", notes: "", picture: null, video: null, sound: null, background: null } as const;
@@ -53,7 +53,7 @@ describe("commandForKey", () => {
 
   it("gives only commands the projector may give, as its keys are the same", () => {
     const keys = [..."abcdefghijklmnopqrstuvwxyz0123456789", " ", "ArrowRight", "PageDown", "ArrowLeft", "PageUp", "Enter", "Escape", "Backspace"];
-    const all: Controls = { next: true, remoteNext: true, judge: true, pauseClock: true, resumeClock: true, closeQuestion: true, playVideo: true, goTo: true, restartQuestion: true, setJoker: true, readingDone: false, nextStep: "nextSlide" };
+    const all: Controls = { next: true, remoteNext: true, judge: true, pauseClock: true, resumeClock: true, closeQuestion: true, playVideo: true, goTo: true, goToFinal: true, startOver: true, restartQuestion: true, setJoker: true, readingDone: false, nextStep: "nextSlide" };
     const views = [viewWith(all), viewWith({ ...all, pauseClock: false }, true)].map((view) => ({ ...view, previousSlide: 1 }));
     const given = new Set(views.flatMap((view) => keys.map((key) => commandForKey(key, view)?.type).filter((type) => type !== undefined)));
     expect([...given].filter((type) => !PROJECTOR_COMMANDS.includes(type))).toEqual([]);
@@ -76,7 +76,7 @@ describe("commandForKey", () => {
 
 describe("commandForAction", () => {
   it("does what the keyboard's key for the action does", () => {
-    const all: Controls = { next: true, remoteNext: true, judge: true, pauseClock: true, resumeClock: false, closeQuestion: true, playVideo: true, goTo: true, restartQuestion: true, setJoker: true, readingDone: false, nextStep: "nextSlide" };
+    const all: Controls = { next: true, remoteNext: true, judge: true, pauseClock: true, resumeClock: false, closeQuestion: true, playVideo: true, goTo: true, goToFinal: true, startOver: true, restartQuestion: true, setJoker: true, readingDone: false, nextStep: "nextSlide" };
     const pairs = [
       ["next", " "],
       ["judgeRight", "y"],
@@ -102,7 +102,7 @@ describe("commandForAction", () => {
 });
 
 describe("commandForRemote", () => {
-  const all: Controls = { next: true, remoteNext: true, judge: true, pauseClock: true, resumeClock: false, closeQuestion: true, playVideo: true, goTo: true, restartQuestion: true, setJoker: true, readingDone: false, nextStep: "nextSlide" };
+  const all: Controls = { next: true, remoteNext: true, judge: true, pauseClock: true, resumeClock: false, closeQuestion: true, playVideo: true, goTo: true, goToFinal: true, startOver: true, restartQuestion: true, setJoker: true, readingDone: false, nextStep: "nextSlide" };
   const clock = { limitMs: 30_000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 };
   const inStep = (step: "ready" | "running" | "closed"): GameView => {
     const phase: Phase = step === "running" ? { phase: "question", step, clock } : { phase: "question", step };
@@ -241,5 +241,33 @@ describe("isTypingTarget", () => {
     expect(isFieldTarget(target("SELECT"))).toBe(true);
     expect(isFieldTarget(target("TEXTAREA"))).toBe(true);
     expect(isFieldTarget(target("BUTTON"))).toBe(false);
+  });
+});
+
+describe("pointerFocusToDrop", () => {
+  /** A target as the pointer finds it, `inside` the choice of a radio group when given. */
+  const element = (tagName: string, more: { type?: string; inside?: object } = {}) => ({
+    tagName,
+    type: more.type,
+    closest: (selector: string) => (selector === '[role="radio"]' ? (more.inside ?? null) : null),
+  });
+
+  it("lets go of a slider moved with the pointer", () => {
+    const slider = element("INPUT", { type: "range" });
+    expect(pointerFocusToDrop(slider as unknown as EventTarget)).toBe(slider);
+  });
+
+  it("lets go of a radio group's choice picked with the pointer, also when the pointer was on its picture", () => {
+    const radio = element("BUTTON");
+    const withRole = { ...radio, closest: () => radio };
+    expect(pointerFocusToDrop(withRole as unknown as EventTarget)).toBe(radio);
+    expect(pointerFocusToDrop(element("IMG", { inside: radio }) as unknown as EventTarget)).toBe(radio);
+  });
+
+  it("keeps the focus of any other control", () => {
+    for (const target of [element("BUTTON"), element("INPUT", { type: "text" }), element("INPUT", { type: "number" }), element("SELECT")]) {
+      expect(pointerFocusToDrop(target as unknown as EventTarget)).toBeNull();
+    }
+    expect(pointerFocusToDrop(null)).toBeNull();
   });
 });

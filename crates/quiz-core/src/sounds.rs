@@ -261,6 +261,15 @@ count_up_to!(effects_volume, super::DEFAULT_EFFECTS_VOLUME, super::MAX_SOUND_VOL
 count_up_to!(music_volume, super::DEFAULT_MUSIC_VOLUME, super::MAX_SOUND_VOLUME);
 
 impl Game {
+    /// Whether the welcome screen's intro video plays its own sound now
+    /// (`Welcome::plays_intro_sound`), in place of the welcome music: on
+    /// the welcome screen while the leaderboard is not shown over it, whose
+    /// music it then makes way for. `music` reads it, so the two never
+    /// sound together.
+    pub fn intro_sound(&self) -> bool {
+        self.phase() == &Phase::Welcome && !self.leaderboard_visible() && self.quiz().welcome.plays_intro_sound()
+    }
+
     /// The music the show's moment takes, if any. It stops while the clock
     /// is paused, while a buzz is judged and while a question's answers are
     /// in but not shown, so that those are heard in silence.
@@ -270,7 +279,7 @@ impl Game {
         }
         match self.phase() {
             // The intro video's own sound plays instead.
-            Phase::Welcome if self.quiz().welcome.plays_intro_sound() => None,
+            Phase::Welcome if self.intro_sound() => None,
             Phase::Welcome | Phase::Lobby => Some(SoundSlot::LobbyMusic),
             Phase::Billboard | Phase::Explanation | Phase::EndOfRound => Some(SoundSlot::BetweenMusic),
             Phase::Question(QuestionStep::Running { clock }) if clock.is_running() => Some(SoundSlot::ClockMusic),
@@ -349,7 +358,7 @@ mod tests {
         assert_eq!(Quiz::from_json(&serde_json::to_string(&quiz).unwrap()).unwrap().sounds, quiz.sounds);
         assert_eq!(quiz.media_files().into_iter().collect::<Vec<_>>(), ["media/buzz.png", "media/intro.mp3"]);
         let problems = quiz.validate().unwrap_err();
-        assert!(matches!(&problems[..], [ValidationError { slide_id: None, problem: Problem::SoundMedia { slot: SoundSlot::Buzz, .. } }]));
+        assert!(matches!(&problems[..], [ValidationError { slide_id: None, problem: Problem::SoundMedia { slot: SoundSlot::Buzz, .. }, .. }]));
         let unread = r#"{ "schemaVersion": 5, "title": "Q", "theme": null, "slides": [], "sounds": "loud" }"#;
         assert_eq!(Quiz::from_json(unread).unwrap().sounds, QuizSounds::default());
     }

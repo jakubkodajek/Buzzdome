@@ -20,7 +20,7 @@
 
 use quiz_core::{
     AllAnswered, AnswerMode, Button, Command, CorrectAnswer, Effect, Game, GameError, Light, Phase, Question, QuestionStep, Quiz,
-    QuizSettings, ReadAloud, Slide, SlideContent, Stamped, VideoClip, FULL_SHARE, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_ANSWERS, MAX_EVERYONE_ANSWERS,
+    QuizSettings, ReadAloud, ShapeChange, Slide, SlideContent, Stamped, VideoClip, FULL_SHARE, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_ANSWERS, MAX_EVERYONE_ANSWERS,
     MAX_JOKERS, MAX_POINTS, MAX_TEAMS, MIN_EVERYONE_ANSWERS, PRESS_GRACE_MS, REPLAYS_AS_PLAYED_FROM, RULES_VERSION,
 };
 use std::collections::BTreeMap;
@@ -126,6 +126,11 @@ pub fn random_quiz(rng: &mut Rng) -> Quiz {
     };
     // Now and then the show opens on a welcome screen.
     quiz.welcome.on = rng.chance(30);
+    // Its intro video then sometimes plays its own sound in place of the music.
+    if quiz.welcome.on && rng.chance(50) {
+        quiz.welcome.intro = Some("media/intro.mp4".into());
+        quiz.welcome.intro_sound = rng.chance(50);
+    }
     if let Err(errors) = quiz.validate() {
         panic!("the generator wrote a quiz the editor would refuse: {errors:?}");
     }
@@ -170,8 +175,12 @@ fn random_question(rng: &mut Rng, n: usize) -> Question {
 }
 
 /// `quiz` as its writer may have saved it while a show of it ran: texts,
-/// points, clocks and right answers changed, the slides kept; now and then
-/// with a slide more or less, which a show refuses (`Quiz::shape_change`).
+/// points, clocks and right answers changed, the slides kept, and now and
+/// then its reading (`read_aloud`, `clock_after_reading`),
+/// `start_on_next` and the steps taken by themselves (`all_answered`,
+/// `next_after_reveal` and their waits) changed too; now and then with a slide more or less,
+/// or with slides moved, or one removed and another added, keeping each
+/// place's shape, which a show refuses (`Quiz::shape_change`).
 pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
     let mut edited = quiz.clone();
     if rng.chance(10) {
@@ -180,6 +189,10 @@ pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
         } else {
             edited.slides.pop();
         }
+        return edited;
+    }
+    if rng.chance(8) && !edited.slides.is_empty() {
+        moved_slides(&mut edited, rng);
         return edited;
     }
     for (n, slide) in edited.slides.iter_mut().enumerate() {
@@ -195,7 +208,55 @@ pub fn edited_quiz(quiz: &Quiz, rng: &mut Rng) -> Quiz {
             question.correct = vec![CorrectAnswer { answer, share: FULL_SHARE }];
         }
     }
+    if rng.chance(20) {
+        edited.settings.read_aloud = [ReadAloud::Off, ReadAloud::Question, ReadAloud::QuestionAndAnswers][rng.index(3)];
+    }
+    if rng.chance(20) {
+        edited.settings.clock_after_reading = !edited.settings.clock_after_reading;
+    }
+    if rng.chance(20) {
+        edited.settings.start_on_next = !edited.settings.start_on_next;
+    }
+    // The steps the show takes by itself, which a resume with the edits holds (`resume_show`).
+    if rng.chance(20) {
+        edited.settings.all_answered = *rng.pick(&[AllAnswered::Wait, AllAnswered::Reveal, AllAnswered::NextSlide]);
+        edited.settings.all_answered_delay_s = rng.between(0, u64::from(MAX_ALL_ANSWERED_DELAY_S)) as u8;
+    }
+    if rng.chance(20) {
+        edited.settings.next_after_reveal = !edited.settings.next_after_reveal;
+        edited.settings.next_after_reveal_delay_s = rng.between(0, u64::from(MAX_AFTER_REVEAL_DELAY_S)) as u8;
+    }
     edited
+}
+
+/// Moves `quiz`'s slides keeping each place's shape: two slides of the
+/// same shape swapped, or else one removed and another of its shape added
+/// at the end (always possible with the last slide).
+fn moved_slides(quiz: &mut Quiz, rng: &mut Rng) {
+    let original = quiz.clone();
+    let same_shape = |edited: &Quiz| matches!(original.shape_change(edited), Some(ShapeChange::SlideMoved { .. }));
+    let len = quiz.slides.len();
+    if rng.chance(50) {
+        for _ in 0..8 {
+            let (a, b) = (rng.index(len), rng.index(len));
+            quiz.slides.swap(a, b);
+            if same_shape(quiz) {
+                return;
+            }
+            quiz.slides.swap(a, b);
+        }
+    }
+    let at = if rng.chance(50) { rng.index(len) } else { len - 1 };
+    for removed in [at, len - 1] {
+        let mut slide = quiz.slides.remove(removed);
+        slide.id = format!("replaced-{}", rng.next_u64());
+        quiz.slides.push(slide);
+        if same_shape(quiz) {
+            return;
+        }
+        *quiz = original.clone();
+    }
+    unreachable!("the last slide removed and added again under another id keeps every place's shape");
 }
 
 /// The step commands the Director's buttons give.
@@ -247,7 +308,9 @@ fn offered(game: &Game, command: &Command) -> Option<bool> {
         // Not a button: the Director sends it whenever a reading ends, and the show ignores one it does not wait for.
         Command::ReadingDone { slide } => return (c.reading_done && *slide == game.slide_index()).then_some(true),
         Command::PlayVideo => c.play_video,
-        Command::GoToFinal | Command::StartOver | Command::ResetScores => c.go_to,
+        Command::GoToFinal => c.go_to_final,
+        Command::StartOver => c.start_over,
+        Command::ResetScores => c.go_to,
         Command::GoTo { slide } => c.go_to && *slide < game.quiz().slides.len(),
         Command::SetJoker { buzzer, on } => c.set_joker && game.can_set_joker(*buzzer, *on),
         _ => return None,
@@ -445,11 +508,54 @@ impl Show {
                 assert_eq!(shown, Some(&Light::Locked), "buzzer {} is switched off but lit: {stamped:?}", player.buzzer);
             }
         }
-        // A question waits for its reading only while the show reads: switched off, nothing would ever read it.
+        // Every buzzer shows the light the show has for it now: the lights
+        // sent since the show began or resumed add up to `Game::lights`.
+        for (buzzer, light) in after.lights() {
+            let shown = self.shown.get(&buzzer);
+            // The one light that lags on purpose: a buzz judged wrong that
+            // closed the question keeps its buzzer wrong until the reveal,
+            // though the closed step has it dark (`Game::judge`).
+            let wrong_until_reveal = after.phase() == &Phase::Question(QuestionStep::Closed)
+                && light == Light::Off
+                && shown == Some(&Light::Wrong)
+                && after.locked_out().contains(&buzzer);
+            if wrong_until_reveal {
+                continue;
+            }
+            assert_eq!(
+                shown,
+                Some(&light),
+                "buzzer {buzzer} shows {shown:?} but the show has {light:?}: {stamped:?}, {:?} -> {:?}",
+                before.phase(),
+                after.phase()
+            );
+        }
+        // A question begins to wait for its reading only while the show
+        // reads: switched off, nothing would ever read it.
+        let unread = |game: &Game| game.controls().reading_done && game.read_aloud() == ReadAloud::Off;
         assert!(
-            !after.controls().reading_done || after.read_aloud() != ReadAloud::Off,
-            "a question waits for a reading the show does not do: {stamped:?}"
+            before.controls().reading_done || !after.controls().reading_done || after.read_aloud() != ReadAloud::Off,
+            "a question began to wait for a reading the show does not do: {stamped:?}"
         );
+        // The one way to wait for a reading the show does not do: a quiz
+        // that reads less, taken while the question waits (the quizmaster
+        // did not switch reading). The core keeps that wait; the Director
+        // ends it (it sends `readingDone` when nothing reads) and Next
+        // starts the question. No other command may bring it about.
+        let taken = matches!(stamped.command, Command::TakeQuiz { .. }) && result.is_ok();
+        assert!(
+            !unread(after) || taken || unread(before),
+            "a question waits for a reading the show does not do: {stamped:?} in {:?}",
+            before.phase()
+        );
+        // From rules version 9 a clock the quizmaster paused runs again
+        // only on their Resume (`Clock::quizmaster_paused`): not after a
+        // buzz judged wrong, nor when the judged player is switched off.
+        let quizmaster_paused = before.clock().is_some_and(|clock| clock.quizmaster_paused);
+        let runs = after.clock().is_some_and(|clock| clock.is_running());
+        if after.rules_version() >= 9 && quizmaster_paused && runs && after.slide_index() == before.slide_index() {
+            assert_eq!(stamped.command, Command::ResumeClock, "a clock the quizmaster paused runs again without their Resume");
+        }
         if let (Command::SetReadAloud { read_aloud }, Ok(_)) = (&stamped.command, result) {
             assert_eq!(after.read_aloud(), *read_aloud, "the switch did not take: {stamped:?}");
         }
@@ -523,6 +629,11 @@ impl Show {
         }
         if let Some(slide) = game.current_slide() {
             assert!(game.quiz().slides.iter().any(|s| s.id == slide.id));
+        }
+        // The intro video's sound and the music never play together.
+        assert_eq!(view.intro_sound, game.intro_sound());
+        if view.intro_sound {
+            assert!(view.music.is_none() && game.phase() == &Phase::Welcome, "the intro sounds with {:?} in {:?}", view.music, game.phase());
         }
     }
 

@@ -448,7 +448,7 @@
   line-height: 1.2;
 }
 
-.studio .theme-tile:hover,
+.studio .theme-tile:hover:not(:disabled),
 .studio .theme-tile:focus-visible {
   border-color: var(--hover-line);
   background: var(--hover);
@@ -457,6 +457,11 @@
 .studio .theme-tile[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--pressed);
+}
+
+/* Nothing to format (a fixed item is selected): the tiles fade as the commands do. */
+.studio .theme-tile:disabled .theme-thumbnail {
+  opacity: 0.45;
 }
 
 .theme-missing {
@@ -532,7 +537,7 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  width: 220px;
+  width: 252px;
   padding-top: 1px;
 }
 
@@ -551,8 +556,15 @@
   height: 24px;
 }
 
+/* The colour: its swatch and a code box wide enough for its placeholder (the theme's colour) in either language. */
 .ribbon-font-line .ribbon-font-part:first-child {
-  flex: 0 0 100px;
+  flex: 0 0 132px;
+  min-width: 0;
+}
+
+.ribbon-font-line .hex-field {
+  flex: 1;
+  width: auto;
   min-width: 0;
 }
 
@@ -941,7 +953,6 @@
   padding: 4px 12px 12px;
 }
 
-.ai-panel-hint,
 .ai-panel-setup p {
   margin: 0;
   color: var(--muted);
@@ -1468,6 +1479,15 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--muted);
+}
+
+/* A fixed item's sentence: two lines at most, the whole of it in the tooltip. */
+.props-heading small.wraps {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
 }
 
 .studio .chip {
@@ -2731,6 +2751,13 @@
   background: #f1f6fd;
 }
 
+/* Selected with the current row (Ctrl or Shift click), as a thumbnail is. */
+.slide-table tr.selected.also .row-number {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--accent-soft);
+}
+
 .slide-table td.na {
   background: #f7f7f7;
 }
@@ -2932,14 +2959,6 @@
   flex: none;
   min-width: 190px;
   padding: 8px 14px;
-}
-
-/* Two ways to do one task, one above the other. */
-.backstage-buttons {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .backstage-task p {
@@ -3220,7 +3239,15 @@
   filter: brightness(1.15);
 }
 
+/* One line: only the file's path gives way to a long path, cut at its start; the rest keeps its width. */
+.studio-status > :not(.status-path, .spacer) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .status-path {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

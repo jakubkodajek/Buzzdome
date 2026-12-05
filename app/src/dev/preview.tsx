@@ -13,7 +13,7 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_NAME_CHARS, MAX_PLAYER_VOLUME, MAX_POINTS, MAX_TEXT_SIZE, MAX_TIME_LIMIT_S, TEXT_LIMITS } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
@@ -75,8 +75,12 @@ const timer = params.get("timer") as TimerDesign | null;
 const resume = params.get("resume");
 /** `full`: the running show's journal refuses writes, as on a full disk; `broken`: it cannot be repaired; `hangs`: a write does not finish. */
 const saving = params.get("saving");
-/** `unreadable`: the editor's draft does not read; `failing`: writing it fails, as on a full disk; `busy`: a sheet import does not finish; `unsaved`: it has changes its quiz file does not have. */
+/** `unreadable`: the editor's draft does not read; `failing`: writing it fails, as on a full disk; `busy`: a sheet import does not finish; `unsaved`: it has changes its quiz file does not have; `changed`: it has, and its quiz file changed on disk since, so Save asks until a save renews it. */
 const draft = params.get("draft");
+/** `long`: the draft's quiz file is deep in a synced folder with long names, as on OneDrive (the editor's status bar). */
+const sourcePath = params.get("path") === "long" ? "C:\\Users\\Moderator\\OneDrive - Spolek přátel hospodských kvízů\\Dokumenty\\Kvízy 2026\\Prosinec\\Vánoční hospodský kvíz – finální verze pro tisk a projektor (opravená).quiz" : "C:\\Kvizy\\hospodsky-kviz.quiz";
+/** Whether the draft's changed quiz file (`draft=changed`) was saved over or away from, so Save no longer asks. */
+let changedFileSaved = false;
 /** The AI assistant's model: `none` is not chosen yet; `offline`: its server does not answer; `slow`: asking it never ends; `fail`: its answer is not changes; `webpartly`: some web pages could not be read. */
 const aiModel = params.get("ai");
 /** `found=none|empty|one`: the model servers the AI settings find on this computer (default: Ollama with three models and LM Studio with one). */
@@ -91,7 +95,7 @@ const recentGone = params.get("recent") === "gone";
 const update = params.get("update");
 /** `slide`: the fourth slide has no answers list, so it fails to render; `view`: the show's view has no players, so the Director's screen does. */
 const broken = params.get("broken");
-/** `refused`: the backend refuses every lights setup the Lights tab stores. */
+/** `refused`: the backend refuses every lights setup the Lights tab stores; `refusedAtStart`: the setup kept was refused at start and copied aside. */
 const lightsStore = params.get("lights");
 /** `one`: only the laptop's screen, the Director's, is connected. */
 const oneMonitor = params.get("monitors") === "one";
@@ -132,6 +136,15 @@ function players(overrides: Partial<PlayerView>[] = []): PlayerView[] {
 
 /** A team name as long as a name may be, for the projector's scenes with long names. */
 const LONG_NAME = "Hospodští géniové z Dolní Lhoty nad Vltavou a okolí, z.s.";
+
+/** A word with no place to break it, for the projector's scenes with long words. */
+const LONG_WORD = "Donaudampfschiffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft";
+
+/** Czech words up to `n` characters, for the scenes with texts as long as the quiz format allows. */
+const words = (n: number) => "Pražský hrad a Karlův most patří mezi nejnavštěvovanější památky v celé republice ".repeat(Math.ceil(n / 80)).slice(0, n).trimEnd();
+
+/** A slide's style with every text at the largest size the editor allows. */
+const LARGEST: SlideStyle = { headline: { size: MAX_TEXT_SIZE }, text: { size: MAX_TEXT_SIZE }, answers: { size: MAX_TEXT_SIZE } };
 
 /**
  * A full event: `n` teams, ranked by falling score, the first `answeredBy`
@@ -216,6 +229,9 @@ const STYLE: SlideStyle = {
 
 /** A welcome screen with everything on it. */
 const WELCOME: Welcome = { on: true, heading: "Páteční kvíz", logo: "media/landscape.svg", intro: "media/landscape.svg", introSound: false, footer: "Začínáme ve 20:00, týmy po čtyřech" };
+/** A welcome heading and footer as long as the quiz format allows, in Czech with its diacritics. */
+const LONG_HEADING = "Vánoční hospodský kvíz Sdružení přátel Říčan a okolí, ročník 2026 – velké finále roku".slice(0, TEXT_LIMITS.welcomeHeading);
+const LONG_FOOTER = "Vstupné dobrovolné, výtěžek jde na opravu kostela sv. Petra a Pavla; týmy po čtyřech, začínáme přesně ve 20:00, občerstvení u baru".slice(0, TEXT_LIMITS.welcomeFooter);
 
 /** A picture behind a slide, with the options a new background gets. */
 const BACKGROUND: Background = { file: "media/landscape.svg", repeat: true, muted: true, sync: false };
@@ -250,11 +266,20 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,
     welcome: null,
+    introSound: false,
     buzzersHeld: false,
     ...partial,
   };
   // What Next does, as `Game::controls` says it for the scene (`Game::next_step`); none where Next is not offered.
-  const controls = { ...shown.controls, nextStep: shown.controls.next ? nextStep : null };
+  // Go to final and Start over as `Game::controls` gives them in the scene's phase (mock data, not a rule the UI uses).
+  const phase = shown.phase.phase;
+  const before = phase === "welcome" || phase === "lobby";
+  const controls = {
+    ...shown.controls,
+    goToFinal: shown.controls.goTo && phase !== "final",
+    startOver: shown.controls.goTo && !before,
+    nextStep: shown.controls.next ? nextStep : null,
+  };
   return { ...shown, controls, answerShares: answerShares(shown.slide) };
 }
 
@@ -285,7 +310,12 @@ const SCENES: Record<string, GameView | null> = {
   // The screen the show opens on: the logo by the heading, the intro picture, the footer.
   welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
-  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file }, buzzersHeld: true }, "registration"),
+  welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file, introSound: true }, introSound: true, buzzersHeld: true }, "registration"),
+  // A heading and a footer as long as the format allows (AD-33): each on two lines at most, drawn smaller, by the logo and without it.
+  welcomeLong: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, heading: LONG_HEADING, footer: LONG_FOOTER }, buzzersHeld: true }, "registration"),
+  welcomeLongNoLogo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, logo: null, heading: LONG_HEADING, footer: LONG_FOOTER }, buzzersHeld: true }, "registration"),
+  // A heading that is one long word: it breaks only at the floor.
+  welcomeLongWord: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, heading: LONG_WORD, footer: `${LONG_WORD} ${LONG_WORD}`.slice(0, TEXT_LIMITS.welcomeFooter) }, buzzersHeld: true }, "registration"),
   billboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: quiz.slides[0] }, "nextSlide"),
   ready: view({}, "startQuestion"),
   running: view({
@@ -360,6 +390,15 @@ const SCENES: Record<string, GameView | null> = {
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true, setJoker: true },
     settings: { ...DEFAULT_QUIZ_SETTINGS, jokers: 2 },
   }, "endQuestion"),
+  // The same with two names as long as a name may be (AD-31): the badge stays whole on one line, the names end in an ellipsis.
+  jokersLong: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 12400, elapsedMs: 7600, running: true, points: 81 },
+    players: players(answered.map((a, i) => ({ ...a, name: i === 1 ? LONG_NAME : i === 3 ? "Zlatá Čeština — Špičkoví Přemýšlivci ze Žďáru nad Sázavou, z.s.".slice(0, MAX_NAME_CHARS) : NAMES[i], joker: { on: i === 1 || i === 3, chosen: i === 1 || i === 3, left: 1, canChange: true } }))),
+    answeredCount: 4,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true, setJoker: true },
+    settings: { ...DEFAULT_QUIZ_SETTINGS, jokers: 2 },
+  }, "endQuestion"),
   ffJoker: view({
     phase: { phase: "question", step: "revealed", winner: 3 },
     slideIndex: 7,
@@ -424,7 +463,15 @@ const SCENES: Record<string, GameView | null> = {
     slide: { ...quiz.slides[1], picture: "media/landscape.svg", sound: SONG },
   }, "nextSlide"),
   billboardPicture: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], picture: "media/landscape.svg" } }, "nextSlide"),
+  // A title that is a web address, and a text with a word as long as a title may be (AD-29): they wrap on the stage.
+  urlBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: "www.hospodskykvizostrava.cz/registrace", text: "Výsledky najdete na https://www.facebook.com/hospodskykvizostravaporuba/posts" } as Quiz["slides"][number] }, "nextSlide"),
+  longWordBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: LONG_WORD, text: `${LONG_WORD} ${LONG_WORD}` } as Quiz["slides"][number] }, "nextSlide"),
+  // A picture with a text as long as the format allows (AD-35): the picture keeps 40 % of the stage, the text is drawn smaller.
+  fullBillboardPicture: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
+  fullExplanationPicture: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: { ...quiz.slides[4], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
   background: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], background: BACKGROUND } }, "nextSlide"),
+  // A ring clock with the longest time limit (AD-53): four digits inside the ring.
+  ringLongClock: view({ slide: { ...quiz.slides[1], timeLimitS: MAX_TIME_LIMIT_S, style: { timer: "ring" } } as Quiz["slides"][number] }, "startQuestion"),
   // A question's video in each step, with its effect fading over the answer time.
   videoReady: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: VIDEO } }, "startQuestion"),
   videoRunning: view({
@@ -477,11 +524,50 @@ const SCENES: Record<string, GameView | null> = {
     answeredCount: 4,
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
   }, "endQuestion"),
+  // The waiting strip's edges: as many waiting as it has cells, and more than that (its last cell counts the rest).
+  crowd52: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
+    players: crowd(52),
+    enabledCount: 52,
+    answeredCount: 0,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
+  crowd60: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
+    players: crowd(60),
+    enabledCount: 60,
+    answeredCount: 0,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
+  // A big show on the bar clock, which leaves the strip the least room: 70 teams on buzzers 60 to 129, so cells of three digits and one counting the rest.
+  crowdBar: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
+    slide: { ...quiz.slides[1], style: { timer: "bar" } },
+    players: crowd(70).map((player) => ({ ...player, buzzer: player.buzzer + 59 })),
+    enabledCount: 70,
+    answeredCount: 0,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
+  // A question with its own answer style, revealed: the wrong answers fade on the slide's own fill.
+  styledRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: STYLE } }, "nextSlide"),
+  // Answers in a text colour of the slide's own on the theme's fill, revealed: the wrong ones keep that colour under a light veil.
+  ownColorRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: { answers: { color: "#FFD54A" } } } }, "nextSlide"),
+  // A fill of the slide's own that mostly shows through, no colour of its own, revealed: the theme's faded text under the full veil.
+  seeThroughRevealed: view(
+    { phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], style: { answers: { fill: { from: "#3A1C71", to: "#D76D77", kind: "horizontal" }, transparency: 70 } } } },
+    "nextSlide",
+  ),
   crowdLeaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: "" } as Quiz["slides"][number], players: crowd(47) }, "nextSlide"),
   crowdOverlay: view({ leaderboardVisible: true, players: crowd(47) }, "startQuestion"),
   // An end of round title as long as it may be (TEXT_LIMITS.title) over a full leaderboard.
   longTitleLeaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: "Které z následujících měst neleží na řece a přitom má historické centrum zapsané" } as Quiz["slides"][number], players: crowd(47) }, "nextSlide"),
   // Names and texts as long as they may be: the buzz bar, the podium, a question and answers that need smaller text.
+  // Scores as large as a score gets (MAX_POINTS) and below zero beside names as long as a name may be (AD-32): every score whole.
+  bigScores: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: quiz.slides[5], players: players([{ name: LONG_NAME, score: MAX_POINTS }, { score: 99_999 }, { name: LONG_NAME.slice(0, MAX_NAME_CHARS) }, {}, {}, {}, { score: -1_234 }, { name: LONG_NAME, score: -12_345 }]) }, "nextSlide"),
+  bigScoresOverlay: view({ leaderboardVisible: true, players: players([{ name: LONG_NAME, score: MAX_POINTS }, { score: 99_999 }, {}, {}, {}, {}, { score: -1_234 }, { name: LONG_NAME, score: -12_345 }]) }, "startQuestion"),
   longName: view({
     phase: { phase: "question", step: "buzzed", buzzer: 1, button: "big", clock: { limitMs: 30000, elapsedBeforeMs: 4300, runningSinceMs: null, pressesFromMs: 0 } },
     slideIndex: 7,
@@ -535,6 +621,31 @@ const SCENES: Record<string, GameView | null> = {
     answerCounts: [1, 2, 1, 0],
     results: { right: 2, wrong: 2, none: 1 },
   }, "showAnswer"),
+  // One answer as long as an answer may be and one word (AD-5): both columns keep one width, the word is drawn smaller before it breaks.
+  longWordAnswer: view({
+    slide: { ...quiz.slides[1], answers: [LONG_WORD.padEnd(TEXT_LIMITS.answer, "s"), "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // An answer that is a web address.
+  urlAnswer: view({
+    slide: { ...quiz.slides[1], answers: ["https://cs.wikipedia.org/wiki/Nejdelší_slovo_v_češtině", "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // Text size 200 % (AD-36): answers of 30 characters at 200 % under a question at 100 %; they fit their tiles on their own.
+  bigAnswers: view({
+    slide: { ...quiz.slides[1], text: "Který panovník založil roku 1348 pražskou univerzitu?", answers: ["Karel IV. Lucemburský 1348", "Václav IV. Lucemburský 1378", "Jan Lucemburský roku 1310", "Zikmund Lucemburský 1419"], style: { answers: { size: MAX_TEXT_SIZE } } } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // Every text as long as the quiz format allows and at 200 %: drawn as small as the floor allows, never off the stage.
+  fullBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: words(TEXT_LIMITS.title), text: words(TEXT_LIMITS.text), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullExplanation: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: { ...quiz.slides[4], text: words(TEXT_LIMITS.text), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullEndOfRound: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: words(TEXT_LIMITS.title), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullSixAnswers: view({
+    slideIndex: 8,
+    slide: { ...quiz.slides[8], text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // The same beside a picture (AD-36): the answers' rows keep their height while their text shrinks, and grow at the floor; the picture gives the room.
+  fullSixAnswersPicture: view({
+    slideIndex: 8,
+    slide: { ...quiz.slides[8], picture: "media/landscape.svg", text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
+  }, "startQuestion"),
   // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away.
   hiddenAnswer: view({
     phase: { phase: "question", step: "revealed", winner: null },
@@ -546,6 +657,8 @@ const SCENES: Record<string, GameView | null> = {
   }, "nextSlide"),
   // A question's video whose file is missing: no empty frame where it would be.
   brokenVideo: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: { ...VIDEO, file: "media/missing.webm" } } }, "startQuestion"),
+  // A question's picture that is an empty file (AD-34): the question lays out as without one, and the Director is told.
+  brokenPicture: view({ slide: { ...quiz.slides[1], picture: "media/zero.png" } }, "startQuestion"),
   styledBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...setBodyText(quiz.slides[0], "Zeměpis a historie"), style: STYLE } }, "nextSlide"),
 };
 
@@ -622,10 +735,15 @@ function editorProblems(): Checked {
   if (quizChecks !== "warnings" && quizChecks !== "both") return { problems: [], warnings: [] };
   const [, second, third] = editorQuiz.slides;
   const warnings: ValidationError[] = [
-    { slideId: second.id, problem: { code: "questionTextEmpty" } },
-    { slideId: third.id, problem: { code: "answerEmpty", answer: 2 } },
+    { slideId: second.id, welcome: false, problem: { code: "questionTextEmpty" } },
+    { slideId: third.id, welcome: false, problem: { code: "answerEmpty", answer: 2 } },
   ];
-  return { problems: quizChecks === "both" ? [{ slideId: third.id, problem: { code: "noCorrectAnswer" } }] : [], warnings };
+  // The welcome screen's problem is badged on its item and linked from File › Info.
+  const problems: ValidationError[] = [
+    { slideId: third.id, welcome: false, problem: { code: "noCorrectAnswer" } },
+    { slideId: null, welcome: true, problem: { code: "textTooLong", text: "welcomeHeading", max: TEXT_LIMITS.welcomeHeading } },
+  ];
+  return { problems: quizChecks === "both" ? problems : [], warnings };
 }
 
 clearMocks();
@@ -835,6 +953,8 @@ mockIPC(
       case "dispatch": {
         const { command } = payload as { command: Command };
         dispatched.push(command);
+        // A journal that refuses writes refuses a rename, so the name cell can be seen showing the old name again.
+        if (saving === "full" && command.type === "renamePlayer") throw { code: "showNotSaved", detail: "No space left on device (os error 28)" };
         // The quick switch of reading out shows in the Director as a show would switch it.
         if (command.type === "setReadAloud" && current) {
           current = { ...current, readAloud: command.readAloud };
@@ -952,7 +1072,7 @@ mockIPC(
         return { meta: { quizTitle: quiz.title, sourcePath: null, startedMs: Date.now() - 3_600_000 }, commandCount: 57, position: { at: "question", number: 7, count: 20 } };
       case "editor_load":
         if (draft === "unreadable") return Promise.reject({ code: "draftNotRead", detail: "expected value at line 1 column 1" });
-        return { id: "draft-1", quiz: firstDraft?.quiz ?? editorQuiz, sourcePath: "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true, unsaved: firstDraft?.unsaved ?? draft === "unsaved", mediaRoot: "/src/dev/", ...editorProblems(), dropped: [] };
+        return { id: "draft-1", quiz: firstDraft?.quiz ?? editorQuiz, sourcePath, savesInPlace: true, unsaved: firstDraft?.unsaved ?? (draft === "unsaved" || draft === "changed"), sourceChanged: draft === "changed" && !changedFileSaved, mediaRoot: "/src/dev/", ...editorProblems(), dropped: [] };
       case "editor_new":
         return { id: `draft-${++drafts}`, quiz: { ...editorQuiz, title: (payload as { title: string }).title, slides: [], welcome: { ...DEFAULT_WELCOME, on: true } }, sourcePath: null, savesInPlace: false, unsaved: false, mediaRoot: "/src/dev/", problems: [], warnings: [], dropped: [] };
       case "recent_files":
@@ -981,8 +1101,8 @@ mockIPC(
         // As a file from an older version opens: what this one leaves out is listed.
         const [first, , third] = editorQuiz.slides;
         const dropped = [
-          { slideId: first.id, problem: { code: "styleUnread", path: "style.headline.color" } },
-          { slideId: third.id, problem: { code: "mediaOnRanking" } },
+          { slideId: first.id, welcome: false, problem: { code: "styleUnread", path: "style.headline.color" } },
+          { slideId: third.id, welcome: false, problem: { code: "mediaOnRanking" } },
         ];
         // A recent file, else the file picked (see `dialogAnswer`).
         const recent = (payload as { recent: string | null }).recent;
@@ -991,6 +1111,8 @@ mockIPC(
         if (!path) return null;
         return { id: `draft-${++drafts}`, quiz: editorQuiz, sourcePath: path, savesInPlace: path.endsWith(".quiz"), unsaved: true, mediaRoot: "/src/dev/", problems: [], warnings: [], dropped };
       }
+      case "editor_pending":
+        return null;
       case "editor_update":
         called.push({ cmd, ...(payload as object) });
         if (draft === "failing") return Promise.reject({ code: "file", action: "write", path: "C:\\Users\\q\\AppData\\Local\\cz.kodajek.quizshow\\editor\\draft-1\\quiz.json", reason: "diskFull", detail: "No space left on device (os error 28)" });
@@ -1000,9 +1122,13 @@ mockIPC(
           if (written.draft === "draft-1") firstDraft = { quiz: JSON.parse(JSON.stringify(written.quiz)) as Quiz, unsaved: written.unsaved };
         }
         return editorProblems();
-      case "editor_save":
+      case "editor_save": {
         called.push({ cmd, ...(payload as object) });
-        return { path: "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true };
+        const { saveAs, overwrite } = payload as { saveAs: boolean; overwrite: boolean };
+        if (draft === "changed" && !changedFileSaved && !saveAs && !overwrite) return Promise.reject({ code: "quizFileChanged", name: "hospodsky-kviz.quiz" });
+        if (draft === "changed") changedFileSaved = true;
+        return { path: saveAs && draft === "changed" ? "C:\\Kvizy\\hospodsky-kviz 2.quiz" : "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true };
+      }
       case "plugin:dialog|message": {
         // "Yes" is the first button and "No" the second, which the app words itself.
         const { buttons } = payload as { buttons?: { OkCancelCustom?: [string, string]; YesNoCancelCustom?: [string, string, string] } };
@@ -1192,7 +1318,7 @@ mockIPC(
           platform: "linux",
         };
       case "lights_info":
-        return { setup: LIGHTS_SETUP, status: { output: { kind: "connected", name: "Art-Net 255.255.255.255" }, messages: null, look: 2, hold: null, blackout: false }, settingsError: null, refused: null };
+        return { setup: LIGHTS_SETUP, status: { output: { kind: "connected", name: "Art-Net 255.255.255.255" }, messages: null, look: 2, hold: null, blackout: false }, settingsError: null, ...(lightsStore === "refusedAtStart" ? { refused: { problem: "pastUniverse", name: "Par vlevo" }, refusedKeptAs: "C:\\Users\\Quiz\\AppData\\Roaming\\cz.kodajek.quizshow\\lights.json.refused" } : { refused: null, refusedKeptAs: null }) };
       case "lights_store": {
         called.push({ cmd, ...(payload as object) });
         if (lightsStore === "refused") return Promise.reject({ code: "lightsRefused", refused: { problem: "pastUniverse", name: "Par vlevo" } });

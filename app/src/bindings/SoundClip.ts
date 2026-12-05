@@ -21,7 +21,8 @@ volume: number,
 part: Span, 
 /**
  * Loudness gain in dB, on top of `volume`, that brings the sound to the
- * quiz's loudness (SN-9). `MIN_GAIN_DB` to `MAX_GAIN_DB`.
+ * quiz's loudness (SN-9). `MIN_GAIN_DB` to `MAX_GAIN_DB`. A value
+ * past what an f32 holds, or null, reads as 0 (`finite_gain`).
  */
 gainDb: number, 
 /**

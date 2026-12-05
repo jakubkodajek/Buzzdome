@@ -31,6 +31,11 @@ pub enum AppError {
     ShowStarting,
     #[error("there is no show to resume")]
     NoShowToResume,
+    /// A new show would put the last show, not finished (or not readable),
+    /// out of Resume's reach, and the start did not say the quizmaster
+    /// agreed (`may_replace_latest`).
+    #[error("the last show is not finished; a new one replaces it only when asked to")]
+    UnfinishedShow,
     #[error("this command does not apply in the current step")]
     NotNow,
     #[error("unknown buzzer {buzzer}")]
@@ -143,6 +148,11 @@ pub enum AppError {
     /// the recent list.
     #[error("the quiz file {name} is no longer there")]
     QuizFileGone { name: String },
+    /// The editor's quiz file `name` was changed by another program since
+    /// the draft was opened from it or saved to it, so Save does not write
+    /// over it unless the quizmaster chooses to (`editor_save`).
+    #[error("the quiz file {name} has changed since it was opened in the editor")]
+    QuizFileChanged { name: String },
     /// The recent quiz file `name` cannot be found, nor its folder `folder`:
     /// it may be on a drive that is not plugged in. It stays on the list.
     #[error("the quiz file {name} cannot be found, nor its folder {folder}")]

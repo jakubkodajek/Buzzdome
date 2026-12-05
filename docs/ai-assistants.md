@@ -113,8 +113,8 @@ and *Restore default* brings the defaults back. What they ask for in the
 chat wins over them. They are written in plain words, with the app's own
 names for slides (info slide, End of round, Final ranking, Answer
 explanation, questions everyone answers, fastest-finger questions);
-`settings::SLIDE_WORDS` tells a model which format names those are. Studio's
-AI assistant follows them too: they go after its instructions. What only a
+`settings::SLIDE_WORDS` tells a model which format names those are. The quiz
+editor's AI assistant follows them too: they go after its instructions. What only a
 quiz written over MCP needs (its `settings.language`, media only from the
 folders, saving the `.quiz` file) the server adds to them itself
 (`mcp.rs` `QUIZ_RULES`).
@@ -196,7 +196,7 @@ asking first:
   `save_quiz_file` may carry any installed design into a quiz in it; its files came from the folders or from
   quiz files opened before, so it shows the assistant nothing new.
   There is no tool that deletes a theme:
-  the quizmaster deletes one in Studio (Design, right-click its tile),
+  the quizmaster deletes one in the quiz editor (Design, right-click its tile),
   Jakub's decision of 2026-11-28.
 
 ## Tools
@@ -210,21 +210,21 @@ a `.quiz` file.
 | --- | --- |
 | `quiz_format` | The quizmaster's instructions, then the format guide and the JSON Schema of `quiz.json`. |
 | `list_themes` | The themes for a quiz's `theme`: id, names, colours, corners, heading case, and `custom` for the designs (not the app's own themes), which `save_theme` can change. Read again at every call. |
-| `save_theme` | Makes a new named theme or changes one made before (by `id`): it starts from one of the app's own themes (`parent`) and sets colours, corners, heading case, buzzer colours, a background per screen (a picture or video from the folder, such as a photo, or an SVG the assistant draws) and fonts (font files from the folder). A change keeps what it leaves out; `"default"` takes the parent's value again. Each save raises the patch version, and new files get new names so a window shows them at once. The theme shows in Studio's Design gallery once its window is active again; while a show runs it is refused, and a quiz in it carries it in its `.quiz` file. |
+| `save_theme` | Makes a new named theme or changes one made before (by `id`): it starts from one of the app's own themes (`parent`) and sets colours, corners, heading case, buzzer colours, a background per screen (a picture or video from the folder, such as a photo, or an SVG the assistant draws) and fonts (font files from the folder). A change keeps what it leaves out; `"default"` takes the parent's value again. Each save raises the patch version, and new files get new names so a window shows them at once. The theme shows in the quiz editor's Design gallery once its window is active again; while a show runs it is refused, and a quiz in it carries it in its `.quiz` file. |
 | `list_fonts` | The fonts installed on this computer, which a slide's or category's style can name. |
 | `list_media_files` | The pictures, sounds and videos in a folder and the folders in it (4 deep, the nearest 1000 files; folders it cannot read are passed over). |
 | `look_at_picture` | Shows the assistant a PNG, JPEG, GIF or WebP picture of up to 3 MB. |
 | `add_media` | Copies files into a quiz folder and returns their names in the quiz (`media/...`). |
 | `write_quiz` | Writes a whole quiz as the folder's `quiz.json` and lists its problems. |
-| `change_quiz` | Changes a folder's `quiz.json` as Studio's editor does: adds, edits (a JSON merge patch, RFC 7386), deletes and moves slides by their number, and changes the quiz's title, theme, settings, sounds, welcome screen and categories; the same changes Studio's AI assistant makes (`quiz_ai::quiz_edits`). A slide given a category takes on its look, as in the editor. It says how many were made and left out, and lists the quiz's problems. |
+| `change_quiz` | Changes a folder's `quiz.json` as the quiz editor does: adds, edits (a JSON merge patch, RFC 7386), deletes and moves slides by their number, and changes the quiz's title, theme, settings, sounds, welcome screen and categories; the same changes the quiz editor's AI assistant makes (`quiz_ai::quiz_edits`). A slide given a category takes on its look, as in the editor. It says how many were made and left out, and lists the quiz's problems; `quiz.json` is written again whole, so a value it had that the app cannot read (a colour that is not hex, say) is not kept, and its `leftOut` names each, worded as `check_quiz` words it. |
 | `read_quiz` | Returns a quiz folder's `quiz.json`. |
 | `check_quiz` | Checks a quiz folder or `.quiz` file as the app does, without unpacking the file's media. |
 | `save_quiz_file` | Makes the `.quiz` file; refuses a quiz with problems, and an existing file unless `replace` is given. |
 | `unpack_quiz_file` | Unpacks a `.quiz` file into a new folder to change it, and installs the quiz's own theme it carries unless one as new is there. The folder keeps it in `theme/`, so `save_quiz_file` carries it again. |
 
-## Studio's AI assistant: a model on this computer
+## The quiz editor's AI assistant: a model on this computer
 
-Studio has an AI assistant of its own (Home › AI assistant, spec QZ-14). It
+The quiz editor has an AI assistant of its own (Home › AI assistant, spec QZ-14). It
 asks a model that runs on the quizmaster's computer, through a server that
 speaks the OpenAI chat completions API, with no account and no API key:
 
@@ -414,7 +414,8 @@ writes. No address is needed:
    reasoned past its limit, say) has the prompt itself searched.
 2. Addresses written in the prompt are read, with two of their pages that
    say most about a company (about us, history, products, contact;
-   `links_to_follow`). The model's guesses at an address are not used: a
+   `links_to_follow`, chosen from the page's first 2 000 links,
+   `MAX_LINKS`). The model's guesses at an address are not used: a
    guessed domain led to another company of the same name.
 3. Each search goes to DuckDuckGo's HTML page, which needs no key (Open
    WebUI's web search uses it the same way), and its two best results are

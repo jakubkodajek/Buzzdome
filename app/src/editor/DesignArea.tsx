@@ -1,15 +1,17 @@
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { useApp } from "../app-context";
 import { TEXT_LIMITS } from "../bindings/Constants";
+import { FitReport } from "../host/fit-text";
 import { previewView } from "../host/preview";
 import { SlideBoundary } from "../host/SlideBoundary";
 import { SlideScreen } from "../host/SlideScreen";
 import { Stage } from "../host/Stage";
 import { SoundIcon } from "../icons";
 import { mediaFileName } from "../media";
-import type { SlideContext } from "../quiz";
+import { NoticeBox } from "../notice";
+import { NO_CONTEXT, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
-import type { Quiz, Slide } from "../types";
+import type { GameView, Quiz, Slide } from "../types";
 import { elementAt, type ElementId } from "./elements";
 
 interface DesignAreaProps {
@@ -32,22 +34,42 @@ interface DesignAreaProps {
  */
 export function DesignArea({ quiz, index, slide, context, element, playingBackground, onSelect, onEdit, onMenu }: DesignAreaProps) {
   return (
-    <div
-      className="design-area"
-      data-selected={element}
-      onClick={(e) => onSelect(elementAt(e.target))}
-      onDoubleClick={(e) => onEdit(elementAt(e.target))}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        const target = elementAt(e.target);
-        onSelect(target);
-        onMenu(e, target);
-      }}
-    >
-      <SlideBoundary className="design-stage" slide={slide}>
-        <DesignStage quiz={quiz} index={index} slide={slide} context={context} playingBackground={playingBackground} />
-      </SlideBoundary>
-    </div>
+    <FitWarning>
+      <div
+        className="design-area"
+        data-selected={element}
+        onClick={(e) => onSelect(elementAt(e.target))}
+        onDoubleClick={(e) => onEdit(elementAt(e.target))}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          const target = elementAt(e.target);
+          onSelect(target);
+          onMenu(e, target);
+        }}
+      >
+        <SlideBoundary className="design-stage" slide={slide}>
+          <DesignStage quiz={quiz} index={index} slide={slide} context={context} playingBackground={playingBackground} />
+        </SlideBoundary>
+      </div>
+    </FitWarning>
+  );
+}
+
+/**
+ * Above the canvas, a warning while the slide's text does not fit even
+ * drawn as small as fit-text draws it (`FitReport`): the projector then
+ * shows it overflowing. Not part of the slide, so neither the projector
+ * nor the thumbnails show it. Not a quiz problem either: whether a text
+ * fits takes the drawn slide's layout, which quiz-core cannot measure.
+ */
+function FitWarning({ children }: { children: ReactNode }) {
+  const { t } = useApp();
+  const [tooFull, setTooFull] = useState(false);
+  return (
+    <>
+      {tooFull && <NoticeBox tone="warn" notice={{ text: t("slideTooFull") }} />}
+      <FitReport value={setTooFull}>{children}</FitReport>
+    </>
   );
 }
 
@@ -65,6 +87,21 @@ function DesignStage({ quiz, index, slide, context, playingBackground }: Pick<De
         </div>
       )}
     </Stage>
+  );
+}
+
+/** A screen without a slide (the welcome screen, the registration) on the canvas, as the audience will see it. */
+export function ScreenArea({ view }: { view: GameView }) {
+  return (
+    <FitWarning>
+      <div className="design-area">
+        <SlideBoundary className="design-stage" view={view}>
+          <Stage className="design-stage" screen={screenOf(view)} slide={null} mode="preview">
+            <SlideScreen view={view} context={NO_CONTEXT} clock={null} mode="preview" />
+          </Stage>
+        </SlideBoundary>
+      </div>
+    </FitWarning>
   );
 }
 

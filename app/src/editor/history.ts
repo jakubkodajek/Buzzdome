@@ -1,9 +1,9 @@
 // The quiz being edited, with undo and redo. Pure: time and new slide ids
 // come in with the actions, and slide updates are pure functions.
 
-import { sameSounds } from "../audio/library";
+import { sameSounds, withChoice } from "../audio/library";
 import { sameFields, settingsOf, soundsOf, welcomeOf } from "../quiz";
-import type { Category, Quiz, QuizSettings, QuizSounds, Slide, Welcome } from "../types";
+import type { Category, Quiz, QuizSettings, QuizSounds, Slide, SoundChoice, SoundSlot, Welcome } from "../types";
 import { forgetCategory, formatLike } from "./slides";
 
 export type Edit =
@@ -14,8 +14,12 @@ export type Edit =
   | { type: "setSettings"; settings: QuizSettings }
   /** What the show sounds like (`Quiz.sounds`). */
   | { type: "setSounds"; sounds: QuizSounds }
+  /** What one moment of the show plays, put into the sounds as they are when the edit lands (a file picked after other changes keeps them). */
+  | { type: "setSoundChoice"; slot: SoundSlot; choice: SoundChoice }
   /** The screen the show opens on (`Quiz.welcome`). */
   | { type: "setWelcome"; welcome: Welcome }
+  /** Applies `update` to the welcome screen as it is when the edit lands (a file picked after other changes keeps them). */
+  | { type: "updateWelcome"; update: (welcome: Welcome) => Welcome }
   | { type: "insertSlide"; index: number; slide: Slide }
   /** Applies `update` to the slide with this id as it is when the edit lands. */
   | { type: "updateSlide"; id: string; update: (slide: Slide) => Slide }
@@ -85,8 +89,12 @@ export function applyEdit(quiz: Quiz, edit: Edit): Quiz {
       return sameFields(settingsOf(quiz), edit.settings) ? quiz : { ...quiz, settings: edit.settings };
     case "setSounds":
       return sameSounds(soundsOf(quiz), edit.sounds) ? quiz : { ...quiz, sounds: edit.sounds };
+    case "setSoundChoice":
+      return applyEdit(quiz, { type: "setSounds", sounds: withChoice(soundsOf(quiz), edit.slot, edit.choice) });
     case "setWelcome":
       return sameFields(welcomeOf(quiz), edit.welcome) ? quiz : { ...quiz, welcome: edit.welcome };
+    case "updateWelcome":
+      return applyEdit(quiz, { type: "setWelcome", welcome: edit.update(welcomeOf(quiz)) });
     case "insertSlide": {
       if (!inRange(edit.index, count + 1)) return quiz;
       const slides = [...quiz.slides];

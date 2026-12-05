@@ -45,7 +45,7 @@ export function useSlideMedia(editor: QuizEditor, list: SlideList, sound: SoundT
     void editor.pickMedia(kinds).then((file) => {
       if (!file) return;
       update(ids, (s) => apply(s, file));
-      if (part && ids.length === 1) setSelection((current) => (current.id === ids[0] ? { ...current, element: part } : current));
+      if (part && ids.length === 1) setSelection((current) => (current.kind === "slides" && current.id === ids[0] ? { ...current, element: part } : current));
     });
   const choosePart = (id: string, part: MediaElement) => pick([id], MEDIA[part].kinds, MEDIA[part].set, part);
   /** The selected slides that can have `part`: a sound any, a picture or video those that show one. */

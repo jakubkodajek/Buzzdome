@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_CONTROLS, previewView } from "../host/preview";
 import type { Controls, GameView, Phase } from "../types";
-import { restartOutcome } from "./restart";
+import { restartOutcome, restartPause } from "./restart";
 
 const slide = { id: "q1", type: "billboard", title: "Round 1", text: "", notes: "", picture: null, video: null, sound: null, background: null } as const;
 const clock = { limitMs: 30_000, elapsedBeforeMs: 4_000, runningSinceMs: null, pressesFromMs: 0 };
@@ -49,5 +49,15 @@ describe("restartOutcome", () => {
       tone: "warn",
     });
     expect(restartOutcome(false, asked, next({ phase: "question", step: "running", clock }, { resumeClock: true, restartQuestion: true }))).toBeNull();
+  });
+});
+
+describe("restartPause", () => {
+  it("pauses a running clock for the step shown, so a pause meant for an older step is dropped", () => {
+    expect(restartPause({ ...running, stepNo: 7 })).toEqual({ command: { type: "pauseClock" }, seen: 7 });
+  });
+
+  it("pauses nothing while the clock does not run", () => {
+    expect(restartPause(paused)).toBeNull();
   });
 });

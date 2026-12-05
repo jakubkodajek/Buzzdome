@@ -104,9 +104,11 @@ jobs:
           fi
 
       # A draft until every file is in and checked: the apps never see half a
-      # release. Its notes are the tag's message (git tag -a), which the
-      # quizmaster reads before installing: Czech, then a line "[en]" and
-      # English (ReleaseNotes in app/src-tauri/src/updates.rs).
+      # release. Its notes are the tag's message (git tag -a) as it was
+      # written, every line break kept (a paragraph may have several lines),
+      # without a signature of the tag: the quizmaster reads it before
+      # installing: Czech, then a line "[en]" and English (ReleaseNotes in
+      # app/src-tauri/src/updates.rs).
       - name: Start the release as a draft
         working-directory: source
         env:
@@ -114,7 +116,12 @@ jobs:
           VERSION: ${{ steps.source.outputs.version }}
         run: |
           if [ "$(git cat-file -t "refs/tags/$TAG")" = tag ]; then
-            git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "refs/tags/$TAG" > ../notes.md
+            git for-each-ref --format='%(contents)' "refs/tags/$TAG" > ../notes.md
+            signature=$(git for-each-ref --format='%(contents:signature)' "refs/tags/$TAG")
+            if [ -n "$signature" ]; then
+              notes=$(cat ../notes.md)
+              printf '%s\n' "${notes%"$signature"}" > ../notes.md
+            fi
             if ! grep -qx '[[:space:]]*\[en\][[:space:]]*' ../notes.md; then
               echo "::warning::$TAG's message has no [en] line, so an English app shows its notes in Czech."
             fi

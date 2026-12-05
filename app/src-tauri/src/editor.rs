@@ -19,7 +19,7 @@ use crate::error::{AppError, CmdResult};
 use crate::recent_files::RecentFiles;
 use crate::{app_local_data, app_log, folder_prefix, lock_show, media_player, off_ui, roaming_leftover, DiskWork};
 use quiz_core::{Category, MediaKind, Quiz, QuizLanguage, ValidationError};
-use quiz_file::{FileAction, SheetExport, SheetImport};
+use quiz_file::{FileAction, FileStamp, SheetExport, SheetImport};
 use serde::de::{Error as _, Unexpected};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
@@ -39,10 +39,12 @@ const FOLDER_PREFIX: &str = "draft-";
 pub struct EditorLock(Mutex<()>);
 
 /// Changes the editor gave (`editor_update`) that may be in neither the
-/// draft nor its file: a write of unsaved changes under way, or one that
+/// draft nor its file: a write of unsaved changes under way, one that
 /// failed (a full disk, a file another program holds) until a later write
-/// of the draft works. In memory only: the pointer on disk says saved
-/// meanwhile, and closing the app must still ask (`has_unsaved_draft`).
+/// of the draft works, or one the editor holds back until a file operation
+/// (a save, an import) ends (`editor_pending`). In memory only: the pointer
+/// on disk says saved meanwhile, and closing the app must still ask
+/// (`has_unsaved_draft`).
 #[derive(Default)]
 pub struct UnkeptEdits(Mutex<BTreeMap<String, Unkept>>);
 
@@ -53,14 +55,29 @@ struct Unkept {
     writing: usize,
     /// The last write of unsaved changes failed.
     failed: bool,
+    /// An edit the editor holds until a file operation ends, by its number.
+    waiting: Option<u64>,
 }
 
 impl UnkeptEdits {
-    /// A write of the draft `draft` begins; `unsaved`: its quiz differs from the file.
-    fn begin(&self, draft: &str, unsaved: bool) {
-        if unsaved {
-            self.0.lock().unwrap().entry(draft.to_owned()).or_default().writing += 1;
-        }
+    /// The write of the draft `draft` numbered `edit` begins; `unsaved`: its
+    /// quiz differs from the file. It carries every edit given before it, so
+    /// an edit held back (`wait`) with a number up to `edit` is in it.
+    fn begin(&self, draft: &str, unsaved: bool, edit: u64) {
+        self.change(draft, |unkept| {
+            if unsaved {
+                unkept.writing += 1;
+            }
+            if unkept.waiting.is_some_and(|waiting| edit >= waiting) {
+                unkept.waiting = None;
+            }
+        });
+    }
+
+    /// The editor holds the edit numbered `edit` of the draft `draft` until
+    /// a file operation ends; its write (`begin`) follows.
+    fn wait(&self, draft: &str, edit: u64) {
+        self.change(draft, |unkept| unkept.waiting = Some(unkept.waiting.map_or(edit, |waiting| waiting.max(edit))));
     }
 
     /// The write `begin` began ended, `kept` or not. One that worked holds
@@ -108,6 +125,38 @@ struct Pointer {
     /// What opening the file left out, until the draft is saved over it.
     #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "known_problems")]
     dropped: Vec<ValidationError>,
+    /// What the source file looked like when the draft was opened from it
+    /// or last saved to it, so Save notices another program's change
+    /// (`source_changed`); none for a new quiz, or from an older build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source_stamp: Option<FileStamp>,
+}
+
+/// Whether the source file of `pointer` changed since the draft was opened
+/// from it or saved to it: the pointer knows what it looked like and it
+/// looks otherwise now (`now`). A file that is gone has not changed:
+/// saving makes it again and loses nothing; nor has one the pointer knows
+/// nothing about.
+fn source_changed(pointer: &Pointer, now: Option<FileStamp>) -> bool {
+    matches!((pointer.source_stamp, now), (Some(then), Some(now)) if then != now)
+}
+
+/// The stamp of the file at `path` now; none when it is not there or its
+/// stamp cannot be read, which tells nothing about a change.
+fn stamp_now(path: &Path) -> Option<FileStamp> {
+    quiz_file::file_stamp(path).ok().flatten()
+}
+
+/// Refuses a Save over `path`, the draft's own source file (`in_place`),
+/// that another program changed since (`source_changed`), unless the
+/// quizmaster chose to `overwrite` it. A file picked in the save dialog
+/// is not checked: the dialog asked about replacing it.
+fn refuse_changed_source(pointer: &Pointer, path: &Path, in_place: bool, overwrite: bool) -> CmdResult<()> {
+    if in_place && !overwrite && source_changed(pointer, stamp_now(path)) {
+        let name = path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |name| name.to_string_lossy().into_owned());
+        return Err(AppError::QuizFileChanged { name });
+    }
+    Ok(())
 }
 
 /// The draft as the editor loads it.
@@ -126,6 +175,11 @@ pub struct EditorDraft {
     pub saves_in_place: bool,
     /// It has changes that are not in that file.
     pub unsaved: bool,
+    /// That file changed since the draft was opened from it or saved to it
+    /// (`source_changed`), so Save asks before writing over it. False for
+    /// a plain JSON quiz, which Save does not write over, and for a file on
+    /// a network or device path, which is not looked at to tell.
+    pub source_changed: bool,
     /// Folder of the draft's media, ending with a path separator.
     pub media_root: String,
     /// What keeps it from being saved or played, and its warnings (`checked`).
@@ -323,11 +377,16 @@ fn checked(quiz: &Quiz, root: &Path) -> Checked {
 
 /// Describes the draft in `root` for the editor.
 fn describe(root: &Path, pointer: Pointer, quiz: Quiz) -> EditorDraft {
+    let saves_in_place = pointer.source_path.as_deref().is_some_and(|source| is_quiz_file(Path::new(source)));
+    // Only a file Save writes over is looked at: a plain JSON quiz is saved as a new quiz file.
+    let source = pointer.source_path.as_deref().filter(|source| saves_in_place && !quiz_file::network_or_device(source));
+    let source_changed = source.is_some_and(|source| source_changed(&pointer, stamp_now(Path::new(source))));
     EditorDraft {
+        source_changed,
         checked: checked(&quiz, root),
         id: pointer.folder,
         quiz,
-        saves_in_place: pointer.source_path.as_deref().is_some_and(|source| is_quiz_file(Path::new(source))),
+        saves_in_place,
         source_path: pointer.source_path,
         unsaved: pointer.unsaved,
         media_root: folder_prefix(root),
@@ -359,7 +418,7 @@ pub async fn editor_new(app: AppHandle, title: String) -> CmdResult<EditorDraft>
         quiz.welcome.on = true;
         fs::create_dir_all(&root).map_err(|e| AppError::file(FileAction::CreateFolder, &root, e))?;
         quiz_file::write_quiz_json(&root, &quiz)?;
-        let pointer = Pointer { folder, source_path: None, unsaved: false, dropped: Vec::new() };
+        let pointer = Pointer { folder, source_path: None, unsaved: false, dropped: Vec::new(), source_stamp: None };
         switch_to(app, dir, &pointer)?;
         Ok(describe(&root, pointer, quiz))
     })
@@ -384,10 +443,12 @@ pub async fn editor_open(app: AppHandle, window: Window, recent: Option<String>,
         let _disk = DiskWork::begin(app)?;
         let (folder, root) = new_draft_folder(dir)?;
         let source_path = path.to_string_lossy().into_owned();
+        // Taken before the file is read, so a change while it is read shows later.
+        let source_stamp = stamp_now(&path);
         let opened = quiz_file::open_into(&path, &root).map_err(|e| app.state::<RecentFiles>().explain(&source_path, e.into()))?;
         crate::themes::take_carried(app, &root, opened.quiz.theme.as_deref());
         // A quiz that opening changed has to be saved to keep the change.
-        let pointer = Pointer { folder, source_path: Some(source_path.clone()), unsaved: opened.changed, dropped: opened.dropped };
+        let pointer = Pointer { folder, source_path: Some(source_path.clone()), unsaved: opened.changed, dropped: opened.dropped, source_stamp };
         switch_to(app, dir, &pointer)?;
         app.state::<RecentFiles>().remember(&source_path);
         Ok(Some(describe(&root, pointer, opened.quiz)))
@@ -397,17 +458,15 @@ pub async fn editor_open(app: AppHandle, window: Window, recent: Option<String>,
 
 /// Stores the edited quiz in the draft `draft` and returns what keeps it
 /// from being played, and its warnings (`checked`). `unsaved` tells whether it differs from the saved
-/// file; until such a change is written, closing the app asks
-/// (`UnkeptEdits`).
+/// file; the pointer says so before the quiz is written (`keep_edit`), and
+/// until such a change is written, closing the app asks (`UnkeptEdits`).
+/// `edit` numbers the write (`editor_pending`).
 #[tauri::command]
-pub async fn editor_update(app: AppHandle, draft: String, quiz: Quiz, unsaved: bool) -> CmdResult<Checked> {
+pub async fn editor_update(app: AppHandle, draft: String, quiz: Quiz, unsaved: bool, edit: u64) -> CmdResult<Checked> {
     let unkept = app.state::<UnkeptEdits>();
-    unkept.begin(&draft, unsaved);
+    unkept.begin(&draft, unsaved, edit);
     let written = on_draft(app.clone(), draft.clone(), move |_, dir, root, pointer| {
-        quiz_file::write_quiz_json(&root, &quiz)?;
-        if pointer.unsaved != unsaved {
-            write_pointer(dir, &Pointer { unsaved, ..pointer })?;
-        }
+        keep_edit(dir, &root, pointer, &quiz, unsaved)?;
         Ok(checked(&quiz, &root))
     })
     .await;
@@ -415,30 +474,62 @@ pub async fn editor_update(app: AppHandle, draft: String, quiz: Quiz, unsaved: b
     written
 }
 
+/// The editor holds an unsaved edit of the draft `draft`, numbered `edit`,
+/// until a file operation ends (a save, an import): closing the app asks
+/// until a write numbered at least as high arrives (`UnkeptEdits`). Takes
+/// no editor lock (the file operation holds it) and touches no file.
+#[tauri::command]
+pub fn editor_pending(app: AppHandle, draft: String, edit: u64) {
+    app.state::<UnkeptEdits>().wait(&draft, edit);
+}
+
+/// Writes the edited `quiz` into the draft folder `root` and, when the flag
+/// changes, `unsaved` into its pointer in `dir`. The pointer is marked
+/// unsaved before the quiz is written and marked saved only after it, so a
+/// crash in between leaves at worst a pointer that asks once too often,
+/// never an edited quiz under a pointer that says saved.
+fn keep_edit(dir: &Path, root: &Path, pointer: Pointer, quiz: &Quiz, unsaved: bool) -> CmdResult<()> {
+    match (pointer.unsaved, unsaved) {
+        (false, true) => {
+            write_pointer(dir, &Pointer { unsaved, ..pointer })?;
+            Ok(quiz_file::write_quiz_json(root, quiz)?)
+        }
+        (true, false) => {
+            quiz_file::write_quiz_json(root, quiz)?;
+            write_pointer(dir, &Pointer { unsaved, ..pointer })
+        }
+        _ => Ok(quiz_file::write_quiz_json(root, quiz)?),
+    }
+}
+
 /// Saves the quiz of the draft `draft` with its media as a quiz file: over
 /// the quiz file it came from, unless `save_as`, else where the quizmaster
 /// picks (none when they cancel; a plain JSON quiz is never written over).
 /// Gives the file's path and whether Save writes over it from now on.
+/// Save over the source file is refused when another program changed it
+/// since (`QuizFileChanged`), unless `overwrite`: the editor asks first.
 /// A write of the draft that failed is mended by it (`UnkeptEdits::saved`).
 /// Refused during a show (`DiskWork`).
 #[tauri::command]
-pub async fn editor_save(app: AppHandle, window: Window, draft: String, quiz: Quiz, save_as: bool, picker: Picker) -> CmdResult<Option<SavedDraft>> {
+pub async fn editor_save(app: AppHandle, window: Window, draft: String, quiz: Quiz, save_as: bool, overwrite: bool, picker: Picker) -> CmdResult<Option<SavedDraft>> {
     let source = on_draft(app.clone(), draft.clone(), |_, _, _, pointer| Ok(pointer.source_path.map(PathBuf::from))).await?;
-    let path = match source {
-        Some(source) if !save_as && is_quiz_file(&source) => source,
+    let (path, in_place) = match source {
+        Some(source) if !save_as && is_quiz_file(&source) => (source, true),
         source => match dialogs::pick_save(window, picker, quiz_file::EXTENSION, source).await? {
-            Some(path) => path,
+            Some(path) => (path, false),
             None => return Ok(None),
         },
     };
     let saved = on_draft(app.clone(), draft.clone(), move |app, dir, root, pointer| {
         let _disk = DiskWork::begin(app)?;
+        refuse_changed_source(&pointer, &path, in_place, overwrite)?;
         quiz_file::write_quiz_json(&root, &quiz)?;
         // A quiz in a design made on this computer, or brought by its quiz file, carries it (TH-6).
         let theme = crate::themes::package_for(app, quiz.theme.as_deref(), &root);
         quiz_file::save(&quiz, &root, &path, theme.as_deref())?;
         let saved = path.to_string_lossy().into_owned();
-        write_pointer(dir, &Pointer { source_path: Some(saved.clone()), unsaved: false, dropped: Vec::new(), ..pointer })?;
+        let source_stamp = stamp_now(&path);
+        write_pointer(dir, &Pointer { source_path: Some(saved.clone()), unsaved: false, dropped: Vec::new(), source_stamp, ..pointer })?;
         app.state::<RecentFiles>().remember(&saved);
         Ok(Some(SavedDraft { saves_in_place: is_quiz_file(&path), path: saved }))
     })
@@ -614,42 +705,42 @@ mod tests {
         let unkept = UnkeptEdits::default();
         assert!(!unkept.has("draft-1"));
         // Under way.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 1);
         assert!(unkept.has("draft-1"));
         unkept.end("draft-1", true, true);
         assert!(!unkept.has("draft-1"), "kept: the pointer says it");
         // Failed, then tried again and failed, then kept.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 2);
         unkept.end("draft-1", true, false);
         assert!(unkept.has("draft-1"), "the change is in neither the draft nor the file");
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 3);
         unkept.end("draft-1", true, false);
         assert!(unkept.has("draft-1"));
         assert!(!unkept.has("draft-2"), "another draft has nothing unkept");
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 4);
         unkept.end("draft-1", true, true);
         assert!(!unkept.has("draft-1"));
         // A quiz the file has (undone back to it, say) loses nothing, kept or not.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 5);
         unkept.end("draft-1", true, false);
-        unkept.begin("draft-1", false);
+        unkept.begin("draft-1", false, 6);
         assert!(unkept.has("draft-1"), "not kept yet");
         unkept.end("draft-1", false, false);
         assert!(!unkept.has("draft-1"));
         // Two writes under way, the first one ends.
-        unkept.begin("draft-1", true);
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 7);
+        unkept.begin("draft-1", true, 8);
         unkept.end("draft-1", true, true);
         assert!(unkept.has("draft-1"), "the second is still under way");
         unkept.end("draft-1", true, true);
         assert!(!unkept.has("draft-1"));
         // A failed write, then the quiz is saved: its changes are in the file.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 9);
         unkept.end("draft-1", true, false);
         unkept.saved("draft-1");
         assert!(!unkept.has("draft-1"), "saved");
         // A write under way when the save ends still counts.
-        unkept.begin("draft-1", true);
+        unkept.begin("draft-1", true, 10);
         unkept.saved("draft-1");
         assert!(unkept.has("draft-1"), "still under way");
         unkept.end("draft-1", true, true);
@@ -659,10 +750,63 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_is_marked_unsaved_before_its_quiz_is_written() {
+        let dir = editor_dir("keep-edit");
+        let quiz = Quiz::new("Edited", Vec::new());
+        let saved = Pointer { folder: "draft-1".into(), source_path: None, unsaved: false, dropped: Vec::new(), source_stamp: None };
+        // The draft's folder is not there, so writing its quiz fails.
+        write_pointer(&dir, &saved).unwrap();
+        assert!(keep_edit(&dir, &dir.join("draft-1"), saved.clone(), &quiz, true).is_err());
+        assert!(read_pointer(&dir).unwrap().unwrap().unsaved, "a crash now still asks before closing");
+        // Back to the file's quiz: the pointer says unsaved until the quiz is written.
+        let unsaved = Pointer { unsaved: true, ..saved.clone() };
+        write_pointer(&dir, &unsaved).unwrap();
+        assert!(keep_edit(&dir, &dir.join("draft-1"), unsaved.clone(), &quiz, false).is_err());
+        assert!(read_pointer(&dir).unwrap().unwrap().unsaved);
+        // Both written, the flag as given.
+        fs::create_dir_all(dir.join("draft-1")).unwrap();
+        for (pointer, flag) in [(saved.clone(), true), (unsaved.clone(), false), (saved, false), (unsaved, true)] {
+            write_pointer(&dir, &pointer).unwrap();
+            keep_edit(&dir, &dir.join("draft-1"), pointer, &quiz, flag).unwrap();
+            assert_eq!(read_pointer(&dir).unwrap().unwrap().unsaved, flag);
+            assert_eq!(quiz_file::read_quiz_json(&dir.join("draft-1")).unwrap().title, "Edited");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_edit_held_back_by_a_file_operation_counts_as_unsaved_until_its_write_arrives() {
+        let unkept = UnkeptEdits::default();
+        unkept.wait("d", 5);
+        assert!(unkept.has("d"), "the editor holds an edit");
+        // A write given before the held edit does not carry it.
+        unkept.begin("d", true, 4);
+        unkept.end("d", true, true);
+        assert!(unkept.has("d"));
+        // The held edit's write carries it, even one of the file's quiz.
+        unkept.begin("d", false, 5);
+        unkept.end("d", false, true);
+        assert!(!unkept.has("d"));
+        // Another draft's held edit is its own.
+        unkept.wait("other", 3);
+        assert!(!unkept.has("d"));
+        assert!(unkept.has("other"));
+        // The latest held edit counts.
+        unkept.wait("d", 9);
+        unkept.wait("d", 7);
+        unkept.begin("d", true, 8);
+        unkept.end("d", true, true);
+        assert!(unkept.has("d"), "edit 9 has not arrived");
+        unkept.begin("d", true, 9);
+        unkept.end("d", true, true);
+        assert!(!unkept.has("d"));
+    }
+
+    #[test]
     fn a_command_for_a_draft_that_another_replaced_is_refused() {
         let dir = editor_dir("replaced");
         assert_eq!(current(&dir, "draft-1").unwrap_err(), AppError::NoDraft);
-        let pointer = Pointer { folder: "draft-2".into(), source_path: None, unsaved: false, dropped: Vec::new() };
+        let pointer = Pointer { folder: "draft-2".into(), source_path: None, unsaved: false, dropped: Vec::new(), source_stamp: None };
         write_pointer(&dir, &pointer).unwrap();
         assert_eq!(current(&dir, "draft-1").unwrap_err(), AppError::DraftChanged);
         assert_eq!(current(&dir, "draft-2").unwrap().0, dir.join("draft-2"));
@@ -672,7 +816,7 @@ mod tests {
     #[test]
     fn a_draft_whose_quiz_does_not_read_is_not_replaced() {
         let dir = editor_dir("quiz-unread");
-        let pointer = Pointer { folder: "draft-1".into(), source_path: None, unsaved: true, dropped: Vec::new() };
+        let pointer = Pointer { folder: "draft-1".into(), source_path: None, unsaved: true, dropped: Vec::new(), source_stamp: None };
         write_pointer(&dir, &pointer).unwrap();
         // Its folder is gone, then its quiz.json does not parse.
         assert_eq!(new_draft_folder(&dir).unwrap_err(), AppError::MissingQuizJson);
@@ -702,7 +846,7 @@ mod tests {
     #[test]
     fn a_left_out_value_another_build_named_does_not_refuse_the_draft() {
         let dir = editor_dir("dropped-unknown");
-        let known = ValidationError { slide_id: None, problem: quiz_core::Problem::ThemeUnread };
+        let known = ValidationError::of_quiz(quiz_core::Problem::ThemeUnread);
         let pointer = serde_json::json!({
             "folder": "draft-1",
             "sourcePath": null,
@@ -712,6 +856,109 @@ mod tests {
         fs::write(dir.join(POINTER_FILE), pointer.to_string()).unwrap();
         let read = read_pointer(&dir).unwrap().unwrap();
         assert_eq!((read.folder.as_str(), read.unsaved, read.dropped), ("draft-1", true, vec![known]));
+        // An entry an older build wrote, before problems said whether they are on the welcome screen.
+        let older = serde_json::json!({ "folder": "draft-1", "sourcePath": null, "unsaved": true, "dropped": [{ "slideId": null, "problem": { "code": "themeUnread" } }] });
+        fs::write(dir.join(POINTER_FILE), older.to_string()).unwrap();
+        assert_eq!(read_pointer(&dir).unwrap().unwrap().dropped, [ValidationError::of_quiz(quiz_core::Problem::ThemeUnread)]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A pointer to the quiz file `source`, stamped as it is now.
+    fn stamped(source: &Path) -> Pointer {
+        let source_stamp = stamp_now(source);
+        assert!(source_stamp.is_some(), "the file is there");
+        Pointer { folder: "draft-1".into(), source_path: Some(source.to_string_lossy().into_owned()), unsaved: true, dropped: Vec::new(), source_stamp }
+    }
+
+    #[test]
+    fn a_source_file_another_program_wrote_over_counts_as_changed() {
+        let dir = editor_dir("source-changed");
+        let source = dir.join("final.quiz");
+        fs::write(&source, b"the quiz as opened").unwrap();
+        let pointer = stamped(&source);
+        assert!(!source_changed(&pointer, stamp_now(&source)), "untouched");
+        fs::write(&source, b"the colleague's corrected quiz").unwrap();
+        assert!(source_changed(&pointer, stamp_now(&source)), "written over");
+        // Saved since: the pointer has the new stamp, so nothing changed.
+        assert!(!source_changed(&stamped(&source), stamp_now(&source)));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_source_file_that_is_gone_or_was_never_stamped_has_not_changed() {
+        let dir = editor_dir("source-gone");
+        let source = dir.join("final.quiz");
+        fs::write(&source, b"the quiz as opened").unwrap();
+        let pointer = stamped(&source);
+        fs::remove_file(&source).unwrap();
+        assert!(!source_changed(&pointer, stamp_now(&source)), "saving makes it again and loses nothing");
+        fs::write(&source, b"another quiz from an older build's time").unwrap();
+        let unknown = Pointer { source_stamp: None, ..pointer };
+        assert!(!source_changed(&unknown, stamp_now(&source)), "nothing is known about it");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn save_over_a_changed_source_file_is_refused_unless_chosen_and_writes_nothing() {
+        let dir = editor_dir("save-refused");
+        let source = dir.join("final.quiz");
+        fs::write(&source, b"the quiz as opened").unwrap();
+        let pointer = stamped(&source);
+        write_pointer(&dir, &pointer).unwrap();
+        fs::write(&source, b"the colleague's corrected quiz").unwrap();
+        assert_eq!(refuse_changed_source(&pointer, &source, true, false), Err(AppError::QuizFileChanged { name: "final.quiz".into() }));
+        assert_eq!(fs::read(&source).unwrap(), b"the colleague's corrected quiz");
+        let kept = read_pointer(&dir).unwrap().unwrap();
+        assert_eq!((kept.unsaved, kept.source_stamp), (true, pointer.source_stamp), "the draft is as it was");
+        // Chosen to overwrite, or a file picked in the save dialog: no question.
+        assert_eq!(refuse_changed_source(&pointer, &source, true, true), Ok(()));
+        assert_eq!(refuse_changed_source(&pointer, &source, false, false), Ok(()));
+        // An untouched source is saved over without asking.
+        assert_eq!(refuse_changed_source(&stamped(&source), &source, true, false), Ok(()));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_restored_draft_tells_that_its_source_file_changed() {
+        let dir = editor_dir("describe-changed");
+        let source = dir.join("final.quiz");
+        fs::write(&source, b"the quiz as opened").unwrap();
+        let pointer = stamped(&source);
+        let quiz = Quiz::new("Quiz", Vec::new());
+        assert!(!describe(&dir, pointer.clone(), quiz.clone()).source_changed);
+        fs::write(&source, b"the colleague's corrected quiz").unwrap();
+        assert!(describe(&dir, pointer.clone(), quiz.clone()).source_changed);
+        // A network path is not looked at to tell.
+        let network = Pointer { source_path: Some(r"\\server\share\final.quiz".into()), ..pointer };
+        assert!(!describe(&dir, network, quiz.clone()).source_changed);
+        // A plain JSON quiz is never written over by Save, so its changes are not told.
+        let json = dir.join("final.json");
+        fs::write(&json, b"{}").unwrap();
+        let opened = stamped(&json);
+        fs::write(&json, b"{\"title\": \"changed\"}").unwrap();
+        assert!(source_changed(&opened, stamp_now(&json)), "the file did change");
+        let described = describe(&dir, opened, quiz);
+        assert!(!described.saves_in_place);
+        assert!(!described.source_changed);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_pointer_keeps_its_source_stamp_and_one_without_it_reads() {
+        let dir = editor_dir("stamp-pointer");
+        let source = dir.join("final.quiz");
+        fs::write(&source, b"the quiz as opened").unwrap();
+        let pointer = stamped(&source);
+        write_pointer(&dir, &pointer).unwrap();
+        assert_eq!(read_pointer(&dir).unwrap().unwrap().source_stamp, pointer.source_stamp);
+        // A draft.json an older build wrote has no stamp.
+        let older = serde_json::json!({ "folder": "draft-1", "sourcePath": source.to_string_lossy(), "unsaved": true });
+        fs::write(dir.join(POINTER_FILE), older.to_string()).unwrap();
+        let read = read_pointer(&dir).unwrap().unwrap();
+        assert_eq!((read.unsaved, read.source_stamp), (true, None));
+        // A pointer without a stamp writes none.
+        write_pointer(&dir, &read).unwrap();
+        assert!(!fs::read_to_string(dir.join(POINTER_FILE)).unwrap().contains("sourceStamp"));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

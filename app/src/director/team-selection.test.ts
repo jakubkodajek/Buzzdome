@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clickSelection, typedBuzzer, typedDelta } from "./team-selection";
+import { MAX_BUZZER_ID, MAX_POINTS } from "../bindings/Constants";
+import { clickSelection, typedBuzzer, typedDelta, typedWhole } from "./team-selection";
 
 const rows = [1, 2, 3, 4, 5];
 const plain = { toggle: false, range: false };
@@ -40,5 +41,21 @@ describe("typed numbers", () => {
   it("takes a buzzer number from 1", () => {
     expect(["42", "1"].map(typedBuzzer)).toEqual([42, 1]);
     expect(["", "0", "-3", "2.5"].map(typedBuzzer)).toEqual([null, null, null, null]);
+  });
+
+  it("takes no points the score change cannot hold: up to the most one question gives, either way, inclusive", () => {
+    expect([String(MAX_POINTS), String(-MAX_POINTS)].map(typedDelta)).toEqual([MAX_POINTS, -MAX_POINTS]);
+    expect([String(MAX_POINTS + 1), String(-MAX_POINTS - 1), "3000000000", "1e10"].map(typedDelta)).toEqual([null, null, null, null]);
+  });
+
+  it("takes no buzzer number a buzzer ID cannot hold, inclusive of the largest", () => {
+    expect(MAX_BUZZER_ID).toBe(65535);
+    expect(typedBuzzer(String(MAX_BUZZER_ID))).toBe(MAX_BUZZER_ID);
+    expect(["65536", "70000"].map(typedBuzzer)).toEqual([null, null]);
+  });
+
+  it("reads a whole number within bounds, inclusive, and nothing else", () => {
+    expect(["3", " 5 ", "-2", "10"].map((text) => typedWhole(text, -2, 10))).toEqual([3, 5, -2, 10]);
+    expect(["", " ", "11", "-3", "2.5", "abc", "Infinity", "NaN"].map((text) => typedWhole(text, -2, 10))).toEqual([null, null, null, null, null, null, null, null]);
   });
 });

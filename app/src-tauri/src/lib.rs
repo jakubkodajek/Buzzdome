@@ -15,9 +15,11 @@ mod error;
 mod fixture_library;
 mod fonts;
 mod hardware;
+mod helper_process;
 pub mod listen;
 mod local_model;
 mod media_player;
+mod model_install;
 mod pump;
 mod recent_files;
 mod remote;
@@ -72,7 +74,7 @@ struct Inner {
     updating: bool,
     /// How many models are being put in place now (the voice's, the
     /// speech recognition's), which fills their folders, so no show may
-    /// begin (`read_aloud::Unpacking`).
+    /// begin (`model_install::Unpacking`).
     voice_unpacking: u32,
     /// How many commands read or write much on the disk now, such as
     /// saving a quiz file or copying a video, so no show may begin
@@ -234,6 +236,41 @@ fn quizzes_cache(app: &AppHandle) -> CmdResult<PathBuf> {
 /// Held while a quiz is unpacked into `quizzes_cache` or old ones are
 /// deleted from it, so neither runs during the other.
 static QUIZZES_CACHE: Mutex<()> = Mutex::new(());
+
+/// Lets the windows load files from `folder` (the asset protocol). A folder
+/// they cannot load from is noted in the log: the app still starts, without
+/// those pictures, fonts or clips.
+fn serve_folder(app: &AppHandle, folder: &Path) {
+    if let Err(e) = app.asset_protocol_scope().allow_directory(folder, true) {
+        app_log::note(&format!("{} not served to the windows: {e}", folder.display()));
+    }
+}
+
+/// Makes the folder of the designs made on this computer (TH-6) unless it
+/// is there; false, with a line in the log, when it cannot be (a file in
+/// its place, a folder the antivirus guards). The app then starts with the
+/// built-in themes.
+fn designs_folder(folder: &Path) -> bool {
+    match fs::create_dir_all(folder) {
+        Ok(()) => true,
+        Err(e) => {
+            app_log::note(&format!("themes folder {} not made: {e}", folder.display()));
+            false
+        }
+    }
+}
+
+/// Opens the quiz file `path` for a show: unpacks it into `quizzes_cache`
+/// (holding `QUIZZES_CACHE` only while it unpacks) and takes the theme it
+/// carries (`themes::take_carried`).
+fn open_for_show(app: &AppHandle, path: &Path) -> CmdResult<Package> {
+    let package = {
+        let _cache = QUIZZES_CACHE.lock().unwrap();
+        quiz_file::open(path, &quizzes_cache(app)?)?
+    };
+    themes::take_carried(app, &package.root, package.quiz.theme.as_deref());
+    Ok(package)
+}
 
 /// Held while a quiz file opens and its show starts (`one_start`).
 static STARTING: Mutex<()> = Mutex::new(());
@@ -430,7 +467,7 @@ fn deliver(app: &AppHandle, inner: &mut Inner, effects: Vec<Effect>) {
 /// the windows' sound.
 fn send_effects(app: &AppHandle, inner: &mut Inner, effects: Vec<Effect>) {
     light_buzzers(inner, &effects);
-    stage_lights::follow(app, inner.game.as_ref(), &effects, now_ms());
+    stage_lights::follow(app, inner.game.as_ref(), inner.session.is_some(), &effects, now_ms());
     for effect in effects {
         if let Effect::Sound { cue } = effect {
             let _ = app.emit("sound-cue", cue);
@@ -478,7 +515,26 @@ fn lock_for_new_show(app: &AppHandle) -> CmdResult<MutexGuard<'_, Inner>> {
     Ok(inner)
 }
 
-/// Starts a show of `quiz`, whose media (if any) are in `media_root`.
+/// Refuses a new show while the latest show under `root` is not finished
+/// (`Session::latest_unfinished`), or cannot be read, unless the start says
+/// the quizmaster agreed to replace it (`replace_unfinished`): only the
+/// latest show can be resumed. The Director asks before it says so
+/// (`startQuestion` in `app/src/director/show-start.ts`); a start that
+/// did not ask, as one that read the last show before it was there, is
+/// refused with `UnfinishedShow`, and the next start asks.
+fn may_replace_latest(root: &Path, replace_unfinished: bool) -> CmdResult<()> {
+    if replace_unfinished {
+        return Ok(());
+    }
+    match Session::latest_unfinished(root) {
+        Ok(false) => Ok(()),
+        Ok(true) | Err(_) => Err(AppError::UnfinishedShow),
+    }
+}
+
+/// Starts a show of `quiz`, whose media (if any) are in `media_root`. The
+/// command that calls it checks first that the show may replace the latest
+/// one (`may_replace_latest`), before it unpacks anything.
 fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_root: Option<PathBuf>) -> CmdResult<()> {
     quiz_file::check_playable(&quiz, media_root.as_deref().unwrap_or(Path::new("")))?;
     let named = {
@@ -492,6 +548,8 @@ fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_ro
         };
         let session = Session::create(&sessions_root(app)?, &quiz, &meta)?;
         inner.media_root = media_root.clone();
+        // A new journaled show lets go of the look kept for a resume; a test run does not.
+        stage_lights::show_begins(app, false);
         begin_show(app, &mut inner, Game::new(quiz), Some(session))
     };
     themes_for_show(app);
@@ -645,21 +703,22 @@ async fn pick_quiz_file(app: AppHandle, window: Window, picker: Picker) -> CmdRe
 
 /// Opens the `recent` quiz file, which has to be in the list
 /// (`RecentFiles`), and starts a show with it, one start at a time
-/// (`one_start`). The file goes first in the list once it opens; one that
-/// is not there is reported as such (`RecentFiles::explain`).
+/// (`one_start`), over an unfinished last show only when
+/// `replace_unfinished` (`may_replace_latest`). The file goes first in the
+/// list once it opens; one that is not there is reported as such
+/// (`RecentFiles::explain`).
 #[tauri::command]
-async fn start_show_from_recent(app: AppHandle, recent: String) -> CmdResult<()> {
+async fn start_show_from_recent(app: AppHandle, recent: String, replace_unfinished: bool) -> CmdResult<()> {
     off_ui(move || {
         let files = app.state::<RecentFiles>();
         let path = files.get(&recent)?;
         one_start(&STARTING, || {
-            // Unpacking big media takes a moment: it runs before the show is locked.
-            let opened = {
-                let _cache = QUIZZES_CACHE.lock().unwrap();
-                quiz_file::open(&path, &quizzes_cache(&app)?)
-            };
-            let package = opened.map_err(|e| files.explain(&recent, e.into()))?;
-            themes::take_carried(&app, &package.root, package.quiz.theme.as_deref());
+            may_replace_latest(&sessions_root(&app)?, replace_unfinished)?;
+            // Unpacking big media takes a moment: it runs before the show is
+            // locked. `explain` changes an error only when the listed file
+            // is missing, so explaining the cache folder's errors too is the
+            // same as before.
+            let package = open_for_show(&app, &path).map_err(|e| files.explain(&recent, e))?;
             files.remember(&recent);
             start_show(&app, package.quiz, Some(recent.clone()), Some(package.root))
         })
@@ -707,9 +766,15 @@ async fn editor_test_run(app: AppHandle, draft: String, quiz: Quiz, from: Option
     .await
 }
 
+/// Starts a show of the demo quiz, over an unfinished last show only when
+/// `replace_unfinished` (`may_replace_latest`).
 #[tauri::command]
-async fn start_demo_show(app: AppHandle) -> CmdResult<()> {
-    off_ui(move || start_show(&app, Quiz::from_json(DEMO_QUIZ)?, None, None)).await
+async fn start_demo_show(app: AppHandle, replace_unfinished: bool) -> CmdResult<()> {
+    off_ui(move || {
+        may_replace_latest(&sessions_root(&app)?, replace_unfinished)?;
+        start_show(&app, Quiz::from_json(DEMO_QUIZ)?, None, None)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -750,7 +815,8 @@ struct ResumedShow {
 /// the journal takes the restart. When it refuses it (a full disk), the
 /// show resumes as it was journaled, and the restart is tried again
 /// (`recover`). With the `edited` quiz, opened from the show's file, the
-/// show then goes on with it (`take_edited`). Its media are served only
+/// show then goes on with it (`take_edited`), a step its settings switch
+/// on held (`hold_after_edits`). Its media are served only
 /// from the `media_folders`.
 fn resume_show(root: &Path, at_ms: u64, media_folders: &[PathBuf], edited: Option<Package>) -> CmdResult<ResumedShow> {
     let resumed = Session::resume_latest(root)?.ok_or(AppError::NoShowToResume)?;
@@ -762,7 +828,7 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
     let Resumed { mut session, quiz, journal, mut meta, not_cut } = resumed;
     let game = Game::replay(quiz, &journal, meta.rules_version);
     let recovery = game.recovery_command();
-    let (game, effects, refused) = recover_resumed(game, &mut session, at_ms)?;
+    let (game, mut effects, mut refused) = recover_resumed(game, &mut session, at_ms)?;
     let mut warnings = Vec::new();
     // Said once it is journaled: until then the stopped question stays on
     // screen, and the Director shows that the show is not saved.
@@ -770,7 +836,12 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
         warnings.extend(recovery.and_then(|command| recovery_warning(&command, game.slide_index())));
     }
     let (game, edit_warnings) = match edited {
-        Some(package) if refused.is_none() => take_edited(game, &mut session, &mut meta, package, at_ms),
+        Some(package) if refused.is_none() => {
+            let (game, edit_warnings) = take_edited(game, &mut session, &mut meta, package, at_ms);
+            let (game, hold_refused) = hold_after_edits(game, &mut session, at_ms, &mut effects, &mut warnings)?;
+            refused = hold_refused;
+            (game, edit_warnings)
+        }
         Some(_) => (game, vec![AppError::EditsNotTaken { change: None }]),
         None => (game, Vec::new()),
     };
@@ -791,6 +862,28 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
     Ok(ResumedShow { game, session, media_root: media_root.filter(|root| root.is_dir()), effects, warnings, recovery_due, save_problem })
 }
 
+/// The resumed `game`'s recovery once more, after it took the edited quiz
+/// (`take_edited`), journaled at `at_ms`: the taken quiz's settings may
+/// switch on a step the show takes by itself, whose wait counts from the
+/// run before and so is over at once (`Game::pending_step`); it is held
+/// as the first recovery holds one, for the quizmaster to take. Adds its
+/// effects to `effects` and what the quizmaster is told to `warnings`,
+/// unless the first recovery said it already. Gives the show and why the
+/// journal refused the hold, if it did: then it is tried again as a
+/// refused recovery is (`Inner::recovery_due`).
+fn hold_after_edits(game: Game, session: &mut Session, at_ms: u64, effects: &mut Vec<Effect>, warnings: &mut Vec<AppError>) -> CmdResult<(Game, Option<AppError>)> {
+    let hold = game.recovery_command();
+    let (game, held, refused) = recover_resumed(game, session, at_ms)?;
+    effects.extend(held);
+    if refused.is_none() {
+        let told = hold.and_then(|command| recovery_warning(&command, game.slide_index()));
+        if let Some(warning) = told.filter(|warning| !warnings.contains(warning)) {
+            warnings.push(warning);
+        }
+    }
+    Ok((game, refused))
+}
+
 /// The resumed `game` goes on with the quiz of `edited`, its file as
 /// saved since the show began (`Command::TakeQuiz`), journaled at
 /// `at_ms`; the show's `meta` then names its media folder and title, so
@@ -798,8 +891,13 @@ fn resume_session(resumed: Resumed, at_ms: u64, media_folders: &[PathBuf], edite
 /// told: that the question on screen keeps its edits out, as its results
 /// stand (`Game::scored_slide`); or why the show is the one before, if it
 /// is: the edited quiz is of another shape, or the journal refused the
-/// change, which the show then does not make.
+/// change, which the show then does not make. The shape is checked here
+/// with today's check (`Quiz::shape_change`), whatever rules the show
+/// runs under: a show begun before rules version 9 would take moved slides.
 fn take_edited(game: Game, session: &mut Session, meta: &mut SessionMeta, edited: Package, at_ms: u64) -> (Game, Vec<AppError>) {
+    if let Some(change) = game.quiz().shape_change(&edited.quiz) {
+        return (game, vec![AppError::EditsNotTaken { change: Some(change) }]);
+    }
     let kept_out = game.scored_slide().filter(|&slide| edited.quiz.slides.get(slide) != game.quiz().slides.get(slide));
     let command = Command::TakeQuiz { quiz: Box::new(edited.quiz) };
     match apply_and_journal(&game, Some(&mut *session), &Stamped { at_ms, command }) {
@@ -867,6 +965,7 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         let show = resume_show(&root, now_ms(), &media_folders(&app)?, edited)?;
         inner.media_root = show.media_root;
         replace_show(&mut inner, Some(show.game), Some(show.session));
+        stage_lights::show_begins(&app, true);
         // The show thread tries a refused recovery again (`Ticker::tick`).
         inner.recovery_due = show.recovery_due;
         inner.save_problem = show.save_problem;
@@ -884,12 +983,7 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
 fn open_edited(app: &AppHandle, root: &Path) -> CmdResult<Package> {
     let meta = Session::latest_meta(root)?.ok_or(AppError::NoShowToResume)?;
     let source = meta.source_path.ok_or(AppError::EditsNotTaken { change: None })?;
-    let package = {
-        let _cache = QUIZZES_CACHE.lock().unwrap();
-        quiz_file::open(Path::new(&source), &quizzes_cache(app)?)?
-    };
-    themes::take_carried(app, &package.root, package.quiz.theme.as_deref());
-    Ok(package)
+    open_for_show(app, Path::new(&source))
 }
 
 /// Closes the running show. Its journal stays on disk, so it can be
@@ -1051,24 +1145,26 @@ pub fn run() {
             app.manage(fixture_library::FixtureLibrary::new(fixture_library::library_path(app.handle())?));
             // The Director plays the voice's clips, rendered into a folder of their own.
             let voice = read_aloud::Voice::new(app.handle())?;
-            app.asset_protocol_scope().allow_directory(voice.clips_folder(), true)?;
+            serve_folder(app.handle(), voice.clips_folder());
             app.manage(voice);
             show_thread::start(app.handle(), queue, events);
             // The windows load theme pictures and fonts from the built-in
             // packages, and a show's media from where they can be.
             let packages = app.path().resource_dir()?.join(themes::RESOURCE_FOLDER);
-            app.asset_protocol_scope().allow_directory(&packages, true)?;
+            serve_folder(app.handle(), &packages);
             for folder in media_folders(app.handle())? {
-                app.asset_protocol_scope().allow_directory(&folder, true)?;
+                serve_folder(app.handle(), &folder);
             }
             // And the designs made on this computer (TH-6), which can be large: not in a roaming profile.
             let designs = app_local_data(app.handle(), quiz_file::theme_package::THEMES_FOLDER)?;
-            std::fs::create_dir_all(&designs)?;
-            // A change an AI app's server stopped halfway is undone before the gallery is read.
-            if let Err(e) = quiz_file::theme_package::mend(&designs) {
-                app_log::note(&format!("themes folder not mended: {e}"));
+            // Not needed to run a show: one that cannot be made leaves the built-in themes.
+            if designs_folder(&designs) {
+                // A change an AI app's server stopped halfway is undone before the gallery is read.
+                if let Err(e) = quiz_file::theme_package::mend(&designs) {
+                    app_log::note(&format!("themes folder not mended: {e}"));
+                }
+                serve_folder(app.handle(), &designs);
             }
-            app.asset_protocol_scope().allow_directory(&designs, true)?;
             let builtin = themes::builtin_sources(|id| folder_prefix(&packages.join(id)))?;
             let packages = themes::Packages::of(&app.path().local_data_dir()?, &app.config().identifier);
             app.manage(themes::Themes::load(builtin, designs.clone(), packages));
@@ -1083,7 +1179,7 @@ pub fn run() {
                 (inner.teams, inner.teams_file) = (teams, Some(file));
             }
             let library = media_player::MediaState::open(app_data(app.handle(), media_player::LIBRARY_FOLDER)?);
-            app.asset_protocol_scope().allow_directory(library.root(), true)?;
+            serve_folder(app.handle(), library.root());
             app.manage(library);
             app.manage(app_icon::AppIcon::load(app_data(app.handle(), app_icon::ICON_FILE)?));
             app.manage(local_model::LocalModelState::default());
@@ -1151,6 +1247,7 @@ pub fn run() {
             recent_files::recent_files,
             recent_files::forget_recent_file,
             editor::editor_update,
+            editor::editor_pending,
             editor::editor_save,
             editor::editor_add_media,
             editor::editor_category_name,
@@ -1263,6 +1360,23 @@ mod tests {
     }
 
     #[test]
+    fn a_new_show_replaces_an_unfinished_or_unreadable_last_show_only_when_agreed() {
+        let root = sessions_dir("replace-latest");
+        assert_eq!(may_replace_latest(&root, false), Ok(()), "no show yet");
+        let inner = journaled_show(&root, vec![Command::Next]);
+        assert_eq!(may_replace_latest(&root, false), Err(AppError::UnfinishedShow), "the show runs, or stopped in a crash");
+        assert_eq!(may_replace_latest(&root, true), Ok(()));
+        inner.session.unwrap().end().unwrap();
+        assert_eq!(may_replace_latest(&root, false), Ok(()), "ended");
+        let dir = fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
+        fs::remove_file(dir.join("ended")).unwrap();
+        fs::write(dir.join("meta.json"), "not a meta").unwrap();
+        assert_eq!(may_replace_latest(&root, false), Err(AppError::UnfinishedShow), "a last show that does not read");
+        assert_eq!(may_replace_latest(&root, true), Ok(()));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn a_second_start_meanwhile_is_refused_and_unpacks_nothing() {
         let (starting, unpacked) = (Mutex::new(()), AtomicUsize::new(0));
         let (begun, has_begun) = mpsc::channel();
@@ -1288,6 +1402,21 @@ mod tests {
         });
         assert_eq!(unpacked.load(Ordering::SeqCst), 1, "only the first start unpacked");
         assert_eq!(one_start(&starting, || Ok(())), Ok(()), "the next start runs once the first is done");
+    }
+
+    #[test]
+    fn a_designs_folder_that_cannot_be_made_does_not_stop_the_app() {
+        let base = std::env::temp_dir().join(format!("buzzdome-designs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let file = base.join("themes");
+        fs::write(&file, "not a folder").unwrap();
+        assert!(!designs_folder(&file), "a file in its place");
+        assert!(!designs_folder(&file.join("under")), "under a file");
+        let folder = base.join("made");
+        assert!(designs_folder(&folder) && folder.is_dir());
+        assert!(designs_folder(&folder), "already there");
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1582,13 +1711,18 @@ mod tests {
     /// journaled under `base/sessions` with `commands`, then stopped as by
     /// a crash. Gives the sessions folder.
     fn show_of_a_file(base: &Path, source: &Path, quiz: &Quiz, commands: Vec<Command>) -> PathBuf {
+        show_of_a_file_under(quiz_core::RULES_VERSION, base, source, quiz, commands)
+    }
+
+    /// `show_of_a_file` for a show begun under `rules_version`.
+    fn show_of_a_file_under(rules_version: u32, base: &Path, source: &Path, quiz: &Quiz, commands: Vec<Command>) -> PathBuf {
         fs::create_dir_all(base).unwrap();
         fs::write(source, serde_json::to_string(quiz).unwrap()).unwrap();
         let root = base.join("sessions");
         let source_path = Some(source.to_string_lossy().into_owned());
-        let meta = SessionMeta { quiz_title: quiz.title.clone(), source_path, started_ms: 1, media_root: None, rules_version: quiz_core::RULES_VERSION };
+        let meta = SessionMeta { quiz_title: quiz.title.clone(), source_path, started_ms: 1, media_root: None, rules_version };
         let session = Session::create(&root, quiz, &meta).unwrap();
-        let mut inner = Inner { game: Some(Game::new(quiz.clone())), session: Some(session), ..Inner::new() };
+        let mut inner = Inner { game: Some(Game::replay(quiz.clone(), &[], rules_version)), session: Some(session), ..Inner::new() };
         for (n, command) in commands.into_iter().enumerate() {
             apply_journaled(&mut inner, command, 1_000 * (n as u64 + 1)).unwrap();
         }
@@ -1647,6 +1781,152 @@ mod tests {
         assert_eq!(resumed.warnings.last(), Some(&AppError::EditsNotTaken { change: Some(change) }));
         assert_eq!(journal_len(&root), journaled + 1, "only the restart is journaled");
         fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_resumed_show_keeps_its_quiz_when_a_played_question_was_deleted_and_another_added() {
+        // The demo's three everyone-answers questions, the first played and the second in play.
+        let demo = Quiz::from_json(DEMO_QUIZ).unwrap();
+        let slides: Vec<_> = demo.slides.iter().filter(|slide| ["q-capital", "q-river", "q-peak"].contains(&slide.id.as_str())).cloned().collect();
+        let quiz = Quiz { slides, ..demo };
+        let press = |buzzer, button| Command::Press { buzzer, button };
+        let commands = vec![
+            press(1, quiz_core::Button::Big),
+            Command::AddPlayer { buzzer: 2, name: "Bob".into() },
+            Command::Next, // q-capital, its clock running
+            press(1, quiz_core::Button::A),
+            press(2, quiz_core::Button::C),
+            Command::Next, // its answer
+            Command::Next, // q-river, its clock running
+            press(1, quiz_core::Button::A),
+        ];
+        // q-capital deleted and a question added at the end: the same count, each place still a question of four answers.
+        let mut edited = quiz.clone();
+        edited.slides.remove(0);
+        let mut added = edited.slides[1].clone();
+        added.id = "q-added".into();
+        edited.slides.push(added);
+        let change = quiz_core::ShapeChange::SlideMoved { slide: 0 };
+        // A show begun under rules version 8, whose core took such a quiz, is refused it too.
+        for rules_version in [quiz_core::RULES_VERSION, 8] {
+            let base = sessions_dir(&format!("moved-{rules_version}"));
+            let (source, cache) = (base.join("quiz.json"), base.join("quizzes"));
+            let root = show_of_a_file_under(rules_version, &base, &source, &quiz, commands.clone());
+            fs::write(&source, serde_json::to_string(&edited).unwrap()).unwrap();
+            assert_eq!(Session::latest_summary(&root).unwrap().unwrap().edited, Some(session::QuizEdited { refused: Some(change) }));
+
+            let package = quiz_file::open(&source, &cache).unwrap();
+            let journaled = journal_len(&root);
+            let resumed = resume_show(&root, 60_000, &[cache], Some(package)).unwrap();
+            assert_eq!(resumed.game.quiz(), &quiz, "rules version {rules_version}");
+            assert_eq!(resumed.warnings.last(), Some(&AppError::EditsNotTaken { change: Some(change) }));
+            assert_eq!(journal_len(&root), journaled + 1, "only the restart is journaled");
+            assert_eq!(resumed.game.current_slide().map(|slide| slide.id.as_str()), Some("q-river"));
+            fs::remove_dir_all(&base).unwrap();
+        }
+    }
+
+    /// The demo show, its first question answered by both teams (closed
+    /// for that) and then `more`, saved as a file and stopped as by a
+    /// crash; the file is then saved with `settings`. Resumes it with the
+    /// edits a few minutes later, at `RESUMED_AT`. Gives the show, what is on disk and the sessions folder's base.
+    fn resumed_with_settings(name: &str, more: Vec<Command>, settings: quiz_core::QuizSettings) -> (ResumedShow, Resumed, PathBuf) {
+        let base = sessions_dir(name);
+        let (source, cache) = (base.join("quiz.json"), base.join("quizzes"));
+        let quiz = Quiz::from_json(DEMO_QUIZ).unwrap();
+        let mut commands = up_to_the_first_question();
+        commands.push(Command::Press { buzzer: 2, button: quiz_core::Button::C });
+        commands.extend(more);
+        let root = show_of_a_file(&base, &source, &quiz, commands);
+        let before = Session::resume_latest(&root).unwrap().unwrap();
+        let game = Game::replay(before.quiz, &before.journal, before.meta.rules_version);
+        assert_eq!((game.recovery_command(), game.view(RESUMED_AT).auto_step), (None, None), "no step was on its way");
+        fs::write(&source, serde_json::to_string(&Quiz { settings, ..quiz }).unwrap()).unwrap();
+        let package = quiz_file::open(&source, &cache).unwrap();
+        let resumed = resume_show(&root, RESUMED_AT, &[cache], Some(package)).unwrap();
+        let on_disk = Session::resume_latest(&root).unwrap().unwrap();
+        (resumed, on_disk, base)
+    }
+
+    const RESUMED_AT: u64 = 600_000;
+
+    /// The resumed show took the edited quiz and then held the step its
+    /// settings switched on: nothing comes by itself, the journal ends with
+    /// the quiz and the hold, and the quizmaster is told once.
+    fn assert_edits_taken_and_step_held(resumed: &ResumedShow, on_disk: &Resumed) {
+        assert_eq!(resumed.game.due_command(RESUMED_AT + 50), None, "a step comes by itself at the first tick");
+        assert_eq!(resumed.game.view(RESUMED_AT).auto_step, None);
+        let last: Vec<_> = on_disk.journal.iter().rev().take(2).rev().map(|stamped| &stamped.command).collect();
+        assert!(matches!(last[..], [Command::TakeQuiz { .. }, Command::PauseClock]), "{last:?}");
+        assert_eq!(on_disk.journal.last().map(|stamped| stamped.at_ms), Some(RESUMED_AT));
+        assert_eq!(resumed.warnings.iter().filter(|&warning| *warning == AppError::AutoStepHeld).count(), 1, "{:?}", resumed.warnings);
+        assert_eq!(Game::replay(on_disk.quiz.clone(), &on_disk.journal, on_disk.meta.rules_version), resumed.game);
+        assert!(!resumed.recovery_due && resumed.save_problem.is_none());
+    }
+
+    #[test]
+    fn a_show_resumed_on_an_answer_with_next_after_reveal_switched_on_in_the_edits_waits_for_the_quizmaster() {
+        let settings = quiz_core::QuizSettings { next_after_reveal: true, next_after_reveal_delay_s: 5, ..Default::default() };
+        let (resumed, on_disk, base) = resumed_with_settings("edited-after-reveal", vec![Command::Next], settings);
+        assert_edits_taken_and_step_held(&resumed, &on_disk);
+        assert!(matches!(resumed.game.phase(), quiz_core::Phase::Question(quiz_core::QuestionStep::Revealed { .. })));
+        // Next still goes on.
+        assert!(resumed.game.controls().next);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_show_resumed_on_a_question_everyone_answered_with_all_answered_switched_on_in_the_edits_waits_for_the_quizmaster() {
+        let settings = quiz_core::QuizSettings { all_answered: quiz_core::AllAnswered::Reveal, all_answered_delay_s: 3, ..Default::default() };
+        let (resumed, on_disk, base) = resumed_with_settings("edited-all-answered", vec![], settings);
+        assert_edits_taken_and_step_held(&resumed, &on_disk);
+        assert_eq!(resumed.game.phase(), &quiz_core::Phase::Question(quiz_core::QuestionStep::Closed));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_show_resumed_with_next_after_reveal_switched_on_does_not_start_the_next_question_by_itself() {
+        // The quiz's clocks start as a question is shown (the default), so the step would start the next one's clock.
+        let settings = quiz_core::QuizSettings { next_after_reveal: true, ..Default::default() };
+        assert!(!settings.start_on_next);
+        let (resumed, on_disk, base) = resumed_with_settings("edited-next-clock", vec![Command::Next], settings);
+        assert_edits_taken_and_step_held(&resumed, &on_disk);
+        let slide = resumed.game.slide_index();
+        assert_eq!(resumed.game.due_command(RESUMED_AT + 3_600_000), None, "nothing is due however long the quizmaster waits");
+        assert_eq!(resumed.game.slide_index(), slide);
+        assert!(resumed.game.clock().is_none_or(|clock| !clock.is_running()));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_hold_after_the_edits_that_the_journal_refuses_is_tried_again_as_the_recovery_is() {
+        let root = sessions_dir("edited-hold-refused");
+        let mut commands = up_to_the_first_question();
+        commands.extend([Command::Press { buzzer: 2, button: quiz_core::Button::C }, Command::Next]);
+        let mut inner = journaled_show(&root, commands);
+        // The edited quiz switched on the step after the answer, and is journaled; then the disk is full.
+        let mut quiz = inner.game.as_ref().unwrap().quiz().clone();
+        quiz.settings.next_after_reveal = true;
+        apply_journaled(&mut inner, Command::TakeQuiz { quiz: Box::new(quiz) }, RESUMED_AT).unwrap();
+        let game = inner.game.take().unwrap();
+        assert_eq!(game.recovery_command(), Some(Command::PauseClock));
+        let session = inner.session.as_mut().unwrap();
+        session.break_for_test();
+        let (mut effects, mut warnings) = (Vec::new(), Vec::new());
+        let (game, refused) = hold_after_edits(game, session, RESUMED_AT, &mut effects, &mut warnings).unwrap();
+        assert_eq!(refused, Some(AppError::JournalBroken));
+        assert_eq!(warnings, [], "the hold is not made yet");
+        // As a refused recovery: the show takes nothing else first, and the show thread tries it again.
+        inner.game = Some(game);
+        inner.recovery_due = true;
+        inner.save_problem = refused;
+        assert!(apply_journaled(&mut inner, Command::Next, RESUMED_AT + 100).is_err());
+        inner.session.as_mut().unwrap().repair_for_test();
+        assert!(recover(&mut inner, RESUMED_AT + 200).unwrap().is_some());
+        assert_eq!(inner.game.as_ref().unwrap().due_command(RESUMED_AT + 60_000), None);
+        let on_disk = Session::resume_latest(&root).unwrap().unwrap();
+        assert_eq!(on_disk.journal.last(), Some(&Stamped { at_ms: RESUMED_AT + 200, command: Command::PauseClock }));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

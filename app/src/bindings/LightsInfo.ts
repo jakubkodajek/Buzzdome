@@ -15,4 +15,10 @@ settingsError: SettingsLost | null,
 /**
  * Why the kept setup was not used, if so.
  */
-refused: SetupError | null, };
+refused: SetupError | null, 
+/**
+ * Where that setup was copied, so the quizmaster can find it; none
+ * when it was used or could not be copied (the next change kept
+ * writes over it).
+ */
+refusedKeptAs: string | null, };

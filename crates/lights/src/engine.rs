@@ -29,6 +29,18 @@ pub enum Control {
     /// Holds a look whatever the show does, or lets go.
     Hold(Option<LookId>),
     Blackout(bool),
+    /// The stage of a show resumed after the app stopped, with the look
+    /// its stage showed then (`Desk::resume`).
+    Resume { stage: Stage, kept: Option<LookId> },
+}
+
+/// What the quizmaster set by hand that the lights take from their first
+/// frame: kept from before a restart, so a blacked-out room gets no lit
+/// frame as the app starts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Held {
+    pub hold: Option<LookId>,
+    pub blackout: bool,
 }
 
 /// The output as the Director shows it.
@@ -86,20 +98,25 @@ pub struct Lights {
 }
 
 impl Lights {
-    /// Starts the lights thread with `setup`. `clock` gives the time in
-    /// milliseconds, never going back; `notify` hears every change of status.
+    /// Starts the lights thread with `setup` and what is `held` by hand.
+    /// `clock` gives the time in milliseconds, never going back; `notify`
+    /// hears every change of status.
     pub fn start(
         setup: LightsSetup,
+        held: Held,
         clock: impl Fn() -> u64 + Send + 'static,
         openers: Openers,
         notify: impl Fn(&LightsStatus) + Send + 'static,
     ) -> Lights {
         let (controls, received) = mpsc::channel();
-        let status = LightsStatus { output: OutputStatus::Off, messages: None, look: None, hold: None, blackout: false };
+        let mut desk = Desk::new(setup);
+        desk.hold(held.hold);
+        desk.blackout(held.blackout);
+        let status = LightsStatus { output: OutputStatus::Off, messages: None, look: None, hold: desk.held(), blackout: held.blackout };
         let shared = Arc::new(Mutex::new(Shared { status, universe: Universe::default() }));
         let thread = Thread {
-            messages: setup.messages.targets().into_iter().map(MessageOut::new).collect(),
-            desk: Desk::new(setup),
+            messages: desk.setup().messages.targets().into_iter().map(MessageOut::new).collect(),
+            desk,
             output: None,
             warming_up: 0,
             output_retry: None,
@@ -225,6 +242,7 @@ impl Thread {
             Control::Signal(signal) => self.signal(&signal),
             Control::Hold(look) => self.desk.hold(look),
             Control::Blackout(on) => self.desk.blackout(on),
+            Control::Resume { stage, kept } => self.desk.resume(stage, kept),
         }
     }
 
@@ -413,7 +431,7 @@ mod tests {
         for look in &mut inverted.looks {
             look.fade_ms = 0;
         }
-        let lights = Lights::start(inverted.clone(), || 0, openers, |_: &LightsStatus| {});
+        let lights = Lights::start(inverted.clone(), Held::default(), || 0, openers, |_: &LightsStatus| {});
         lights.send(Control::Stage(Stage::QuestionReady));
         // 70 % of the way from 255 to 0.
         wait_until(|| sent.lock().unwrap().contains(&77));
@@ -444,7 +462,7 @@ mod tests {
             }),
         };
         let statuses = Arc::new(Mutex::new(Vec::new()));
-        let lights = Lights::start(setup(), || 0, openers, {
+        let lights = Lights::start(setup(), Held::default(), || 0, openers, {
             let statuses = statuses.clone();
             move |status: &LightsStatus| statuses.lock().unwrap().push(status.output.clone())
         });
@@ -475,6 +493,29 @@ mod tests {
     }
 
     #[test]
+    fn a_blackout_kept_from_before_a_restart_darkens_the_first_frame() {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let openers = Openers {
+            output: Box::new({
+                let sent = sent.clone();
+                move |_| Ok(Some(Box::new(Warming(sent.clone())) as Box<dyn DmxOutput>))
+            }),
+            signals: Box::new(|_| Err(OutputError::NotFound)),
+        };
+        let mut setup = setup();
+        setup.messages = MessageSetup::default();
+        // The no-show look comes in at once.
+        for look in &mut setup.looks {
+            look.fade_ms = 0;
+        }
+        let lights = Lights::start(setup, Held { hold: None, blackout: true }, || 0, openers, |_: &LightsStatus| {});
+        wait_until(|| sent.lock().unwrap().len() >= 6);
+        assert!(lights.status().blackout);
+        let sent = sent.lock().unwrap().clone();
+        assert!(sent.iter().all(|&v| v == 0), "a lit frame before the kept blackout: {sent:?}");
+    }
+
+    #[test]
     fn a_message_target_that_fails_leaves_the_other_working() {
         let opened = Arc::new(Mutex::new(Vec::new()));
         let sent = Arc::new(Mutex::new(Vec::new()));
@@ -495,7 +536,7 @@ mod tests {
             osc: Some(OscTarget { host: "127.0.0.1".into(), port: 9 }),
             midi: Some(MidiTarget { port: "Loop".into(), channel: 1 }),
         };
-        let lights = Lights::start(LightsSetup { messages, ..LightsSetup::default() }, || 0, openers, |_: &LightsStatus| {});
+        let lights = Lights::start(LightsSetup { messages, ..LightsSetup::default() }, Held::default(), || 0, openers, |_: &LightsStatus| {});
         lights.send(Control::Signal(Signal::ShowStarted));
         lights.send(Control::Signal(Signal::Slide { number: 1 }));
         wait_until(|| sent.lock().unwrap().len() == 2);

@@ -75,16 +75,44 @@ impl AppFile {
         }
         Ok(quiz_file::write_atomic(&self.path, json.as_bytes())?)
     }
+
+    /// Copies the file, read but not used (it did not pass the app's
+    /// checks), to the first of `<name>.refused`, `<name>.refused-2`, ...
+    /// that is free, so the next save does not lose what it held; a copy
+    /// that holds the same already is used again. Where the copy is; none
+    /// when it could not be made.
+    pub fn copy_aside(&self) -> Option<PathBuf> {
+        let held = std::fs::read(&self.path).ok()?;
+        let mut free = None;
+        for aside in aside_names(&self.path, "refused")? {
+            match std::fs::read(&aside) {
+                Ok(bytes) if bytes == held => return Some(aside),
+                Ok(_) => {}
+                Err(_) if std::fs::symlink_metadata(&aside).is_err() => {
+                    free = Some(aside);
+                    break;
+                }
+                Err(_) => {}
+            }
+        }
+        let free = free?;
+        quiz_file::write_atomic(&free, &held).ok()?;
+        Some(free)
+    }
+}
+
+/// `<name>.<label>`, `<name>.<label>-2`, ... next to the file at `path`.
+fn aside_names<'a>(path: &'a Path, label: &str) -> Option<impl Iterator<Item = PathBuf> + 'a> {
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    let label = label.to_owned();
+    Some((1..=MAX_ASIDE_NAMES).map(move |n| path.with_file_name(if n == 1 { format!("{name}.{label}") } else { format!("{name}.{label}-{n}") })))
 }
 
 /// Renames the file at `path` to the first free name of `<name>.broken`,
 /// `<name>.broken-2`, ..., so an earlier broken file stays too. None when it
 /// could not be moved.
 fn move_aside(path: &Path) -> Option<PathBuf> {
-    let name = path.file_name()?.to_string_lossy().into_owned();
-    let free = (1..=MAX_ASIDE_NAMES)
-        .map(|n| path.with_file_name(if n == 1 { format!("{name}.broken") } else { format!("{name}.broken-{n}") }))
-        .find(|aside| std::fs::symlink_metadata(aside).is_err())?;
+    let free = aside_names(path, "broken")?.find(|aside| std::fs::symlink_metadata(aside).is_err())?;
     std::fs::rename(path, &free).ok()?;
     Some(free)
 }

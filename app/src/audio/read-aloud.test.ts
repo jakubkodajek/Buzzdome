@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUIZ_SETTINGS } from "../bindings/Constants";
 import { translator } from "../i18n";
-import type { Quiz, QuizSettings, Slide } from "../types";
-import { mayTakeVoice, pickSystemVoice, questionLines, sampleUrl, soundsItself, VOICE_SPEEDS, VOICES, voiceLine, voiceName, type SystemVoice } from "./read-aloud";
+import type { Quiz, QuizSettings, ReadAloud, Slide } from "../types";
+import {
+  mayTakeVoice,
+  pickSystemVoice,
+  questionLines,
+  READ_ALOUD_CHOICES,
+  readingSwitchedOn,
+  sampleUrl,
+  soundsItself,
+  VOICE_SPEEDS,
+  VOICES,
+  voiceLine,
+  voiceName,
+  type SystemVoice,
+} from "./read-aloud";
 
 const settings: QuizSettings = {
   ...DEFAULT_QUIZ_SETTINGS,
@@ -132,5 +145,19 @@ describe("soundsItself", () => {
     expect(soundsItself(slide({ video: video(true) }))).toBe(true);
     expect(soundsItself(slide({ video: video(false) }))).toBe(false);
     expect(soundsItself(slide({ video: video(true, true) }))).toBe(false);
+  });
+});
+
+describe("readingSwitchedOn", () => {
+  it("reads the question alone when the quiz reads nothing, else what the quiz reads", () => {
+    expect(readingSwitchedOn("off")).toBe("question");
+    expect(readingSwitchedOn("question")).toBe("question");
+    expect(readingSwitchedOn("questionAndAnswers")).toBe("questionAndAnswers");
+  });
+
+  it("offers every choice of what to read out exactly once", () => {
+    const every: ReadAloud[] = ["off", "question", "questionAndAnswers"];
+    expect([...READ_ALOUD_CHOICES].sort()).toEqual([...every].sort());
+    expect(new Set(READ_ALOUD_CHOICES).size).toBe(READ_ALOUD_CHOICES.length);
   });
 });

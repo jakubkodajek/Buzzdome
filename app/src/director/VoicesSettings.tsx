@@ -9,7 +9,7 @@ import { PlayIcon, StopIcon } from "../icons";
 import { LANGUAGE_LABEL } from "../quiz";
 import { createStore, useStore } from "../store";
 import type { ReadAloud } from "../types";
-import { cancellable, downloadReported, voicesStatus, type VoicesWork } from "./voices";
+import { cancellable, downloadReported, voiceSampleKey, voicesStatus, type VoicesWork } from "./voices";
 
 // The download or removal under way, null when none is. Kept outside the
 // tab, so that it shows again when the quizmaster comes back to the tab
@@ -37,7 +37,7 @@ function downloadStopped(error: unknown): boolean {
  */
 export function VoicesSettings({ reading }: { reading: ReadAloudSwitch | null }) {
   const showRunning = reading !== null;
-  const { t, caution } = useApp();
+  const { t, lang, caution, steps } = useApp();
   const run = useRun();
   const model = useVoiceModel();
   const sample = useVoiceSample();
@@ -64,12 +64,12 @@ export function VoicesSettings({ reading }: { reading: ReadAloudSwitch | null })
     <fieldset className="voices">
       <legend>{t("voices")}</legend>
       <ShowReading reading={reading} />
-      <p className="muted">{t("voicesHint", { size: diskSize(model?.bytes ?? 0) })}</p>
+      <p className="muted">{t("voicesHint", { size: diskSize(model?.bytes ?? 0, lang) })}</p>
       <div className="row">
-        <span role="status">{voicesStatus(t, now, model)}</span>
+        <span role="status">{voicesStatus(t, lang, now, model)}</span>
         {model && !model.installed && (
           <button disabled={busy} onClick={install}>
-            {t("voicesDownload")} ({diskSize(model.bytes)})
+            {t("voicesDownload")} ({diskSize(model.bytes, lang)})
           </button>
         )}
         {cancellable(now) && (
@@ -97,7 +97,7 @@ export function VoicesSettings({ reading }: { reading: ReadAloudSwitch | null })
                     disabled={showRunning && !playing}
                     aria-label={`${t(playing ? "stopSample" : "playSample")}: ${voiceName(t, voice)}`}
                     title={showRunning && !playing ? t("voicesDuringShow") : t(playing ? "stopSample" : "playSample")}
-                    onClick={() => (playing ? sample.stop() : sample.play(language, voice))}
+                    onClick={() => steps.flip(voiceSampleKey(language, voice), () => (playing ? sample.stop() : sample.play(language, voice)))}
                   >
                     {playing ? <StopIcon /> : <PlayIcon />}
                   </button>

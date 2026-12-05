@@ -47,6 +47,17 @@ export interface StepGuard {
    * answered).
    */
   shown(step: number): void;
+  /**
+   * Flips the switch named `key` with `flip`, unless that switch was last
+   * flipped less than `STEP_PAUSE_MS` ago. For every switch whose next value
+   * comes from state the backend pushes back (reading out, a team's joker,
+   * blackout, a held look, media pause): the second click of a double click
+   * would read the first one's answer and switch it back, and a switch that
+   * the show waits on would also take the step after it. Each `key` is
+   * guarded on its own, so a joker for one team does not drop the joker for
+   * another; steps do not hold it up. Returns whether it flipped.
+   */
+  flip(key: string, flip: () => void): boolean;
 }
 
 // eslint-disable-next-line no-restricted-properties -- the spacing of this window's own presses, not the show clock
@@ -56,6 +67,8 @@ export function createStepGuard(now: () => number = () => performance.now()): St
   let lastMs = -Infinity;
   /** The step on screen; null until the first view. */
   let seen: number | null = null;
+  /** When each switch was last flipped (`flip`), by its key. */
+  const flippedMs = new Map<string, number>();
   return {
     send(command, send) {
       if (!STEP_COMMANDS.has(command.type)) return send(null);
@@ -69,6 +82,12 @@ export function createStepGuard(now: () => number = () => performance.now()): St
     shown(step) {
       seen = step;
       lastMs = Math.max(lastMs, now());
+    },
+    flip(key, flip) {
+      if (now() - (flippedMs.get(key) ?? -Infinity) < STEP_PAUSE_MS) return false;
+      flippedMs.set(key, now());
+      flip();
+      return true;
     },
   };
 }

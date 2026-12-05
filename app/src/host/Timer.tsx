@@ -2,7 +2,7 @@
 // picks (quiz_core::TimerDesign): the seconds left, how much of the answer
 // time is left, and the question's place in the quiz.
 
-import { useId, type ComponentType } from "react";
+import { useId, type ComponentType, type CSSProperties } from "react";
 import { LAST_SECONDS_MS } from "../bindings/Constants";
 import { minutesAndSeconds } from "../format";
 import { DEFAULT_TIMER } from "../timers";
@@ -73,7 +73,10 @@ function Ring({ left, shown, label }: Drawn) {
           transform="rotate(-90 90 90)"
         />
       </svg>
-      <span className="timer-seconds ring-seconds">{shown}</span>
+      {/* Its length, so timer.css draws three or four digits (up to MAX_TIME_LIMIT_S) inside the ring. */}
+      <span className="timer-seconds ring-seconds" style={{ "--chars": shown.length } as CSSProperties}>
+        {shown}
+      </span>
       <span className="ring-label">{label}</span>
     </>
   );

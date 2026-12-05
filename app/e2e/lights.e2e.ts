@@ -144,12 +144,12 @@ describe("the stage lights", () => {
     await waitDmx("the held white look", [255, 255, 255]);
     expect(await universe()).toEqual([255, 255, 255]);
 
-    await app.press("lightsBlackout");
+    await app.flip("lightsBlackout");
     await waitDmx("the blackout", [0, 0, 0]);
-    await app.press("lightsBlackoutOn");
+    await app.flip("lightsBlackoutOn");
     await waitDmx("the look after the blackout", [255, 255, 255]);
     // Released, the lights go back to the look the show's moment takes.
-    await app.press("lightsRelease");
+    await app.flip("lightsRelease");
     await waitFor("the show's own look again", async () => {
       const values = dmx(1, 3);
       return values !== null && JSON.stringify(values) !== "[255,255,255]" && JSON.stringify(values) === JSON.stringify(await universe());

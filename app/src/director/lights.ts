@@ -3,7 +3,7 @@
 // naming a fixture or a stage naming a look that is gone. The backend
 // checks every setup again when it is kept (`LightsSetup::check`).
 
-import { CHANNEL_KINDS, LIT_BY_LOOKS, UNIVERSE_SIZE } from "../bindings/LightsConstants";
+import { CHANNEL_KINDS, LIT_BY_LOOKS, MAX_DMX_VALUE, UNIVERSE_SIZE } from "../bindings/LightsConstants";
 import type { StringKey } from "../i18n";
 import type { Channel, ChannelValue, Cue, Fixture, LightsSetup, Look, OutputChoice, Stage } from "../types";
 
@@ -41,8 +41,8 @@ export function followsLooks(channels: Channel[]): boolean {
 /** A channel of `kind`; a fixed one at 0, a dimmer range from 0 to 255, a shutter open at 255 and closed at 0. */
 export function channelOf(kind: Channel["kind"]): Channel {
   if (kind === "fixed") return { kind, value: 0 };
-  if (kind === "dimmerRange") return { kind, dark: 0, bright: 255 };
-  if (kind === "shutter") return { kind, open: 255, closed: 0 };
+  if (kind === "dimmerRange") return { kind, dark: 0, bright: MAX_DMX_VALUE };
+  if (kind === "shutter") return { kind, open: MAX_DMX_VALUE, closed: 0 };
   return { kind };
 }
 
@@ -211,7 +211,7 @@ export function parseChannelValues(text: string): ChannelValue[] | null {
     const match = /^(\d+)=(\d+)$/.exec(part);
     if (!match) return null;
     const [address, value] = [Number(match[1]), Number(match[2])];
-    if (address < 1 || address > UNIVERSE_SIZE || value > 255) return null;
+    if (address < 1 || address > UNIVERSE_SIZE || value > MAX_DMX_VALUE) return null;
     channels.push({ address, value });
   }
   return channels;
