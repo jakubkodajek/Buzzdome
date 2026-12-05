@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent,
 import { useApp } from "../app-context";
 import { ScreenThumbnail, SlideThumbnail } from "../host/SlideThumbnail";
 import { AddIcon, ExclamationIcon } from "../icons";
-import { welcomeOf, type SlideContext } from "../quiz";
+import { settingsOf, welcomeOf, type SlideContext } from "../quiz";
 import type { GameView, Quiz } from "../types";
 import { tooltip, type Action } from "./actions";
 import { FIXED_ITEM_LOOK, FIXED_ITEMS, fixedItemView, type FixedItem, type ProblemLevel } from "./fixed-items";
@@ -157,6 +157,7 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
                 index={i}
                 count={quiz.slides.length}
                 context={contexts[i]}
+                answerChart={settingsOf(quiz).answerChart}
               />
               {problems.has(slide.id) ? (
                 <ProblemBadge level="problem" title={t("slideHasProblems")} />

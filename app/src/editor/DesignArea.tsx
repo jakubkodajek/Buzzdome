@@ -9,7 +9,7 @@ import { Stage } from "../host/Stage";
 import { SoundIcon } from "../icons";
 import { mediaFileName } from "../media";
 import { NoticeBox } from "../notice";
-import { NO_CONTEXT, type SlideContext } from "../quiz";
+import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
 import { elementAt, type ElementId } from "./elements";
@@ -76,7 +76,7 @@ function FitWarning({ children }: { children: ReactNode }) {
 /** The slide drawn in the design area, with its sound's name. */
 function DesignStage({ quiz, index, slide, context, playingBackground }: Pick<DesignAreaProps, "quiz" | "index" | "slide" | "context" | "playingBackground">) {
   const { t } = useApp();
-  const view = previewView(slide, index, quiz.slides.length, quiz.title);
+  const view = previewView(slide, index, quiz.slides.length, quiz.title, settingsOf(quiz));
   return (
     <Stage className="design-stage" screen={screenOf(view)} slide={slide} mode="preview" playingBackground={playingBackground}>
       <SlideScreen view={view} context={context} clock={null} mode="preview" />

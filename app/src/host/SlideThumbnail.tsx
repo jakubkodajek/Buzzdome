@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { DEFAULT_QUIZ_SETTINGS } from "../bindings/Constants";
 import { NO_CONTEXT, sameContext, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Slide } from "../types";
@@ -13,6 +14,8 @@ interface SlideThumbnailProps {
   index: number;
   count: number;
   context: SlideContext;
+  /** The quiz shows the answer chart (`QuizSettings.answerChart`), so the answers keep room for it, as on the projector. */
+  answerChart?: boolean;
 }
 
 /**
@@ -27,8 +30,8 @@ export const SlideThumbnail = memo(function SlideThumbnail(props: SlideThumbnail
   );
 }, sameThumbnail);
 
-function ThumbnailStage({ className, slide, index, count, context }: SlideThumbnailProps) {
-  const view = previewView(slide, index, count, "");
+function ThumbnailStage({ className, slide, index, count, context, answerChart = false }: SlideThumbnailProps) {
+  const view = previewView(slide, index, count, "", { ...DEFAULT_QUIZ_SETTINGS, answerChart });
   return (
     <Stage className={className} screen={screenOf(view)} slide={slide} mode="thumbnail">
       <SlideScreen view={view} context={context} clock={null} mode="thumbnail" />
@@ -38,7 +41,12 @@ function ThumbnailStage({ className, slide, index, count, context }: SlideThumbn
 
 function sameThumbnail(a: SlideThumbnailProps, b: SlideThumbnailProps): boolean {
   return (
-    a.className === b.className && a.slide === b.slide && a.index === b.index && a.count === b.count && sameContext(a.context, b.context)
+    a.className === b.className &&
+    a.slide === b.slide &&
+    a.index === b.index &&
+    a.count === b.count &&
+    sameContext(a.context, b.context) &&
+    Boolean(a.answerChart) === Boolean(b.answerChart)
   );
 }
 

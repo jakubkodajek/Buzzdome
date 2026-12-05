@@ -11,7 +11,7 @@ import { LayoutIcon, NextIcon, TrophyIcon, UndoIcon } from "../icons";
 import { mediaFileName } from "../media";
 import { currentSlide, phaseLabel } from "../phase";
 import { readPreference, writePreference } from "../preferences";
-import { rightAnswers, shareOf, SLIDE_TYPE_LABEL, slideContexts, slideTitle, type SlideContext } from "../quiz";
+import { rightAnswers, settingsOf, shareOf, SLIDE_TYPE_LABEL, slideContexts, slideTitle, type SlideContext } from "../quiz";
 import { SlideMedia } from "../slide-media";
 import type { GameView, Quiz, Slide } from "../types";
 import { confirmAction } from "../confirm";
@@ -136,6 +136,7 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
                       index={i}
                       count={quiz.slides.length}
                       context={contexts[i]}
+                      answerChart={settingsOf(quiz).answerChart}
                     />
                   </td>
                   <td>{t(SLIDE_TYPE_LABEL[slide.type])}</td>
@@ -170,7 +171,14 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
             </SlideBoundary>
           )}
           {nextSlide && view.nextSlide !== null && view.nextSlide !== shown && (
-            <NextSlideCard slide={nextSlide} index={view.nextSlide} count={quiz.slides.length} context={contexts[view.nextSlide]} onSelect={setSelected} />
+            <NextSlideCard
+              slide={nextSlide}
+              index={view.nextSlide}
+              count={quiz.slides.length}
+              context={contexts[view.nextSlide]}
+              answerChart={settingsOf(quiz).answerChart}
+              onSelect={setSelected}
+            />
           )}
         </div>
       </div>
@@ -179,11 +187,12 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
 }
 
 /** The slide Next shows, always the real one even while looking ahead; a click selects its row. */
-function NextSlideCard({ slide, index, count, context, onSelect }: { slide: Slide; index: number; count: number; context: SlideContext; onSelect: (slide: number) => void }) {
+function NextSlideCard(props: { slide: Slide; index: number; count: number; context: SlideContext; answerChart: boolean; onSelect: (slide: number) => void }) {
+  const { slide, index, count, context, answerChart, onSelect } = props;
   const { t } = useApp();
   return (
     <button type="button" className="next-slide" title={slideTitle(slide)} onClick={() => onSelect(index)}>
-      <SlideThumbnail className="next-slide-thumbnail" slide={slide} index={index} count={count} context={context} />
+      <SlideThumbnail className="next-slide-thumbnail" slide={slide} index={index} count={count} context={context} answerChart={answerChart} />
       <span className="next-slide-text">
         <span className="muted">{t("upNextSlide", { n: index + 1 })}</span>
         <span className="muted">{t(SLIDE_TYPE_LABEL[slide.type])}</span>
