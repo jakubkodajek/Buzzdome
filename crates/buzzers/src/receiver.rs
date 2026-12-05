@@ -454,11 +454,12 @@ impl<E: From<ReceiverEvent>> Worker<E> {
                     let held = self.order.flush();
                     self.send_presses(held);
                 }
-                // A press the game did not take (before the round, or
-                // while a buzz was judged) must not hide the next one
-                // as a held button's repeat: the round goes on afresh
-                // after a wrong buzz under rules before version 8 (BF115).
-                if mode == BuzzerMode::FastestFinger {
+                // A press the game did not take (before the round or the
+                // question's clock, or while a buzz was judged) must not
+                // hide the next one as a held button's repeat: the round
+                // goes on afresh after a wrong buzz under rules before
+                // version 8 (BF115), and the first answer as the clock runs.
+                if matches!(mode, BuzzerMode::FastestFinger | BuzzerMode::Answers) {
                     self.edge.reset();
                 }
                 if began {

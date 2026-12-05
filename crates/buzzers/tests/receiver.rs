@@ -726,6 +726,24 @@ fn a_press_made_dark_and_read_as_the_round_begins_is_dropped() {
 }
 
 #[test]
+fn a_press_just_before_the_clock_starts_does_not_hide_the_first_answer() {
+    let backend = FakeBackend::default();
+    let (handle, rx) = start_303s(&backend, ReceiverConfig { repeat_gap_ms: 5_000, ..config() });
+    // A player presses A before the clock starts (the game does not take it)...
+    set_mode_now(&handle, &backend, &rx, BuzzerMode::Off);
+    backend.0.lock().unwrap().inbox.push_back(from_303s(&[0x32, 4, 0x10, 0x43, 30, 0, 0, 0, 0, 0]));
+    wait_for(&rx, |e| matches!(e, ReceiverEvent::Press { press, .. } if press.buzzer == 5));
+    // ...and again, in the next report, as the clock runs. No report between
+    // them: the thread takes the mode within a read's timeout.
+    handle.set_mode(BuzzerMode::Answers);
+    std::thread::sleep(Duration::from_millis(200));
+    backend.0.lock().unwrap().inbox.push_back(from_303s(&[0x32, 4, 0x10, 0x43, 8, 0, 0, 0, 0, 0]));
+    let ReceiverEvent::Raw(raw) = wait_for(&rx, |e| matches!(e, ReceiverEvent::Raw(r) if r.bytes.get(4) == Some(&0x32))) else { unreachable!() };
+    assert_eq!((raw.decoded.as_slice(), raw.dropped.as_slice()), (&[Press::timed(5, Button::A, 8)][..], &[][..]));
+    handle.shutdown();
+}
+
+#[test]
 fn a_press_while_a_buzz_is_judged_does_not_hide_the_next_one_as_the_round_goes_on() {
     let backend = FakeBackend::default();
     // A long repeat gap, so that the next report comes within it.
