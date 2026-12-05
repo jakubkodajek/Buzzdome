@@ -164,23 +164,32 @@ struct Definition<'a> {
     matrix: Matrix,
     /// The fine channels' keys.
     fine: HashSet<&'a str>,
-    /// Those of template channels, which still hold `$pixelKey`.
+    /// Those of template channels that still hold `$pixelKey`, no more
+    /// than `MAX_TEMPLATE_DEFINITIONS` (`check_size`).
     fine_templates: Vec<&'a str>,
 }
 
 impl<'a> Definition<'a> {
     fn new(fixture: &'a Value, groups: Vec<String>) -> Definition<'a> {
         let object = |name: &str| fixture.get(name).and_then(Value::as_object).cloned().unwrap_or_default();
-        let fine = ["availableChannels", "templateChannels"]
-            .into_iter()
-            .filter_map(|name| fixture.get(name)?.as_object())
-            .flat_map(|channels| channels.values())
-            .filter_map(|channel| channel.get("fineChannelAliases")?.as_array())
-            .flatten()
-            .filter_map(Value::as_str);
-        let (fine_templates, fine): (Vec<&str>, Vec<&str>) = fine.partition(|key| key.contains("$pixelKey"));
+        let aliases = |name: &str| {
+            fixture
+                .get(name)
+                .and_then(Value::as_object)
+                .into_iter()
+                .flat_map(|channels| channels.values())
+                .filter_map(|channel| channel.get("fineChannelAliases")?.as_array())
+                .flatten()
+                .filter_map(Value::as_str)
+        };
+        // `$pixelKey` stands for a pixel only in a template channel's
+        // alias: those are few (`MAX_TEMPLATE_DEFINITIONS`), as each is
+        // matched against every channel of every mode (`is_fine`). The
+        // channels' own aliases name themselves only.
+        let (fine_templates, template_fine): (Vec<&str>, Vec<&str>) = aliases("templateChannels").partition(|key| key.contains("$pixelKey"));
+        let fine = aliases("availableChannels").chain(template_fine).collect();
         let matrix = Matrix::new(fixture.get("matrix"), groups);
-        Definition { channels: object("availableChannels"), templates: object("templateChannels"), matrix, fine: fine.into_iter().collect(), fine_templates }
+        Definition { channels: object("availableChannels"), templates: object("templateChannels"), matrix, fine, fine_templates }
     }
 
     /// A mode's channels, labels and channels to check; none if a matrix in
@@ -801,6 +810,36 @@ mod tests {
             "modes": [{ "name": "m", "channels": ["T0 1"] }]
         });
         assert!(convert("Test", "test/x", &templates.to_string()).is_err());
+        // Fine aliases of the channels proper count against their cap only,
+        // even named like a template: none is matched against every
+        // channel of every mode, so the most a definition may have
+        // converts at once.
+        let mode = json!({ "name": "m", "channels": vec!["D"; UNIVERSE_SIZE] });
+        let pixel_key_aliases = json!({
+            "name": "X",
+            "availableChannels": { "D": { "fineChannelAliases": (0..MAX_CHANNEL_DEFINITIONS - 1).map(|i| format!("f{i} $pixelKey")).collect::<Vec<_>>(), "capability": { "type": "Intensity" } } },
+            "modes": vec![mode; MAX_MODES]
+        });
+        let started = std::time::Instant::now();
+        let modes = fixture(&pixel_key_aliases).modes;
+        assert_eq!(modes.len(), MAX_MODES);
+        assert_eq!(modes[0].channels, vec![Channel::Dimmer; UNIVERSE_SIZE]);
+        assert!(started.elapsed() < std::time::Duration::from_secs(10), "took {:?}", started.elapsed());
+    }
+
+    #[test]
+    fn a_fine_alias_of_a_channel_proper_names_only_itself() {
+        // `$pixelKey` means a pixel only in a template channel's alias.
+        let definition = json!({
+            "name": "X",
+            "availableChannels": {
+                "Dimmer": { "fineChannelAliases": ["Dimmer $pixelKey"], "capability": { "type": "Intensity" } },
+                "Dimmer 1": { "capability": { "type": "Intensity" } }
+            },
+            "modes": [{ "name": "m", "channels": ["Dimmer", "Dimmer $pixelKey", "Dimmer 1"] }]
+        });
+        let modes = fixture(&definition).modes;
+        assert_eq!(modes[0].channels, vec![Channel::Dimmer, Channel::Unused, Channel::Dimmer]);
     }
 
     #[test]
