@@ -9,7 +9,7 @@ import { PlayIcon, StopIcon } from "../icons";
 import { LANGUAGE_LABEL } from "../quiz";
 import { createStore, useStore } from "../store";
 import type { ReadAloud } from "../types";
-import { cancellable, downloadReported, voicesStatus, type VoicesWork } from "./voices";
+import { cancellable, downloadReported, voiceSampleKey, voicesStatus, type VoicesWork } from "./voices";
 
 // The download or removal under way, null when none is. Kept outside the
 // tab, so that it shows again when the quizmaster comes back to the tab
@@ -97,7 +97,7 @@ export function VoicesSettings({ reading }: { reading: ReadAloudSwitch | null })
                     disabled={showRunning && !playing}
                     aria-label={`${t(playing ? "stopSample" : "playSample")}: ${voiceName(t, voice)}`}
                     title={showRunning && !playing ? t("voicesDuringShow") : t(playing ? "stopSample" : "playSample")}
-                    onClick={() => steps.flip("voiceSample", () => (playing ? sample.stop() : sample.play(language, voice)))}
+                    onClick={() => steps.flip(voiceSampleKey(language, voice), () => (playing ? sample.stop() : sample.play(language, voice)))}
                   >
                     {playing ? <StopIcon /> : <PlayIcon />}
                   </button>
