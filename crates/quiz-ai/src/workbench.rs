@@ -81,7 +81,7 @@ impl Check {
             slides: quiz.slides.len(),
             questions: quiz.slides.iter().filter(|slide| slide.content.slide_type() == SlideType::Question).count(),
             problems: words(problems),
-            left_out: words(&read.dropped).into_iter().chain(unplayed_sounds(quiz)).collect(),
+            left_out: dropped_words(&read.dropped).into_iter().chain(unplayed_sounds(quiz)).collect(),
             theme: quiz.theme.clone(),
         }
     }
@@ -90,6 +90,13 @@ impl Check {
     pub fn is_ready(&self) -> bool {
         self.problems.is_empty()
     }
+}
+
+/// What reading a quiz left out (`ReadQuiz::dropped`), as `Check::left_out`
+/// says it: the one wording for check_quiz, unpack_quiz_file and
+/// change_quiz, which rewrites quiz.json without those values.
+pub fn dropped_words(dropped: &[ValidationError]) -> Vec<String> {
+    dropped.iter().map(ToString::to_string).collect()
 }
 
 /// What the assistant is told of the app's own sounds the quiz chose for a
