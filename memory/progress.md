@@ -358,3 +358,31 @@ Template:
   a question (or the Categories view) is selected; the crawl's quiz holds
   questions only. The E2E harness finds Director tabs by visible text, so
   it needs a window of 1100 px or more (default 1280).
+
+## 2026-12-04 - full-review-and-attack (whole-app review, attack pass, 1.7.0)
+- Done: #91-#94 merged via #95. A whole-codebase review (Fable
+  orchestrating Opus reviewers) gave FR-1..FR-53, fixed on this branch
+  with Jakub's eight decisions (FR-9 Save asks when the file changed on
+  disk, FR-27 "Ukončit", FR-28, FR-29, FR-30, FR-43, FR-48 "Editor
+  kvízů", FR-53; FR-12 not done, FR-35 after the event). Then an
+  attacker/defender pass over every part of the app gave AD-1..AD-53
+  (0 critical, 7 major), all fixed with regression tests and re-checked
+  against their proofs. Behaviour decided with the recommended options:
+  resumed shows refuse edits that move, add or remove slides (AD-2); the
+  quizmaster's pause survives a wrong buzz or a switched-off team (AD-8)
+  and holds the all-answered step (AD-9); a press counts by its own
+  arrival time (AD-11); after a resume a "keep the one before" stage
+  shows the last look it showed (AD-14); welcome heading and footer wrap
+  and shrink (AD-33); a billboard picture keeps about 40 % of the stage
+  (AD-35); 200 % text may shrink below the author's size and the editor
+  warns (AD-36); ending a question just after zero is a time-up with its
+  cue (AD-44). New shows start over an unfinished one only when the
+  quizmaster agreed (backend refuses otherwise). Version 1.7.0.
+- Reports: /mnt/project-files/reviews/full-review-2026-12-04/ and
+  attack-2026-12-04/ (outside the repo).
+- State: make check green, Linux E2E 57/57; rules changes folded into the
+  unreleased RULES_VERSION 9.
+- Open: a question's own picture still yields to text (AD-35 limit);
+  a Studio test run clears the kept stage look of a crashed show;
+  FR-23 part c (sound board and voice over the intro); Windows-only code
+  in helper_process.rs is compiled only on Windows CI.
