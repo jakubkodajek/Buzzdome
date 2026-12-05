@@ -2402,6 +2402,49 @@ fn the_leaderboard_or_the_video_holds_the_step() {
     assert_eq!(replayed.due_command(60_000), None, "the hold replays");
 }
 
+/// A show of `slides` whose quiz has the `stepped` settings but for
+/// `change`, begun under `rules_version`.
+fn show_setting_under(rules_version: u32, slides: Vec<Slide>, change: impl FnOnce(&mut QuizSettings)) -> Show {
+    let mut settings = stepped();
+    change(&mut settings);
+    let quiz = Quiz { settings, ..quiz(slides) };
+    Show { game: Game::replay(quiz, &[], rules_version), journal: Vec::new() }
+}
+
+#[test]
+fn a_leaderboard_already_open_holds_the_step_that_would_start() {
+    let two = || vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let all_answered = |s: &mut QuizSettings| {
+        s.all_answered = AllAnswered::NextSlide;
+        s.all_answered_delay_s = 3;
+    };
+
+    // Opened while the question runs, it holds the step everyone answering takes.
+    let mut show = running(show_setting(two(), all_answered));
+    show.run(2_500, Command::ShowLeaderboard { visible: true }).unwrap();
+    let mut show = everyone_answered(show);
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert_eq!(show.game.due_command(60_000), None);
+    assert_eq!(show.game.view(5_000).auto_step, None);
+    show.run(6_000, Command::ShowLeaderboard { visible: false }).unwrap();
+    assert_eq!(show.game.due_command(60_000), None, "held until Next");
+    let replayed = Game::replay(show.game.quiz().clone(), &show.journal, RULES_VERSION);
+    assert_eq!((replayed.due_command(60_000), replayed.recovery_command()), (None, None), "the hold replays");
+
+    // Opened on the closed question, it holds the step after the answer shown.
+    let mut show = everyone_answered(running(show_setting(two(), |s| s.next_after_reveal = true)));
+    show.run(4_500, Command::ShowLeaderboard { visible: true }).unwrap();
+    show.run(5_000, Command::Next).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Revealed { winner: None });
+    assert_eq!(show.game.due_command(60_000), None);
+
+    // A show begun under rules version 8 goes on as it did.
+    let mut show = running(show_setting_under(8, two(), all_answered));
+    show.run(2_500, Command::ShowLeaderboard { visible: true }).unwrap();
+    let show = everyone_answered(show);
+    assert_eq!(show.game.due_command(7_000), Some(Command::GoTo { slide: 1 }));
+}
+
 #[test]
 fn a_show_that_stopped_during_the_wait_holds_the_step_when_it_resumes() {
     let show = everyone_answered(running(show_with(vec![question("q1", AnswerMode::Everyone)], AllAnswered::Reveal, 3)));

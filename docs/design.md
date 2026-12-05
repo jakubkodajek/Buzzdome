@@ -948,7 +948,9 @@ packages users will install are read the same way.
   From rules version 9 so does one that closes for having nobody left to
   answer while the quizmaster has its clock paused (answers still count
   during a pause): the pause holds the step as Hold would
-  (`Game::close_answered`).
+  (`Game::close_answered`), and so does a leaderboard already on the
+  projector when the question closes or its answer is shown: that step
+  too waits for Next (`Game::holds_new_step`).
   With `settings.nextAfterReveal` the reveal starts the same count
   (`Game::reveal`, also for a fastest finger judged right): after
   `nextAfterRevealDelayS` the show takes the next slide's step the same
