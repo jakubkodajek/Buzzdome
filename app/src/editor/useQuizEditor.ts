@@ -36,8 +36,14 @@ export interface QuizEditor {
   state: EditorState;
   /** The file operation under way, and why the latest change is not in the draft, if it is not. */
   status: DraftStatus;
-  /** Changes the quiz; `merge` joins quick changes of one field into one undo step. */
-  edit: (edit: Edit, merge?: string) => void;
+  /**
+   * Changes the quiz; `merge` joins quick changes of one field into one undo
+   * step. Whether the edit was taken: not while another draft is taking the
+   * open one's place (File › New, Open or Close runs).
+   */
+  edit: (edit: Edit, merge?: string) => boolean;
+  /** Once edits are taken again, the id of the draft open then (null for none); at once when they are now. */
+  whenEditable: () => Promise<string | null>;
   undo: () => void;
   redo: () => void;
   // File operations resolve to whether they happened (not cancelled, not
@@ -196,9 +202,12 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
     state,
     status,
     edit: (edit, merge) => {
+      if (!editable()) return false;
       // eslint-disable-next-line no-restricted-properties -- when the author typed, to merge quick edits into one undo step
-      if (editable()) dispatch({ type: "edit", edit, merge, at: Date.now() });
+      dispatch({ type: "edit", edit, merge, at: Date.now() });
+      return true;
     },
+    whenEditable: () => drafts.whenEditable(),
     undo: () => {
       if (editable()) dispatch({ type: "undo" });
     },

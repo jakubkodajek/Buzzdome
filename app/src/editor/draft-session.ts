@@ -147,6 +147,22 @@ export class DraftSession {
   }
 
   /**
+   * Once an edit given then is kept again (`editable`), the draft the editor
+   * has open then: the same one when the file operation was cancelled or
+   * failed, another (or none) when it replaced it.
+   */
+  whenEditable(): Promise<string | null> {
+    if (this.editable()) return Promise.resolve(this.open);
+    return new Promise((resolve) => {
+      const unsubscribe = this.subscribe(() => {
+        if (!this.editable()) return;
+        unsubscribe();
+        resolve(this.open);
+      });
+    });
+  }
+
+  /**
    * The draft `draftId` (or none) took the open one's place: the old one's
    * changes that could not be written are let go, as the quizmaster chose.
    */

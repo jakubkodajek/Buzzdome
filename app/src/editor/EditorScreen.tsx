@@ -41,7 +41,7 @@ import { EditSlideDialog } from "./EditSlideDialog";
 import { isUnsaved, needsInfo, type OpenQuiz } from "./editor-state";
 import { isMediaElement, type ElementId } from "./elements";
 import { fieldsMerge } from "./history";
-import { addedSelection, changeCount, changeEdits } from "./ai-changes";
+import { makeAsked } from "./ai-changes";
 import { LayoutGallery } from "./LayoutGallery";
 import { NewQuizDialog, QuizStartDialog } from "./QuizStartDialog";
 import { DEFAULT_LAYOUT, slideFromLayout, type SlideLayout } from "./layouts";
@@ -273,9 +273,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const insertImported = (imported: Slide[]) => {
     const { quiz: now, index: at } = latest.current;
     if (!now) return 0;
-    // A row that names a category is formatted like it.
-    list.insert(withFreshIds(now, imported).map((s) => formatImported(s, now.categories ?? [])), at + 1);
-    return imported.length;
+    // A row that names a category is formatted like it; none is in when File › New, Open or Close runs.
+    return list.insert(withFreshIds(now, imported).map((s) => formatImported(s, now.categories ?? [])), at + 1) ? imported.length : 0;
   };
   const sheet = useSheetActions(editor, quiz, (imported) => {
     const inserted = insertImported(imported);
@@ -283,15 +282,11 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     return inserted;
   });
   // The AI assistant's changes go only into the draft they were asked for: the backend copied the files they use into that draft.
-  const changeAsked = (draft: string, asked: Quiz, changes: QuizChange[]) => {
-    const { quiz: now, draftId } = latest.current;
-    if (draftId !== draft || !now) return null;
-    const made = changeEdits(now, asked, changes);
-    editor.edit(made.edit);
+  const changeAsked = async (draft: string, asked: Quiz, changes: QuizChange[], wanted: () => boolean) => {
+    const made = await makeAsked(editor, () => latest.current, draft, asked, changes, wanted);
     // What was added is selected (by id, as the slides of this render are those before the edit), so the quizmaster sees it.
-    const added = addedSelection(now, made);
-    if (added) list.setSelection(added);
-    return { made: changeCount(made.counts), skipped: made.counts.skipped };
+    if ("made" in made && made.selection) list.setSelection(made.selection);
+    return made;
   };
   const aiPanelShown = aiOpen && view !== "categories" && open !== null;
   // The backend refuses what a show cannot play (not a category's problems,
