@@ -617,7 +617,14 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                     </>
                   ) : view === "table" ? (
                     <div className="studio-center table-center">
-                      <TableView quiz={quiz} selected={index} onSelect={(i) => list.select(i)} onOpen={(i) => setDialog({ id: slides[i].id, focus: "slide" })} editingFor={editingFor} />
+                      <TableView
+                        quiz={quiz}
+                        current={index}
+                        selected={new Set(selected)}
+                        onSelect={(i, keys) => list.setSelection((now) => clickSlide(now, slides, i, keys))}
+                        onOpen={(i) => setDialog({ id: slides[i].id, focus: "slide" })}
+                        editingFor={editingFor}
+                      />
                     </div>
                   ) : (
                     <CategoryView quiz={quiz} categories={categories} canvasTheme={canvasTheme} onMenu={(e) => openMenu(e, { kind: "category" })} />
