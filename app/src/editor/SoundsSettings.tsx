@@ -6,7 +6,7 @@ import { EFFECT_SLOTS, MAX_SOUND_VOLUME, MUSIC_SLOTS } from "../bindings/Constan
 import type { Translate } from "../i18n";
 import { PlayIcon, StopIcon } from "../icons";
 import { mediaFileName } from "../media";
-import { choiceKey, choiceOf, defaultChoice, isMusic, LIBRARY, sameChoice, SLOT_SOUNDS, SOUND_NAME, slotLabel, withChoice } from "../audio/library";
+import { choiceKey, choiceOf, defaultChoice, isMusic, LIBRARY, sameChoice, SLOT_SOUNDS, SOUND_NAME, slotLabel } from "../audio/library";
 import { useSoundPreview, type SoundPreview } from "../audio/show-sounds";
 import type { QuizSounds, SoundChoice, SoundSlot } from "../types";
 import { NumberBox, Select, type OptionGroup } from "./controls";
@@ -16,16 +16,19 @@ const PICK_FILE = "pick";
 
 interface SoundsSettingsProps {
   sounds: QuizSounds;
+  /** Changes the volumes. */
   onSounds: (sounds: QuizSounds) => void;
+  /** Puts `choice` into `slot` of the quiz's sounds as they are then, so a file picked after other changes keeps them. */
+  onChoice: (slot: SoundSlot, choice: SoundChoice) => void;
   /** Lets the quizmaster pick a sound file, added to the quiz's media; null when none is picked. */
   onPickFile: () => Promise<string | null>;
 }
 
-export function SoundsSettings({ sounds, onSounds, onPickFile }: SoundsSettingsProps) {
+export function SoundsSettings({ sounds, onSounds, onChoice, onPickFile }: SoundsSettingsProps) {
   const { t } = useApp();
   const preview = useSoundPreview(sounds);
   const choose = (slot: SoundSlot, choice: SoundChoice) => {
-    onSounds(withChoice(sounds, slot, choice));
+    onChoice(slot, choice);
     // Heard as it is picked.
     if (choice === "none") preview.stop();
     else preview.play(slot, choice);
