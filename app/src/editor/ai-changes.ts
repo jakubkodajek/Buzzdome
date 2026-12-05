@@ -3,6 +3,7 @@
 
 import type { Category, Quiz, QuizChange } from "../types";
 import { applyEdit, type Edit } from "./history";
+import { selectIds, type SlideSelection } from "./selection";
 import { withFreshIds } from "./slides";
 
 /** What the changes did, for the note in the panel. */
@@ -22,6 +23,18 @@ export interface ChangeEdits {
   counts: ChangeCounts;
   /** The ids of the slides added, in order, to select them. */
   added: string[];
+}
+
+/**
+ * The selection of the first slide `made` added to `quiz`, by its id, so
+ * it selects that slide whichever render (before or after the edit lands)
+ * reads it; null when none was added.
+ */
+export function addedSelection(quiz: Quiz, made: ChangeEdits): SlideSelection | null {
+  const [first] = made.added;
+  if (first === undefined) return null;
+  const index = applyEdit(quiz, made.edit).slides.findIndex((slide) => slide.id === first);
+  return index < 0 ? null : selectIds([first], index);
 }
 
 /**

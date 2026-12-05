@@ -40,8 +40,8 @@ import { DesignArea, NotesBox, ScreenArea } from "./DesignArea";
 import { EditSlideDialog } from "./EditSlideDialog";
 import { isUnsaved, needsInfo, type OpenQuiz } from "./editor-state";
 import { isMediaElement, type ElementId } from "./elements";
-import { applyEdit, fieldsMerge } from "./history";
-import { changeCount, changeEdits } from "./ai-changes";
+import { fieldsMerge } from "./history";
+import { addedSelection, changeCount, changeEdits } from "./ai-changes";
 import { LayoutGallery } from "./LayoutGallery";
 import { NewQuizDialog, QuizStartDialog } from "./QuizStartDialog";
 import { DEFAULT_LAYOUT, slideFromLayout, type SlideLayout } from "./layouts";
@@ -288,9 +288,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     if (draftId !== draft || !now) return null;
     const made = changeEdits(now, asked, changes);
     editor.edit(made.edit);
-    // What was added is selected, so the quizmaster sees it.
-    const first = made.added.length > 0 ? applyEdit(now, made.edit).slides.findIndex((s) => s.id === made.added[0]) : -1;
-    if (first >= 0) list.select(first);
+    // What was added is selected (by id, as the slides of this render are those before the edit), so the quizmaster sees it.
+    const added = addedSelection(now, made);
+    if (added) list.setSelection(added);
     return { made: changeCount(made.counts), skipped: made.counts.skipped };
   };
   const aiPanelShown = aiOpen && view !== "categories" && open !== null;
