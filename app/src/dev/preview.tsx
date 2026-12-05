@@ -307,6 +307,14 @@ const SCENES: Record<string, GameView | null> = {
       { name: "Sovy", buzzer: null },
     ],
   }, "startQuiz"),
+  // A late team on buzzer 150: its cell comes after the first 100 numbers.
+  lobbyHighBuzzer: view({
+    phase: { phase: "lobby" },
+    slide: null,
+    nextSlide: 0,
+    previousSlide: null,
+    players: [...players([{}, {}, { name: "" }, { name: "" }, { name: "" }]).slice(0, 5), { ...players([{}])[0], buzzer: 150, name: "Pozdní tým" }],
+  }, "startQuiz"),
   // The screen the show opens on: the logo by the heading, the intro picture, the footer.
   welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
@@ -680,14 +688,14 @@ const SCENES: Record<string, GameView | null> = {
     slideIndex: 8,
     slide: { ...quiz.slides[8], picture: "media/landscape.svg", text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
   }, "startQuestion"),
-  // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away.
+  // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away, and no answer chart though it is on.
   hiddenAnswer: view({
     phase: { phase: "question", step: "revealed", winner: null },
     results: { right: 2, wrong: 2, none: 1 },
     players: players(answered.map((a, i) => ({ ...a, delta: [84, 80, 0, 0, 0][i] || null }))),
     answeredCount: 4,
     answerCounts: [1, 2, 1, 0],
-    settings: { ...DEFAULT_QUIZ_SETTINGS, hideAnswer: true },
+    settings: { ...DEFAULT_QUIZ_SETTINGS, hideAnswer: true, answerChart: true },
   }, "nextSlide"),
   // A question's video whose file is missing: no empty frame where it would be.
   brokenVideo: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: { ...VIDEO, file: "media/missing.webm" } } }, "startQuestion"),
