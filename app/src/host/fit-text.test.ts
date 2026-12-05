@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_TEXT_SIZE } from "../bindings/Constants";
-import { drawnScale, FIT_FLOOR, fitInSteps, fitScale, fitScreen, MIN_FIT, overflowsBox, squeezedMedia } from "./fit-text";
+import { drawnScale, FIT_FLOOR, fitInSteps, fitScale, fitScreen, MIN_FIT, overflowsBox, squeezedMedia, widerThanBox } from "./fit-text";
 
 describe("fitScale", () => {
   it("keeps text that fits at its size", () => {
@@ -68,6 +68,16 @@ describe("overflowsBox", () => {
     // The title's box and content both grow with the scale; the glyphs overflow by about 4% of the font size.
     const title = (scale: number) => ({ scrollHeight: Math.ceil(92 * scale), clientHeight: Math.round(88 * scale), fontSizePx: 80 * scale });
     expect(fitScale((scale) => overflowsBox(title(scale)))).toBe(1);
+  });
+});
+
+describe("widerThanBox", () => {
+  it("counts a word wider than its box, not a box too tall", () => {
+    expect(widerThanBox({ scrollHeight: 121, clientHeight: 121, fontSizePx: 110, scrollWidth: 4700, clientWidth: 1640 })).toBe(true);
+    expect(widerThanBox({ scrollHeight: 400, clientHeight: 121, fontSizePx: 110, scrollWidth: 1640, clientWidth: 1640 })).toBe(false);
+    const tile = { scrollHeight: 170, clientHeight: 170, fontSizePx: 52, clientWidth: 868, paddingLeft: 110, paddingRight: 70 };
+    expect(widerThanBox(tile, [{ top: 50, bottom: 120, left: 110, right: 2380 }])).toBe(true);
+    expect(widerThanBox(tile, [{ top: -40, bottom: 210, left: 110, right: 798 }])).toBe(false);
   });
 });
 
@@ -158,6 +168,34 @@ describe("fitScreen", () => {
   it("tells a text that does not fit its box even with its words broken", () => {
     const part = answers(() => true);
     expect(fitScreen([part], screen(), (whole) => (part.whole = whole), () => part.overflows())).toBe(true);
+  });
+
+  it("draws a part whose word does not fit at any size as large as it fits with the word broken", () => {
+    // AD-5: one URL answer among four no longer draws them all at the floor; it breaks, and the answers fit at 0.85.
+    let broken = false;
+    const part = {
+      scale: 1,
+      set: (scale: number) => (part.scale = scale),
+      overflows: () => (whole && !broken) || part.scale > 0.85,
+      breakWords: () => (broken = true),
+    };
+    let whole = false;
+    expect(fitScreen([part], screen(), (keep) => (whole = keep), () => part.overflows())).toBe(false);
+    expect([part.scale, broken]).toEqual([0.85, true]);
+  });
+
+  it("lets a question's long word break and draws it larger than the floor", () => {
+    let broken = false;
+    let whole = false;
+    const question = { scale: 1, set: (scale: number) => (question.scale = scale), overflows: () => (whole && !broken) || question.scale > 0.7, breakWords: () => (broken = true) };
+    expect(fitScreen([], question, (keep) => (whole = keep), () => question.overflows())).toBe(false);
+    expect(question.scale).toBe(0.7);
+  });
+
+  it("keeps the floor where no word is too long, as a text too tall for the screen", () => {
+    const question = { scale: 1, set: (scale: number) => (question.scale = scale), overflows: () => true, breakWords: () => false };
+    expect(fitScreen([], question, () => {}, () => question.overflows())).toBe(true);
+    expect(question.scale).toBe(MIN_FIT);
   });
 
   it("fits with words kept whole", () => {

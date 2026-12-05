@@ -40,10 +40,16 @@ export function fitScale(overflows: (scale: number) => boolean, floor = FIT_FLOO
   }
 }
 
-/** A part of a screen that fits by its own scale: `set` draws it at a scale, `overflows` measures it as drawn. */
+/**
+ * A part of a screen that fits by its own scale: `set` draws it at a
+ * scale, `overflows` measures it as drawn. `breakWords` lets its words
+ * that are too long for their box break (`fitScreen`) and says whether
+ * there were any.
+ */
 export interface FitPart {
   set: (scale: number) => void;
   overflows: () => boolean;
+  breakWords?: () => boolean;
 }
 
 /**
@@ -73,14 +79,20 @@ export function fitInSteps(boxes: readonly FitPart[], screen: FitPart, floor = M
 
 /**
  * Fits a screen (`fitInSteps`) with its words kept whole (`keepWhole`), so
- * a text that would fit only by breaking a word is drawn smaller first;
- * then says whether something still does not fit as the screen is drawn
+ * a text that would fit only by breaking a word is drawn smaller first.
+ * A part that does not fit even at the floor because a word is too long
+ * for its box lets that word break (`breakWords`), and the screen is
+ * fitted again: the word breaks at any size, so the part is drawn as large
+ * as it fits with it broken, not at the floor for nothing. Then says
+ * whether something still does not fit as the screen is drawn
  * (`drawnOverflows`), where a word too long for its box at the floor
  * breaks inside it rather than leaving it.
  */
 export function fitScreen(boxes: readonly FitPart[], screen: FitPart, keepWhole: (whole: boolean) => void, drawnOverflows: () => boolean, floor = MIN_FIT): boolean {
   keepWhole(true);
   fitInSteps(boxes, screen, floor);
+  const broken = [...boxes, screen].filter((part) => part.overflows()).map((part) => part.breakWords?.() ?? false);
+  if (broken.some(Boolean)) fitInSteps(boxes, screen, floor);
   keepWhole(false);
   return drawnOverflows();
 }
@@ -139,23 +151,31 @@ export interface BoxPart {
  * counts; what is told to `FitReport` is measured as drawn.
  */
 export function overflowsBox(box: FitBox, parts: readonly BoxPart[] = []): boolean {
+  if (widerThanBox(box, parts)) return true;
+  if (parts.length > 0) return parts.some((part) => part.top < -1 || part.bottom > box.clientHeight + 1);
+  return box.scrollHeight > box.clientHeight + Math.max(1, GLYPH_OVERHANG * box.fontSizePx);
+}
+
+/**
+ * Whether a box's content reaches past it at a side by more than
+ * `SIDE_OVERHANG` (`overflowsBox`): with words kept whole, a word too long
+ * for the box.
+ */
+export function widerThanBox(box: FitBox, parts: readonly BoxPart[] = []): boolean {
   const side = Math.max(1, SIDE_OVERHANG * box.fontSizePx);
+  const { clientWidth, paddingLeft = 0, paddingRight = 0 } = box;
   if (parts.length > 0) {
-    const { clientWidth, paddingLeft = 0, paddingRight = 0 } = box;
     return parts.some(
       (part) =>
-        part.top < -1 ||
-        part.bottom > box.clientHeight + 1 ||
         (part.left !== undefined && part.left < paddingLeft - side) ||
         (part.right !== undefined && clientWidth !== undefined && part.right > clientWidth - paddingRight + side),
     );
   }
-  const wider = box.scrollWidth !== undefined && box.clientWidth !== undefined && box.scrollWidth > box.clientWidth + side;
-  return wider || box.scrollHeight > box.clientHeight + Math.max(1, GLYPH_OVERHANG * box.fontSizePx);
+  return box.scrollWidth !== undefined && clientWidth !== undefined && box.scrollWidth > clientWidth + side;
 }
 
-/** Whether `element`'s content does not fit its box (`overflowsBox`); parts placed over it do not count. */
-function tallerThanBox(element: Element): boolean {
+/** `element` measured for `overflowsBox`; parts placed over it do not count. */
+function measured(element: Element): [FitBox, BoxPart[]] {
   const style = getComputedStyle(element);
   const parts = [...element.children]
     .filter((part): part is HTMLElement => part instanceof HTMLElement && part.offsetParent === element && getComputedStyle(part).position !== "absolute")
@@ -165,18 +185,32 @@ function tallerThanBox(element: Element): boolean {
       left: part.offsetLeft,
       right: part.offsetLeft + Math.max(part.offsetWidth, part.scrollWidth),
     }));
-  return overflowsBox(
-    {
-      scrollHeight: element.scrollHeight,
-      clientHeight: element.clientHeight,
-      fontSizePx: parseFloat(style.fontSize) || 0,
-      scrollWidth: element.scrollWidth,
-      clientWidth: element.clientWidth,
-      paddingLeft: parseFloat(style.paddingLeft) || 0,
-      paddingRight: parseFloat(style.paddingRight) || 0,
-    },
-    parts,
-  );
+  const box = {
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+    fontSizePx: parseFloat(style.fontSize) || 0,
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+    paddingLeft: parseFloat(style.paddingLeft) || 0,
+    paddingRight: parseFloat(style.paddingRight) || 0,
+  };
+  return [box, parts];
+}
+
+/** Whether `element`'s content does not fit its box (`overflowsBox`). */
+function tallerThanBox(element: Element): boolean {
+  return overflowsBox(...measured(element));
+}
+
+/**
+ * Lets the words of `elements` that are too long for their box
+ * (`widerThanBox`) break while the screen is fitted (slide.css,
+ * `[data-break-words]`); whether there were any.
+ */
+function breakLongWords(elements: readonly Element[]): boolean {
+  const wide = elements.filter((element) => widerThanBox(...measured(element)));
+  for (const element of wide) element.setAttribute("data-break-words", "");
+  return wide.length > 0;
 }
 
 /**
@@ -278,19 +312,22 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
     const fit = () => {
       element.style.setProperty("--fit-floor", String(FIT_FLOOR));
       const boxed = all(boxes);
-      // Measured with their whole text, not as slide.css ended it after the last fit.
+      // Measured with their whole text, not as slide.css ended it after the last fit, and with their words whole.
       for (const box of boxed) box.removeAttribute("data-overflows");
+      for (const text of [...boxed, ...all(texts)]) text.removeAttribute("data-break-words");
       const groups = apart ? boxed.map((box) => [box]) : boxed.length > 0 ? [boxed] : [];
       const parts = groups.map(
         (group): FitPart => ({
           set: (scale) => group.forEach((box) => box.style.setProperty("--fit-box", String(scale))),
           overflows: () => group.some(tallerThanBox) || (group.some(grown) && pastScreen(element)),
+          breakWords: () => breakLongWords(group),
         }),
       );
       const fits = () => !pastScreen(element) && !all(texts).some(tallerThanBox);
       const whole: FitPart = {
         set: (scale) => element.style.setProperty("--fit", String(scale)),
         overflows: () => !fits() || all(media).some(squeezed),
+        breakWords: () => breakLongWords(all(texts)),
       };
       const overflows = fitScreen(
         parts,

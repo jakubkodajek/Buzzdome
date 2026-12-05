@@ -1307,3 +1307,11 @@
 .fitting .welcome-footer-text {
   overflow-wrap: normal;
 }
+
+/* A text with a word too long for its box even at the floor (fit-text.ts,
+   `fitScreen`): the word breaks while the screen is fitted too, so the
+   text is drawn as large as it fits with it broken. */
+.fitting [data-break-words],
+.fitting [data-break-words] .answer-text {
+  overflow-wrap: anywhere;
+}
