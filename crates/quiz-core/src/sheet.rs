@@ -446,6 +446,11 @@ impl<'a> Row<'a> {
         self.cells[field.index()]
     }
 
+    /// Whether the sheet has a column for `field`.
+    fn has_column(&self, field: Field) -> bool {
+        !self.headings[field.index()].is_empty()
+    }
+
     /// The heading of `field`'s column, to name it in a note.
     fn heading(&self, field: Field) -> String {
         self.headings[field.index()].to_string()
@@ -497,7 +502,13 @@ fn import_row(row: &Row, categories: &[Category], place: &Place, shuffler: &mut 
     // Only a section reads a leading line break, as an empty title.
     let raw = row.get(Field::Text);
     let text = raw.trim_start().to_string();
-    let answers: Vec<(String, bool)> = (0..MAX_ANSWERS).filter_map(|i| answer(row.get(Field::Answer(i)))).collect();
+    // Answers keep their places among the sheet's answer columns up to the
+    // last one filled, so an empty cell between them stays an empty answer
+    // and the others their letters.
+    let columns = (0..MAX_ANSWERS).map(Field::Answer).filter(|&field| row.has_column(field));
+    let cells: Vec<Option<(String, bool)>> = columns.map(|field| answer(row.get(field))).collect();
+    let filled = cells.iter().rposition(Option::is_some).map_or(0, |last| last + 1);
+    let answers: Vec<(String, bool)> = cells.into_iter().take(filled).map(Option::unwrap_or_default).collect();
     let content = match kind {
         Some(Kind::Question) => SlideContent::Question(question(text, answers, None, row, place, shuffler, notes)),
         Some(Kind::FastestFinger) => SlideContent::Question(question(text, answers, Some(AnswerMode::FastestFinger), row, place, shuffler, notes)),
@@ -1670,6 +1681,30 @@ mod tests {
 
         let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &[], 3).unwrap();
         assert_eq!(question(&imported.slides[0].1), question(&quiz.slides[0]));
+    }
+
+    #[test]
+    fn an_empty_answer_between_filled_ones_keeps_its_place() {
+        let quiz = Quiz::new("Quiz", vec![Slide::new("q", SlideContent::Question(Question {
+            text: "Q?".into(),
+            mode: AnswerMode::Everyone,
+            answers: vec!["A".into(), String::new(), "C".into()],
+            correct: vec![CorrectAnswer::full(2)],
+            time_limit_s: 20,
+            points: 10,
+            points_end: None,
+            penalty: 0,
+            read_as: String::new(),
+        }))]);
+        assert!(quiz.validate().is_ok());
+        let rows = export_table(&quiz, QuizLanguage::En, |reference| Some(reference.to_string()));
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &[], 3).unwrap();
+        assert_eq!(question(&imported.slides[0].1), question(&quiz.slides[0]), "the right answer keeps its letter");
+
+        // Empty cells after the last answer are no answers.
+        let imported = import(&[&["Question", "Answer 1", "Answer 2", "Answer 3", "Answer 4"], &["Q?", "", "[B]", "", ""]]);
+        let back = question(slides(&imported)[0]);
+        assert_eq!((back.answers.clone(), correct(back)), (vec![String::new(), "B".to_string()], vec![1]));
     }
 
     #[test]
