@@ -953,11 +953,13 @@ fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) 
 }
 
 /// A correct answer as `quiz.json` writes it, from an index, an object, or
-/// the answer's text; none for one that is not among `answers`.
+/// the answer's text (a text that is an answer's is that answer, even when
+/// it is a number); none for one that is not among `answers`.
 fn correct_answer(written: &Value, answers: &[String]) -> Option<Value> {
     let index = |value: &Value| match value {
         Value::Number(n) => n.as_u64().and_then(|n| usize::try_from(n).ok()),
-        Value::String(s) => s.trim().parse().ok().or_else(|| answers.iter().position(|a| a.trim().eq_ignore_ascii_case(s.trim()))),
+        // An answer's own text first: "2" among the answers 1 to 4 is the answer 2, not the third.
+        Value::String(s) => answers.iter().position(|a| a.trim().eq_ignore_ascii_case(s.trim())).or_else(|| s.trim().parse().ok()),
         _ => None,
     };
     let (answer, share) = match written {
@@ -1394,6 +1396,21 @@ mod tests {
         // An answer the question does not have changes nothing.
         let unknown = resolved(json!([{ "action": "edit", "slide": 2, "set": { "correct": [{ "answer": 7 }] } }]));
         assert_eq!((unknown.changes.len(), unknown.left_out), (0, 1));
+    }
+
+    #[test]
+    fn a_correct_answer_named_by_a_numeric_text_is_that_answer() {
+        let add = |answers: Value, correct: Value| {
+            let done = resolved(json!([{ "action": "add", "slides": [{ "type": "question", "mode": "everyone", "text": "?", "answers": answers, "correct": correct }] }]));
+            let QuizChange::InsertSlides { slides, .. } = &done.changes[0] else { panic!("{done:?}") };
+            let question = question(&slides[0]);
+            question.correct.iter().map(|c| question.answers[c.answer].clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(add(json!(["1", "2", "3", "4"]), json!(["2"])), ["2"]);
+        assert_eq!(add(json!(["1918", "1945", "1989", "1993"]), json!(["1989"])), ["1989"]);
+        // A number, or a text no answer has, is still an index.
+        assert_eq!(add(json!(["1", "2", "3", "4"]), json!([2])), ["3"]);
+        assert_eq!(add(json!(["Brno", "Praha"]), json!(["1"])), ["Praha"]);
     }
 
     #[test]
