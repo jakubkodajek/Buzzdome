@@ -1593,9 +1593,12 @@ between the two could go wrong mid-show.
 - A message is two header bytes, the payload's length, the payload and the
   XOR of the payload's bytes: `35 96` from the PC, `27 A5` from the
   receiver. A stream that does not line up, or a message whose check fails,
-  is read on a byte at a time; the start of a message that cannot be whole
-  is skipped when a whole one follows it, so a spoiled length byte holds up
-  no press.
+  is read on a byte at a time. The start of a message waits for its rest,
+  even when what came of it holds a whole message, as a press's timer and
+  clock bytes can look like one (a remote key, say); a length above the
+  longest payload the receiver sends (10, a press) is noise at once, so a
+  spoiled length byte holds up a press behind it at most until its own
+  end has come.
 - Set-up: connect `10 00` (the answer starts `10`; it was `10 82`), take
   buzzers 1 to 64 (`14 3F`: radio IDs 0 to 63, answer `14 01`), open the
   receiver `12 00` (answer `12 01`). Each step waits for the answer to the

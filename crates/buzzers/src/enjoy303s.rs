@@ -37,6 +37,10 @@ const CONNECTED: u8 = 0x10;
 const OPENED: u8 = 0x12;
 const PRESS: u8 = 0x32;
 const REMOTE: u8 = 0x34;
+/// The longest payload the receiver sends: a press (`PRESS`, the buzzer,
+/// the button, the colour shown, three timer and three clock bytes). A
+/// message that says it is longer is a spoiled one.
+const LONGEST_PAYLOAD: usize = 10;
 
 /// Each button's code, in the high four bits of a press message's button byte.
 /// The big button sends 5 (hardware test, 2026-10-25), which the guide
@@ -188,7 +192,7 @@ fn parse(header: [u8; 2], bytes: &[u8]) -> Parsed<'_> {
     }
     let Some(&count) = bytes.get(2) else { return Parsed::Incomplete };
     let count = usize::from(count);
-    if count == 0 {
+    if count == 0 || count > LONGEST_PAYLOAD {
         return Parsed::Noise;
     }
     let Some(&check) = bytes.get(3 + count) else { return Parsed::Incomplete };
@@ -198,9 +202,13 @@ fn parse(header: [u8; 2], bytes: &[u8]) -> Parsed<'_> {
 
 /// The payloads of the messages beginning with `header` in `bytes`, after
 /// what earlier bytes left of one in `pending`, which keeps what is left
-/// now. Noise is skipped a byte at a time until messages line up again; so
-/// is the start of a message that cannot be whole when a whole message
-/// follows it, so a spoiled header holds up no message behind it.
+/// now. Noise is skipped a byte at a time until messages line up again.
+/// The start of a message waits for its rest, even when what came of it
+/// holds a whole message: a press's timer and clock bytes are free and can
+/// look like one, which is no message of its own. A header spoiled into a
+/// length no message has is noise at once, so it holds up no message
+/// behind it; one spoiled into a possible length holds up the bytes
+/// behind it only until its own end has come (`LONGEST_PAYLOAD`).
 fn messages(header: [u8; 2], pending: &mut Vec<u8>, bytes: &[u8]) -> Vec<Vec<u8>> {
     pending.extend_from_slice(bytes);
     let mut payloads = Vec::new();
@@ -212,10 +220,7 @@ fn messages(header: [u8; 2], pending: &mut Vec<u8>, bytes: &[u8]) -> Vec<Vec<u8>
                 at += len;
             }
             Parsed::Noise => at += 1,
-            Parsed::Incomplete => match (at + 1..pending.len()).find(|&i| matches!(parse(header, &pending[i..]), Parsed::Message { .. })) {
-                Some(next) => at = next,
-                None => break,
-            },
+            Parsed::Incomplete => break,
         }
     }
     pending.drain(..at);
@@ -1063,6 +1068,67 @@ mod tests {
         assert_eq!(p.decode(&input(&a)), [Press::timed(1, Button::A, 1)], "lined up again");
         // A report that is not data carries no bytes.
         assert!(p.decode(&[0x50, 0x27, 0xa5]).is_empty());
+    }
+
+    #[test]
+    fn a_press_split_after_a_lookalike_message_in_its_timer_is_read_whole() {
+        // Timer 0x01a527 and clock 00 00 00: its bytes 27 a5 01 00 00 are a whole message.
+        let press = message(&[PRESS, 4, 0x10, READY, 0x27, 0xa5, 0x01, 0x00, 0x00, 0x00]);
+        let (mut p, _) = opened();
+        p.encode_mode(BuzzerMode::Answers);
+        assert_eq!(p.decode(&input(&press)), [Press::timed(5, Button::A, 0x01a527)]);
+        for at in 1..press.len() {
+            let (mut p, _) = opened();
+            p.encode_mode(BuzzerMode::Answers);
+            let mut got = p.decode(&input(&press[..at]));
+            got.extend(p.decode(&input(&press[at..])));
+            assert_eq!(got, [Press::timed(5, Button::A, 0x01a527)], "split at {at}");
+        }
+    }
+
+    #[test]
+    fn a_split_press_whose_timer_holds_a_remote_key_is_no_key() {
+        // Timer and clock bytes 27 a5 02 34 8b bf: the remote's tick.
+        let press = message(&[PRESS, 4, 0x50, READY, 0x27, 0xa5, 0x02, 0x34, 0x8b, 0xbf]);
+        let (mut p, _) = opened();
+        p.encode_mode(BuzzerMode::FastestFinger);
+        let mut got = p.decode(&input(&press[..13]));
+        got.extend(p.decode(&input(&press[13..])));
+        assert_eq!((got, p.take_remote()), (vec![Press::timed(5, Button::Big, 0x02a527)], vec![]));
+    }
+
+    #[test]
+    fn presses_split_anywhere_are_each_read_once_in_order() {
+        // A small xorshift, so the run is the same every time.
+        let mut seed = 0xdead_beef_1234_5678_u64;
+        let mut next = move |below: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % below
+        };
+        for round in 0..5_000 {
+            let (mut p, _) = opened();
+            p.encode_mode(BuzzerMode::Answers);
+            let mut stream = Vec::new();
+            let mut want = Vec::new();
+            for _ in 0..1 + next(6) {
+                let id = next(64) as u8;
+                let (button, code) = BUTTON_CODES[next(5) as usize];
+                let bytes: Vec<u8> = (0..6).map(|_| next(256) as u8).collect();
+                stream.extend(message(&[PRESS, id, code << 4, READY, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]]));
+                want.push(Press::timed(BuzzerId::from(id) + 1, button, u32::from_le_bytes([bytes[0], bytes[1], bytes[2], 0])));
+            }
+            let mut got = Vec::new();
+            let mut at = 0;
+            while at < stream.len() {
+                let take = (1 + next(63) as usize).min(stream.len() - at);
+                got.extend(p.decode(&input(&stream[at..at + take])));
+                at += take;
+            }
+            assert_eq!(got, want, "round {round}");
+            assert!(p.take_remote().is_empty(), "round {round}");
+        }
     }
 
     #[test]
