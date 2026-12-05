@@ -1527,6 +1527,17 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_opened_from_a_sound_gain_past_what_the_app_holds_reads_again() {
+        let json = r#"{"schemaVersion":5,"title":"t","futureField":1,"slides":[{"id":"a","type":"billboard","title":"x","text":"","sound":{"file":"media/a.mp3","gainDb":1e39}}]}"#;
+        let file = zip_of("huge-gain", &[(QUIZ_JSON, json.as_bytes()), ("media/a.mp3", b"mp3")]);
+        let draft = temp("huge-gain-draft").join("draft");
+        let Opened { quiz, changed, dropped } = open_into(&file, &draft).unwrap();
+        assert!(changed);
+        assert!(dropped.contains(&ValidationError::on_slide("a", Problem::SoundGainOutOfRange { min: quiz_core::MIN_GAIN_DB, max: quiz_core::MAX_GAIN_DB })));
+        assert_eq!(read_quiz_json(&draft).unwrap(), quiz);
+    }
+
+    #[test]
     fn the_editor_gives_media_names_older_versions_allowed_portable_names() {
         let mut quiz = quiz_with_picture("media/what?.png");
         let mut second = quiz.slides[0].clone();

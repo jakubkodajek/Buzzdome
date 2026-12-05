@@ -937,6 +937,9 @@ impl Quiz {
             for path in slide.style.left_out(written.get("style").unwrap_or(&Value::Null)) {
                 found(Problem::StyleUnread { path });
             }
+            if written.get("sound").and_then(|sound| sound.get("gainDb")).is_some_and(|gain| !crate::media::gain_reads(gain)) {
+                found(Problem::SoundGainOutOfRange { min: MIN_GAIN_DB, max: MAX_GAIN_DB });
+            }
             slide.drop_unplayable(&mut found);
             // A category that is gone gives the slide nothing to apply again; the look stays.
             if slide.category.as_deref().is_some_and(|category| !categories.contains(category)) {
@@ -1577,6 +1580,29 @@ mod tests {
         assert_eq!(trimmed.gain_db, -4.5);
         assert_eq!(trimmed.replay, Some(Replay { part: Span { from_ms: 60_000, to_ms: None }, delay_ms: 1_500 }));
         assert_eq!(serde_json::from_str::<SoundClip>(&serde_json::to_string(&trimmed).unwrap()).unwrap(), trimmed);
+    }
+
+    #[test]
+    fn a_sound_gain_beyond_what_the_app_holds_reads_as_no_gain_and_is_listed() {
+        let quiz = |gain: &str| {
+            format!(r#"{{"schemaVersion":5,"title":"t","slides":[{{"id":"a","type":"billboard","title":"x","text":"","sound":{{"file":"media/a.mp3","gainDb":{gain}}}}}]}}"#)
+        };
+        let gain = Problem::SoundGainOutOfRange { min: MIN_GAIN_DB, max: MAX_GAIN_DB };
+        // Past f32 either way, or null as a build before this fix wrote it.
+        for written in ["1e39", "-1e39", "3.5e38", "null"] {
+            let read = Quiz::read_json(&quiz(written)).unwrap();
+            assert_eq!(read.quiz.slides[0].sound.as_ref().unwrap().gain_db, 0.0, "{written}");
+            assert_eq!(read.dropped, [ValidationError::on_slide("a", gain.clone())], "{written}");
+            let again = Quiz::read_json(&serde_json::to_string(&read.quiz).unwrap()).unwrap();
+            assert_eq!((again.quiz, again.dropped), (read.quiz, Vec::new()), "{written}");
+        }
+        // Past f64: serde_json refuses the number, so the file does not open at all.
+        assert!(matches!(Quiz::read_json(&quiz("1e400")), Err(QuizJsonError::Syntax(_))));
+        // A finite value out of range opens as before and validate reports it.
+        let loud = Quiz::read_json(&quiz("3e38")).unwrap();
+        assert_eq!((loud.quiz.slides[0].sound.as_ref().unwrap().gain_db, loud.dropped), (3e38, Vec::new()));
+        assert!(loud.quiz.validate().unwrap_err().iter().any(|e| e.problem == gain));
+        assert_eq!(Quiz::read_json(&serde_json::to_string(&loud.quiz).unwrap()).unwrap().quiz, loud.quiz);
     }
 
     #[test]
