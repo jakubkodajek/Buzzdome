@@ -361,7 +361,7 @@ impl Ticker {
             }
         }
         // The stage lights follow a stage that time changes, such as the last seconds.
-        stage_lights::follow(app, inner.game.as_ref(), &[], now);
+        stage_lights::follow(app, inner.game.as_ref(), inner.session.is_some(), &[], now);
         self.watch.tell(inner.save_problem.clone());
     }
 }

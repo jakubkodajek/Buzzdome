@@ -467,7 +467,7 @@ fn deliver(app: &AppHandle, inner: &mut Inner, effects: Vec<Effect>) {
 /// the windows' sound.
 fn send_effects(app: &AppHandle, inner: &mut Inner, effects: Vec<Effect>) {
     light_buzzers(inner, &effects);
-    stage_lights::follow(app, inner.game.as_ref(), &effects, now_ms());
+    stage_lights::follow(app, inner.game.as_ref(), inner.session.is_some(), &effects, now_ms());
     for effect in effects {
         if let Effect::Sound { cue } = effect {
             let _ = app.emit("sound-cue", cue);
@@ -548,6 +548,8 @@ fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_ro
         };
         let session = Session::create(&sessions_root(app)?, &quiz, &meta)?;
         inner.media_root = media_root.clone();
+        // A new journaled show lets go of the look kept for a resume; a test run does not.
+        stage_lights::show_begins(app, false);
         begin_show(app, &mut inner, Game::new(quiz), Some(session))
     };
     themes_for_show(app);
@@ -573,7 +575,6 @@ fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_ro
 /// Makes `game` the running show, journaled in `session` (none in a test
 /// run), and gives it the prepared team names as its first command.
 fn begin_show(app: &AppHandle, inner: &mut Inner, game: Game, session: Option<Session>) -> CmdResult<()> {
-    stage_lights::show_begins(app, false);
     // The show runs even if its journal refuses the names; the Director says why.
     let named = teams::begin(inner, game, session, now_ms());
     if let Ok(effects) = &named {

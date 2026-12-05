@@ -98,6 +98,10 @@ struct Told {
     /// one of a show that ended, for that show's resume (`show_begins`);
     /// taken by the first moment of the show, dropped by a new show.
     resume: Option<LookId>,
+    /// Whether the last moment told was one of a journaled show. A show
+    /// without a journal, Studio's test run, follows the stage but neither
+    /// takes nor keeps the look kept for a resume.
+    running: bool,
     /// The stage's look last handed to the file.
     kept: Option<LookId>,
     /// Hands the stage's look to the thread that keeps it.
@@ -115,21 +119,22 @@ impl Told {
         }
     }
 
-    /// What to tell the lights of the show's `moment`, with a show
-    /// `running` or none: the stage, a resume's kept look, and the events.
-    /// Hands the stage's look to be kept while a show runs; once it ends,
-    /// its last look stays kept, and is the one a resume of it shows, so a
-    /// stage that keeps the look before never shows the no-show look while
-    /// a show runs.
+    /// What to tell the lights of the show's `moment`, with a journaled
+    /// show `running` or not (none, or a test run): the stage, a resume's
+    /// kept look, and the events. Hands the stage's look to be kept while
+    /// a journaled show runs; once it ends, its last look stays kept, and
+    /// is the one a resume of it shows, so a stage that keeps the look
+    /// before never shows the no-show look while a show runs.
     fn follow(&mut self, running: bool, moment: ShowMoment) -> Vec<Control> {
         let resume = if running { self.resume.take() } else { None };
+        if !running && self.running {
+            self.resume = self.stage_look;
+        }
+        self.running = running;
         if moment == self.moment && resume.is_none() {
             return Vec::new();
         }
         let mut controls = Vec::new();
-        if !running && self.moment != ShowMoment::NO_SHOW {
-            self.resume = self.stage_look;
-        }
         if let Some(kept) = resume {
             controls.push(Control::Resume { stage: moment.stage, kept: Some(kept) });
             self.stage_look = self.looks.resumed(moment.stage, Some(kept), self.stage_look);
@@ -229,6 +234,7 @@ impl StageLights {
             stage_look: looks.look(Stage::NoShow, None),
             looks,
             resume: live.stage_look,
+            running: false,
             kept: live.stage_look,
             keep,
         };
@@ -266,10 +272,10 @@ impl StageLights {
     }
 
     /// Tells the lights where the show is now: its stage, slide and buzz;
-    /// hands the stage's look to be kept while a show runs.
-    fn follow(&self, game: Option<&Game>, now: u64) {
+    /// hands the stage's look to be kept while a `journaled` show runs.
+    fn follow(&self, game: Option<&Game>, journaled: bool, now: u64) {
         let moment = game.map_or(ShowMoment::NO_SHOW, |game| moment(game, now));
-        for control in self.told.lock().unwrap().follow(game.is_some(), moment) {
+        for control in self.told.lock().unwrap().follow(game.is_some() && journaled, moment) {
             self.lights.send(control);
         }
     }
@@ -338,21 +344,23 @@ fn moment(game: &Game, now: u64) -> ShowMoment {
     ShowMoment { stage: game.stage(now), slide, buzzer }
 }
 
-/// Tells the lights a show change's cues, then where the show is now. Runs
-/// with every change and every tick of the show thread, so a stage that
-/// time changes (the last seconds) is followed too.
-pub fn follow(app: &AppHandle, game: Option<&Game>, effects: &[Effect], now: u64) {
+/// Tells the lights a show change's cues, then where the show is now, of
+/// a `journaled` show or a test run. Runs with every change and every tick
+/// of the show thread, so a stage that time changes (the last seconds) is
+/// followed too.
+pub fn follow(app: &AppHandle, game: Option<&Game>, journaled: bool, effects: &[Effect], now: u64) {
     let Some(lights) = app.try_state::<StageLights>() else { return };
     for effect in effects {
         if let Effect::Sound { cue } = effect {
             lights.cue(*cue);
         }
     }
-    lights.follow(game, now);
+    lights.follow(game, journaled, now);
 }
 
-/// Tells the lights a show begins, `resumed` after the app stopped or
-/// new; before its first `follow`.
+/// Tells the lights a journaled show begins, `resumed` after the app
+/// stopped or new; before its first `follow`. Not for a test run, which
+/// leaves the look kept for a resume be.
 pub fn show_begins(app: &AppHandle, resumed: bool) {
     if let Some(lights) = app.try_state::<StageLights>() {
         lights.show_begins(resumed);
@@ -549,7 +557,7 @@ mod tests {
         let (file, live) = AppFile::load::<Live>(path.clone());
         let kept = Arc::new(LiveKept { live: Mutex::new(Live { hold: Some(5), ..live }), file });
         let (keep, looks) = mpsc::channel();
-        let mut told = Told { moment: ShowMoment::NO_SHOW, looks: StageLooks::default(), stage_look: None, resume: None, kept: None, keep };
+        let mut told = Told { moment: ShowMoment::NO_SHOW, looks: StageLooks::default(), stage_look: None, resume: None, running: false, kept: None, keep };
         told.keep(Some(2));
         told.keep(Some(2));
         told.keep(Some(3));
@@ -567,7 +575,7 @@ mod tests {
         setup.stages.remove(&Stage::Explanation);
         let (keep, kept) = mpsc::channel();
         let looks = StageLooks::new(&setup);
-        let mut told = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: None, kept: None, keep };
+        let mut told = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: None, running: false, kept: None, keep };
         let question = ShowMoment { stage: Stage::QuestionReady, slide: Some(1), buzzer: None };
         let explanation = ShowMoment { stage: Stage::Explanation, slide: Some(2), buzzer: None };
         told.show_begins(false);
@@ -591,7 +599,7 @@ mod tests {
         let looks = StageLooks::new(&setup);
         let (keep, _kept) = mpsc::channel();
         let file_look = Some(2);
-        let mut restarted = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: file_look, kept: file_look, keep };
+        let mut restarted = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: file_look, running: false, kept: file_look, keep };
         restarted.show_begins(true);
         assert!(matches!(restarted.follow(true, explanation).first(), Some(Control::Resume { kept: Some(2), .. })));
         assert_eq!(restarted.stage_look, Some(2));
@@ -602,6 +610,32 @@ mod tests {
         let controls = told.follow(true, question);
         assert!(matches!(controls.first(), Some(Control::Stage(Stage::QuestionReady))), "{controls:?}");
         assert_eq!(kept.try_iter().last(), Some(Some(2)));
+    }
+
+    #[test]
+    fn a_test_run_from_the_editor_neither_drops_nor_takes_the_look_kept_for_a_resume() {
+        let mut setup = LightsSetup::default();
+        // The explanation keeps the look before; the question's is 2, no show's 12.
+        setup.stages.remove(&Stage::Explanation);
+        let looks = StageLooks::new(&setup);
+        let (keep, kept) = mpsc::channel();
+        // The app restarted after a crash in a question's explanation: the file kept look 7.
+        let file_look = Some(7);
+        let mut told = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: file_look, running: false, kept: file_look, keep };
+        let question = ShowMoment { stage: Stage::QuestionReady, slide: Some(1), buzzer: None };
+        let explanation = ShowMoment { stage: Stage::Explanation, slide: Some(2), buzzer: None };
+        // Studio's test run: a show without a journal, so not `running`, and no `show_begins`.
+        assert!(matches!(told.follow(false, question).first(), Some(Control::Stage(Stage::QuestionReady))));
+        told.follow(false, explanation);
+        assert_eq!(told.stage_look, Some(2), "the test run's own looks are shown");
+        told.follow(false, ShowMoment::NO_SHOW);
+        assert_eq!(told.resume, file_look, "the crashed show's look stays the one to resume");
+        assert_eq!(kept.try_iter().last(), None, "the file keeps the crashed show's look");
+        // The real show is resumed.
+        told.show_begins(true);
+        let controls = told.follow(true, explanation);
+        assert!(matches!(controls.first(), Some(Control::Resume { stage: Stage::Explanation, kept: Some(7) })), "{controls:?}");
+        assert_eq!(told.stage_look, Some(7));
     }
 
     #[test]
