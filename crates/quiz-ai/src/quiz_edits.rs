@@ -462,13 +462,15 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
     let ordered = edits.changes.iter().filter(sets_categories).chain(edits.changes.iter().filter(|change| !sets_categories(change)));
     for change in ordered {
         // After slide `number`: 0 is the start, past the end is the end; after a slide deleted, after the one before it.
-        let place = |number: usize| -> Option<String> {
-            let mut at = if number == 0 { None } else { id_of(number.min(quiz.slides.len())) };
-            while let Some(before) = at.as_ref().and_then(|id| deleted.get(id)) {
-                at = before.clone();
+        // The places on the way, from the slide named to the one it now means.
+        let places = |number: usize| -> Vec<Option<String>> {
+            let mut at = vec![if number == 0 { None } else { id_of(number.min(quiz.slides.len())) }];
+            while let Some(before) = at.last().and_then(Option::as_ref).and_then(|id| deleted.get(id)) {
+                at.push(before.clone());
             }
             at
         };
+        let place = |number: usize| -> Option<String> { places(number).pop().flatten() };
         let is_there = |id: &String| working.slides.iter().any(|slide| slide.id == *id);
         let made: Vec<QuizChange> = match change.action {
             Some(Action::Add) => {
@@ -489,10 +491,14 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                     })
                     .collect();
                 slides_added += slides.len();
-                let key = place(change.after.or(change.slide).unwrap_or_else(|| selected.map_or(quiz.slides.len(), |index| index + 1)));
-                let after = last_added.get(&key).filter(|id| is_there(id)).cloned().or_else(|| key.clone());
+                let keys = places(change.after.or(change.slide).unwrap_or_else(|| selected.map_or(quiz.slides.len(), |index| index + 1)));
+                // After the last slide added at the place named, also when its slide was deleted
+                // since, or else at a place it now means.
+                let after = keys.iter().find_map(|key| last_added.get(key).filter(|id| is_there(id)).cloned()).or_else(|| keys.last().cloned().flatten());
                 if let Some(last) = slides.last() {
-                    last_added.insert(key, last.id.clone());
+                    for key in keys {
+                        last_added.insert(key, last.id.clone());
+                    }
                 }
                 if slides.is_empty() { Vec::new() } else { vec![QuizChange::InsertSlides { after, slides }] }
             }
@@ -1112,6 +1118,23 @@ mod tests {
         let many: Vec<Value> = (0..MAX_CHANGES + 5).map(|_| json!({ "action": "delete", "slide": 1 })).collect();
         let cut = edits(json!(many));
         assert_eq!((cut.changes.len(), cut.unread), (MAX_CHANGES, 5));
+    }
+
+    #[test]
+    fn slides_added_at_a_place_whose_slide_is_deleted_between_the_adds_keep_the_written_order() {
+        let quiz = quiz();
+        let text = |slide: &Slide| match &slide.content {
+            SlideContent::Explanation { text, .. } => text.clone(),
+            _ => slide.id.clone(),
+        };
+        let add = |text: &str| json!({ "action": "add", "after": 2, "slides": [{ "type": "explanation", "text": text }] });
+        let between = json!([add("first"), { "action": "delete", "slide": 2 }, add("second")]);
+        let resolved = resolve(&quiz, &edits(between), &[], None, &[], 1);
+        assert_eq!(apply(&quiz, &resolved.changes).slides.iter().map(text).collect::<Vec<_>>(), ["r1", "first", "second", "end"]);
+        // Slides added after the slide before it, before the delete, stay first.
+        let before = json!([{ "action": "add", "after": 1, "slides": [{ "type": "explanation", "text": "zero" }] }, add("first"), { "action": "delete", "slide": 2 }, add("second")]);
+        let resolved = resolve(&quiz, &edits(before), &[], None, &[], 1);
+        assert_eq!(apply(&quiz, &resolved.changes).slides.iter().map(text).collect::<Vec<_>>(), ["r1", "zero", "first", "second", "end"]);
     }
 
     #[test]
