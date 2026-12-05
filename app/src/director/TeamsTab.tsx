@@ -11,7 +11,7 @@ import { CrossIcon } from "../icons";
 import { isPlainKey } from "../keyboard";
 import { settingsLostNotice } from "../messages";
 import { NoticeBox } from "../notice";
-import type { BuzzerId, Command, GameView, SettingsLost } from "../types";
+import type { BuzzerId, Command, GameView, PlayerView, SettingsLost } from "../types";
 import { BuzzerChip, TeamList } from "./TeamList";
 import { draftAfterRename } from "./rename";
 import { clickSelection, typedBuzzer, typedDelta } from "./team-selection";
@@ -31,6 +31,34 @@ export function TeamsTab({ view }: { view: GameView | null }) {
         <TeamList teams={prepared.map((name) => ({ name, buzzer: null }))} players={null} picked={null} onPick={() => {}} />
       </div>
     </div>
+  );
+}
+
+/**
+ * A team's switch to play its joker or take it back. Its next value comes
+ * from the view the show pushes back, so it flips through the window's
+ * switch guard (`StepGuard.flip`): the second click of a double click
+ * would read the first one's answer and take the joker straight back.
+ */
+export function JokerToggle({ player }: { player: PlayerView }) {
+  const { t, steps } = useApp();
+  const dispatch = useDispatch();
+  const { buzzer, joker } = player;
+  const label = t(joker.chosen ? "jokerTakeBackFor" : "jokerPlayFor", { name: playerName(t, player) });
+  return (
+    <button
+      className="joker-toggle"
+      aria-pressed={joker.chosen}
+      disabled={!joker.canChange}
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        steps.flip(`joker ${buzzer}`, () => dispatch({ type: "setJoker", buzzer, on: !joker.chosen }));
+      }}
+    >
+      {t(joker.chosen ? "jokerPlayed" : "jokerPlay")}
+    </button>
   );
 }
 
@@ -218,19 +246,7 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
                   <td>{p.enabled ? t("yes") : t("no")}</td>
                   {jokers && (
                     <td className="joker-cell">
-                      <button
-                        className="joker-toggle"
-                        aria-pressed={p.joker.chosen}
-                        disabled={!p.joker.canChange}
-                        title={t(p.joker.chosen ? "jokerTakeBackFor" : "jokerPlayFor", { name: playerName(t, p) })}
-                        aria-label={t(p.joker.chosen ? "jokerTakeBackFor" : "jokerPlayFor", { name: playerName(t, p) })}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          dispatch({ type: "setJoker", buzzer: p.buzzer, on: !p.joker.chosen });
-                        }}
-                      >
-                        {t(p.joker.chosen ? "jokerPlayed" : "jokerPlay")}
-                      </button>
+                      <JokerToggle player={p} />
                       <span className="muted"> {t("jokersLeft", { n: p.joker.left })}</span>
                     </td>
                   )}
