@@ -1805,7 +1805,9 @@ stay. A closed question does not restart: the projector shows its results
 then, which would give the answer away. So the Director pauses the clock
 while the quizmaster confirms, and resumes it if they decline; a question
 that closed meanwhile anyway (everyone answered) is not restarted, and the
-Director says why.
+Director says why. If they decline then, the closed question's automatic
+step (`all_answered`) is held by the paused clock (rules version 9), and the
+Director says that it now waits for Next.
 The Director keeps a resume problem on screen, under the Resume button,
 until another show loads. When a failed journal write cannot be taken back,
 the session refuses every later command (`journalBroken`) until the show is
