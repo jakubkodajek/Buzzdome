@@ -459,6 +459,26 @@ fn a_press_counts_by_when_it_was_received() {
 }
 
 #[test]
+fn a_pause_in_the_grace_after_time_up_keeps_the_grace() {
+    // Pressed at 0:00, the pause has nothing left to hold: the clock stands at
+    // zero and only waits for presses still on their way.
+    let mut show = ten_seconds_from_1_000();
+    assert!(show.run(11_050, Command::PauseClock).unwrap().is_empty());
+    assert_eq!(show.game.due_command(11_060), None, "the rest of the grace stays");
+    assert_eq!(show.game.due_command(11_000 + PRESS_GRACE_MS), Some(Command::CloseQuestion));
+    // Received before time up, applied after the pause: counts.
+    show.press(10_990, 2, Button::B);
+    assert_eq!(show.game.responses().keys().copied().collect::<Vec<_>>(), vec![1, 2]);
+    // Before rules version 9 the pause stopped the clock at zero.
+    let mut show = Show::under(8, vec![question("q1", AnswerMode::Everyone)]);
+    show.press(0, 1, Button::Big);
+    show.run(0, Command::Next).unwrap();
+    show.run(1_000, Command::Next).unwrap();
+    show.run(11_050, Command::PauseClock).unwrap();
+    assert_eq!(show.game.due_command(11_060), Some(Command::CloseQuestion));
+}
+
+#[test]
 fn a_late_buzz_does_not_stop_a_fastest_finger_clock() {
     let mut show = Show::new(vec![question("q1", AnswerMode::FastestFinger)]);
     show.press(0, 1, Button::Big);

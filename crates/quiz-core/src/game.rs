@@ -59,7 +59,8 @@ pub const MAX_BUZZER_ID: BuzzerId = BuzzerId::MAX;
 /// that closes for having nobody left to answer holds its step
 /// (`QuizSettings::all_answered`) for the quizmaster's Next. A quiz taken
 /// with fewer jokers takes back jokers played on questions not ended
-/// (`Command::TakeQuiz`).
+/// (`Command::TakeQuiz`). A pause in the grace after time up leaves the
+/// clock to close the question (`PRESS_GRACE_MS`).
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -1524,6 +1525,16 @@ impl Game {
                 Ok(vec![])
             }
             Command::PauseClock => match &mut self.phase {
+                // At zero the time is up: the grace after it only waits for
+                // presses already on their way (`PRESS_GRACE_MS`), so a pause
+                // holds nothing and leaves the clock to close the question in
+                // time. Before rules version 9 it stopped the clock at zero,
+                // which ended the grace and refused presses made in time.
+                Phase::Question(QuestionStep::Running { clock })
+                    if self.rules_version >= 9 && clock.is_running() && clock.expired(now) =>
+                {
+                    Ok(vec![])
+                }
                 Phase::Question(QuestionStep::Running { clock }) if clock.is_running() => {
                     clock.pause(now);
                     clock.quizmaster_paused = true;
