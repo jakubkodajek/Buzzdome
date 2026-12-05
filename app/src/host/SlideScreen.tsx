@@ -113,7 +113,7 @@ function BillboardScreen({ view, slide, clock, mode, placeholder }: ScreenProps<
   const { t } = useApp();
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, { texts: ".slide-title, .slide-text" }, JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
+  useFitText(screen, { texts: ".slide-title, .slide-text", media: ".slide-media" }, JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
   return (
     <div ref={screen} className="center-slide">
       <h1 className="slide-title" data-element="title" style={styledText(slide, "title")}>
@@ -135,7 +135,7 @@ function ExplanationScreen({ view, slide, context, clock, mode, placeholder }: S
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
   const explains = context.explains;
-  useFitText(screen, { texts: ".explanation-text, .explained-question" }, JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
+  useFitText(screen, { texts: ".explanation-text, .explained-question", media: ".explanation-media" }, JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
   return (
     <div ref={screen} className="explanation-screen">
       {explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing">{t("noQuestionToExplain")}</p>}

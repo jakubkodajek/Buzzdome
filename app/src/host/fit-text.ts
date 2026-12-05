@@ -176,6 +176,47 @@ function pastScreen(screen: HTMLElement): boolean {
   );
 }
 
+/** A slide's picture or video as drawn, for `squeezedMedia`. */
+export interface DrawnMedia {
+  /** Its box's height now. */
+  height: number;
+  /** The least height the stage gives it (`--least-media`). */
+  least: number;
+  /** The file's own size; null while it is not known (not loaded). */
+  natural: { width: number; height: number } | null;
+  /** The width it may take, and the most height (its box's `max-height`). */
+  room: number;
+  maxHeight: number;
+}
+
+/**
+ * Whether a slide's picture is drawn lower than it may be: lower than its
+ * least height, or than its own height where that is less (at the width it
+ * has room for; a smaller picture is never made larger).
+ */
+export function squeezedMedia({ height, least, natural, room, maxHeight }: DrawnMedia): boolean {
+  if (!natural || natural.width <= 0 || natural.height <= 0) return false;
+  const own = Math.min(natural.height * Math.min(1, room / natural.width), maxHeight);
+  return height + 1 < Math.min(least, own);
+}
+
+/** `squeezedMedia` of a media box on the stage. */
+function squeezed(box: HTMLElement): boolean {
+  const style = getComputedStyle(box);
+  const least = parseFloat(style.getPropertyValue("--least-media"));
+  if (!(least > 0)) return false;
+  const file = box.querySelector("img, video");
+  const natural =
+    file instanceof HTMLImageElement ? { width: file.naturalWidth, height: file.naturalHeight }
+    : file instanceof HTMLVideoElement ? { width: file.videoWidth, height: file.videoHeight }
+    : null;
+  const parent = box.parentElement;
+  const parentStyle = parent ? getComputedStyle(parent) : null;
+  const room = parent && parentStyle ? parent.clientWidth - parseFloat(parentStyle.paddingLeft) - parseFloat(parentStyle.paddingRight) : box.clientWidth;
+  const maxHeight = parseFloat(style.maxHeight);
+  return squeezedMedia({ height: box.clientHeight, least, natural, room, maxHeight: Number.isFinite(maxHeight) ? maxHeight : Infinity });
+}
+
 /** Whether a box laid out with a least height (an answer's tile, `min-height`) has grown taller than that to hold its text. */
 function grown(box: HTMLElement): boolean {
   const least = parseFloat(getComputedStyle(box).minHeight);
@@ -195,6 +236,12 @@ export interface FitTexts {
   apart?: boolean;
   /** Texts drawn at the screen's `--fit`, each of which must hold its content (`overflowsBox`). */
   texts?: string;
+  /**
+   * A slide's picture or video, which keeps its least height
+   * (`--least-media`, `squeezedMedia`) while the texts can shrink; at
+   * their floor it may get smaller.
+   */
+  media?: string;
 }
 
 /**
@@ -207,7 +254,7 @@ export interface FitTexts {
  * Measured again when `content` changes and once a font has loaded; what
  * still does not fit at the floor is told to `FitReport`.
  */
-export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart = false, texts }: FitTexts, content: string) {
+export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart = false, texts, media }: FitTexts, content: string) {
   const report = useContext(FitReport);
   useLayoutEffect(() => {
     const element = screen.current;
@@ -225,11 +272,14 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
           overflows: () => group.some(tallerThanBox) || (group.some(grown) && pastScreen(element)),
         }),
       );
+      const fits = () => !pastScreen(element) && !all(texts).some(tallerThanBox);
       const whole: FitPart = {
         set: (scale) => element.style.setProperty("--fit", String(scale)),
-        overflows: () => pastScreen(element) || all(texts).some(tallerThanBox),
+        overflows: () => !fits() || all(media).some(squeezed),
       };
-      const { overflows } = fitInSteps(parts, whole);
+      fitInSteps(parts, whole);
+      // A picture made smaller at the floor is drawn as it fits; only text that does not is told.
+      const overflows = !fits() || parts.some((part) => part.overflows());
       // A box that still does not fit at the floor: slide.css may end its text there (the welcome bars).
       for (const box of boxed) box.toggleAttribute("data-overflows", tallerThanBox(box));
       element.classList.remove("fitting");
@@ -237,9 +287,17 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
     };
     fit();
     document.fonts?.addEventListener("loadingdone", fit);
+    // A picture or video takes its size once it has loaded (load events do not bubble, so they are caught on the way down).
+    const loaded = (event: Event) => {
+      if (media && event.target instanceof Element && event.target.closest(media)) fit();
+    };
+    element.addEventListener("load", loaded, true);
+    element.addEventListener("loadedmetadata", loaded, true);
     return () => {
       document.fonts?.removeEventListener("loadingdone", fit);
+      element.removeEventListener("load", loaded, true);
+      element.removeEventListener("loadedmetadata", loaded, true);
       report?.(false);
     };
-  }, [screen, boxes, apart, texts, content, report]);
+  }, [screen, boxes, apart, texts, media, content, report]);
 }

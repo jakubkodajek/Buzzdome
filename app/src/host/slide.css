@@ -1131,6 +1131,15 @@
   min-height: 0;
 }
 
+/* A slide's picture or video keeps at least --least-media of the stage's
+   height (40 %), or its own height where that is less: below that the
+   texts are drawn smaller first (fit-text.ts), and only at their floor
+   does the picture get smaller. */
+.slide-media,
+.explanation-media {
+  --least-media: 432px;
+}
+
 .slide-media {
   max-height: 560px;
 }

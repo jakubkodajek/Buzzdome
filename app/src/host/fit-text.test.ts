@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_TEXT_SIZE } from "../bindings/Constants";
-import { drawnScale, FIT_FLOOR, fitInSteps, fitScale, MIN_FIT, overflowsBox } from "./fit-text";
+import { drawnScale, FIT_FLOOR, fitInSteps, fitScale, MIN_FIT, overflowsBox, squeezedMedia } from "./fit-text";
 
 describe("fitScale", () => {
   it("keeps text that fits at its size", () => {
@@ -137,5 +137,27 @@ describe("fitInSteps", () => {
     const screen = part(() => false);
     expect(fitInSteps([answers], screen)).toEqual({ boxes: [MIN_FIT], screen: 1, overflows: true });
     expect(fitInSteps([], part(() => true))).toEqual({ boxes: [], screen: MIN_FIT, overflows: true });
+  });
+});
+
+describe("squeezedMedia", () => {
+  // A slide's picture keeps at least its least height (AD-35: 432px, 40 % of the stage) while the text can shrink.
+  const least = 432;
+  it("counts a picture drawn lower than its least height", () => {
+    expect(squeezedMedia({ height: 189, least, natural: { width: 840, height: 560 }, room: 1640, maxHeight: 560 })).toBe(true);
+    expect(squeezedMedia({ height: 432, least, natural: { width: 840, height: 560 }, room: 1640, maxHeight: 560 })).toBe(false);
+    expect(squeezedMedia({ height: 560, least, natural: { width: 840, height: 560 }, room: 1640, maxHeight: 560 })).toBe(false);
+  });
+
+  it("does not ask a smaller picture to grow", () => {
+    // 300x200 drawn at its size.
+    expect(squeezedMedia({ height: 200, least, natural: { width: 300, height: 200 }, room: 1640, maxHeight: Infinity })).toBe(false);
+    expect(squeezedMedia({ height: 150, least, natural: { width: 300, height: 200 }, room: 1640, maxHeight: Infinity })).toBe(true);
+    // A wide picture as high as the stage's width lets it be: 3000x600 in 1640px is 328px high.
+    expect(squeezedMedia({ height: 328, least, natural: { width: 3000, height: 600 }, room: 1640, maxHeight: Infinity })).toBe(false);
+  });
+
+  it("does not count a picture not loaded yet", () => {
+    expect(squeezedMedia({ height: 0, least, natural: null, room: 1640, maxHeight: 560 })).toBe(false);
   });
 });

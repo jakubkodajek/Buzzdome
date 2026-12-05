@@ -447,6 +447,9 @@ const SCENES: Record<string, GameView | null> = {
   // A title that is a web address, and a text with a word as long as a title may be (AD-29): they wrap on the stage.
   urlBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: "www.hospodskykvizostrava.cz/registrace", text: "Výsledky najdete na https://www.facebook.com/hospodskykvizostravaporuba/posts" } as Quiz["slides"][number] }, "nextSlide"),
   longWordBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: LONG_WORD, text: `${LONG_WORD} ${LONG_WORD}` } as Quiz["slides"][number] }, "nextSlide"),
+  // A picture with a text as long as the format allows (AD-35): the picture keeps 40 % of the stage, the text is drawn smaller.
+  fullBillboardPicture: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
+  fullExplanationPicture: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: { ...quiz.slides[4], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
   background: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], background: BACKGROUND } }, "nextSlide"),
   // A question's video in each step, with its effect fading over the answer time.
   videoReady: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: VIDEO } }, "startQuestion"),
