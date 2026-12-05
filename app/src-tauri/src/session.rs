@@ -229,6 +229,20 @@ impl Session {
         Ok(Some(SessionSummary { meta, command_count: journal.len(), finished, position: game.as_ref().map(Game::position), edited }))
     }
 
+    /// Whether the latest session under `root` is a show not done with
+    /// (`SessionSummary::finished` is none), which a new show would put out
+    /// of Resume's reach. As `latest_summary` reads it, without looking at
+    /// the show's quiz file, and an ended show is not replayed.
+    pub fn latest_unfinished(root: &Path) -> Result<bool, ResumeError> {
+        let Some(dir) = latest_dir(root)? else { return Ok(false) };
+        let meta = read_meta(&dir)?;
+        let journal = read_journal(&dir.join(JOURNAL_FILE))?.0;
+        if dir.join(ENDED_FILE).exists() {
+            return Ok(false);
+        }
+        Ok(!replayed(&dir, &meta, &journal).as_ref().is_some_and(Game::is_over))
+    }
+
     /// The show resumed (`resume_latest`, then its recovery journaled or
     /// refused, to be tried again): an ended show is no longer done with,
     /// so its end mark goes. Only once the resume worked, so one that
@@ -751,6 +765,25 @@ mod tests {
             resumed.session.append(&Stamped { at_ms, command: Command::Next }).unwrap();
         }
         assert_eq!(summary().finished, Some(ShowFinish::PlayedOut));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_latest_show_is_unfinished_exactly_when_its_summary_says_so() {
+        let root = temp_root("unfinished");
+        let unfinished = || Session::latest_unfinished(&root).unwrap();
+        let summarised = || Session::latest_summary(&root).unwrap().is_some_and(|summary| summary.finished.is_none());
+        assert!(!unfinished(), "no show yet");
+        let dir = journaled_show(&root, 1);
+        assert!(unfinished() && summarised(), "stopped mid-show");
+        Session::resume_latest(&root).unwrap().unwrap().session.end().unwrap();
+        assert!(!unfinished() && !summarised(), "ended");
+        Session::resume_latest(&root).unwrap().unwrap().session.resumed();
+        assert!(unfinished() && summarised(), "resumed");
+        fs::write(dir.join(QUIZ_FILE), "not a quiz").unwrap();
+        assert!(unfinished() && summarised(), "a quiz that does not read is not played out");
+        fs::write(dir.join(META_FILE), "not a meta").unwrap();
+        assert!(Session::latest_unfinished(&root).is_err() && Session::latest_summary(&root).is_err());
         fs::remove_dir_all(&root).unwrap();
     }
 

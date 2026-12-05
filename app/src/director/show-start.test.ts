@@ -30,8 +30,8 @@ describe("startQuestion", () => {
   });
 
   it("asks before a new show ends the way back to the last one, whatever it plays, naming the step on its button", () => {
-    expect(startQuestion(t, read(last), null)).toEqual({ text: replaces, ok: t("startNewShow") });
-    expect(startQuestion(t, read(last), null, "/quizzes/b.quiz")).toEqual({ text: replaces, ok: t("startNewShow") });
+    expect(startQuestion(t, read(last), null)).toEqual({ text: replaces, ok: t("startNewShow"), replaces: true });
+    expect(startQuestion(t, read(last), null, "/quizzes/b.quiz")).toEqual({ text: replaces, ok: t("startNewShow"), replaces: true });
   });
 
   it("asks nothing of a last show that was finished, which a new one loses nothing of", () => {
@@ -40,12 +40,13 @@ describe("startQuestion", () => {
     expect(startQuestion(t, read({ ...last, finished: "ended" }), edited, "/quizzes/a.quiz")).toEqual({
       text: t("startStaleConfirm", { title: "Edited" }),
       ok: t("startSavedVersion"),
+      replaces: false,
     });
   });
 
   it("asks before playing the file of a draft with unsaved changes, in the same question as the one about the last show", () => {
-    expect(startQuestion(t, none, edited, "/quizzes/a.quiz")).toEqual({ text: stale, ok: t("startSavedVersion") });
-    expect(startQuestion(t, read(last), edited, "/quizzes/a.quiz")).toEqual({ text: `${replaces}\n\n${stale}`, ok: t("startNewShow") });
+    expect(startQuestion(t, none, edited, "/quizzes/a.quiz")).toEqual({ text: stale, ok: t("startSavedVersion"), replaces: false });
+    expect(startQuestion(t, read(last), edited, "/quizzes/a.quiz")).toEqual({ text: `${replaces}\n\n${stale}`, ok: t("startNewShow"), replaces: true });
     expect(startQuestion(t, none, edited, "/quizzes/b.quiz")).toBeNull();
     // A show of no quiz file (the demo quiz).
     expect(startQuestion(t, none, edited)).toBeNull();
@@ -53,9 +54,9 @@ describe("startQuestion", () => {
 
   it("asks before a new show when the last show could not be read, which then can no longer be resumed", () => {
     const unreadable = t("lastShowUnreadConfirm");
-    expect(startQuestion(t, unread, null)).toEqual({ text: unreadable, ok: t("startNewShow") });
-    expect(startQuestion(t, unread, null, "/quizzes/b.quiz")).toEqual({ text: unreadable, ok: t("startNewShow") });
-    expect(startQuestion(t, unread, edited, "/quizzes/a.quiz")).toEqual({ text: `${unreadable}\n\n${stale}`, ok: t("startNewShow") });
+    expect(startQuestion(t, unread, null)).toEqual({ text: unreadable, ok: t("startNewShow"), replaces: true });
+    expect(startQuestion(t, unread, null, "/quizzes/b.quiz")).toEqual({ text: unreadable, ok: t("startNewShow"), replaces: true });
+    expect(startQuestion(t, unread, edited, "/quizzes/a.quiz")).toEqual({ text: `${unreadable}\n\n${stale}`, ok: t("startNewShow"), replaces: true });
   });
 });
 
@@ -78,7 +79,7 @@ describe("questionWhenRead", () => {
     draft.settle(null);
     expect(await settled(question)).toBe(false);
     lastShow.settle(read(last));
-    expect(await question).toEqual({ text: replaces, ok: t("startNewShow") });
+    expect(await question).toEqual({ text: replaces, ok: t("startNewShow"), replaces: true });
   });
 
   it("decides only once the draft was read, which comes in after the last show", async () => {
@@ -88,7 +89,7 @@ describe("questionWhenRead", () => {
     lastShow.settle(read(last));
     expect(await settled(question)).toBe(false);
     draft.settle(edited);
-    expect(await question).toEqual({ text: `${replaces}\n\n${stale}`, ok: t("startNewShow") });
+    expect(await question).toEqual({ text: `${replaces}\n\n${stale}`, ok: t("startNewShow"), replaces: true });
   });
 
   it("asks about a recent file's unsaved changes once the draft that holds them is read", async () => {
@@ -96,7 +97,7 @@ describe("questionWhenRead", () => {
     const question = questionWhenRead(t, Promise.resolve(none), draft.promise, "/quizzes/a.quiz");
     expect(await settled(question)).toBe(false);
     draft.settle(edited);
-    expect(await question).toEqual({ text: stale, ok: t("startSavedVersion") });
+    expect(await question).toEqual({ text: stale, ok: t("startSavedVersion"), replaces: false });
   });
 
   it("asks nothing once both are read with nothing to lose", async () => {
@@ -104,7 +105,7 @@ describe("questionWhenRead", () => {
   });
 
   it("asks once the last show could not be read", async () => {
-    expect(await questionWhenRead(t, Promise.resolve(unread), Promise.resolve(null))).toEqual({ text: t("lastShowUnreadConfirm"), ok: t("startNewShow") });
+    expect(await questionWhenRead(t, Promise.resolve(unread), Promise.resolve(null))).toEqual({ text: t("lastShowUnreadConfirm"), ok: t("startNewShow"), replaces: true });
   });
 });
 

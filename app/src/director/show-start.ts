@@ -45,6 +45,12 @@ export function staleFor(draft: DraftState | null, file: string): DraftState | n
 export interface StartQuestion {
   text: string;
   ok: string;
+  /**
+   * It asks to give up the last show, not finished or not read: agreed, the
+   * start says so to the backend, which refuses it otherwise
+   * (`replaceUnfinished`, `unfinishedShow`).
+   */
+  replaces: boolean;
 }
 
 /**
@@ -62,9 +68,9 @@ export function startQuestion(t: Translate, last: ReadLastSession, draft: DraftS
       ? t("lastShowUnreadConfirm")
       : last.session && !last.session.finished && t("replaceLastShowConfirm", { title: last.session.meta.quizTitle });
   const older = stale && t("startStaleConfirm", { title: stale.title });
-  if (replaces && older) return { text: `${replaces}\n\n${older}`, ok: t("startNewShow") };
-  if (replaces) return { text: replaces, ok: t("startNewShow") };
-  return older ? { text: older, ok: t("startSavedVersion") } : null;
+  if (replaces && older) return { text: `${replaces}\n\n${older}`, ok: t("startNewShow"), replaces: true };
+  if (replaces) return { text: replaces, ok: t("startNewShow"), replaces: true };
+  return older ? { text: older, ok: t("startSavedVersion"), replaces: false } : null;
 }
 
 /**
@@ -111,8 +117,13 @@ export interface ShowStart {
   draft: DraftLoad;
   /** The quiz files a show starts from in a click (`startFile`), latest first. */
   recent: RecentFiles;
-  /** Starts a new show with `call`, which plays no quiz file, after asking what `startQuestion` asks; a declined question starts nothing. */
-  start: (call: () => Promise<unknown>) => void;
+  /**
+   * Starts a new show with `call`, which plays no quiz file, after asking
+   * what `startQuestion` asks; a declined question starts nothing.
+   * `replaceUnfinished` says the quizmaster agreed to give up the last show
+   * (`StartQuestion.replaces`).
+   */
+  start: (call: (replaceUnfinished: boolean) => Promise<unknown>) => void;
   /**
    * Starts a show of `file`, one of `recent`, or of a quiz file the
    * quizmaster picks when none is given, after asking what
@@ -170,7 +181,7 @@ export function useShowStart(): ShowStart {
   // The one way to a new show: the file it plays, picked first if need be
   // (null when the quizmaster cancels), then the question, then the start.
   const startOf = useCallback(
-    <F extends string | undefined>(file: () => Promise<F | null>, call: (file: F) => Promise<unknown>) => {
+    <F extends string | undefined>(file: () => Promise<F | null>, call: (file: F, replaceUnfinished: boolean) => Promise<unknown>) => {
       if (busy.current) return;
       busy.current = true;
       const declined = () => {
@@ -180,7 +191,7 @@ export function useShowStart(): ShowStart {
         if (found === null) return declined();
         const question = await readFirst(questionWhenRead(t, readLastSession(), readDraftState(), found));
         const go = question === null || (await confirmAction(t, question.text, question.ok));
-        return go ? begin(() => call(found)) : declined();
+        return go ? begin(() => call(found, question?.replaces ?? false)) : declined();
       };
       run(
         file()
@@ -193,14 +204,17 @@ export function useShowStart(): ShowStart {
     },
     [t, run, begin, readFirst],
   );
-  const start = useCallback((call: () => Promise<unknown>) => startOf(() => Promise.resolve(undefined), call), [startOf]);
+  const start = useCallback(
+    (call: (replaceUnfinished: boolean) => Promise<unknown>) => startOf(() => Promise.resolve(undefined), (_none, replaceUnfinished) => call(replaceUnfinished)),
+    [startOf],
+  );
   // Read again either way: a file that is gone leaves the list, and one picked goes first in it.
   const { reload } = recent;
   const startFile = useCallback(
     (file?: string) =>
       startOf(
         () => (file === undefined ? api.pickQuizFile(quizPicker(t)).finally(reload) : Promise.resolve(file)),
-        (path: string) => api.startShowFromRecent(path).finally(reload),
+        (path: string, replaceUnfinished) => api.startShowFromRecent(path, replaceUnfinished).finally(reload),
       ),
     [startOf, t, reload],
   );

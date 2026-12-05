@@ -97,13 +97,18 @@ export const api = {
   // The backend opens the file pickers: a window names no file to write.
   /** Picks a quiz file to play, which goes first in `recentFiles` so `startShowFromRecent` starts it; null when they cancel. */
   pickQuizFile: (picker: Picker) => invoke<string | null>("pick_quiz_file", { picker }),
-  /** Starts a show of `recent`, a file in `recentFiles`. */
-  startShowFromRecent: (recent: string) => invoke<void>("start_show_from_recent", { recent }),
+  /**
+   * Starts a show of `recent`, a file in `recentFiles`. Over a last show not
+   * finished (or not readable) only when `replaceUnfinished`: the
+   * quizmaster agreed to it (`startQuestion`); else `unfinishedShow`.
+   */
+  startShowFromRecent: (recent: string, replaceUnfinished: boolean) => invoke<void>("start_show_from_recent", { recent, replaceUnfinished }),
   /** Quiz files opened, saved or played lately, latest first. */
   recentFiles: () => invoke<string[]>("recent_files"),
   /** Takes `path` off the recent quiz files; the file stays where it is. */
   forgetRecentFile: (path: string) => invoke<void>("forget_recent_file", { path }),
-  startDemoShow: () => invoke<void>("start_demo_show"),
+  /** Starts a show of the demo quiz; `replaceUnfinished` as for `startShowFromRecent`. */
+  startDemoShow: (replaceUnfinished: boolean) => invoke<void>("start_demo_show", { replaceUnfinished }),
   lastSession: () => invoke<SessionSummary | null>("last_session"),
   /**
    * Resumes the last show, with its quiz file as saved since the show began

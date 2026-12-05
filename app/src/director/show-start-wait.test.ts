@@ -76,8 +76,18 @@ describe("waiting for a new show's reads", () => {
     expect(shown.reading).toBe(false);
     expect(shown.starting).toBe(true);
     expect(api.startDemoShow).toHaveBeenCalledOnce();
+    expect(api.startDemoShow).toHaveBeenCalledWith(false);
     await act(async () => started());
     expect(shown.starting).toBe(false);
+  });
+
+  it("tells the backend the quizmaster agreed to give up the last show only when they were asked and agreed", async () => {
+    const settle = slowRead();
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    await act(async () => shown.start(api.startDemoShow));
+    await settle({ state: "read", session: last });
+    expect(confirmAction).toHaveBeenCalledOnce();
+    expect(api.startDemoShow).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it("shows the wait while Resume reads the last show", async () => {

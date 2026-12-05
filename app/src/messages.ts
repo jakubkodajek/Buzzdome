@@ -54,6 +54,7 @@ const ERROR_KEYS: Record<Exclude<AppError["code"], WordedApart>, StringKey> = {
   mediaDuringShow: "errMediaDuringShow",
   showStarting: "errShowStarting",
   noShowToResume: "errNoShowToResume",
+  unfinishedShow: "errUnfinishedShow",
   notNow: "errNotNow",
   noSuchTheme: "errNoSuchTheme",
   notFromProjector: "errNotFromProjector",

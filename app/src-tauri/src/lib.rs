@@ -515,7 +515,26 @@ fn lock_for_new_show(app: &AppHandle) -> CmdResult<MutexGuard<'_, Inner>> {
     Ok(inner)
 }
 
-/// Starts a show of `quiz`, whose media (if any) are in `media_root`.
+/// Refuses a new show while the latest show under `root` is not finished
+/// (`Session::latest_unfinished`), or cannot be read, unless the start says
+/// the quizmaster agreed to replace it (`replace_unfinished`): only the
+/// latest show can be resumed. The Director asks before it says so
+/// (`startQuestion` in `app/src/director/show-start.ts`); a start that
+/// did not ask, as one that read the last show before it was there, is
+/// refused with `UnfinishedShow`, and the next start asks.
+fn may_replace_latest(root: &Path, replace_unfinished: bool) -> CmdResult<()> {
+    if replace_unfinished {
+        return Ok(());
+    }
+    match Session::latest_unfinished(root) {
+        Ok(false) => Ok(()),
+        Ok(true) | Err(_) => Err(AppError::UnfinishedShow),
+    }
+}
+
+/// Starts a show of `quiz`, whose media (if any) are in `media_root`. The
+/// command that calls it checks first that the show may replace the latest
+/// one (`may_replace_latest`), before it unpacks anything.
 fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_root: Option<PathBuf>) -> CmdResult<()> {
     quiz_file::check_playable(&quiz, media_root.as_deref().unwrap_or(Path::new("")))?;
     let named = {
@@ -683,14 +702,17 @@ async fn pick_quiz_file(app: AppHandle, window: Window, picker: Picker) -> CmdRe
 
 /// Opens the `recent` quiz file, which has to be in the list
 /// (`RecentFiles`), and starts a show with it, one start at a time
-/// (`one_start`). The file goes first in the list once it opens; one that
-/// is not there is reported as such (`RecentFiles::explain`).
+/// (`one_start`), over an unfinished last show only when
+/// `replace_unfinished` (`may_replace_latest`). The file goes first in the
+/// list once it opens; one that is not there is reported as such
+/// (`RecentFiles::explain`).
 #[tauri::command]
-async fn start_show_from_recent(app: AppHandle, recent: String) -> CmdResult<()> {
+async fn start_show_from_recent(app: AppHandle, recent: String, replace_unfinished: bool) -> CmdResult<()> {
     off_ui(move || {
         let files = app.state::<RecentFiles>();
         let path = files.get(&recent)?;
         one_start(&STARTING, || {
+            may_replace_latest(&sessions_root(&app)?, replace_unfinished)?;
             // Unpacking big media takes a moment: it runs before the show is
             // locked. `explain` changes an error only when the listed file
             // is missing, so explaining the cache folder's errors too is the
@@ -743,9 +765,15 @@ async fn editor_test_run(app: AppHandle, draft: String, quiz: Quiz, from: Option
     .await
 }
 
+/// Starts a show of the demo quiz, over an unfinished last show only when
+/// `replace_unfinished` (`may_replace_latest`).
 #[tauri::command]
-async fn start_demo_show(app: AppHandle) -> CmdResult<()> {
-    off_ui(move || start_show(&app, Quiz::from_json(DEMO_QUIZ)?, None, None)).await
+async fn start_demo_show(app: AppHandle, replace_unfinished: bool) -> CmdResult<()> {
+    off_ui(move || {
+        may_replace_latest(&sessions_root(&app)?, replace_unfinished)?;
+        start_show(&app, Quiz::from_json(DEMO_QUIZ)?, None, None)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -1328,6 +1356,23 @@ mod tests {
         assert!(show_running(&folder));
         replace_show(&mut inner, None, None);
         assert!(!show_running(&folder));
+    }
+
+    #[test]
+    fn a_new_show_replaces_an_unfinished_or_unreadable_last_show_only_when_agreed() {
+        let root = sessions_dir("replace-latest");
+        assert_eq!(may_replace_latest(&root, false), Ok(()), "no show yet");
+        let inner = journaled_show(&root, vec![Command::Next]);
+        assert_eq!(may_replace_latest(&root, false), Err(AppError::UnfinishedShow), "the show runs, or stopped in a crash");
+        assert_eq!(may_replace_latest(&root, true), Ok(()));
+        inner.session.unwrap().end().unwrap();
+        assert_eq!(may_replace_latest(&root, false), Ok(()), "ended");
+        let dir = fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
+        fs::remove_file(dir.join("ended")).unwrap();
+        fs::write(dir.join("meta.json"), "not a meta").unwrap();
+        assert_eq!(may_replace_latest(&root, false), Err(AppError::UnfinishedShow), "a last show that does not read");
+        assert_eq!(may_replace_latest(&root, true), Ok(()));
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
