@@ -7,7 +7,8 @@ import { scoreDigits, signed } from "../format";
 import { playerName } from "../i18n";
 import { CheckIcon, CrossIcon, PeopleIcon, QuestionIcon, TrophyIcon } from "../icons";
 import { rightAnswers, type QuestionPosition, type SlideContext } from "../quiz";
-import { SlideMedia, type ScreenMode } from "../slide-media";
+import { drawnMedia, SlideMedia, useFailedFiles, type ScreenMode } from "../slide-media";
+import { useMediaUrl } from "../media";
 import { useTheme } from "../theme/context";
 import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/slide-style";
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
@@ -235,9 +236,13 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   // a hidden answer hides the counts that would give it away too.
   const show = mode === "show";
   const hidesAnswer = show && view.settings.hideAnswer;
+  // The picture or video as drawn: one that failed to load leaves the layout of a question without one.
+  const files = useFailedFiles();
+  const toUrl = useMediaUrl();
+  const hasMedia = drawnMedia(question, toUrl, files.failed) !== null;
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, themeId]));
+  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId]));
 
   let middle: ReactNode = null;
   if (view.results) {
@@ -251,7 +256,6 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const winner = view.players.find((p) => p.buzzer === winnerId);
   const barPlayer = buzzed ?? winner;
   const buzzedAnswer = view.phase.phase === "question" && view.phase.step === "buzzed" ? answerIndex(view.phase.button) : null;
-  const hasMedia = question.picture !== null || question.video !== null;
   const answerStyle = styledText(question, "answer");
   // Answers in a text colour of the slide's own fade less at the reveal; on a tile that mostly shows through, in the stage's text colour (slide.css).
   const look = answerLook(styleOf(question.style, "answer")) ?? "";
@@ -291,7 +295,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
       <h1 className="question-text" data-element="question" style={styledText(question, "question")}>
         {placeholder(question.text, t("questionPlaceholder"))}
       </h1>
-      {hasMedia && <SlideMedia slide={question} className="question-media" mode={mode} live={{ view, clock }} />}
+      {hasMedia && <SlideMedia slide={question} className="question-media" mode={mode} live={{ view, clock }} files={files} />}
 
       {question.answers.length > 0 && (
         <div className={question.answers.length > MAX_EVERYONE_ANSWERS ? "answers answers-6" : "answers"}>

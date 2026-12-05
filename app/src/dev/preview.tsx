@@ -636,6 +636,8 @@ const SCENES: Record<string, GameView | null> = {
   }, "nextSlide"),
   // A question's video whose file is missing: no empty frame where it would be.
   brokenVideo: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: { ...VIDEO, file: "media/missing.webm" } } }, "startQuestion"),
+  // A question's picture that is an empty file (AD-34): the question lays out as without one, and the Director is told.
+  brokenPicture: view({ slide: { ...quiz.slides[1], picture: "media/zero.png" } }, "startQuestion"),
   styledBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...setBodyText(quiz.slides[0], "Zeměpis a historie"), style: STYLE } }, "nextSlide"),
 };
 
