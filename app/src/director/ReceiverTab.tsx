@@ -11,6 +11,7 @@ import { NoticeBox, ToneDot, type TonedNotice } from "../notice";
 import type { Button, BuzzerSeen, DeviceInfo, Press, PressEvent, RawReport, ReceiverInfo, ReceiverStatus, RemoteAction, RemoteKey, RemoteKeyAction } from "../types";
 import { confirmAction } from "../confirm";
 import { BuzzerColours } from "./BuzzerColours";
+import { MAX_BUZZER_ID, typedBuzzer } from "./team-selection";
 
 const LOG_LEN = 40;
 
@@ -44,7 +45,9 @@ export function ReceiverTab() {
   const [latest, setLatest] = useState<number | null>(null);
   const [remote, setRemote] = useState<RemoteKeyAction[]>([]);
   const [pressedKey, setPressedKey] = useState<RemoteKey | null>(null);
-  const [buzzer, setBuzzer] = useState(1);
+  // The buzzer to teach as typed, so the field can be cleared before another number; null while it is none.
+  const [buzzerText, setBuzzerText] = useState("1");
+  const buzzer = typedBuzzer(buzzerText);
   const [button, setButton] = useState<Button>("a");
   // What the last learning came to: the button learned, or why not.
   const [learnt, setLearnt] = useState<TonedNotice | null>(null);
@@ -110,7 +113,7 @@ export function ReceiverTab() {
       if (i < BUTTONS.length - 1) setButton(BUTTONS[i + 1]);
       else {
         setButton("a");
-        setBuzzer(buzzer + 1);
+        setBuzzerText(String(learned.buzzer + 1));
       }
       reload();
     } catch (e) {
@@ -275,9 +278,11 @@ export function ReceiverTab() {
                 <input
                   type="number"
                   min={1}
+                  max={MAX_BUZZER_ID}
+                  step={1}
                   className="narrow"
-                  value={buzzer}
-                  onChange={(e) => setBuzzer(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+                  value={buzzerText}
+                  onChange={(e) => setBuzzerText(e.target.value)}
                 />
               </label>
               <label className="inline">
@@ -291,11 +296,11 @@ export function ReceiverTab() {
                 </select>
               </label>
               <button
-                disabled={!connected || showRunning}
+                disabled={!connected || showRunning || buzzer === null}
                 title={showRunning ? t("learnDuringShow") : connected ? undefined : t("learnNeedsReceiver")}
                 onClick={() => {
                   setLearnt(null);
-                  run(api.receiverLearnStart(buzzer, button));
+                  if (buzzer !== null) run(api.receiverLearnStart(buzzer, button));
                 }}
               >
                 {t("learnStart")}

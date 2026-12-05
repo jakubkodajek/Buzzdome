@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NO_CONTROLS, previewView } from "./host/preview";
 import { translator } from "./i18n";
 import { KEY_BUZZERS, PROJECTOR_COMMANDS } from "./bindings/ProjectorCommands";
-import { commandForAction, commandForKey, commandForRemote, ESC_AGAIN_MS, isFieldTarget, isHeldButtonPress, isPlainKey, isProjectorCloseKey, isTypingTarget, keyboardHelp, keyCombo, keyHint, KEYS, projectorKeyActs, showKey } from "./keyboard";
+import { commandForAction, commandForKey, commandForRemote, ESC_AGAIN_MS, isFieldTarget, isHeldButtonPress, isPlainKey, isProjectorCloseKey, isTypingTarget, keyboardHelp, keyCombo, keyHint, KEYS, pointerFocusToDrop, projectorKeyActs, showKey } from "./keyboard";
 import type { Controls, GameView, Phase } from "./types";
 
 const slide = { id: "q1", type: "billboard", title: "Round 1", text: "", notes: "", picture: null, video: null, sound: null, background: null } as const;
@@ -241,5 +241,33 @@ describe("isTypingTarget", () => {
     expect(isFieldTarget(target("SELECT"))).toBe(true);
     expect(isFieldTarget(target("TEXTAREA"))).toBe(true);
     expect(isFieldTarget(target("BUTTON"))).toBe(false);
+  });
+});
+
+describe("pointerFocusToDrop", () => {
+  /** A target as the pointer finds it, `inside` the choice of a radio group when given. */
+  const element = (tagName: string, more: { type?: string; inside?: object } = {}) => ({
+    tagName,
+    type: more.type,
+    closest: (selector: string) => (selector === '[role="radio"]' ? (more.inside ?? null) : null),
+  });
+
+  it("lets go of a slider moved with the pointer", () => {
+    const slider = element("INPUT", { type: "range" });
+    expect(pointerFocusToDrop(slider as unknown as EventTarget)).toBe(slider);
+  });
+
+  it("lets go of a radio group's choice picked with the pointer, also when the pointer was on its picture", () => {
+    const radio = element("BUTTON");
+    const withRole = { ...radio, closest: () => radio };
+    expect(pointerFocusToDrop(withRole as unknown as EventTarget)).toBe(radio);
+    expect(pointerFocusToDrop(element("IMG", { inside: radio }) as unknown as EventTarget)).toBe(radio);
+  });
+
+  it("keeps the focus of any other control", () => {
+    for (const target of [element("BUTTON"), element("INPUT", { type: "text" }), element("INPUT", { type: "number" }), element("SELECT")]) {
+      expect(pointerFocusToDrop(target as unknown as EventTarget)).toBeNull();
+    }
+    expect(pointerFocusToDrop(null)).toBeNull();
   });
 });

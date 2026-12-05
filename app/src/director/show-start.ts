@@ -4,7 +4,7 @@ import { useApp, useRun } from "../app-context";
 import { confirmAction, confirmEdits } from "../confirm";
 import { loadDraftAfterWrites } from "../editor/useQuizEditor";
 import { dayAndTime } from "../format";
-import { useLastSession, useLatest, useRecentFiles, type LastSession, type RecentFiles } from "../hooks";
+import { readLastSession, useLastSession, useRecentFiles, type LastSession, type ReadLastSession, type RecentFiles } from "../hooks";
 import type { Lang, Translate } from "../i18n";
 import { errorText, isAppError } from "../messages";
 import { quizPicker } from "../quiz";
@@ -16,6 +16,18 @@ export type DraftState = Pick<EditorDraft, "sourcePath" | "unsaved"> & { title: 
 /** The draft as the Director needs it, from what `loadDraftAfterWrites` gives. */
 export function draftState(draft: EditorDraft | null): DraftState | null {
   return draft && { title: draft.quiz.title, sourcePath: draft.sourcePath, unsaved: draft.unsaved };
+}
+
+/** The editor's draft, or `loading` until it was read after the editor's changes still being written. */
+export type DraftLoad = { state: "loading" } | { state: "read"; draft: DraftState | null };
+
+/**
+ * Reads the editor's draft after the editor's changes still being written.
+ * One that cannot be read is no draft here: the editor says why when it
+ * opens.
+ */
+export function readDraftState(): Promise<DraftState | null> {
+  return loadDraftAfterWrites().then(draftState, () => null);
 }
 
 /** The draft's unsaved changes of a quiz file, which a show from that file would not have; null when it has none. */
@@ -38,17 +50,30 @@ export interface StartQuestion {
 /**
  * What to ask before a new show starts, in one question: that it ends the
  * way back to the show that can be resumed (`last`) unless that show was
- * finished (it loses nothing worth asking about), and that `file`, the
- * quiz file it plays if any, has newer changes in the editor's draft.
- * Null when neither applies.
+ * finished (it loses nothing worth asking about), or that the last show
+ * could not be read, so a new one may end the way back to it; and that
+ * `file`, the quiz file it plays if any, has newer changes in the editor's
+ * draft. Null when none applies.
  */
-export function startQuestion(t: Translate, last: SessionSummary | null, draft: DraftState | null, file?: string): StartQuestion | null {
+export function startQuestion(t: Translate, last: ReadLastSession, draft: DraftState | null, file?: string): StartQuestion | null {
   const stale = file === undefined ? null : staleFor(draft, file);
-  const replaces = last && !last.finished && t("replaceLastShowConfirm", { title: last.meta.quizTitle });
+  const replaces =
+    last.state === "failed"
+      ? t("lastShowUnreadConfirm")
+      : last.session && !last.session.finished && t("replaceLastShowConfirm", { title: last.session.meta.quizTitle });
   const older = stale && t("startStaleConfirm", { title: stale.title });
   if (replaces && older) return { text: `${replaces}\n\n${older}`, ok: t("startNewShow") };
   if (replaces) return { text: replaces, ok: t("startNewShow") };
   return older ? { text: older, ok: t("startSavedVersion") } : null;
+}
+
+/**
+ * `startQuestion` once the last show and the draft were both read,
+ * whichever answers first: a start never decides on one still loading.
+ */
+export async function questionWhenRead(t: Translate, last: Promise<ReadLastSession>, draft: Promise<DraftState | null>, file?: string): Promise<StartQuestion | null> {
+  const [lastShow, drafted] = await Promise.all([last, draft]);
+  return startQuestion(t, lastShow, drafted, file);
 }
 
 /** Where the show `position` stands, in words. */
@@ -73,12 +98,17 @@ export function resumeInfo(t: Translate, lang: Lang, last: SessionSummary): stri
 
 /** Starting a show from the Director. */
 export interface ShowStart {
-  /** A start is under way: every way to start one waits for it. */
+  /**
+   * A start is under way, from the moment it reads the last show (and a new
+   * show the draft) again: every way to start one waits for it.
+   */
   starting: boolean;
+  /** The start reads the last show (and the draft) before it asks or starts; `starting` is set too. */
+  reading: boolean;
   /** The last show, which Resume offers while there is one, or why it cannot be read. */
   last: LastSession;
-  /** The editor's draft as it was when the Director opened; null when there is none or it could not be read. */
-  draft: DraftState | null;
+  /** The editor's draft as it was when the Director opened (none when it could not be read). */
+  draft: DraftLoad;
   /** The quiz files a show starts from in a click (`startFile`), latest first. */
   recent: RecentFiles;
   /** Starts a new show with `call`, which plays no quiz file, after asking what `startQuestion` asks; a declined question starts nothing. */
@@ -103,6 +133,10 @@ export interface ShowStart {
  * One show start at a time, so a double click opens a quiz once, also while
  * its picker or a question about it is open. The backend also refuses a
  * second quiz file start meanwhile (`showStarting`), which needs no word here.
+ * Each start and Resume reads the last show again (and a new show the
+ * draft) as it is pressed, so none decides on a value still loading or
+ * read before a save: after a crash `last_session` replays the journal
+ * first.
  */
 export function useShowStart(): ShowStart {
   const { t, caution } = useApp();
@@ -111,10 +145,17 @@ export function useShowStart(): ShowStart {
   const draft = useDraftState();
   const recent = useRecentFiles();
   const [starting, setStarting] = useState(false);
+  const [reading, setReading] = useState(false);
   // Also a ref: two clicks before the next render would both see `starting` false.
   const busy = useRef(false);
-  const latest = useLatest({ last, draft });
 
+  // The reads before a question or a start can take seconds after a crash
+  // (the journal replays) or while the editor's changes are written: the
+  // Director says so, and the start buttons wait, until they are done.
+  const readFirst = useCallback(<T>(read: Promise<T>) => {
+    setReading(true);
+    return read.finally(() => setReading(false));
+  }, []);
   const begin = useCallback(
     (call: () => Promise<unknown>) => {
       setStarting(true);
@@ -137,7 +178,7 @@ export function useShowStart(): ShowStart {
       };
       const ask = async (found: F | null) => {
         if (found === null) return declined();
-        const question = startQuestion(t, latest.current.last.session, latest.current.draft, found);
+        const question = await readFirst(questionWhenRead(t, readLastSession(), readDraftState(), found));
         const go = question === null || (await confirmAction(t, question.text, question.ok));
         return go ? begin(() => call(found)) : declined();
       };
@@ -150,7 +191,7 @@ export function useShowStart(): ShowStart {
           }),
       );
     },
-    [t, run, begin, latest],
+    [t, run, begin, readFirst],
   );
   const start = useCallback((call: () => Promise<unknown>) => startOf(() => Promise.resolve(undefined), call), [startOf]);
   // Read again either way: a file that is gone leaves the list, and one picked goes first in it.
@@ -177,34 +218,29 @@ export function useShowStart(): ShowStart {
         else begin(() => call(choice === "edits"));
       };
       run(
-        api
-          .lastSession()
-          .then(ask)
+        readFirst(readLastSession())
+          .then((last) => (last.state === "failed" ? Promise.reject(last.problem) : ask(last.session)))
           .catch((error: unknown) => {
             busy.current = false;
             throw error;
           }),
       );
     },
-    [t, caution, run, begin],
+    [t, caution, run, begin, readFirst],
   );
-  return { starting, last, draft, recent, start, startFile, resume };
+  return { starting: starting || reading, reading, last, draft, recent, start, startFile, resume };
 }
 
 /**
- * The editor's draft, read once when the Director's show controls open
- * (they open again on the way back from the editor, the only place it
- * changes), after the editor's changes still being written. One that cannot be read is no draft here: the editor says why
- * when it opens.
+ * The editor's draft (`readDraftState`), read once when the Director's show
+ * controls open (they open again on the way back from the editor, the only
+ * place it changes).
  */
-function useDraftState(): DraftState | null {
-  const [draft, setDraft] = useState<DraftState | null>(null);
+function useDraftState(): DraftLoad {
+  const [draft, setDraft] = useState<DraftLoad>({ state: "loading" });
   useEffect(() => {
     let alive = true;
-    loadDraftAfterWrites().then(
-      (loaded) => alive && setDraft(draftState(loaded)),
-      () => alive && setDraft(null),
-    );
+    void readDraftState().then((read) => alive && setDraft({ state: "read", draft: read }));
     return () => {
       alive = false;
     };

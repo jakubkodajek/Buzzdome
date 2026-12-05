@@ -253,7 +253,7 @@ type Change = (edit: (setup: LightsSetup) => LightsSetup) => void;
 
 /** The output's status, blackout, a look to hold and the master. */
 function LiveControl({ setup, change }: { setup: LightsSetup; change: Change }) {
-  const { t } = useApp();
+  const { t, steps } = useApp();
   const run = useRun();
   const status = useLightsStatus();
   const lookName = (id: number | null) => setup.looks.find((look) => look.id === id)?.name ?? t("lightsDark");
@@ -271,7 +271,7 @@ function LiveControl({ setup, change }: { setup: LightsSetup; change: Change }) 
       </p>
       {status?.messages && <NoticeBox notice={{ text: t("lightsMessagesFailed", { problem: outputErrorText(t, status.messages) }) }} />}
       <div className="row">
-        <button className={status?.blackout ? "blackout on" : "blackout"} aria-pressed={status?.blackout ?? false} onClick={() => run(api.lightsBlackout(!status?.blackout))}>
+        <button className={status?.blackout ? "blackout on" : "blackout"} aria-pressed={status?.blackout ?? false} onClick={() => steps.flip("blackout", () => run(api.lightsBlackout(!status?.blackout)))}>
           {status?.blackout ? t("lightsBlackoutOn") : t("lightsBlackout")}
         </button>
         <label className="inline">
@@ -750,7 +750,7 @@ function LooksSection({ setup, change }: { setup: LightsSetup; change: Change })
 
 function LookRow(props: { look: Look; fixtures: Fixture[]; onChange: (edit: Partial<Omit<Look, "id">>) => void; onRemove: () => void }) {
   const { look, fixtures, onChange, onRemove } = props;
-  const { t } = useApp();
+  const { t, steps } = useApp();
   const run = useRun();
   const status = useLightsStatus();
   const held = status?.hold === look.id;
@@ -759,7 +759,7 @@ function LookRow(props: { look: Look; fixtures: Fixture[]; onChange: (edit: Part
     <div className="lights-item">
       <div className="row">
         <TextBox label={t("lightsName")} value={look.name} onChange={(name) => onChange({ name: name.slice(0, MAX_LIGHTS_NAME_CHARS) })} />
-        <button aria-pressed={held} className={held ? "held" : undefined} onClick={() => run(api.lightsHold(held ? null : look.id))}>
+        <button aria-pressed={held} className={held ? "held" : undefined} onClick={() => steps.flip(`hold ${look.id}`, () => run(api.lightsHold(held ? null : look.id)))}>
           {held ? t("lightsRelease") : t("lightsHoldLook")}
         </button>
         <button onClick={onRemove}>{t("lightsRemove")}</button>

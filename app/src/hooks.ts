@@ -316,21 +316,37 @@ export function useTeamsLost(): SettingsLost | null {
   return useBackendValue(api.teamsLost, null, "teams-changed");
 }
 
-/** The show that can be resumed after a crash, if any, or why the last show cannot be read. */
-export interface LastSession {
-  session: SessionSummary | null;
-  /** The error `last_session` gave (an `AppError`, for `errorText`); null when it read. */
-  problem: unknown;
+/**
+ * The last show once `last_session` answered: read (`session`, the show
+ * that can be resumed after a crash, or null when there is none), or
+ * failed (`problem`, the `AppError` it gave, for `errorText`).
+ */
+export type ReadLastSession = { state: "read"; session: SessionSummary | null } | { state: "failed"; problem: unknown };
+
+/**
+ * The last show, or `loading` until `last_session` answers: after a crash
+ * it replays the journal first, and until then the Director does not know
+ * whether a new show would replace one that can be resumed.
+ */
+export type LastSession = { state: "loading" } | ReadLastSession;
+
+const LOADING: LastSession = { state: "loading" };
+
+/** Reads the last show; a failed read is its own state, never a rejection. */
+export function readLastSession(): Promise<ReadLastSession> {
+  return api.lastSession().then(
+    (session): ReadLastSession => ({ state: "read", session }),
+    (problem: unknown): ReadLastSession => ({ state: "failed", problem }),
+  );
 }
 
-const NO_SESSION: LastSession = { session: null, problem: null };
-
 export function useLastSession(): LastSession {
-  const load = () => api.lastSession().then(
-    (session): LastSession => ({ session, problem: null }),
-    (problem: unknown): LastSession => ({ session: null, problem }),
-  );
-  return useBackendValue(load, NO_SESSION, "show-changed");
+  return useBackendValue(readLastSession, LOADING, "show-changed");
+}
+
+/** The show Resume offers: null while the last show loads, when there is none, or when it could not be read. */
+export function resumableShow(last: LastSession): SessionSummary | null {
+  return last.state === "read" ? last.session : null;
 }
 
 /**

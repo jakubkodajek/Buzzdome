@@ -45,7 +45,7 @@ function storedSplit(): number {
  * acts on the file selected in the list, which a click on a pad selects too.
  */
 export function MediaPlayerTab({ player, sound, view }: { player: MediaPlayer; sound: SlideSound; view: GameView | null }) {
-  const { t, caution, notify } = useApp();
+  const { t, caution, notify, steps } = useApp();
   const run = useRun();
   const report = useReport();
   const { library, now } = player;
@@ -184,7 +184,7 @@ export function MediaPlayerTab({ player, sound, view }: { player: MediaPlayer; s
           <PlayIcon /> {t("mediaPlay")}
         </button>
         {/* Resumes the paused file, whichever file is selected meanwhile. */}
-        <button disabled={!now} onClick={() => control({ type: paused ? "resume" : "pause" })}>
+        <button disabled={!now} onClick={() => steps.flip("mediaPause", () => control({ type: paused ? "resume" : "pause" }))}>
           {paused ? <PlayIcon /> : <PauseIcon />} {t(paused ? "mediaResume" : "pause")}
         </button>
         <button disabled={!now} onClick={() => control({ type: "stop" })}>

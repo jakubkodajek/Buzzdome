@@ -10,6 +10,7 @@ import { ErrorBoundary, QuietBoundary, RenderFailed } from "../error-boundary";
 import { errorNotice, errorText } from "../messages";
 import { NoticeBox, NotSavedBanner } from "../notice";
 import {
+  resumableShow,
   useBackendEvent,
   useClock,
   useGameView,
@@ -366,15 +367,15 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
   const { t } = useApp();
   const run = useRun();
   const { recent } = showStart;
-  const stale = staleFile(showStart.draft);
+  const stale = staleFile(showStart.draft.state === "read" ? showStart.draft.draft : null);
   return (
     <div className="start-pane">
       {showStart.starting ? (
         <p className="muted" role="status">
-          {t("quizOpening")}
+          {t(showStart.reading ? "showStartReading" : "quizOpening")}
         </p>
       ) : (
-        <p className="muted">{t(showStart.last.session ? "welcome" : "welcomeNoResume")}</p>
+        <p className="muted">{t(resumableShow(showStart.last) ? "welcome" : "welcomeNoResume")}</p>
       )}
       {stale && (
         <div className="start-stale">
@@ -467,7 +468,7 @@ function CommandPanel(props: {
   onEditor: (ask: boolean) => void;
 }) {
   const { view, projector, sound, voice, reading, showStart, testRun, onEditor } = props;
-  const { t, lang, notify, caution } = useApp();
+  const { t, lang, notify, caution, steps } = useApp();
   const dispatch = useDispatch();
   const run = useRun();
   const { last } = showStart;
@@ -480,7 +481,8 @@ function CommandPanel(props: {
       setResumeProblem(null);
       return api.resumeLastSession(takeEdits).then((warnings) => warnings.length > 0 && caution(warnings.map((w) => errorText(t, w)).join(" ")), setResumeProblem);
     });
-  const problem = resumeProblem ?? last.problem;
+  const problem = resumeProblem ?? (last.state === "failed" ? last.problem : null);
+  const resumable = resumableShow(last);
 
   const latestView = useLatest(view);
   const hint = (key: string) => keyHint(t, key);
@@ -509,11 +511,11 @@ function CommandPanel(props: {
         {!view ? (
           <>
             {/* First while it is offered: after a crash it is the way back. */}
-            {last.session && (
+            {resumable && (
               <CommandButton
                 icon={<NextIcon />}
                 label={t("resume")}
-                hint={resumeInfo(t, lang, last.session)}
+                hint={resumeInfo(t, lang, resumable)}
                 disabled={showStart.starting}
                 onClick={resume}
               />
@@ -532,15 +534,15 @@ function CommandPanel(props: {
               <div className="command-row">
                 {sound.available &&
                   (sound.playing ? (
-                    <CommandButton compact icon={<StopIcon />} label={t("stopSound")} onClick={sound.stop} />
+                    <CommandButton compact icon={<StopIcon />} label={t("stopSound")} onClick={() => steps.flip("slideSound", sound.stop)} />
                   ) : (
-                    <CommandButton compact icon={<SoundIcon />} label={t("playSound")} onClick={sound.play} />
+                    <CommandButton compact icon={<SoundIcon />} label={t("playSound")} onClick={() => steps.flip("slideSound", sound.play)} />
                   ))}
                 {voice.available &&
                   (voice.speaking ? (
-                    <CommandButton compact icon={<StopIcon />} label={t("stopReading")} onClick={voice.stop} />
+                    <CommandButton compact icon={<StopIcon />} label={t("stopReading")} onClick={() => steps.flip("reading", voice.stop)} />
                   ) : (
-                    <CommandButton compact icon={<SpeakIcon />} label={t("readQuestion")} onClick={voice.read} />
+                    <CommandButton compact icon={<SpeakIcon />} label={t("readQuestion")} onClick={() => steps.flip("reading", voice.read)} />
                   ))}
                 {view.controls.playVideo && <CommandButton compact icon={<VideoIcon />} label={t("playVideo")} onClick={() => dispatch({ type: "playVideo" })} />}
               </div>

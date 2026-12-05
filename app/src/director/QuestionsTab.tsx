@@ -41,14 +41,20 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
   const shown = selected ?? current ?? upNext;
   const clock = useClock(view);
   const currentRow = useRef<HTMLTableRowElement>(null);
+  const rows = useRef<HTMLTableSectionElement>(null);
   const [layout, setLayoutState] = useState<Layout>(readLayout);
   const setLayout = (next: Layout) => {
     setLayoutState(next);
     writePreference(LAYOUT_KEY, next);
   };
 
+  // A row keeps focus after a click, while its selection ends as the show
+  // moves on: it lets go of focus too, so later keys go to the show, not
+  // to a row no longer shown as selected.
   useEffect(() => {
     currentRow.current?.scrollIntoView({ block: "nearest" });
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && rows.current?.contains(focused)) focused.blur();
   }, [current]);
 
   if (!quiz) return null;
@@ -95,7 +101,7 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
                 <th>{t("colContent")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={rows}>
               {quiz.slides.map((slide, i) => (
                 <tr
                   key={slide.id}
@@ -107,10 +113,10 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
                   onFocus={() => setSelected(i)}
                   onDoubleClick={() => goTo(i)}
                   onKeyDown={(e) => {
-                    // Enter jumps to the row, Esc goes back to the current slide.
+                    // Enter jumps to the row while it is the one shown as selected, Esc goes back to the current slide.
                     if (e.key === "Enter" || e.key === "Escape") {
                       e.preventDefault();
-                      if (e.key === "Enter") goTo(i);
+                      if (e.key === "Enter" && i === selected) goTo(i);
                       else setSelection(null);
                       return;
                     }

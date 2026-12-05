@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { buttonName } from "../answers";
 import { api } from "../api";
 import { useApp, useDispatch, useReport, useRun } from "../app-context";
-import { MAX_NAME_CHARS } from "../bindings/Constants";
+import { MAX_NAME_CHARS, MAX_POINTS } from "../bindings/Constants";
 import { confirmAction } from "../confirm";
 import { seconds, signed } from "../format";
 import { usePreparedTeams, useTeamsLost } from "../hooks";
@@ -11,10 +11,10 @@ import { CrossIcon } from "../icons";
 import { isPlainKey } from "../keyboard";
 import { settingsLostNotice } from "../messages";
 import { NoticeBox } from "../notice";
-import type { BuzzerId, Command, GameView, SettingsLost } from "../types";
+import type { BuzzerId, Command, GameView, PlayerView, SettingsLost } from "../types";
 import { BuzzerChip, TeamList } from "./TeamList";
 import { draftAfterRename } from "./rename";
-import { clickSelection, typedBuzzer, typedDelta } from "./team-selection";
+import { clickSelection, MAX_BUZZER_ID, typedBuzzer, typedDelta } from "./team-selection";
 
 /**
  * In a show, its players and teams (`ShowTeams`). Before one, the team
@@ -31,6 +31,34 @@ export function TeamsTab({ view }: { view: GameView | null }) {
         <TeamList teams={prepared.map((name) => ({ name, buzzer: null }))} players={null} picked={null} onPick={() => {}} />
       </div>
     </div>
+  );
+}
+
+/**
+ * A team's switch to play its joker or take it back. Its next value comes
+ * from the view the show pushes back, so it flips through the window's
+ * switch guard (`StepGuard.flip`): the second click of a double click
+ * would read the first one's answer and take the joker straight back.
+ */
+export function JokerToggle({ player }: { player: PlayerView }) {
+  const { t, steps } = useApp();
+  const dispatch = useDispatch();
+  const { buzzer, joker } = player;
+  const label = t(joker.chosen ? "jokerTakeBackFor" : "jokerPlayFor", { name: playerName(t, player) });
+  return (
+    <button
+      className="joker-toggle"
+      aria-pressed={joker.chosen}
+      disabled={!joker.canChange}
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        steps.flip(`joker ${buzzer}`, () => dispatch({ type: "setJoker", buzzer, on: !joker.chosen }));
+      }}
+    >
+      {t(joker.chosen ? "jokerPlayed" : "jokerPlay")}
+    </button>
   );
 }
 
@@ -66,6 +94,17 @@ function NameCell({ buzzer, name }: { buzzer: BuzzerId; name: string }) {
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
     />
   );
+}
+
+/**
+ * Enter in a field that applies what was typed with `apply` (true once it
+ * applied): the field then lets go of focus, as the name cell does, so the
+ * show's keys work again and an arrow key does not change the typed value.
+ */
+function appliedOnEnter(apply: () => boolean) {
+  return (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && apply()) e.currentTarget.blur();
+  };
 }
 
 /** Why the saved team names were not read when the app started, if so. */
@@ -114,18 +153,20 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
   const [deltaText, setDeltaText] = useState("");
   const delta = typedDelta(deltaText);
   const adjustTyped = () => {
-    if (delta === null || selected.size === 0) return;
+    if (delta === null || selected.size === 0) return false;
     adjust(delta);
     setDeltaText("");
+    return true;
   };
   // Refused mid-question like the jumps (`Controls.goTo`), and asks first.
   const resetScores = () => run(confirmAction(t, t("resetScoresConfirm"), t("resetScores")).then((yes) => yes && dispatch({ type: "resetScores" })));
 
   const added = typedBuzzer(newBuzzer);
   const addPlayer = () => {
-    if (added === null) return;
+    if (added === null) return false;
     dispatch({ type: "addPlayer", buzzer: added, name: "" });
     setNewBuzzer("");
+    return true;
   };
 
   return (
@@ -142,15 +183,17 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
         <input
           type="number"
           step={1}
+          min={-MAX_POINTS}
+          max={MAX_POINTS}
           value={deltaText}
           className="narrow score-delta"
           placeholder={t("score")}
           title={t("scoreDelta")}
           aria-label={t("scoreDelta")}
           onChange={(e) => setDeltaText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && adjustTyped()}
+          onKeyDown={appliedOnEnter(adjustTyped)}
         />
-        <button disabled={selected.size === 0 || delta === null} title={t("scoreDelta")} onClick={adjustTyped}>
+        <button disabled={selected.size === 0 || delta === null} title={t("scoreDelta")} onClick={() => adjustTyped()}>
           {t("scoreDeltaApply")}
         </button>
         <button disabled={selected.size === 0} onClick={() => forSelected((buzzer) => ({ type: "setPlayerEnabled", buzzer, enabled: false }))}>
@@ -167,15 +210,16 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
         <input
           type="number"
           min={1}
+          max={MAX_BUZZER_ID}
           value={newBuzzer}
           placeholder={t("colBuzzer")}
           title={t("addPlayerHint")}
           aria-label={t("addPlayerHint")}
           className="narrow add-buzzer"
           onChange={(e) => setNewBuzzer(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && addPlayer()}
+          onKeyDown={appliedOnEnter(addPlayer)}
         />
-        <button disabled={added === null} onClick={addPlayer}>
+        <button disabled={added === null} onClick={() => addPlayer()}>
           {t("addPlayer")}
         </button>
       </div>
@@ -218,19 +262,7 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
                   <td>{p.enabled ? t("yes") : t("no")}</td>
                   {jokers && (
                     <td className="joker-cell">
-                      <button
-                        className="joker-toggle"
-                        aria-pressed={p.joker.chosen}
-                        disabled={!p.joker.canChange}
-                        title={t(p.joker.chosen ? "jokerTakeBackFor" : "jokerPlayFor", { name: playerName(t, p) })}
-                        aria-label={t(p.joker.chosen ? "jokerTakeBackFor" : "jokerPlayFor", { name: playerName(t, p) })}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          dispatch({ type: "setJoker", buzzer: p.buzzer, on: !p.joker.chosen });
-                        }}
-                      >
-                        {t(p.joker.chosen ? "jokerPlayed" : "jokerPlay")}
-                      </button>
+                      <JokerToggle player={p} />
                       <span className="muted"> {t("jokersLeft", { n: p.joker.left })}</span>
                     </td>
                   )}

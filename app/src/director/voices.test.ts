@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { translator } from "../i18n";
-import type { VoiceModel } from "../types";
-import { cancellable, downloadReported, voicesStatus, type VoicesWork } from "./voices";
+import type { QuizLanguage, VoiceModel } from "../types";
+import { createStepGuard } from "../step-guard";
+import { cancellable, downloadReported, voiceSampleKey, voicesStatus, type VoicesWork } from "./voices";
 
 const t = translator("en");
 const model = (installed: boolean): VoiceModel => ({ installed, bytes: 122_000_000, voices: 10 });
@@ -36,5 +37,19 @@ describe("voices download", () => {
     expect(voicesStatus(t, "en", null, model(true))).toBe(t("voicesInstalled"));
     expect(voicesStatus(t, "en", null, model(false))).toBe(t("voicesNotInstalled"));
     expect(voicesStatus(t, "en", null, null)).toBe(t("voicesNotInstalled"));
+  });
+});
+
+describe("voice sample buttons", () => {
+  it("lets a click on another voice's sample through right after one voice's sample, but drops a double click on the same one", () => {
+    const ms = 1_000; // no time passes between the clicks
+    const guard = createStepGuard(() => ms);
+    const played: string[] = [];
+    const click = (language: QuizLanguage, voice: number) => guard.flip(voiceSampleKey(language, voice), () => played.push(`${language} ${voice}`));
+    expect(click("cs", 0)).toBe(true);
+    expect(click("cs", 1)).toBe(true);
+    expect(click("en", 0)).toBe(true);
+    expect(click("cs", 1)).toBe(false);
+    expect(played).toEqual(["cs 0", "cs 1", "en 0"]);
   });
 });

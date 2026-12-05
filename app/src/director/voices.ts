@@ -2,7 +2,7 @@
 
 import { diskSize } from "../format";
 import type { Lang, Translate } from "../i18n";
-import type { VoiceDownload, VoiceModel } from "../types";
+import type { QuizLanguage, VoiceDownload, VoiceModel } from "../types";
 
 /**
  * A download or removal under way: connecting until the first bytes come,
@@ -10,6 +10,11 @@ import type { VoiceDownload, VoiceModel } from "../types";
  * once the quizmaster asked to (until the download ends), or removing.
  */
 export type VoicesWork = { phase: "connecting" } | { phase: "downloading"; got: VoiceDownload } | { phase: "unpacking" } | { phase: "cancelling" } | { phase: "removing" };
+
+/** The double-click guard's switch of one voice's sample button: each voice is its own switch, so playing one never drops a click on another. */
+export function voiceSampleKey(language: QuizLanguage, voice: number): string {
+  return `voiceSample ${language} ${voice}`;
+}
 
 /** The work after the download reports `got`: a cancel asked for stays until the download ends. */
 export function downloadReported(work: VoicesWork | null, got: VoiceDownload): VoicesWork {
