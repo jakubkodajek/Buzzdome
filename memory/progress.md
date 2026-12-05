@@ -382,7 +382,9 @@ Template:
   attack-2026-12-04/ (outside the repo).
 - State: make check green, Linux E2E 57/57; rules changes folded into the
   unreleased RULES_VERSION 9.
+- Fixed after the attack pass: BF244 (a test run keeps the kept stage
+  look), BF245 (held look kept in the file while the lights setup is
+  refused) and BF246 (303S message rest bounded to 100 ms).
 - Open: a question's own picture still yields to text (AD-35 limit);
-  a Studio test run clears the kept stage look of a crashed show;
   FR-23 part c (sound board and voice over the intro); Windows-only code
   in helper_process.rs is compiled only on Windows CI.
