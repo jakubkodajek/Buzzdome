@@ -449,16 +449,38 @@ fn csv_table(bytes: &[u8], room: Room) -> Result<Table> {
     let mut reader = csv::ReaderBuilder::new().has_headers(false).flexible(true).delimiter(delimiter).from_reader(text.as_bytes());
     let mut rows: Vec<Vec<String>> = Vec::new();
     let mut text_bytes = 0;
-    for record in reader.records() {
-        let record = record.map_err(unreadable)?;
+    // Where the last record's bytes ended, and whether in a carriage return.
+    let (mut read_to, mut in_crlf) = (0, false);
+    let mut record = csv::StringRecord::new();
+    while reader.read_record(&mut record).map_err(unreadable)? {
+        // The csv reader skips blank lines; Excel shows each as an empty
+        // row, so they are kept and an import note names the row Excel
+        // shows. They are the line ends in front of the record's bytes. A
+        // quoted cell over several lines is one row in Excel, so the lines
+        // inside it are not rows.
+        let end = usize::try_from(reader.position().byte()).map_or(text.len(), |end| end.min(text.len()));
+        let blank = blank_lines(&text.as_bytes()[read_to.min(end)..end], in_crlf);
+        (read_to, in_crlf) = (end, text.as_bytes()[..end].ends_with(b"\r"));
         let row: Vec<String> = record.iter().map(|cell| cell.replace("\r\n", "\n")).collect();
         text_bytes += row.iter().map(String::len).sum::<usize>();
-        if rows.len() == room.rows || row.len() > MAX_SHEET_COLUMNS || text_bytes > room.text {
+        if rows.len().saturating_add(blank) >= room.rows || row.len() > MAX_SHEET_COLUMNS || text_bytes > room.text {
             return Err(QuizFileError::SpreadsheetTooLarge);
         }
+        rows.extend((0..blank).map(|_| Vec::new()));
         rows.push(row);
     }
     Ok(Table { name: String::new(), first_row: skipped + 1, rows })
+}
+
+/// The blank lines at the start of `bytes`, the bytes the csv reader read
+/// for one record: each line end before the record's first cell (`\r\n`,
+/// `\n` or `\r`). `in_crlf`: the bytes before ended in a carriage return,
+/// so a line feed first only ends that line.
+fn blank_lines(bytes: &[u8], in_crlf: bool) -> usize {
+    let bytes = if in_crlf { bytes.strip_prefix(b"\n").unwrap_or(bytes) } else { bytes };
+    let ends = &bytes[..bytes.iter().take_while(|&&c| matches!(c, b'\r' | b'\n')).count()];
+    // A line feed right after a carriage return ends the same line.
+    ends.iter().enumerate().filter(|&(i, &c)| c == b'\r' || i == 0 || ends[i - 1] != b'\r').count()
 }
 
 /// The lines before a CSV file's headings that hold no cell: blank lines,
@@ -723,6 +745,24 @@ mod tests {
         let named = csv_table(b"sep=,\r\nQuestion\r\na,b\r\n", Room::FULL).unwrap();
         assert_eq!(named.rows[1], ["a", "b"], "a sep= line still wins");
         assert!(matches!(csv_table(b"Q\r\na\r\nb\r\n", room(2)), Err(QuizFileError::SpreadsheetTooLarge)), "the row limit holds");
+    }
+
+    #[test]
+    fn import_notes_name_the_row_excel_shows_in_a_csv_with_blank_lines() {
+        let blank_lines = csv_table(b"Question;Answer 1;Answer 2;Points\r\nQ1?;[a];b;10\r\n\r\n\r\nQ2?;[a];b;lots\r\n", Room::FULL).unwrap();
+        let imported = import_tables(&[blank_lines], &[], 1).unwrap();
+        assert_eq!(imported.slides.iter().map(|(place, _)| place.row).collect::<Vec<_>>(), [2, 5]);
+        let notes = imported.notes.into_vec();
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].places, [Place { sheet: String::new(), row: 5 }], "{notes:?}");
+
+        // A quoted cell over two lines is one row in Excel, as in the notes.
+        let spanning = csv_table(b"\r\nQuestion;Points\r\n\"Two\r\nlines?\";[a];1\r\n\r\nQ2?;[a];lots\r\n", Room::FULL).unwrap();
+        assert_eq!((spanning.first_row, spanning.rows.len()), (2, 4));
+        assert_eq!(csv_table(b"Q\n\n\nb\n", Room::FULL).unwrap().rows, [vec!["Q"], vec![], vec![], vec!["b"]]);
+        assert_eq!(csv_table(b"Q\r\rb\r", Room::FULL).unwrap().rows, [vec!["Q"], vec![], vec!["b"]]);
+        assert_eq!(csv_table(b"Q;A\r\n1;2\r\n\r\n", Room::FULL).unwrap().rows.len(), 2, "no row after the last");
+        assert!(matches!(csv_table(b"Q\r\n\r\n\r\nb\r\n", room(3)), Err(QuizFileError::SpreadsheetTooLarge)), "blank rows count");
     }
 
     #[test]
