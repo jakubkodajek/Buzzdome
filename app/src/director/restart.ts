@@ -30,7 +30,9 @@ export function restartPause(view: GameView): { command: Command; seen: number }
  * clock that asking paused, and only while it is still paused; if the
  * question closed meanwhile on that paused clock, the step the quiz takes
  * by itself once everyone answered is held (rules version 9), so No tells
- * that it now waits for Next (`restartStepHeld`). Yes
+ * that it now waits for Next (`restartStepHeld`): only when the show says
+ * a step was held (`stepHeld`), not when none was due (time up, or the
+ * quizmaster ended the question). Yes
  * restarts the question if it still can start again, else tells why it
  * does not (`tooLateNotice`).
  */
@@ -46,8 +48,7 @@ export function restartOutcome(yes: boolean, asked: RestartAsked, now: GameView 
 function noOutcome(asked: RestartAsked, same: GameView | null): RestartOutcome {
   if (!asked.pausedClock || !same) return null;
   if (same.controls.resumeClock) return { command: { type: "resumeClock" } };
-  const held = same.phase.phase === "question" && same.phase.step === "closed" && same.autoStep === null && same.settings.allAnswered !== "wait";
-  return held ? { notice: "restartStepHeld", tone: "warn" } : null;
+  return same.stepHeld ? { notice: "restartStepHeld", tone: "warn" } : null;
 }
 
 /** Why the question asked about no longer starts again, worded from where it is now: none once the show left it. */

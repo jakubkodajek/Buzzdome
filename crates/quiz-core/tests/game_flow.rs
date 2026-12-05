@@ -2446,6 +2446,34 @@ fn a_leaderboard_already_open_holds_the_step_that_would_start() {
 }
 
 #[test]
+fn the_view_tells_a_held_step_from_a_step_that_was_never_due() {
+    let one = || vec![question("q1", AnswerMode::Everyone)];
+    // Counting down, it is due and not held; held by the quizmaster, it is.
+    let mut show = everyone_answered(running(show_with(one(), AllAnswered::Reveal, 3)));
+    assert!(!show.game.view(4_500).step_held);
+    show.run(4_500, Command::PauseClock).unwrap();
+    assert!(show.game.view(4_500).step_held);
+    // Held at its start, by the quizmaster's pause or the leaderboard.
+    assert!(everyone_answered_while(running(show_with(one(), AllAnswered::Reveal, 3)), true).game.view(4_500).step_held);
+    let mut show = running(show_with(one(), AllAnswered::Reveal, 3));
+    show.run(2_500, Command::ShowLeaderboard { visible: true }).unwrap();
+    assert!(everyone_answered(show).game.view(4_500).step_held);
+    // A question closed by time up, or a pause in the grace after it, had no step due.
+    let mut show = running(show_with(one(), AllAnswered::Reveal, 3));
+    let up = 2_000 + 10_000;
+    show.run(up + 50, Command::PauseClock).unwrap();
+    run_due(&mut show, up + PRESS_GRACE_MS);
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert!(!show.game.view(up + PRESS_GRACE_MS).step_held);
+    // Nor did one the quizmaster ended.
+    let mut show = running(show_with(one(), AllAnswered::Reveal, 3));
+    show.run(3_000, Command::PauseClock).unwrap();
+    show.run(3_500, Command::CloseQuestion).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert!(!show.game.view(3_500).step_held);
+}
+
+#[test]
 fn a_show_that_stopped_during_the_wait_holds_the_step_when_it_resumes() {
     let show = everyone_answered(running(show_with(vec![question("q1", AnswerMode::Everyone)], AllAnswered::Reveal, 3)));
     let mut crashed = Game::replay(show.game.quiz().clone(), &show.journal, RULES_VERSION);

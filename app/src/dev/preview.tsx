@@ -262,6 +262,7 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     askings: 0,
     stepNo: 0,
     autoStep: null,
+    stepHeld: false,
     settings: DEFAULT_QUIZ_SETTINGS,
     readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
     music: null,

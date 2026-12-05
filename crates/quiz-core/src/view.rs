@@ -68,6 +68,8 @@ pub struct GameView {
     /// The step the show takes by itself (`Game::pending_step`); none
     /// while it waits for the quizmaster.
     pub auto_step: Option<AutoStepView>,
+    /// See `Game::step_held`.
+    pub step_held: bool,
     /// The quiz's settings, for what the windows show: the projector hides
     /// what they say it hides.
     pub settings: QuizSettings,
@@ -342,6 +344,7 @@ impl Game {
                 in_ms: at.saturating_sub(now),
                 total_ms,
             }),
+            step_held: self.step_held(),
             settings: self.quiz().settings,
             read_aloud: self.read_aloud(),
             music: self.music(),

@@ -802,6 +802,12 @@ pub struct Game {
     /// nobody left to answer, or when its answer was shown. None once the
     /// quizmaster holds it.
     auto_step_from: Option<u64>,
+    /// The step the quiz's settings take by itself (`auto_step_wait`) waits
+    /// for the quizmaster's Next because it was held: at its start (their
+    /// pause, the leaderboard) or while it counted down (`hold_pending_step`).
+    /// False when no step was due, as after a question closed by time or by
+    /// the quizmaster. Only the windows read it (`step_held`).
+    step_held: bool,
     leaderboard_visible: bool,
     /// Team names prepared for the show; a team is paired with the buzzer
     /// whose player has its name (`view::TeamView`).
@@ -852,6 +858,7 @@ impl Game {
             question_end: None,
             jokers: BTreeSet::new(),
             auto_step_from: None,
+            step_held: false,
             leaderboard_visible: false,
             teams: Vec::new(),
             video_plays: 0,
@@ -1335,7 +1342,16 @@ impl Game {
     /// The quizmaster took over: the step the show was to take by itself
     /// (`pending_step`) waits for their Next.
     fn hold_pending_step(&mut self) {
-        self.auto_step_from = None;
+        if self.auto_step_from.take().is_some() {
+            self.step_held = true;
+        }
+    }
+
+    /// Whether the step the quiz's settings take by itself in this step of
+    /// the question waits for the quizmaster's Next because it was held
+    /// (`step_held`), not because none was due.
+    pub fn step_held(&self) -> bool {
+        self.step_held && self.auto_step_wait().is_some()
     }
 
     /// The step the show takes by itself, and when: once a question closed
@@ -1857,7 +1873,8 @@ impl Game {
     /// leaderboard on the projector holds it too (`holds_new_step`).
     fn close_answered(&mut self, now: u64) -> Vec<Effect> {
         let paused = self.rules_version >= 9 && self.clock().is_some_and(|clock| !clock.is_running());
-        self.auto_step_from = (!paused && !self.holds_new_step()).then_some(now);
+        self.step_held = paused || self.holds_new_step();
+        self.auto_step_from = (!self.step_held).then_some(now);
         self.close_question(now)
     }
 
@@ -2036,7 +2053,8 @@ impl Game {
     /// it (`holds_new_step`).
     fn reveal(&mut self, winner: Option<BuzzerId>, now: u64) {
         self.end_question(QuestionStep::Revealed { winner }, now);
-        self.auto_step_from = (!self.holds_new_step()).then_some(now);
+        self.step_held = self.holds_new_step();
+        self.auto_step_from = (!self.step_held).then_some(now);
     }
 
     fn next(&mut self, now: u64) -> Result<Vec<Effect>, GameError> {
@@ -2192,6 +2210,7 @@ impl Game {
         self.joins_next.clear();
         self.question_end = None;
         self.auto_step_from = None;
+        self.step_held = false;
         self.leaderboard_visible = false;
         self.video_plays = 0;
         self.awaiting_reading = false;
