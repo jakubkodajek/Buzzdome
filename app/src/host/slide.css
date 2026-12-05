@@ -965,9 +965,13 @@
   gap: 10px;
 }
 
+/* A row is 770px wide; its score column holds the page's longest score
+   (--score-chars, at most 0.7em a character, 100000 or -12345 too) and
+   the name takes the rest, so the columns line up from row to row. */
 .leaderboard li {
   display: grid;
-  grid-template-columns: 70px 560px 140px;
+  grid-template-columns: 70px minmax(0, 1fr) max(140px, calc(var(--score-chars, 3) * 0.7em + 20px));
+  width: 770px;
   align-items: center;
   height: 70px;
   font-size: 40px;

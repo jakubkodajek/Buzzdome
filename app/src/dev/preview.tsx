@@ -13,7 +13,7 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_NAME_CHARS, MAX_PLAYER_VOLUME, MAX_TEXT_SIZE, TEXT_LIMITS } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_NAME_CHARS, MAX_PLAYER_VOLUME, MAX_POINTS, MAX_TEXT_SIZE, TEXT_LIMITS } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
@@ -561,6 +561,9 @@ const SCENES: Record<string, GameView | null> = {
   // An end of round title as long as it may be (TEXT_LIMITS.title) over a full leaderboard.
   longTitleLeaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: "Které z následujících měst neleží na řece a přitom má historické centrum zapsané" } as Quiz["slides"][number], players: crowd(47) }, "nextSlide"),
   // Names and texts as long as they may be: the buzz bar, the podium, a question and answers that need smaller text.
+  // Scores as large as a score gets (MAX_POINTS) and below zero beside names as long as a name may be (AD-32): every score whole.
+  bigScores: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: quiz.slides[5], players: players([{ name: LONG_NAME, score: MAX_POINTS }, { score: 99_999 }, { name: LONG_NAME.slice(0, MAX_NAME_CHARS) }, {}, {}, {}, { score: -1_234 }, { name: LONG_NAME, score: -12_345 }]) }, "nextSlide"),
+  bigScoresOverlay: view({ leaderboardVisible: true, players: players([{ name: LONG_NAME, score: MAX_POINTS }, { score: 99_999 }, {}, {}, {}, {}, { score: -1_234 }, { name: LONG_NAME, score: -12_345 }]) }, "startQuestion"),
   longName: view({
     phase: { phase: "question", step: "buzzed", buzzer: 1, button: "big", clock: { limitMs: 30000, elapsedBeforeMs: 4300, runningSinceMs: null, pressesFromMs: 0 } },
     slideIndex: 7,

@@ -437,10 +437,12 @@ export function Leaderboard({ players }: { players: PlayerView[] }) {
   const columns = pages[page] ?? [];
   const first = pages.slice(0, page).flat(2).length;
   const count = columns.flat().length;
+  // The longest score on the page, so slide.css gives the scores a column that holds it in every row.
+  const scoreChars = Math.max(0, ...columns.flat().map((p) => scoreDigits(p.score).length));
   return (
     <div className={pages.length > 1 ? "leaderboard paged" : "leaderboard"}>
       {/* A new element for each page, so its rows come in afresh. */}
-      <div key={page} className="leaderboard-columns">
+      <div key={page} className="leaderboard-columns" style={{ "--score-chars": scoreChars } as CSSProperties}>
         {columns.map((column, c) => (
           <ol key={c}>
             {column.map((p) => {
