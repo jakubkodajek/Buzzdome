@@ -25,6 +25,33 @@ pub struct Table {
     /// The spreadsheet's number of the headings row (1 for the first row).
     pub first_row: u32,
     pub rows: Vec<Vec<String>>,
+    /// The cells whose text the spreadsheet stored as another type of
+    /// value (`TypedCell`), so they may not read as the sheet shows them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub typed: Vec<TypedCell>,
+}
+
+/// A cell the spreadsheet stored as a value of another type than text,
+/// which the reader words in a fixed way, not as the sheet shows it: a
+/// percentage `71 %` comes as `0.71`, a score `2:1` as the time `02:01`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TypedCell {
+    /// The cell's row in `Table::rows` (0 for the headings).
+    pub row: u32,
+    /// The cell's column in its row.
+    pub column: u32,
+    pub kind: CellType,
+}
+
+/// The type of value a spreadsheet stored in a cell (`TypedCell`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CellType {
+    /// A number that is no whole number, perhaps a percentage or a decimal comma.
+    Number,
+    /// A flag, true or false.
+    Flag,
+    /// A date, a time or a duration.
+    DateTime,
 }
 
 /// A row of a sheet, as the spreadsheet numbers it.
@@ -82,6 +109,10 @@ pub enum ImportIssue {
     /// A media file on a network share or device path (`\\server\share\…`),
     /// which is not read, and not next to the sheet by its name: left out.
     NetworkPath { file: String },
+    /// A text cell (question, answer, notes) the spreadsheet stored as a
+    /// number, a flag or a date or time (`TypedCell`): taken over as
+    /// `value`, which may not be what the sheet shows.
+    TypedValue { column: String, value: String },
 }
 
 /// An issue and the rows it came up in.
@@ -397,12 +428,29 @@ fn import_table(table: &Table, categories: &[Category], shuffler: &mut Shuffler,
             notes.add(issue, &at_headings);
         }
     }
-    let slides = data.iter().zip(table.first_row + 1..).filter_map(|(cells, row)| {
+    let slides = data.iter().zip(table.first_row + 1..).enumerate().filter_map(|(index, (cells, row))| {
         let place = Place { sheet: table.name.clone(), row };
+        note_typed(table, index + 1, &columns, notes, &place);
         let slide = import_row(&Row::new(&columns, headings, cells), categories, &place, shuffler, notes)?;
         Some((place, slide))
     });
     Some(slides.collect())
+}
+
+/// Notes the cells of `table`'s row `index` in a text column (question,
+/// answers, notes) that the spreadsheet stored as another type of value.
+fn note_typed(table: &Table, index: usize, columns: &[Option<Field>], notes: &mut Notes, place: &Place) {
+    for cell in table.typed.iter().filter(|cell| cell.row as usize == index) {
+        let column = cell.column as usize;
+        let Some(Some(field)) = columns.get(column) else { continue };
+        if !matches!(field, Field::Text | Field::Answer(_) | Field::Notes) {
+            continue;
+        }
+        let value = table.rows[index].get(column).map_or("", |value| value.trim());
+        if !value.is_empty() {
+            notes.add(ImportIssue::TypedValue { column: table.rows[0][column].trim().to_string(), value: value.to_string() }, place);
+        }
+    }
 }
 
 /// A column's letters as spreadsheets show them: A to Z, then AA.
@@ -1171,7 +1219,7 @@ mod tests {
     use super::*;
 
     fn table(name: &str, rows: &[&[&str]]) -> Table {
-        Table { name: name.into(), first_row: 1, rows: rows.iter().map(|row| row.iter().map(|cell| cell.to_string()).collect()).collect() }
+        Table { name: name.into(), first_row: 1, rows: rows.iter().map(|row| row.iter().map(|cell| cell.to_string()).collect()).collect(), ..Table::default() }
     }
 
     fn import(rows: &[&[&str]]) -> ImportedRows {
@@ -1481,6 +1529,19 @@ mod tests {
     }
 
     #[test]
+    fn text_cells_the_spreadsheet_stored_as_other_values_are_noted() {
+        let rows: &[&[&str]] = &[&["Question", "Answer 1", "Answer 2", "Points", "Notes"], &["Share?", "0.71", "PRAVDA", "20", "17.11.1989"]];
+        let mut table = table("Round", rows);
+        let typed = |column, kind| TypedCell { row: 1, column, kind };
+        table.typed = vec![typed(1, CellType::Number), typed(2, CellType::Flag), typed(3, CellType::Number), typed(4, CellType::DateTime)];
+        let imported = import_tables(&[table], &[], 1).unwrap();
+        let place = Place { sheet: "Round".into(), row: 2 };
+        let typed = |column: &str, value: &str| ImportNote { issue: ImportIssue::TypedValue { column: column.into(), value: value.into() }, places: vec![place.clone()] };
+        assert_eq!(imported.notes.0, [typed("Answer 1", "0.71"), typed("Answer 2", "PRAVDA"), typed("Notes", "17.11.1989")], "not the points");
+        assert_eq!(question(slides(&imported)[0]).answers, ["0.71", "PRAVDA"], "taken over as read");
+    }
+
+    #[test]
     fn several_sheets_become_rounds_opened_by_their_names() {
         let tables = [
             table("Instructions", &[&["Fill in the questions below"]]),
@@ -1624,7 +1685,7 @@ mod tests {
             "only settings that differ from the defaults"
         );
 
-        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &quiz.categories, 3).unwrap();
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &quiz.categories, 3).unwrap();
         assert!(imported.notes.0.is_empty(), "{:?}", imported.notes);
         let mut expected = quiz.clone();
         let renamed = quiz.media_files().into_iter().map(|file| (file.to_string(), name(file).unwrap())).collect();
@@ -1657,7 +1718,7 @@ mod tests {
         assert_eq!(cell(&rows, 1, Field::Notes), "'-2+3+cmd|' /C calc'!A0");
         assert_eq!(cell(&rows, 1, Field::Text), "'=1+1", "six answers are answered aloud without a prefix");
 
-        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &[], 3).unwrap();
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &[], 3).unwrap();
         let back = &imported.slides[0].1;
         assert_eq!((question(back), &back.notes), (question(&quiz.slides[0]), &quiz.slides[0].notes));
     }
@@ -1679,7 +1740,7 @@ mod tests {
         let cells: Vec<&str> = (0..4).map(|i| cell(&rows, 1, Field::Answer(i))).collect();
         assert_eq!(cells, ["[[Paris]]", "'[sic]", "''[sic]", "'[=x]"]);
 
-        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &[], 3).unwrap();
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &[], 3).unwrap();
         assert_eq!(question(&imported.slides[0].1), question(&quiz.slides[0]));
     }
 
@@ -1698,7 +1759,7 @@ mod tests {
         }))]);
         assert!(quiz.validate().is_ok());
         let rows = export_table(&quiz, QuizLanguage::En, |reference| Some(reference.to_string()));
-        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &[], 3).unwrap();
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &[], 3).unwrap();
         assert_eq!(question(&imported.slides[0].1), question(&quiz.slides[0]), "the right answer keeps its letter");
 
         // Empty cells after the last answer are no answers.

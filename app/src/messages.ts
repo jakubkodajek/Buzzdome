@@ -530,6 +530,7 @@ const IMPORT_ISSUE_KEYS: Record<ImportIssue["code"], StringKey> = {
   fileNotFound: "importFileNotFound",
   fileOutsideSheetFolder: "importFileOutsideSheetFolder",
   networkPath: "importNetworkPath",
+  typedValue: "importTypedValue",
 };
 
 /** Something a spreadsheet import could not take over as the sheet has it. */

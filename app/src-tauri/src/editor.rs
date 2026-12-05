@@ -631,10 +631,11 @@ pub async fn editor_import_sheet(app: AppHandle, window: Window, draft: String, 
     .await?;
     on_draft(app, draft, move |app, _, root, _| {
         let _disk = DiskWork::begin(app)?;
-        let categories = quiz_file::read_quiz_json(&root)?.categories;
+        let quiz = quiz_file::read_quiz_json(&root)?;
+        let categories = quiz.categories;
         // Shuffles the answers of a question with none marked right.
         let seed = nanos_now() as u64;
-        Ok(Some(quiz_file::import_sheet(&path, &tables, &categories, &root, seed)?))
+        Ok(Some(quiz_file::import_sheet(&path, &tables, &categories, &root, seed, quiz.settings.language)?))
     })
     .await
 }
