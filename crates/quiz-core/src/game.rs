@@ -363,8 +363,11 @@ pub struct Stamped {
     /// When the command was given or the press received, in milliseconds
     /// since the Unix epoch on the app's show clock (`buzzers::clock`): it
     /// reads the wall clock once and counts on from a monotonic clock, so
-    /// within a run it never goes back, whatever the system clock does.
-    /// Across a restart it may: a resumed show restarts a question that was
+    /// within a run that clock never goes back, whatever the system clock
+    /// does. Commands still may, by up to the receiver's timer window:
+    /// fastest-finger presses held for it go on in the order of the
+    /// buzzers' timers, each stamped with its own arrival
+    /// (`buzzers::timer_order`). Across a restart it may: a resumed show restarts a question that was
     /// in play (`Game::recovery_command`), so no clock spans two runs.
     pub at_ms: u64,
     pub command: Command,

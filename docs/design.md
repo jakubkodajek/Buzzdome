@@ -1864,10 +1864,15 @@ thread holds the first timed press for `timer_window` (100 ms, kept until
 a test with buzzers far apart in ID measures their gap; a test keeps it
 under `PRESS_GRACE_MS`), takes in those that arrive meanwhile, and then
 passes them all on, the lowest timer first, equal timers in arrival order
-(`timer_order.rs`). They are all stamped with the first one's arrival, the
-earliest the app knew of a buzz, and the window is well under
-`PRESS_GRACE_MS`, so a buzz on time is still applied before the question
-closes. The window ends early when the round does (the buzzer mode changes)
+(`timer_order.rs`). The window only orders them: each keeps its own
+arrival as its time (the owner's decision of 2026-12-05, replacing
+stamping all of them with the first one's arrival), so a press that
+arrives after time up does not count because an earlier one opened the
+window just before it; `PRESS_GRACE_MS` covers the receiver's delay. The
+times of one batch can so go back by up to the window; the show thread
+holds only events later than its clock (`pump.rs`), and the game's clock
+arithmetic saturates. The window is well under `PRESS_GRACE_MS`, so a
+buzz on time is still applied before the question closes. The window ends early when the round does (the buzzer mode changes)
 or the receiver goes. That is the hardware's order, as BZ-5 asks; the PC
 clock is never used for ranking. A keyboard or on-screen buzzer press
 competes with the buzzers by the order the presses are applied in, so one
