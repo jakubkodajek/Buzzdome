@@ -14,7 +14,8 @@
 //                is cut off by a box it lies in, or spills out of its own box
 //                (an answer's text out of its tile, the seconds out of the clock);
 //                a ranking's heading drawn at its smallest because the
-//                leaderboard leaves it no room
+//                leaderboard leaves it no room; an answer under the bar at
+//                the screen's foot (the buzz bar, the joker strip)
 //
 // Usage (from the repo root, with `cd app && npm run dev` running):
 //   node .claude/skills/buzzdome-layout/check-layout.mjs [--url http://localhost:5173] [--only director|editor|host] [--lang cs|en] [--size WxH] [--shots <dir>]
@@ -256,6 +257,16 @@ function inspectStage() {
     if (!slide.querySelector(".leaderboard")) continue;
     const fit = parseFloat(slide.style.getPropertyValue("--fit") || "1");
     if (fit <= 0.3) found.push(`stage: the ranking's heading is drawn at its floor (--fit ${fit}): the leaderboard leaves it no room`);
+  }
+  // The bars placed over the question screen's foot cover no answer.
+  for (const bar of stage.querySelectorAll(".buzz-bar, .joker-strip")) {
+    const br = bar.getBoundingClientRect();
+    for (const answer of stage.querySelectorAll(".answer")) {
+      const ar = answer.getBoundingClientRect();
+      if (ar.bottom > br.top + tolerance && ar.top < br.bottom && ar.right > br.left && ar.left < br.right) {
+        found.push(`stage: .${[...answer.classList].join(".")} lies under .${[...bar.classList].join(".")} (${at(ar)} under ${at(br)})`);
+      }
+    }
   }
   return [...new Set(found)];
 }

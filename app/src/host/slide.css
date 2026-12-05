@@ -371,6 +371,18 @@
   padding: 0 70px 60px;
 }
 
+/* Room at the foot for the bar placed over it (SlideScreen.tsx), so the
+   fit (fit-text.ts, which measures the flow against this padding) keeps
+   the answers above it: the buzz bar (150px) or the joker strip (96px),
+   with the screen's own 60px less the bar's edge. */
+.question-screen.bar-room {
+  padding-bottom: 170px;
+}
+
+.question-screen.joker-room {
+  padding-bottom: 116px;
+}
+
 .info-panel {
   display: flex;
   align-items: center;

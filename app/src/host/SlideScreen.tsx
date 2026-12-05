@@ -243,7 +243,10 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const themeId = useTheme()?.id ?? null;
   // The answers keep room for the chart's bars (slide.css), so the fit measures them with it.
   const chartRoom = keepsChartRoom(view, question);
-  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom]));
+  // The bar placed over the screen's foot (the buzz bar of a fastest-finger question from its first step on, so the text
+  // does not jump when it slides in; else the joker strip while a team plays its joker): the fit keeps the text above it.
+  const barRoom = question.mode === "fastestFinger" ? "bar-room" : enabled.some((p) => p.joker.on) ? "joker-room" : null;
+  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom, barRoom]));
 
   let middle: ReactNode = null;
   if (view.results) {
@@ -271,7 +274,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const queue = turns.length > 1 || (turns.length === 1 && !barPlayer);
 
   return (
-    <div ref={screen} className={hasMedia ? "question-screen has-media" : "question-screen"}>
+    <div ref={screen} className={["question-screen", hasMedia ? "has-media" : "", barRoom ?? ""].filter(Boolean).join(" ")}>
       <div className="info-panel">
         <Timer
           design={question.style?.timer}

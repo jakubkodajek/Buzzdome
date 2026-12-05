@@ -655,6 +655,19 @@ const SCENES: Record<string, GameView | null> = {
     slideIndex: 8,
     slide: { ...quiz.slides[8], text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
   }, "startQuestion"),
+  // A fastest-finger question with a long question and six long answers while the clock runs (DB-30): the fit keeps the
+  // answers above the bar at the screen's foot, which E and F would otherwise run under.
+  longFastestFinger: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 30000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 30000, remainingMs: 21400, elapsedMs: 8600, running: true, points: 129 },
+    slideIndex: 8,
+    slide: {
+      ...quiz.slides[8],
+      text: "Který český spisovatel napsal kromě divadelní hry R.U.R., v níž poprvé zaznělo slovo robot, také román Válka s mloky, Krakatit a řadu cestopisů, sloupků a pohádek pro děti?",
+      answers: ["Karel Čapek, autor R.U.R. a Krakatitu", "Jaroslav Hašek, autor Švejka a povídek", "Bohumil Hrabal, autor Ostře sledovaných", "Milan Kundera, Nesnesitelná lehkost bytí", "Josef Čapek, malíř a spisovatel pohádek", "Vladislav Vančura, Markéta Lazarová"],
+    } as Quiz["slides"][number],
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
   // The same beside a picture (AD-36): the answers' rows keep their height while their text shrinks, and grow at the floor; the picture gives the room.
   fullSixAnswersPicture: view({
     slideIndex: 8,
