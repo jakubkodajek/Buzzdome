@@ -535,15 +535,18 @@ fn orders_a_fastest_finger_buzz_by_the_buzzers_timers() {
     round_runs_for(200);
     // Buzzer 1's press arrives first, though buzzer 2 pressed sooner after its light.
     backend.0.lock().unwrap().inbox.extend([buzz_303s(1, 200), buzz_303s(2, 120)]);
-    let ReceiverEvent::Raw(first) = wait_for(&rx, |e| matches!(e, ReceiverEvent::Raw(r) if !r.decoded.is_empty())) else { unreachable!() };
-    assert_eq!(first.decoded[0].buzzer, 1);
-    let mut presses = Vec::new();
+    // Each press keeps the arrival of the report that carried it.
+    let (mut arrived, mut presses) = (Vec::new(), Vec::new());
     while presses.len() < 2 {
-        if let ReceiverEvent::Press { press, at_ms } = wait_for(&rx, |e| matches!(e, ReceiverEvent::Press { .. })) {
-            presses.push((press.buzzer, press.timer, at_ms));
+        match rx.recv_timeout(Duration::from_secs(3)).expect("timed out waiting for the presses") {
+            ReceiverEvent::Raw(raw) => arrived.extend(raw.decoded.iter().map(|press| (press.buzzer, raw.at_ms))),
+            ReceiverEvent::Press { press, at_ms } => presses.push((press.buzzer, press.timer, at_ms)),
+            _ => {}
         }
     }
-    assert_eq!(presses, [(2, Some(120), first.at_ms), (1, Some(200), first.at_ms)]);
+    assert_eq!(arrived.iter().map(|&(buzzer, _)| buzzer).collect::<Vec<_>>(), [1, 2]);
+    let at = |buzzer| arrived.iter().find(|&&(b, _)| b == buzzer).unwrap().1;
+    assert_eq!(presses, [(2, Some(120), at(2)), (1, Some(200), at(1))]);
 
     // Outside fastest finger a press goes on at once.
     set_mode_now(&handle, &backend, &rx, BuzzerMode::Answers);
