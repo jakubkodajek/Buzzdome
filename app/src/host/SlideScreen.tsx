@@ -238,7 +238,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const remaining = clock?.remainingMs ?? null;
   const enabled = view.players.filter((p) => p.enabled);
   // In the show the quiz's settings can keep the answer and a buzz's points off the screen (spec QZ-11);
-  // a hidden answer hides the counts that would give it away too.
+  // a hidden answer hides the counts that would give it away too, and the answer chart drawn from them.
   const show = mode === "show";
   const hidesAnswer = show && view.settings.hideAnswer;
   // The picture or video as drawn: one that failed to load leaves the layout of a question without one.
@@ -248,7 +248,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
   // The answers keep room for the chart's bars (slide.css), so the fit measures them with it.
-  const chartRoom = keepsChartRoom(view, question);
+  const chartRoom = keepsChartRoom(view, question, hidesAnswer);
   // The bar placed over the screen's foot (the buzz bar of a fastest-finger question from its first step on, so the text
   // does not jump when it slides in; else the joker strip while a team plays its joker): the fit keeps the text above it.
   const barRoom = question.mode === "fastestFinger" ? "bar-room" : enabled.some((p) => p.joker.on) ? "joker-room" : null;
@@ -270,7 +270,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   // Answers in a text colour of the slide's own fade less at the reveal; on a tile that mostly shows through, in the stage's text colour (slide.css).
   const look = answerLook(styleOf(question.style, "answer")) ?? "";
   const marksAnswer = step === "revealed" && !hidesAnswer;
-  const chart = chartShares(view);
+  const chart = chartShares(view, hidesAnswer);
   const buzzPoints = barPlayer?.delta ?? 0;
   const jokers = enabled.filter((p) => p.joker.on);
   const buzzBar = question.mode === "fastestFinger" && step !== "ready";

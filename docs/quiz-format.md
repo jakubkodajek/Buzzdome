@@ -376,7 +376,7 @@ plays.
 | `noAnswerPenalty` | true/false | In an everyone-answers question a player switched on who gives no answer loses the question's `penalty`, as for a wrong answer (default false). |
 | `hideAnswer` | true/false | The projector does not mark the right answers when they are shown, so the quizmaster can tell them; the Director still marks them, and the buzzers still light right or wrong (default false). |
 | `hideBuzzPoints` | true/false | The projector does not show the points a fastest-finger buzz won or lost; the leaderboard still shows the scores (default false). |
-| `answerChart` | true/false | Once an everyone-answers question's answer is shown, the projector draws a bar on each answer for the share of the players the question counted who gave it (default false: the counts only). |
+| `answerChart` | true/false | Once an everyone-answers question's answer is shown, the projector draws a bar on each answer for the share of the players the question counted who gave it; none with `hideAnswer`, which hides the counts too (default false: the counts only). |
 | `jokers` | number | Jokers each player has for the show, 0 to 5 (default 0: none; more reads as 5). A joker doubles what one question gives the player, the penalty too (spec SF-8). |
 | `language` | text | The language the quiz is written in, for the voice that reads it out: `cs` (default) or `en`. |
 | `readAloud` | text | What the Director reads out when a question comes on screen (spec SN-10): `off` (default), `question` (its text), or `questionAndAnswers` (its text, then each answer after its letter). |

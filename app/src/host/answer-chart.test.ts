@@ -28,6 +28,13 @@ describe("chartShares", () => {
     expect(chartShares({ ...shown(revealed, true), answerCounts: null, results: null })).toBeNull();
   });
 
+  it("draws no bars and keeps no room for them while the show hides the answer, as the bars would give away the counts it hides", () => {
+    expect(chartShares(shown(revealed, true), true)).toBeNull();
+    expect(chartShares(shown(revealed, true), false)).toEqual([0.25, 0.5, 0, 0]);
+    expect(keepsChartRoom(shown({ phase: "question", step: "ready" }, true), { mode: "everyone" }, true)).toBe(false);
+    expect(keepsChartRoom(shown(revealed, true), { mode: "everyone" }, true)).toBe(false);
+  });
+
   it("keeps room for the bars from the question's first step while the setting is on, so long answers are fitted above them", () => {
     const ready = shown({ phase: "question", step: "ready" }, true);
     expect(keepsChartRoom(ready, { mode: "everyone" })).toBe(true);
