@@ -849,10 +849,24 @@ fn plain_fields(fields: &mut Map<String, Value>, attachments: &[Option<AttachedF
     if let Some(one) = fields.get("correct").filter(|c| !c.is_array() && !c.is_null()).cloned() {
         fields.insert("correct".into(), json!([one]));
     }
-    // New answers without new correct ones: the correct ones that are still answers stay.
+    // New answers without new correct ones: the correct ones that are still
+    // answers stay, found by their text wherever they are now. One whose
+    // text is gone stays in its place only among as many answers (reworded).
     if let (Some(Value::Array(answers)), None, Some(Value::Array(had))) = (fields.get("answers"), fields.get("correct"), before.and_then(|b| b.get("correct"))) {
-        let count = answers.len();
-        let kept: Vec<Value> = had.iter().filter(|c| c.get("answer").and_then(Value::as_u64).is_some_and(|i| (i as usize) < count)).cloned().collect();
+        let old: Vec<String> = before.and_then(|b| b.get("answers")).and_then(Value::as_array).map(|a| a.iter().map(text_of).collect()).unwrap_or_default();
+        let new: Vec<String> = answers.iter().map(text_of).collect();
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let kept: Vec<Value> = had
+            .iter()
+            .filter_map(|c| {
+                let at = usize::try_from(c.get("answer").and_then(Value::as_u64)?).ok()?;
+                let found = old.get(at).and_then(|text| new.iter().position(|answer| same(answer, text)));
+                let now = found.or_else(|| (new.len() == old.len() && at < new.len()).then_some(at))?;
+                let mut kept = c.clone();
+                kept["answer"] = json!(now);
+                Some(kept)
+            })
+            .collect();
         fields.insert("correct".into(), Value::Array(kept));
     }
     if let Some(Value::Array(correct)) = fields.get("correct") {
@@ -1526,6 +1540,25 @@ mod tests {
         let fewer = resolve(&third, &edits(json!([{ "action": "edit", "slide": 2, "set": { "answers": ["a", "b"] } }])), &[], None, &[], 1);
         let QuizChange::ReplaceSlide { slide } = &fewer.changes[0] else { panic!("{fewer:?}") };
         assert!(question(slide).correct.is_empty(), "{:?}", question(slide).correct);
+    }
+
+    #[test]
+    fn new_answers_without_correct_ones_keep_the_correct_answer_by_its_text() {
+        let mut three = quiz();
+        three.slides[1] = slide(json!({ "id": "q1", "type": "question", "mode": "everyone", "text": "?", "answers": ["Brno", "Praha", "Ostrava"], "correct": [{ "answer": 1, "share": 50 }] }));
+        let correct = |answers: Value| {
+            let done = resolve(&three, &edits(json!([{ "action": "edit", "slide": 2, "set": { "answers": answers } }])), &[], None, &[], 1);
+            let QuizChange::ReplaceSlide { slide } = &done.changes[0] else { panic!("{done:?}") };
+            let question = question(slide);
+            question.correct.iter().map(|c| (question.answers[c.answer].clone(), c.share)).collect::<Vec<_>>()
+        };
+        // A wrong answer before it taken out, or the answers in another order: Praha stays correct.
+        assert_eq!(correct(json!(["Praha", "Ostrava"])), [("Praha".to_string(), 50)]);
+        assert_eq!(correct(json!(["Ostrava", " praha ", "Brno"])), [(" praha ".to_string(), 50)]);
+        // Reworded in its place among as many answers: it stays correct there.
+        assert_eq!(correct(json!(["Brno", "Praha (CZ)", "Ostrava"])), [("Praha (CZ)".to_string(), 50)]);
+        // Gone, among fewer answers: none is correct.
+        assert_eq!(correct(json!(["Brno", "Ostrava"])), []);
     }
 
     #[test]

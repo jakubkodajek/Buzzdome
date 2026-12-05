@@ -1069,6 +1069,118 @@
         "theme": null,
         "title": "Q"
       }
+    },
+    {
+      "name": "new answers without correct ones, a wrong one before the correct one taken out: the correct answer stays by its text",
+      "quiz": {
+        "schemaVersion": 5,
+        "slides": [
+          {
+            "answers": [
+              "Brno",
+              "Praha",
+              "Ostrava"
+            ],
+            "background": null,
+            "correct": [
+              {
+                "answer": 1,
+                "share": 100
+              }
+            ],
+            "id": "q1",
+            "mode": "everyone",
+            "notes": "",
+            "penalty": 0,
+            "picture": null,
+            "points": 10,
+            "pointsEnd": null,
+            "sound": null,
+            "text": "Hlavní město?",
+            "timeLimitS": 20,
+            "type": "question",
+            "video": null
+          }
+        ],
+        "theme": null,
+        "title": "Q"
+      },
+      "edits": {
+        "changes": [
+          {
+            "action": "edit",
+            "set": {
+              "answers": [
+                "Praha",
+                "Ostrava"
+              ]
+            },
+            "slide": 1
+          }
+        ]
+      },
+      "changes": [
+        {
+          "slide": {
+            "answers": [
+              "Praha",
+              "Ostrava"
+            ],
+            "background": null,
+            "correct": [
+              {
+                "answer": 0,
+                "share": 100
+              }
+            ],
+            "id": "q1",
+            "mode": "everyone",
+            "notes": "",
+            "penalty": 0,
+            "picture": null,
+            "points": 10,
+            "pointsEnd": null,
+            "sound": null,
+            "text": "Hlavní město?",
+            "timeLimitS": 20,
+            "type": "question",
+            "video": null
+          },
+          "type": "replaceSlide"
+        }
+      ],
+      "expected": {
+        "schemaVersion": 5,
+        "slides": [
+          {
+            "answers": [
+              "Praha",
+              "Ostrava"
+            ],
+            "background": null,
+            "correct": [
+              {
+                "answer": 0,
+                "share": 100
+              }
+            ],
+            "id": "q1",
+            "mode": "everyone",
+            "notes": "",
+            "penalty": 0,
+            "picture": null,
+            "points": 10,
+            "pointsEnd": null,
+            "sound": null,
+            "text": "Hlavní město?",
+            "timeLimitS": 20,
+            "type": "question",
+            "video": null
+          }
+        ],
+        "theme": null,
+        "title": "Q"
+      }
     }
   ]
 }
