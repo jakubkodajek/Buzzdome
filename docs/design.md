@@ -2269,7 +2269,12 @@ change what a replay does.
 - `crates/lights` is an I/O adapter that knows quiz-core's `Stage` and `Cue`
   but not the game: `setup` (the venue's setup and its checks), `look`
   (draws a look into a universe at a moment), `desk` (blackout > hold >
-  flash > stage look, and fades as a blend of the old and new universe),
+  flash > stage look, and fades: channels that dim or colour a fixture
+  blend from the old universe to the new, every other channel switches,
+  at the fade's start where the new look lights the fixture and at its end
+  where it leaves it dark, so a shutter or strobe channel never runs
+  through the values between two looks; the kind of each slot comes from
+  the setup's fixtures, `look::Slots`),
   `dmx` (frame formats as pure functions, tested byte for byte, and the
   outputs that move them), `signals` (OSC and MIDI) and `engine` (the
   lights thread). Serial and USB outputs sit behind the `devices` feature,
