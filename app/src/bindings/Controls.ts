@@ -29,7 +29,8 @@ pauseClock: boolean, resumeClock: boolean, closeQuestion: boolean, playVideo: bo
 goTo: boolean, 
 /**
  * `GoToFinal`: as `go_to`, and from rules version 9 not in the final
- * ranking, which it would only enter again from its start.
+ * ranking it goes to, which it would only enter again from its start
+ * (an interim final-ranking slide still goes on to it).
  */
 goToFinal: boolean, 
 /**

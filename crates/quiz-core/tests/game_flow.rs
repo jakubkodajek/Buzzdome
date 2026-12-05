@@ -1671,6 +1671,19 @@ fn start_over_is_refused_before_the_slides_and_go_to_final_in_the_final() {
 }
 
 #[test]
+fn go_to_final_jumps_from_an_interim_final_ranking_to_the_real_one() {
+    let mut show = Show::new(vec![question("q1", AnswerMode::Everyone), final_slide("interim"), question("q2", AnswerMode::Everyone), final_slide("end")]);
+    show.run(0, Command::GoTo { slide: 1 }).unwrap();
+    assert_eq!(show.game.phase(), &Phase::Final { step: 0 });
+    assert!(show.game.controls().go_to_final, "the final ranking it goes to is another slide");
+    show.run(1_000, Command::GoToFinal).unwrap();
+    assert_eq!((show.game.slide_index(), show.game.phase()), (3, &Phase::Final { step: 0 }));
+    // On the real final it would only enter it again.
+    assert!(!show.game.controls().go_to_final);
+    assert_eq!(show.run(2_000, Command::GoToFinal), Err(GameError::NotNow));
+}
+
+#[test]
 fn the_show_goes_on_to_the_final_ranking_by_itself_past_the_last_slide() {
     // The step the show takes by itself is a Go to final from a question, never refused.
     let mut show = running(show_with(vec![question("q1", AnswerMode::Everyone)], AllAnswered::NextSlide, 0));

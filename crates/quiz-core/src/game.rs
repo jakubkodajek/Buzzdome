@@ -411,7 +411,8 @@ pub struct Controls {
     /// score changes would go with it.
     pub go_to: bool,
     /// `GoToFinal`: as `go_to`, and from rules version 9 not in the final
-    /// ranking, which it would only enter again from its start.
+    /// ranking it goes to, which it would only enter again from its start
+    /// (an interim final-ranking slide still goes on to it).
     pub go_to_final: bool,
     /// `StartOver`: as `go_to`, and from rules version 9 not on the welcome
     /// screen or in the lobby, before the slides began.
@@ -2106,10 +2107,13 @@ impl Game {
     }
 
     /// Whether `GoToFinal` applies: as `can_jump`, and from rules version 9
-    /// not in the final ranking, which it would enter again from its start.
-    /// The show's own step past the last slide comes from a question.
+    /// not in the final ranking it goes to (`final_index`), which it would
+    /// enter again from its start; from an interim final-ranking slide it
+    /// still goes on to the final. The show's own step past the last slide
+    /// comes from a question.
     fn can_go_to_final(&self) -> bool {
-        self.can_jump() && !(self.rules_version >= 9 && matches!(self.phase, Phase::Final { .. }))
+        let in_the_final = matches!(self.phase, Phase::Final { .. }) && self.slide == self.final_index();
+        self.can_jump() && !(self.rules_version >= 9 && in_the_final)
     }
 
     /// Whether `StartOver` applies: as `can_jump`, and from rules version 9
