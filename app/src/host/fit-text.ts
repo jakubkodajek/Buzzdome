@@ -72,6 +72,20 @@ export function fitInSteps(boxes: readonly FitPart[], screen: FitPart, floor = M
 }
 
 /**
+ * Fits a screen (`fitInSteps`) with its words kept whole (`keepWhole`), so
+ * a text that would fit only by breaking a word is drawn smaller first;
+ * then says whether something still does not fit as the screen is drawn
+ * (`drawnOverflows`), where a word too long for its box at the floor
+ * breaks inside it rather than leaving it.
+ */
+export function fitScreen(boxes: readonly FitPart[], screen: FitPart, keepWhole: (whole: boolean) => void, drawnOverflows: () => boolean, floor = MIN_FIT): boolean {
+  keepWhole(true);
+  fitInSteps(boxes, screen, floor);
+  keepWhole(false);
+  return drawnOverflows();
+}
+
+/**
  * Where a screen's fit is told whether its content still does not fit at
  * the floor: the editor's canvas warns the author (DesignArea.tsx). Not a
  * quiz check: it needs the layout only a drawn slide has, which quiz-core
@@ -120,8 +134,9 @@ export interface BoxPart {
  * reaches past its top or bottom, as their boxes hold whole lines, or past
  * its padding at a side; a box of bare text (a title) when its content is
  * taller than the box by more than its letters' overhang (`GLYPH_OVERHANG`)
- * or wider by more than `SIDE_OVERHANG`. A text is measured with its words
- * kept whole (`useFitText`), so a word wider than its box counts.
+ * or wider by more than `SIDE_OVERHANG`. While a screen is fitted its
+ * words are kept whole (`useFitText`), so a word wider than its box
+ * counts; what is told to `FitReport` is measured as drawn.
  */
 export function overflowsBox(box: FitBox, parts: readonly BoxPart[] = []): boolean {
   const side = Math.max(1, SIDE_OVERHANG * box.fontSizePx);
@@ -261,10 +276,10 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
     if (!element) return;
     const all = (selector: string | undefined) => (selector ? [...element.querySelectorAll<HTMLElement>(selector)] : []);
     const fit = () => {
-      // Measured with words kept whole (slide.css, `.fitting`): a text that would fit only by breaking a word is drawn smaller first.
-      element.classList.add("fitting");
       element.style.setProperty("--fit-floor", String(FIT_FLOOR));
       const boxed = all(boxes);
+      // Measured with their whole text, not as slide.css ended it after the last fit.
+      for (const box of boxed) box.removeAttribute("data-overflows");
       const groups = apart ? boxed.map((box) => [box]) : boxed.length > 0 ? [boxed] : [];
       const parts = groups.map(
         (group): FitPart => ({
@@ -277,12 +292,16 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
         set: (scale) => element.style.setProperty("--fit", String(scale)),
         overflows: () => !fits() || all(media).some(squeezed),
       };
-      fitInSteps(parts, whole);
-      // A picture made smaller at the floor is drawn as it fits; only text that does not is told.
-      const overflows = !fits() || parts.some((part) => part.overflows());
+      const overflows = fitScreen(
+        parts,
+        whole,
+        // Words kept whole: slide.css, `.fitting`.
+        (keep) => element.classList.toggle("fitting", keep),
+        // A picture made smaller at the floor is drawn as it fits; only text that does not is told.
+        () => !fits() || parts.some((part) => part.overflows()),
+      );
       // A box that still does not fit at the floor: slide.css may end its text there (the welcome bars).
       for (const box of boxed) box.toggleAttribute("data-overflows", tallerThanBox(box));
-      element.classList.remove("fitting");
       report?.(overflows);
     };
     fit();

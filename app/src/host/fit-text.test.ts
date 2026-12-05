@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_TEXT_SIZE } from "../bindings/Constants";
-import { drawnScale, FIT_FLOOR, fitInSteps, fitScale, MIN_FIT, overflowsBox, squeezedMedia } from "./fit-text";
+import { drawnScale, FIT_FLOOR, fitInSteps, fitScale, fitScreen, MIN_FIT, overflowsBox, squeezedMedia } from "./fit-text";
 
 describe("fitScale", () => {
   it("keeps text that fits at its size", () => {
@@ -137,6 +137,35 @@ describe("fitInSteps", () => {
     const screen = part(() => false);
     expect(fitInSteps([answers], screen)).toEqual({ boxes: [MIN_FIT], screen: 1, overflows: true });
     expect(fitInSteps([], part(() => true))).toEqual({ boxes: [], screen: MIN_FIT, overflows: true });
+  });
+});
+
+describe("fitScreen", () => {
+  /** Answers with one word too wide for its tile while words are kept whole, and too tall for it at a scale (`tooTall`) once it may break. */
+  const answers = (tooTall: (scale: number) => boolean) => {
+    const it = { scale: 1, whole: false, set: (scale: number) => (it.scale = scale), overflows: () => it.whole || tooTall(it.scale) };
+    return it;
+  };
+  const screen = () => ({ set: () => {}, overflows: () => false });
+
+  it("does not tell a word that breaks inside its tile at the floor as not fitting", () => {
+    // AD-36: a 54-character URL answer is drawn on two lines inside its tile.
+    const part = answers(() => false);
+    const told = fitScreen([part], screen(), (whole) => (part.whole = whole), () => part.overflows());
+    expect([told, part.scale, part.whole]).toEqual([false, MIN_FIT, false]);
+  });
+
+  it("tells a text that does not fit its box even with its words broken", () => {
+    const part = answers(() => true);
+    expect(fitScreen([part], screen(), (whole) => (part.whole = whole), () => part.overflows())).toBe(true);
+  });
+
+  it("fits with words kept whole", () => {
+    const part = answers(() => false);
+    const seen: boolean[] = [];
+    fitScreen([{ set: (scale) => part.set(scale), overflows: () => (seen.push(part.whole), part.overflows()) }], screen(), (whole) => (part.whole = whole), () => false);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every(Boolean)).toBe(true);
   });
 });
 
