@@ -237,11 +237,32 @@
   gap: 36px;
 }
 
-.welcome-heading {
+/* The heading and the footer wrap to two lines at most, drawn smaller
+   (--fit-box, fit-text.ts, each on its own) where they need it; only a
+   text that does not fit even at the floor is ended after two lines. */
+.welcome-heading,
+.welcome-footer-text {
   min-width: 0;
+  max-height: calc(2 * 1.15em);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.welcome-heading {
+  font-size: calc(72px * max(var(--fit-floor, 0), var(--fit-box, 1)));
+}
+
+.welcome-footer-text {
+  display: block;
+  font-size: calc(40px * max(var(--fit-floor, 0), var(--fit-box, 1)));
+}
+
+.welcome-heading[data-overflows],
+.welcome-footer-text[data-overflows] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .welcome-logo {
@@ -262,12 +283,6 @@
 .welcome-intro {
   flex: 1 1 0;
   width: 100%;
-}
-
-.welcome-screen .welcome-footer {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Cells big enough to read from the room, a team's name on up to two
@@ -1276,6 +1291,8 @@
 .fitting .slide-title,
 .fitting .slide-text,
 .fitting .explanation-text,
-.fitting .explained-question {
+.fitting .explained-question,
+.fitting .welcome-heading,
+.fitting .welcome-footer-text {
   overflow-wrap: normal;
 }

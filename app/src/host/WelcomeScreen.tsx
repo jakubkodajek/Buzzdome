@@ -6,13 +6,17 @@ import { useLatest, useNowPlaying, usePlayerVolume, useQuiz } from "../hooks";
 import { isVideo, useMediaUrl } from "../media";
 import { soundsOf } from "../quiz";
 import { Picture, type ScreenMode } from "../slide-media";
+import { useTheme } from "../theme/context";
 import type { GameView } from "../types";
+import { useFitText } from "./fit-text";
 import { introSounds } from "./welcome";
 
 /**
  * The welcome screen the show opens on (spec SF-3): the heading by the
  * quiz's logo, the intro picture or video in the middle, and the footer on
- * a strip, over the theme's welcome background. In the show the video
+ * a strip, over the theme's welcome background. The heading and the
+ * footer take up to two lines each, drawn smaller (each on its own) where
+ * they need it. In the show the video
  * plays over and over, with its sound while the core says it sounds in
  * place of the music (`GameView.introSound`) and nothing else plays.
  */
@@ -23,20 +27,28 @@ export function WelcomeScreen({ view, mode }: { view: GameView; mode: ScreenMode
   const intro = toUrl(welcome.intro);
   // The kind of file only chooses the element; whether it sounds is the core's.
   const video = welcome.intro !== null && isVideo(welcome.intro);
+  const heading = welcome.heading || view.quizTitle;
+  const screen = useRef<HTMLDivElement>(null);
+  const themeId = useTheme()?.id ?? null;
+  useFitText(screen, { boxes: ".welcome-heading, .welcome-footer-text", apart: true }, JSON.stringify([heading, welcome.footer, logo, themeId]));
   return (
-    <div className="welcome welcome-screen">
+    <div ref={screen} className="welcome welcome-screen">
       <header className="welcome-header">
         {logo && (
           <span className="welcome-logo">
             <Picture key={logo} src={logo} />
           </span>
         )}
-        <span className="welcome-heading">{welcome.heading || view.quizTitle}</span>
+        <span className="welcome-heading">{heading}</span>
       </header>
       <div className="welcome-body">
         {intro && <div className="welcome-intro">{video ? <IntroVideo key={intro} src={intro} mode={mode} view={view} /> : <Picture key={intro} src={intro} />}</div>}
       </div>
-      {welcome.footer && <footer className="welcome-footer">{welcome.footer}</footer>}
+      {welcome.footer && (
+        <footer className="welcome-footer">
+          <span className="welcome-footer-text">{welcome.footer}</span>
+        </footer>
+      )}
     </div>
   );
 }

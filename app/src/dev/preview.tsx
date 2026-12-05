@@ -227,6 +227,9 @@ const STYLE: SlideStyle = {
 
 /** A welcome screen with everything on it. */
 const WELCOME: Welcome = { on: true, heading: "Páteční kvíz", logo: "media/landscape.svg", intro: "media/landscape.svg", introSound: false, footer: "Začínáme ve 20:00, týmy po čtyřech" };
+/** A welcome heading and footer as long as the quiz format allows, in Czech with its diacritics. */
+const LONG_HEADING = "Vánoční hospodský kvíz Sdružení přátel Říčan a okolí, ročník 2026 – velké finále roku".slice(0, TEXT_LIMITS.welcomeHeading);
+const LONG_FOOTER = "Vstupné dobrovolné, výtěžek jde na opravu kostela sv. Petra a Pavla; týmy po čtyřech, začínáme přesně ve 20:00, občerstvení u baru".slice(0, TEXT_LIMITS.welcomeFooter);
 
 /** A picture behind a slide, with the options a new background gets. */
 const BACKGROUND: Background = { file: "media/landscape.svg", repeat: true, muted: true, sync: false };
@@ -306,6 +309,11 @@ const SCENES: Record<string, GameView | null> = {
   welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
   welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file, introSound: true }, introSound: true, buzzersHeld: true }, "registration"),
+  // A heading and a footer as long as the format allows (AD-33): each on two lines at most, drawn smaller, by the logo and without it.
+  welcomeLong: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, heading: LONG_HEADING, footer: LONG_FOOTER }, buzzersHeld: true }, "registration"),
+  welcomeLongNoLogo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, logo: null, heading: LONG_HEADING, footer: LONG_FOOTER }, buzzersHeld: true }, "registration"),
+  // A heading that is one long word: it breaks only at the floor.
+  welcomeLongWord: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, heading: LONG_WORD, footer: `${LONG_WORD} ${LONG_WORD}`.slice(0, TEXT_LIMITS.welcomeFooter) }, buzzersHeld: true }, "registration"),
   billboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: quiz.slides[0] }, "nextSlide"),
   ready: view({}, "startQuestion"),
   running: view({
