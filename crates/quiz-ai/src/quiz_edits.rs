@@ -831,17 +831,19 @@ fn plain_fields(fields: &mut Map<String, Value>, attachments: &[Option<AttachedF
     }
     let reason = fields.remove("reason").and_then(|reason| reason.as_str().map(str::trim).map(str::to_string)).filter(|reason| !reason.is_empty());
     if fields.contains_key("right") {
-        let right = fields.remove("right").map(|right| text_of(&right)).unwrap_or_default();
+        let right = fields.remove("right").map(|right| right_text(&right)).unwrap_or_default();
         let wrong: Vec<String> = match fields.remove("wrong") {
             Some(Value::Array(items)) => items.iter().map(text_of).collect(),
             Some(one) => vec![text_of(&one)],
             None => Vec::new(),
         };
-        let answers = usable_answers(&right, wrong);
+        let (answers, has_right) = usable_answers(&right, wrong);
         let order = shuffle.order(answers.len());
         fields.insert("answers".into(), json!(order.iter().map(|&i| &answers[i]).collect::<Vec<_>>()));
-        let right_at = order.iter().position(|&i| i == 0).unwrap_or(0);
-        fields.insert("correct".into(), json!([{ "answer": right_at }]));
+        // No right answer to mark: none is correct, and the quiz's check
+        // says so, rather than a wrong one marked correct.
+        let right_at = order.iter().position(|&i| i == 0).filter(|_| has_right);
+        fields.insert("correct".into(), json!(right_at.map(|at| json!({ "answer": at })).into_iter().collect::<Vec<_>>()));
     }
     // A correct answer given alone is a list of one.
     if let Some(one) = fields.get("correct").filter(|c| !c.is_array() && !c.is_null()).cloned() {
@@ -954,9 +956,20 @@ fn correct_answer(written: &Value, answers: &[String]) -> Option<Value> {
     })
 }
 
+/// The right answer as a model may write it: a text, the first of a list,
+/// or an object's `text` or `answer`.
+fn right_text(value: &Value) -> String {
+    match value {
+        Value::Array(items) => items.first().map(right_text).unwrap_or_default(),
+        Value::Object(object) => object.get("text").or_else(|| object.get("answer")).map(right_text).unwrap_or_default(),
+        other => text_of(other),
+    }
+}
+
 /// The right answer first, then the wrong ones a quiz can use: none empty,
-/// none twice (whatever the case and spaces), none that is itself a question.
-fn usable_answers(right: &str, wrong: Vec<String>) -> Vec<String> {
+/// none twice (whatever the case and spaces), no wrong one that is itself a
+/// question; and whether the right one is there, first.
+fn usable_answers(right: &str, wrong: Vec<String>) -> (Vec<String>, bool) {
     let clean = |text: &str| {
         let text = text.trim();
         // Brackets mark a correct answer in a sheet; a model copies them.
@@ -964,7 +977,13 @@ fn usable_answers(right: &str, wrong: Vec<String>) -> Vec<String> {
     };
     let mut seen: Vec<String> = Vec::new();
     let mut answers = Vec::new();
-    for answer in std::iter::once(right.to_string()).chain(wrong) {
+    let right = clean(right);
+    let has_right = !right.is_empty();
+    if has_right {
+        seen.push(right.to_lowercase());
+        answers.push(right);
+    }
+    for answer in wrong {
         let answer = clean(&answer);
         let key = answer.to_lowercase();
         if answer.is_empty() || answer.ends_with('?') || seen.contains(&key) {
@@ -974,7 +993,7 @@ fn usable_answers(right: &str, wrong: Vec<String>) -> Vec<String> {
         answers.push(answer);
     }
     answers.truncate(MAX_ANSWERS);
-    answers
+    (answers, has_right)
 }
 
 /// A text or a number as the text it says; anything else as none.
@@ -1180,6 +1199,28 @@ mod tests {
         let many = resolved(json!([{ "action": "add", "slides": [{ "type": "question", "text": "?", "answers": ["a", "b", "c", "d", "e"], "correct": ["c"] }] }]));
         let QuizChange::InsertSlides { slides, .. } = &many.changes[0] else { panic!() };
         assert_eq!((question(&slides[0]).mode, question(&slides[0]).correct[0].answer), (AnswerMode::FastestFinger, 2));
+    }
+
+    #[test]
+    fn a_right_answer_written_otherwise_is_read_or_marks_no_wrong_one_correct() {
+        let add = |right: Value| {
+            let done = resolve(&Quiz::new("Q", Vec::new()), &edits(json!([{ "action": "add", "after": 0, "slides": [
+                { "type": "question", "text": "Capital of France", "right": right, "wrong": ["Lyon", "Nice", "Lille"] }
+            ] }])), &[], None, &[], 1);
+            let changed = apply(&Quiz::new("Q", Vec::new()), &done.changes);
+            changed.slides.first().map(|slide| {
+                let question = question(slide);
+                question.correct.iter().map(|c| question.answers[c.answer].clone()).collect::<Vec<_>>()
+            })
+        };
+        for right in [json!(["Paris"]), json!({ "text": "Paris" }), json!({ "answer": "Paris" }), json!("Paris")] {
+            assert_eq!(add(right.clone()), Some(vec!["Paris".to_string()]), "{right}");
+        }
+        assert_eq!(add(json!("Paris?")), Some(vec!["Paris?".to_string()]), "the right answer is kept as written");
+        for right in [json!(""), json!([]), json!(null), json!({})] {
+            let correct = add(right.clone());
+            assert!(correct.as_ref().is_none_or(Vec::is_empty), "{right}: a wrong answer marked correct: {correct:?}");
+        }
     }
 
     #[test]
