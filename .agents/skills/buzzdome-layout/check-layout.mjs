@@ -17,7 +17,8 @@
 //                leaderboard leaves it no room; an answer under the bar at
 //                the screen's foot (the buzz bar, the joker strip); a part of
 //                the welcome or registration screen's body under its header
-//                or footer
+//                or footer; beside a stage of another shape, the slide's
+//                background around a screen drawn over it (the leaderboard)
 //
 // Usage (from the repo root, with `cd app && npm run dev` running):
 //   node .claude/skills/buzzdome-layout/check-layout.mjs [--url http://localhost:5173] [--only director|editor|host] [--lang cs|en] [--size WxH] [--shots <dir>]
@@ -269,6 +270,13 @@ function inspectStage() {
         found.push(`stage: .${[...answer.classList].join(".")} lies under .${[...bar.classList].join(".")} (${at(ar)} under ${at(br)})`);
       }
     }
+  }
+  // A screen drawn over the slide (the leaderboard) has its background in the bars beside a stage of another shape too.
+  const bleed = document.querySelector(".stage-bleed");
+  if (stage.querySelector(".overlay") && bleed && getComputedStyle(bleed).visibility !== "hidden") {
+    const point = sr.top > 4 ? [innerWidth / 2, sr.top / 2] : sr.left > 4 ? [sr.left / 2, innerHeight / 2] : null;
+    const there = point && document.elementFromPoint(...point);
+    if (there && !there.closest(".stage-bleed-overlay")) found.push(`stage: beside the stage, ${there.tagName.toLowerCase()}.${[...there.classList].join(".") || there.parentElement?.className} shows around the leaderboard drawn over the slide`);
   }
   // The welcome and registration screens' bars hold their own: nothing of the body (the hint, a row of buzzers) runs under them.
   for (const bar of stage.querySelectorAll(".welcome > .welcome-header, .welcome > .welcome-footer")) {

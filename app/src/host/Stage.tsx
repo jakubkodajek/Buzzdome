@@ -24,6 +24,13 @@ interface StageProps {
   playingBackground?: boolean;
   /** The background fills the whole element, beyond the letterboxed stage (the projector). */
   bleed?: boolean;
+  /**
+   * The screen of a `StageOverlay` drawn over the slide, such as the
+   * leaderboard: with `bleed`, its background covers the slide's beyond
+   * the stage too, so a 16:10 or 4:3 projector shows the overlay's look
+   * all round, not the slide's in bars above and below it.
+   */
+  overlay?: ScreenKey | null;
   children: ReactNode;
 }
 
@@ -34,7 +41,7 @@ interface StageProps {
  * stage, or with `bleed` over the whole element, so a screen of another
  * shape shows the background where the stage leaves bars.
  */
-export function Stage({ className, screen, slide, mode, onHold, playingBackground, bleed = false, children }: StageProps) {
+export function Stage({ className, screen, slide, mode, onHold, playingBackground, bleed = false, overlay = null, children }: StageProps) {
   const frame = useRef<HTMLDivElement>(null);
   const theme = useTheme();
   const builtIn = useResolvedTheme(null);
@@ -57,6 +64,12 @@ export function Stage({ className, screen, slide, mode, onHold, playingBackgroun
       {bleed && (
         <div className="stage-bleed" style={look}>
           {background}
+          {/* Over the slide's, which stays as it plays, so it goes on when the overlay goes. */}
+          {overlay && (
+            <div className="stage-bleed-overlay">
+              <StageBackground layers={resolveBackground(null, theme, overlay, builtIn)} />
+            </div>
+          )}
         </div>
       )}
       <div className={bleed ? "stage bled" : "stage"} style={{ ...look, width: STAGE_W, height: STAGE_H, transform: `translate(-50%, -50%) scale(${scale})` }}>

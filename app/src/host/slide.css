@@ -45,10 +45,19 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* Its layers stack among themselves, all under the stage. */
+  isolation: isolate;
 }
 
 .stage.bled {
   background: none;
+}
+
+/* A screen over the slide (the leaderboard, Stage.tsx): its background over the slide's, as on the stage. */
+.stage-bleed-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 /* Titles, names and big numbers. */

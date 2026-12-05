@@ -422,6 +422,9 @@ const SCENES: Record<string, GameView | null> = {
   explanation: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: quiz.slides[4] }, "nextSlide"),
   leaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: quiz.slides[5] }, "nextSlide"),
   overlay: view({ leaderboardVisible: true }, "startQuestion"),
+  // The leaderboard over a slide with its own background picture (DB-24): on a 16:10 or 4:3 projector the bars above
+  // and below the stage show the leaderboard's background too, not the slide's.
+  overlayOverBackground: view({ leaderboardVisible: true, slide: { ...quiz.slides[1], background: BACKGROUND } as Quiz["slides"][number] }, "startQuestion"),
   final3: view({ phase: { phase: "final", step: 3 }, slideIndex: quiz.slides.length, slide: null, nextSlide: null, previousSlide: quiz.slides.length - 1 }, { finalStep: { place: null } }),
   // The final ranking's first step, before the third place shows.
   final0: view({ phase: { phase: "final", step: 0 }, slideIndex: quiz.slides.length, slide: null, nextSlide: null, previousSlide: quiz.slides.length - 1 }, { finalStep: { place: 3 } }),
