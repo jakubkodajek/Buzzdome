@@ -13,7 +13,7 @@ import { useTheme } from "../theme/context";
 import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/slide-style";
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
 import { podiumBlocks } from "./podium";
-import { chartShares } from "./answer-chart";
+import { chartShares, keepsChartRoom } from "./answer-chart";
 import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { Timer } from "./Timer";
@@ -242,7 +242,9 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const hasMedia = drawnMedia(question, toUrl, files.failed) !== null;
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId]));
+  // The answers keep room for the chart's bars (slide.css), so the fit measures them with it.
+  const chartRoom = keepsChartRoom(view, question);
+  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom]));
 
   let middle: ReactNode = null;
   if (view.results) {
@@ -298,7 +300,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
       {hasMedia && <SlideMedia slide={question} className="question-media" mode={mode} live={{ view, clock }} files={files} />}
 
       {question.answers.length > 0 && (
-        <div className={question.answers.length > MAX_EVERYONE_ANSWERS ? "answers answers-6" : "answers"}>
+        <div className={["answers", question.answers.length > MAX_EVERYONE_ANSWERS ? "answers-6" : "", chartRoom ? "chart-room" : ""].filter(Boolean).join(" ")}>
           {question.answers.map((answer, i) => {
             const share = view.answerShares[i] ?? null;
             const isCorrect = share !== null;

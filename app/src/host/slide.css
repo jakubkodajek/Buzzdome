@@ -632,6 +632,14 @@
   bottom: 30px;
 }
 
+/* With the answer chart on, each answer keeps room at its foot for the bar
+   from the question's first step: the text is centred and fitted above it
+   (fit-text.ts), so a long answer is never drawn under the bar and does
+   not move at the reveal. */
+.answers.chart-room .answer {
+  padding-bottom: 40px;
+}
+
 /* The wrong answers fade at the reveal: a veil in the stage's colour
    (--theme-dim-veil, lighter with the chart, so it reads on them too) lies
    over each tile and its letter, and the text takes a colour that reads on

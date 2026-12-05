@@ -2,7 +2,7 @@
 // everyone-answers question's answer is shown, a bar on each answer for the
 // share of the players the question counted who gave it.
 
-import type { GameView } from "../types";
+import type { GameView, QuestionSlide } from "../types";
 
 /** Each answer's share of the players the current question counted, from 0 to 1; none while there is no chart to draw. */
 export function chartShares(view: GameView): number[] | null {
@@ -10,4 +10,13 @@ export function chartShares(view: GameView): number[] | null {
   if (!revealed || !view.settings.answerChart || !view.answerCounts || !view.results) return null;
   const counted = view.results.right + view.results.wrong + view.results.none;
   return counted > 0 ? view.answerCounts.map((count) => count / counted) : null;
+}
+
+/**
+ * Whether the answers keep room at their foot for the chart's bars: the
+ * setting is on for an everyone-answers question, from its first step, so
+ * the text is fitted above the bars and does not move at the reveal.
+ */
+export function keepsChartRoom(view: GameView, question: Pick<QuestionSlide, "mode">): boolean {
+  return view.settings.answerChart && question.mode === "everyone";
 }

@@ -621,6 +621,20 @@ const SCENES: Record<string, GameView | null> = {
     answerCounts: [1, 2, 1, 0],
     results: { right: 2, wrong: 2, none: 1 },
   }, "showAnswer"),
+  // Long answers on three lines with the answer chart on: the bars keep room under the text.
+  longChart: view({
+    phase: { phase: "question", step: "revealed", winner: null },
+    slide: {
+      ...quiz.slides[1],
+      text: "Které město je hlavním městem Moravskoslezského kraje a zároveň třetím největším městem České republiky, hned po Praze a Brně?",
+      answers: ["Opava, historická metropole českého Slezska", "Ostrava", "Frýdek-Místek, dvojměstí na řece Ostravici", "Nový Jičín, město klobouků pod Beskydami a Frenštátu"],
+    } as Quiz["slides"][number],
+    results: { right: 2, wrong: 2, none: 1 },
+    players: players(answered.map((a, i) => ({ ...a, delta: [84, 80, 0, 0, 0][i] || null }))),
+    answeredCount: 4,
+    answerCounts: [1, 2, 1, 0],
+    settings: { ...DEFAULT_QUIZ_SETTINGS, answerChart: true },
+  }, "nextSlide"),
   // One answer as long as an answer may be and one word (AD-5): both columns keep one width, the word is drawn smaller before it breaks.
   longWordAnswer: view({
     slide: { ...quiz.slides[1], answers: [LONG_WORD.padEnd(TEXT_LIMITS.answer, "s"), "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
