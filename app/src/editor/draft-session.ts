@@ -75,6 +75,8 @@ export class DraftSession {
   private readonly listeners = new Set<() => void>();
   /** The last change given; the draft has it once a write of it (or of a later one) works. */
   private latest: Write | null = null;
+  /** The latest write the backend took. */
+  private landed: Write | null = null;
   /** The draft the editor has open: the one it loaded, or the one that replaced it. */
   private open: string | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
@@ -176,20 +178,27 @@ export class DraftSession {
 
   /**
    * The draft `draft` was saved with `quiz` (inside the save's `exclusive`,
-   * so no write has run since). A change of that quiz still waiting to be
-   * tried again is in the file now: it is written as saved instead, as a
-   * retry with its old `unsaved` would mark the saved quiz unsaved again. A
-   * later change is not saved and stays as it is.
+   * so no write has run since), and the save put that quiz in the draft.
+   * The latest change is then unsaved exactly when it is another quiz, and
+   * that is what the draft gets, whatever `unsaved` it was given with: an
+   * Undo while the file was written is back to the quiz saved before, so it
+   * was given as saved, and an Undo and Redo back to the quiz being saved
+   * was given as unsaved. A change of that quiz not written yet (waiting, or
+   * to be tried again) is written as saved, as its old `unsaved` would mark
+   * the saved quiz unsaved again; another quiz is written again as unsaved,
+   * even one written before, since the save replaced it in the draft.
    */
   saved(draft: string, quiz: Quiz): void {
     const pending = this.latest;
-    if (pending?.draft !== draft || pending.quiz !== quiz || this.status.notWritten === null) return;
-    this.write(draft, quiz, false, pending.checked);
+    if (pending?.draft !== draft) return;
+    if (pending.quiz !== quiz) this.write(draft, pending.quiz, true, pending.checked);
+    else if (pending !== this.landed) this.write(draft, quiz, false, pending.checked);
   }
 
   private async store(write: Write): Promise<void> {
     try {
       write.checked(await this.api.editorUpdate(write.draft, write.quiz, write.unsaved, write.edit));
+      this.landed = write;
       if (write === this.latest) this.update({ notWritten: null });
     } catch (error) {
       // A later write follows anyway, and a replaced draft's quiz is gone.
