@@ -517,7 +517,11 @@ fn whole_range(capabilities: &[Capability]) -> Option<Channel> {
         _ => return None,
     };
     let same = capabilities.iter().all(|c| c.kind == first.kind && c.color() == first.color() && !c.falling());
-    (same && whole && first.dark_at(0)).then_some(kind)
+    // Ranges of fixed brightness ("off", then "bright") switch a lamp or a
+    // relay: a shutter (`shutter`), never a dimmer that would switch it off
+    // below the middle and flicker it with a pulsing look.
+    let switches = capabilities.iter().all(|c| c.text("brightness").is_some());
+    (same && whole && first.dark_at(0) && !switches).then_some(kind)
 }
 
 /// A shutter: its first "Open" value, or a lamp switch's "bright" one, and
@@ -760,6 +764,23 @@ mod tests {
             "modes": [{ "name": "2-channel", "channels": ["Dimmer", "Lamp"] }]
         });
         assert_eq!(channels(definition), [Channel::DimmerRange { dark: 255, bright: 0 }, Channel::Shutter { open: 255, closed: 0 }]);
+    }
+
+    #[test]
+    fn a_lamp_switch_over_two_fixed_ranges_is_a_shutter_not_a_dimmer() {
+        // As a relay pack's switch channel: off below the middle, on above it.
+        let definition = json!({
+            "name": "Relay pack",
+            "availableChannels": {
+                "Switch": { "capabilities": [
+                    { "dmxRange": [0, 127], "type": "Intensity", "brightness": "off" },
+                    { "dmxRange": [128, 255], "type": "Intensity", "brightness": "bright" }
+                ] },
+                "Always off": { "capability": { "type": "Intensity", "brightness": "off" } }
+            },
+            "modes": [{ "name": "Switch", "channels": ["Switch", "Always off"] }]
+        });
+        assert_eq!(channels(definition), [Channel::Shutter { open: 128, closed: 0 }, Channel::Unused]);
     }
 
     #[test]
