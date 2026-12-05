@@ -372,7 +372,7 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
     <div className="start-pane">
       {showStart.starting ? (
         <p className="muted" role="status">
-          {t("quizOpening")}
+          {t(showStart.reading ? "showStartReading" : "quizOpening")}
         </p>
       ) : (
         <p className="muted">{t(resumableShow(showStart.last) ? "welcome" : "welcomeNoResume")}</p>

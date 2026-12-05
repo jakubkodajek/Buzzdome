@@ -98,8 +98,13 @@ export function resumeInfo(t: Translate, lang: Lang, last: SessionSummary): stri
 
 /** Starting a show from the Director. */
 export interface ShowStart {
-  /** A start is under way: every way to start one waits for it. */
+  /**
+   * A start is under way, from the moment it reads the last show (and a new
+   * show the draft) again: every way to start one waits for it.
+   */
   starting: boolean;
+  /** The start reads the last show (and the draft) before it asks or starts; `starting` is set too. */
+  reading: boolean;
   /** The last show, which Resume offers while there is one, or why it cannot be read. */
   last: LastSession;
   /** The editor's draft as it was when the Director opened (none when it could not be read). */
@@ -140,9 +145,17 @@ export function useShowStart(): ShowStart {
   const draft = useDraftState();
   const recent = useRecentFiles();
   const [starting, setStarting] = useState(false);
+  const [reading, setReading] = useState(false);
   // Also a ref: two clicks before the next render would both see `starting` false.
   const busy = useRef(false);
 
+  // The reads before a question or a start can take seconds after a crash
+  // (the journal replays) or while the editor's changes are written: the
+  // Director says so, and the start buttons wait, until they are done.
+  const readFirst = useCallback(<T>(read: Promise<T>) => {
+    setReading(true);
+    return read.finally(() => setReading(false));
+  }, []);
   const begin = useCallback(
     (call: () => Promise<unknown>) => {
       setStarting(true);
@@ -165,7 +178,7 @@ export function useShowStart(): ShowStart {
       };
       const ask = async (found: F | null) => {
         if (found === null) return declined();
-        const question = await questionWhenRead(t, readLastSession(), readDraftState(), found);
+        const question = await readFirst(questionWhenRead(t, readLastSession(), readDraftState(), found));
         const go = question === null || (await confirmAction(t, question.text, question.ok));
         return go ? begin(() => call(found)) : declined();
       };
@@ -178,7 +191,7 @@ export function useShowStart(): ShowStart {
           }),
       );
     },
-    [t, run, begin],
+    [t, run, begin, readFirst],
   );
   const start = useCallback((call: () => Promise<unknown>) => startOf(() => Promise.resolve(undefined), call), [startOf]);
   // Read again either way: a file that is gone leaves the list, and one picked goes first in it.
@@ -205,7 +218,7 @@ export function useShowStart(): ShowStart {
         else begin(() => call(choice === "edits"));
       };
       run(
-        readLastSession()
+        readFirst(readLastSession())
           .then((last) => (last.state === "failed" ? Promise.reject(last.problem) : ask(last.session)))
           .catch((error: unknown) => {
             busy.current = false;
@@ -213,9 +226,9 @@ export function useShowStart(): ShowStart {
           }),
       );
     },
-    [t, caution, run, begin],
+    [t, caution, run, begin, readFirst],
   );
-  return { starting, last, draft, recent, start, startFile, resume };
+  return { starting: starting || reading, reading, last, draft, recent, start, startFile, resume };
 }
 
 /**
