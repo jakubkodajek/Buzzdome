@@ -461,7 +461,7 @@ export function useReadAloudSwitch(view: GameView | null): ReadAloudSwitch | nul
   const set = (readAloud: ReadAloud) => {
     if (readAloud !== what) dispatch({ type: "setReadAloud", readAloud });
   };
-  return { what, quiz, set, toggle: () => void steps.flip(() => set(what === "off" ? readingSwitchedOn(quiz) : "off")) };
+  return { what, quiz, set, toggle: () => void steps.flip("readAloud", () => set(what === "off" ? readingSwitchedOn(quiz) : "off")) };
 }
 
 /** How loud the voice reads: as the quiz's effects, at the player's volume. */
