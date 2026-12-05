@@ -113,11 +113,11 @@ const DELETE_KEYS = new Set(["Delete", "Backspace"]);
 
 /**
  * Where Delete and Backspace belong to the control used last (a switch, an
- * answer's toggle, a menu item, a property, a table cell), so they never
+ * answer's toggle, a menu item, a property, a table cell, the AI panel), so they never
  * delete a slide. A clicked ribbon button keeps the focus (WebView2), yet
  * they still delete the selection after it, as in an office ribbon.
  */
-const OWNS_DELETE = "[role=switch], .answer-toggles, [role^=menuitem], .properties-panel, .slide-table";
+const OWNS_DELETE = "[role=switch], .answer-toggles, [role^=menuitem], .properties-panel, .slide-table, .ai-panel";
 
 /**
  * Whether the key `combo` pressed on `target` is the target's own: a field

@@ -97,6 +97,7 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
   const [dropping, setDropping] = useState(false);
   const [picked, setPicked] = useState<HTMLInputElement | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
+  const messageBox = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
     // Read again each time the panel opens: the model may have been chosen meanwhile.
     api.aiLocalModel().then(setInfo, (error: unknown) => change({ failed: errorNotice(t, error) }));
@@ -213,6 +214,9 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
     // What was typed joins the conversation at once, as in a chat, with the files added since the last message, which leave the message box for its bubble.
     const sent = prompt === "" && added.length === 0 ? [] : [entry({ role: "user", text: prompt, files: added.map((file) => file.id) })];
     change({ entries: [...state.entries, ...sent], pending: sent[0]?.id ?? null, message: "", job: { step: "preparing", making }, saying: "", failed: null });
+    // The button that sent it turns off or gives way to Stop, which would drop the focus to the page, where Backspace deletes the selected slide and Enter edits it: the message box keeps it.
+    const box = messageBox.current;
+    if (box?.closest(".ai-panel")?.contains(document.activeElement) || document.activeElement === document.body) box?.focus();
     try {
       const attachments = await prepare(current, making, draft);
       // Cancelled while a file was prepared: nothing is asked.
@@ -396,12 +400,15 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
                   </ul>
                 )}
                 <textarea
+                  ref={messageBox}
                   value={message}
                   rows={1}
                   maxLength={info?.maxPromptChars}
                   aria-label={t("aiPanelMessage")}
                   placeholder={t(entries.length === 0 ? "aiPanelMessageFirst" : "aiPanelMessageNext")}
-                  disabled={job !== null}
+                  // Read-only, not disabled, while the model writes: a disabled box would drop the focus to the page, where Backspace deletes the selected slide.
+                  readOnly={job !== null}
+                  aria-disabled={job !== null || undefined}
                   onChange={(e) => change({ message: e.target.value })}
                   onKeyDown={(e) => {
                     if (keyCombo(e) === CREATE_KEYS[0]) {
