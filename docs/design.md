@@ -2287,7 +2287,13 @@ change what a replay does.
   (`lights_hold`, `lights_blackout`), which the lights take again at
   the next start, so a restart or crash does not light a blacked-out room
   (a held look the setup no longer has is let go of when the setup is kept
-  and at start, as look ids are reused),
+  and at start, as look ids are reused), and the look the running show's
+  stage shows (`Live::stage_look`, by the desk's own rule,
+  `lights::StageLooks`): handed to a thread of its own that writes it,
+  so the show thread never waits for the disk, and cleared when the show
+  ends. A show resumed after a crash gives the lights its stage with that
+  look (`Control::Resume`), so a stage that keeps the look before shows the
+  look it had, not the no-show look; a new show ignores it,
   and tells the lights thread what the show did: after every show change and
   every tick of the show thread it queues the cues of the change's effects,
   then the stage, slide and buzz, only when they changed. Sending is a

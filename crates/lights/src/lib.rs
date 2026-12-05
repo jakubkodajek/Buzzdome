@@ -31,7 +31,7 @@ pub mod look;
 pub mod setup;
 pub mod signals;
 
-pub use desk::Desk;
+pub use desk::{Desk, StageLooks};
 pub use dmx::{Universe, UNIVERSE_SIZE};
 pub use engine::{Control, Lights, LightsStatus, OutputStatus};
 pub use setup::{Channel, Fixture, FixtureId, Flash, LightsSetup, Look, LookEffect, LookId, MessageSetup, MidiTarget, OscTarget, OutputChoice};

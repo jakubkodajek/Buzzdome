@@ -7,6 +7,40 @@ use crate::dmx::Universe;
 use crate::look::{dark, draw, Slots};
 use crate::setup::{LightsSetup, LookId};
 use quiz_core::{Cue, Stage};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Which look each stage of a setup takes, and which looks it has: what
+/// decides the look of the show's stage. The one rule for it, for the desk
+/// and for the app, which keeps the stage's look for a resume after a crash.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StageLooks {
+    stages: BTreeMap<Stage, LookId>,
+    looks: BTreeSet<LookId>,
+}
+
+impl StageLooks {
+    pub fn new(setup: &LightsSetup) -> StageLooks {
+        StageLooks { stages: setup.stages.clone(), looks: setup.looks.iter().map(|look| look.id).collect() }
+    }
+
+    /// The look `stage` shows: its own, or else `before` (the look of the
+    /// last stage that had one) while the setup has it.
+    pub fn look(&self, stage: Stage, before: Option<LookId>) -> Option<LookId> {
+        self.stages.get(&stage).copied().or(self.known(before))
+    }
+
+    /// The look a show resumed in `stage` shows: its own, or else `kept`,
+    /// the look its stage showed before the app stopped, or else
+    /// `before` when the setup lacks that.
+    pub fn resumed(&self, stage: Stage, kept: Option<LookId>, before: Option<LookId>) -> Option<LookId> {
+        self.look(stage, self.known(kept).or(before))
+    }
+
+    /// `look` while the setup has it.
+    pub fn known(&self, look: Option<LookId>) -> Option<LookId> {
+        look.filter(|id| self.looks.contains(id))
+    }
+}
 
 /// What the lights show, apart from how far a fade is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +60,8 @@ struct Fade {
 pub struct Desk {
     setup: LightsSetup,
     stage: Stage,
+    /// The setup's looks for the stages.
+    stage_looks: StageLooks,
     /// The look of the stage, or of the last stage that had one.
     stage_look: Option<LookId>,
     /// A cue's look and when it ends.
@@ -45,9 +81,10 @@ impl Desk {
     /// A desk with no show, dark until its first frame fades to the no-show look.
     pub fn new(setup: LightsSetup) -> Desk {
         let last = dark(&setup);
-        let stage_look = setup.stages.get(&Stage::NoShow).copied();
+        let stage_looks = StageLooks::new(&setup);
+        let stage_look = stage_looks.look(Stage::NoShow, None);
         let slots = Slots::new(&setup);
-        Desk { setup, stage: Stage::NoShow, stage_look, flash: None, hold: None, blackout: false, shown: Shown::Dark, since_ms: 0, fade: None, last, slots }
+        Desk { setup, stage: Stage::NoShow, stage_looks, stage_look, flash: None, hold: None, blackout: false, shown: Shown::Dark, since_ms: 0, fade: None, last, slots }
     }
 
     pub fn setup(&self) -> &LightsSetup {
@@ -58,7 +95,8 @@ impl Desk {
     /// or flashed that is gone ends.
     pub fn set_setup(&mut self, setup: LightsSetup) {
         let exists = |id: &LookId| setup.look(*id).is_some();
-        self.stage_look = setup.stages.get(&self.stage).copied().or(self.stage_look.filter(exists));
+        self.stage_looks = StageLooks::new(&setup);
+        self.stage_look = self.stage_looks.look(self.stage, self.stage_look);
         self.hold = self.hold.filter(exists);
         self.flash = self.flash.filter(|(id, _)| exists(id));
         self.slots = Slots::new(&setup);
@@ -69,10 +107,22 @@ impl Desk {
     pub fn set_stage(&mut self, stage: Stage) {
         if stage != self.stage {
             self.stage = stage;
-            if let Some(&look) = self.setup.stages.get(&stage) {
-                self.stage_look = Some(look);
-            }
+            self.stage_look = self.stage_looks.look(stage, self.stage_look);
         }
+    }
+
+    /// Takes the stage of a show resumed after the app stopped, with
+    /// `kept`, the look its stage showed then (`StageLooks::resumed`): a
+    /// stage that keeps the look before shows that one again, not the
+    /// no-show look.
+    pub fn resume(&mut self, stage: Stage, kept: Option<LookId>) {
+        self.stage = stage;
+        self.stage_look = self.stage_looks.resumed(stage, kept, self.stage_look);
+    }
+
+    /// The look of the show's stage, whatever a flash, hold or blackout shows.
+    pub fn stage_look(&self) -> Option<LookId> {
+        self.stage_look
     }
 
     /// Flashes the look of `cue`, if it has one, from `now`.
@@ -360,6 +410,58 @@ mod tests {
         desk.set_stage(Stage::Lobby);
         sent.extend((100..200).map(|i| desk.frame(i * 25).get(at + 1)));
         assert!(sent.iter().all(|&v| v == open || v == closed), "between closed {closed} and open {open}: {sent:?}");
+    }
+
+    /// The default setup with "Answering" set to keep the look before.
+    fn answering_keeps_the_look_before() -> LightsSetup {
+        let mut setup = LightsSetup::default();
+        setup.stages.remove(&Stage::Answering);
+        assert_eq!(setup.check(), Ok(()));
+        setup
+    }
+
+    #[test]
+    fn a_show_resumed_in_a_stage_that_keeps_the_look_before_shows_the_look_it_had() {
+        let setup = answering_keeps_the_look_before();
+        let question = setup.stages[&Stage::QuestionReady];
+        let mut played = Desk::new(setup.clone());
+        played.set_stage(Stage::Lobby);
+        played.set_stage(Stage::QuestionReady);
+        played.set_stage(Stage::Answering);
+        played.frame(0);
+        assert_eq!((played.look(), played.stage_look()), (Some(question), Some(question)));
+        // The app restarts: before the show resumes the room shows the no-show look.
+        let no_show = setup.stages[&Stage::NoShow];
+        let mut resumed = Desk::new(setup.clone());
+        resumed.frame(0);
+        assert_eq!(resumed.look(), Some(no_show));
+        resumed.resume(Stage::Answering, Some(question));
+        resumed.frame(10_000);
+        assert_eq!(resumed.look(), Some(question));
+        // With no look kept it is the look before, as ever.
+        let mut none_kept = Desk::new(setup);
+        none_kept.resume(Stage::Answering, None);
+        none_kept.frame(0);
+        assert_eq!(none_kept.look(), Some(no_show));
+    }
+
+    #[test]
+    fn a_resumed_stage_with_its_own_look_or_a_kept_look_that_is_gone_ignores_it() {
+        let setup = answering_keeps_the_look_before();
+        let lobby = setup.stages[&Stage::Lobby];
+        let mut own = Desk::new(setup.clone());
+        own.resume(Stage::Lobby, Some(2));
+        own.frame(0);
+        assert_eq!(own.look(), Some(lobby));
+        let mut gone = Desk::new(setup.clone());
+        gone.resume(Stage::Answering, Some(99));
+        gone.frame(0);
+        assert_eq!(gone.look(), Some(setup.stages[&Stage::NoShow]));
+        let looks = StageLooks::new(&setup);
+        assert_eq!(looks.known(Some(99)), None);
+        assert_eq!(looks.resumed(Stage::Answering, Some(99), Some(3)), Some(3));
+        assert_eq!(looks.look(Stage::Answering, Some(4)), Some(4));
+        assert_eq!(looks.look(Stage::Lobby, Some(4)), Some(lobby));
     }
 
     #[test]

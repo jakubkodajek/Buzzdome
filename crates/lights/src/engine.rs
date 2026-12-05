@@ -29,6 +29,9 @@ pub enum Control {
     /// Holds a look whatever the show does, or lets go.
     Hold(Option<LookId>),
     Blackout(bool),
+    /// The stage of a show resumed after the app stopped, with the look
+    /// its stage showed then (`Desk::resume`).
+    Resume { stage: Stage, kept: Option<LookId> },
 }
 
 /// The output as the Director shows it.
@@ -225,6 +228,7 @@ impl Thread {
             Control::Signal(signal) => self.signal(&signal),
             Control::Hold(look) => self.desk.hold(look),
             Control::Blackout(on) => self.desk.blackout(on),
+            Control::Resume { stage, kept } => self.desk.resume(stage, kept),
         }
     }
 

@@ -554,6 +554,7 @@ fn start_show(app: &AppHandle, quiz: Quiz, source_path: Option<String>, media_ro
 /// Makes `game` the running show, journaled in `session` (none in a test
 /// run), and gives it the prepared team names as its first command.
 fn begin_show(app: &AppHandle, inner: &mut Inner, game: Game, session: Option<Session>) -> CmdResult<()> {
+    stage_lights::show_begins(app, false);
     // The show runs even if its journal refuses the names; the Director says why.
     let named = teams::begin(inner, game, session, now_ms());
     if let Ok(effects) = &named {
@@ -935,6 +936,7 @@ async fn resume_last_session(app: AppHandle, take_edits: bool) -> CmdResult<Vec<
         let show = resume_show(&root, now_ms(), &media_folders(&app)?, edited)?;
         inner.media_root = show.media_root;
         replace_show(&mut inner, Some(show.game), Some(show.session));
+        stage_lights::show_begins(&app, true);
         // The show thread tries a refused recovery again (`Ticker::tick`).
         inner.recovery_due = show.recovery_due;
         inner.save_problem = show.save_problem;
