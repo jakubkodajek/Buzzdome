@@ -92,6 +92,23 @@ struct LiveKept {
     file: AppFile,
 }
 
+impl LiveKept {
+    /// A setup is kept: lets go of a held or kept look `setup` lacks
+    /// (`Live::fit`) and keeps the live state in the file, also when the
+    /// file still held what it was read as for a refused setup
+    /// (`as_read`), so it agrees with the lights; one that cannot be
+    /// written is noted only, as in `Live::fit_and_keep`.
+    fn setup_kept(&self, setup: &LightsSetup) {
+        let mut live = self.live.lock().unwrap();
+        let as_read = self.as_read.lock().unwrap().take();
+        if live.fit(setup) || as_read.is_some() {
+            if let Err(e) = self.file.store(&*live) {
+                app_log::note(&format!("a held look that is gone is still kept: {e}"));
+            }
+        }
+    }
+}
+
 /// Reads the blackout, the held look and the stage's look kept at
 /// `live_path`, fitted to `setup` (`Live::fit`). Not kept against a default
 /// that stands in for a `refused` setup: the file stays as the
@@ -446,10 +463,7 @@ pub async fn lights_store(app: AppHandle, setup: LightsSetup) -> CmdResult<()> {
         state.file.store(&setup)?;
         *state.setup.lock().unwrap() = setup.clone();
         *state.refused.lock().unwrap() = None;
-        let mut live = state.live.live.lock().unwrap();
-        *state.live.as_read.lock().unwrap() = None;
-        live.fit_and_keep(&setup, &state.live.file);
-        drop(live);
+        state.live.setup_kept(&setup);
         state.told_setup(&setup);
         state.lights.send(Control::Setup(setup));
         Ok(())
@@ -612,6 +626,27 @@ mod tests {
         keep_stage_looks(kept.clone(), looks);
         let (_, file) = AppFile::load::<Live>(path.clone());
         assert_eq!(file, Live { blackout: true, hold: Some(20), stage_look: Some(2) }, "the file keeps the quizmaster's hold");
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_setup_stored_after_a_refused_one_keeps_the_live_state_the_lights_have() {
+        let path = std::env::temp_dir().join(format!("lights-live-refused-store-{}.json", std::process::id()));
+        // The quizmaster held look 20 of the own setup, which is refused at
+        // this start, so the default, which lacks it, stands in.
+        std::fs::write(&path, r#"{"blackout":false,"hold":20}"#).unwrap();
+        let kept = read_live(path.clone(), &LightsSetup::default(), true);
+        assert_eq!(kept.live.lock().unwrap().hold, None, "the lights let go of it");
+        // The Lights tab stores a setup that has a look 20 again (look ids are reused).
+        let mut stored = LightsSetup::default();
+        let mut look = stored.looks[0].clone();
+        look.id = 20;
+        stored.looks.push(look);
+        kept.setup_kept(&stored);
+        assert_eq!(*kept.as_read.lock().unwrap(), None);
+        // The next start holds what the lights held: nothing.
+        let next = read_live(path.clone(), &stored, false);
+        assert_eq!(next.live.lock().unwrap().hold, None, "the Director showed no hold, so the next start holds none");
         std::fs::remove_file(path).unwrap();
     }
 
