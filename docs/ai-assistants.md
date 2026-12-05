@@ -414,7 +414,8 @@ writes. No address is needed:
    reasoned past its limit, say) has the prompt itself searched.
 2. Addresses written in the prompt are read, with two of their pages that
    say most about a company (about us, history, products, contact;
-   `links_to_follow`). The model's guesses at an address are not used: a
+   `links_to_follow`, chosen from the page's first 2 000 links,
+   `MAX_LINKS`). The model's guesses at an address are not used: a
    guessed domain led to another company of the same name.
 3. Each search goes to DuckDuckGo's HTML page, which needs no key (Open
    WebUI's web search uses it the same way), and its two best results are

@@ -284,7 +284,7 @@ pub fn read_page(html: &str) -> Page {
             "meta" if attribute(tag, "name").is_some_and(|n| n.eq_ignore_ascii_case("description")) => {
                 page.description = attribute(tag, "content").unwrap_or_default();
             }
-            "a" if !closing => {
+            "a" if !closing && page.links.len() < MAX_LINKS => {
                 if let Some(href) = attribute(tag, "href") {
                     page.links.push(href);
                 }
@@ -432,16 +432,23 @@ pub fn says_nothing(url: &str) -> bool {
     NOT_TELLING.iter().any(|word| lower.contains(word))
 }
 
+/// The links of a page that are kept (`read_page`) and considered for
+/// following (`links_to_follow`): a site's menu and footer have far fewer,
+/// and a page of millions would otherwise take long to sort out.
+pub const MAX_LINKS: usize = 2_000;
+
 /// File types a link to which is no page.
 const NOT_PAGES: [&str; 16] = ["pdf", "jpg", "jpeg", "png", "gif", "webp", "svg", "zip", "doc", "docx", "xls", "xlsx", "mp4", "mp3", "css", "js"];
 
-/// Of `links` on the page at `base`, at most `max` other pages of the same
-/// site worth reading, those whose address says most about the company
+/// Of `links` on the page at `base` (the first `MAX_LINKS`), at most `max`
+/// other pages of the same site worth reading, those whose address says most about the company
 /// first (`TELLING`), then the shortest.
 pub fn links_to_follow(base: &Url, links: &[String], max: usize) -> Vec<Url> {
     let host = base.host_str().map(|h| h.trim_start_matches("www.").to_ascii_lowercase());
     let mut found: Vec<(usize, Url)> = Vec::new();
-    for link in links {
+    // The paths found, without a trailing '/': each page is followed once.
+    let mut paths = std::collections::HashSet::new();
+    for link in links.iter().take(MAX_LINKS) {
         let Ok(mut url) = base.join(link.trim()) else { continue };
         url.set_fragment(None);
         let same_site = url.host_str().map(|h| h.trim_start_matches("www.").to_ascii_lowercase()) == host;
@@ -450,7 +457,7 @@ pub fn links_to_follow(base: &Url, links: &[String], max: usize) -> Vec<Url> {
         if !matches!(url.scheme(), "http" | "https") || !same_site || NOT_PAGES.contains(&extension.as_str()) || path == base.path().trim_end_matches('/') || path.is_empty() {
             continue;
         }
-        if found.iter().any(|(_, had)| had.path().trim_end_matches('/') == path) || says_nothing(url.as_str()) {
+        if says_nothing(url.as_str()) || !paths.insert(path.to_string()) {
             continue;
         }
         let lower = url.path().to_ascii_lowercase();
@@ -576,6 +583,22 @@ mod tests {
             .to_vec();
         let followed: Vec<String> = links_to_follow(&base, &links, 3).iter().map(Url::to_string).collect();
         assert_eq!(followed, ["https://www.pekarna.cz/o-nas/", "https://www.pekarna.cz/produkty", "https://www.pekarna.cz/kontakt.html"]);
+    }
+
+    #[test]
+    fn a_page_of_very_many_links_is_followed_in_linear_time() {
+        let base = Url::parse("https://firma.cz/").unwrap();
+        let links: Vec<String> = (0..200_000).map(|n| format!("/{n}")).collect();
+        let started = std::time::Instant::now();
+        assert_eq!(links_to_follow(&base, &links, 2).len(), 2);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+        // A page keeps its first MAX_LINKS links.
+        let html: String = links.iter().map(|link| format!("<a href={link}>")).collect();
+        assert_eq!(read_page(&html).links, links[..MAX_LINKS]);
+        // The same page however its link is written is followed once.
+        let same = ["/o-nas", "/o-nas/", "https://www.firma.cz/o-nas#tym", "/kontakt", "/kontakt/"].map(String::from);
+        let followed: Vec<String> = links_to_follow(&base, &same, 5).iter().map(Url::to_string).collect();
+        assert_eq!(followed, ["https://firma.cz/o-nas", "https://firma.cz/kontakt"]);
     }
 
     #[test]
