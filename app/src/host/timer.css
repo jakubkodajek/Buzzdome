@@ -92,7 +92,9 @@
   display: grid;
   place-items: center;
   padding-bottom: 18px;
-  font-size: 76px;
+  /* Three or four digits (limits of 100 s up to MAX_TIME_LIMIT_S) drawn
+     smaller by their count (--chars), so they stay inside the ring. */
+  font-size: calc(76px * min(1, 2.6 / var(--chars, 1)));
   color: #1b2235;
   text-shadow: none;
 }

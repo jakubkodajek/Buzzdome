@@ -13,7 +13,7 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_NAME_CHARS, MAX_PLAYER_VOLUME, MAX_POINTS, MAX_TEXT_SIZE, TEXT_LIMITS } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_NAME_CHARS, MAX_PLAYER_VOLUME, MAX_POINTS, MAX_TEXT_SIZE, MAX_TIME_LIMIT_S, TEXT_LIMITS } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
@@ -468,6 +468,8 @@ const SCENES: Record<string, GameView | null> = {
   fullBillboardPicture: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
   fullExplanationPicture: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: { ...quiz.slides[4], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
   background: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], background: BACKGROUND } }, "nextSlide"),
+  // A ring clock with the longest time limit (AD-53): four digits inside the ring.
+  ringLongClock: view({ slide: { ...quiz.slides[1], timeLimitS: MAX_TIME_LIMIT_S, style: { timer: "ring" } } as Quiz["slides"][number] }, "startQuestion"),
   // A question's video in each step, with its effect fading over the answer time.
   videoReady: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: VIDEO } }, "startQuestion"),
   videoRunning: view({
