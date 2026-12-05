@@ -31,6 +31,15 @@ describe("errorText", () => {
     expect(errorNotice(cs, { code: "notNow" })).toEqual({ text: "V tomto kroku to nejde." });
   });
 
+  it("words Tauri's refusal of a value the command cannot hold, keeping its own words as the detail", () => {
+    const tauri = "invalid args `buzzer` for command `receiver_learn_start`: invalid value: integer `70000`, expected u16";
+    expect(errorNotice(cs, tauri)).toEqual({ text: "Tuhle hodnotu aplikace nepřijala.", detail: tauri });
+    expect(errorNotice(en, tauri)).toEqual({ text: "The app did not take this value.", detail: tauri });
+    expect(errorText(en, tauri)).toBe(`The app did not take this value. (${tauri})`);
+    // Any other string stays as it is.
+    expect(errorNotice(en, "command not found")).toEqual({ text: "command not found" });
+  });
+
   it("says a recent quiz is gone, or where it was when its folder is away too", () => {
     expect(errorText(cs, { code: "quizFileGone", name: "Hospoda.quiz" })).toBe(
       "Kvíz Hospoda.quiz byl smazán nebo přesunut, a tak zmizel ze seznamu Naposledy otevřené.",
