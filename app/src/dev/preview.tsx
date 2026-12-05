@@ -93,7 +93,7 @@ const recentGone = params.get("recent") === "gone";
 const update = params.get("update");
 /** `slide`: the fourth slide has no answers list, so it fails to render; `view`: the show's view has no players, so the Director's screen does. */
 const broken = params.get("broken");
-/** `refused`: the backend refuses every lights setup the Lights tab stores. */
+/** `refused`: the backend refuses every lights setup the Lights tab stores; `refusedAtStart`: the setup kept was refused at start and copied aside. */
 const lightsStore = params.get("lights");
 /** `one`: only the laptop's screen, the Director's, is connected. */
 const oneMonitor = params.get("monitors") === "one";
@@ -1252,7 +1252,7 @@ mockIPC(
           platform: "linux",
         };
       case "lights_info":
-        return { setup: LIGHTS_SETUP, status: { output: { kind: "connected", name: "Art-Net 255.255.255.255" }, messages: null, look: 2, hold: null, blackout: false }, settingsError: null, refused: null };
+        return { setup: LIGHTS_SETUP, status: { output: { kind: "connected", name: "Art-Net 255.255.255.255" }, messages: null, look: 2, hold: null, blackout: false }, settingsError: null, ...(lightsStore === "refusedAtStart" ? { refused: { problem: "pastUniverse", name: "Par vlevo" }, refusedKeptAs: "C:\\Users\\Quiz\\AppData\\Roaming\\cz.kodajek.quizshow\\lights.json.refused" } : { refused: null, refusedKeptAs: null }) };
       case "lights_store": {
         called.push({ cmd, ...(payload as object) });
         if (lightsStore === "refused") return Promise.reject({ code: "lightsRefused", refused: { problem: "pastUniverse", name: "Par vlevo" } });

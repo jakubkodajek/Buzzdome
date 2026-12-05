@@ -158,7 +158,7 @@ export function LightsTab() {
         () => {
           kept.current = next;
           // A setup kept is the one in use, so a setup refused at start no longer is the news.
-          setInfo((i) => i && { ...i, refused: null });
+          setInfo((i) => i && { ...i, refused: null, refusedKeptAs: null });
           if (!last()) return;
           setStored("kept");
           setRefused(null);
@@ -230,7 +230,14 @@ export function LightsTab() {
         {info.settingsError && (
           <NoticeBox notice={settingsLostNotice(t, t("lightsSettingsLost"), info.settingsError)} />
         )}
-        {info.refused && <NoticeBox notice={{ text: t("lightsRefusedKept", { problem: setupErrorText(t, info.refused) }) }} />}
+        {info.refused && (
+          <NoticeBox
+            notice={{
+              text: t("lightsRefusedKept", { problem: setupErrorText(t, info.refused) }),
+              detail: info.refusedKeptAs === null ? t("lightsRefusedNotCopied") : t("settingsKeptAs", { path: info.refusedKeptAs }),
+            }}
+          />
+        )}
         <OutputSection output={setup.output} onChange={(output) => change((s) => ({ ...s, output }))} />
         <FixturesSection setup={setup} change={change} />
         <LooksSection setup={setup} change={change} />

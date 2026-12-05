@@ -186,8 +186,8 @@ pub struct StageLights {
     /// The setup as kept.
     setup: Mutex<LightsSetup>,
     /// Why the setup kept at start was not used: it did not pass its
-    /// checks. Cleared once a setup is kept.
-    refused: Mutex<Option<SetupError>>,
+    /// checks; and where it was copied. Cleared once a setup is kept.
+    refused: Mutex<Option<Refused>>,
     /// What the lights were last told of the show. A leaf lock: taken
     /// under the show state and under `storing`, and nothing is taken under it.
     told: Mutex<Told>,
@@ -300,21 +300,30 @@ impl StageLights {
     }
 }
 
+/// A kept setup that did not pass its checks, so the default stands in for it.
+#[derive(Debug, Clone)]
+struct Refused {
+    why: SetupError,
+    /// Where it was copied (`AppFile::copy_aside`); none when it could not be.
+    kept_as: Option<String>,
+}
+
 /// Reads the setup kept at `path`: one that cannot be read is kept aside
 /// (`AppFile::load`), and one that does not pass its checks (edited by
 /// hand, or by another version) is copied aside (`AppFile::copy_aside`),
 /// so the next change kept does not lose it, and is not used: the
-/// default stands in for it. Gives why it was refused.
-fn read_setup(path: PathBuf) -> (AppFile, LightsSetup, Option<SetupError>) {
+/// default stands in for it. Gives why it was refused and where it went.
+fn read_setup(path: PathBuf) -> (AppFile, LightsSetup, Option<Refused>) {
     let (file, kept) = AppFile::load::<LightsSetup>(path);
     if let Some(lost) = file.lost() {
         app_log::note(&format!("lights setup not read: {} (kept as {:?})", lost.detail, lost.kept_as));
     }
     match kept.check() {
         Ok(()) => (file, kept, None),
-        Err(refused) => {
-            app_log::note(&format!("lights setup refused: {refused} (copied to {:?})", file.copy_aside()));
-            (file, LightsSetup::default(), Some(refused))
+        Err(why) => {
+            let kept_as = file.copy_aside().map(|aside| aside.display().to_string());
+            app_log::note(&format!("lights setup refused: {why} (copied to {kept_as:?})"));
+            (file, LightsSetup::default(), Some(Refused { why, kept_as }))
         }
     }
 }
@@ -361,6 +370,10 @@ pub struct LightsInfo {
     pub settings_error: Option<SettingsLost>,
     /// Why the kept setup was not used, if so.
     pub refused: Option<SetupError>,
+    /// Where that setup was copied, so the quizmaster can find it; none
+    /// when it was used or could not be copied (the next change kept
+    /// writes over it).
+    pub refused_kept_as: Option<String>,
 }
 
 /// The interfaces and MIDI outputs on this computer.
@@ -374,11 +387,13 @@ pub struct LightsDevices {
 
 #[tauri::command]
 pub fn lights_info(state: State<StageLights>) -> LightsInfo {
+    let refused = state.refused.lock().unwrap().clone();
     LightsInfo {
         setup: state.setup.lock().unwrap().clone(),
         status: state.lights.status(),
         settings_error: state.file.lost().cloned(),
-        refused: state.refused.lock().unwrap().clone(),
+        refused_kept_as: refused.as_ref().and_then(|refused| refused.kept_as.clone()),
+        refused: refused.map(|refused| refused.why),
     }
 }
 
@@ -502,9 +517,10 @@ mod tests {
         let original = serde_json::to_string_pretty(&setup).unwrap();
         std::fs::write(&path, &original).unwrap();
         let (file, used, refused) = read_setup(path.clone());
-        assert!(refused.is_some());
         assert_eq!(used, LightsSetup::default());
         let aside = dir.join("lights.json.refused");
+        // The Lights tab says where it went.
+        assert_eq!(refused.and_then(|refused| refused.kept_as), Some(aside.display().to_string()));
         assert_eq!(std::fs::read_to_string(&aside).unwrap(), original);
         // A second start keeps the one copy.
         let (_, _, again) = read_setup(path.clone());
