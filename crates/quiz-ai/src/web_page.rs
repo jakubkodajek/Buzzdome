@@ -133,15 +133,27 @@ fn strip_tags(html: &str) -> String {
     out
 }
 
+/// Endings of file names a request may name (an attached presentation,
+/// `firma.pptx`): a bare word with one is no site, though a few are also
+/// top-level domains (`.zip`, `.mov`), which a scheme or `www.` still name.
+const FILE_ENDINGS: [&str; 35] = [
+    "pptx", "ppt", "odp", "docx", "doc", "odt", "rtf", "txt", "pdf", "xlsx", "xls", "ods", "csv", "json", "xml", "quiz", "zip", "rar", "jpg", "jpeg", "png",
+    "gif", "webp", "svg", "bmp", "heic", "tiff", "mp3", "wav", "ogg", "flac", "mp4", "mov", "avi", "webm",
+];
+
 /// The web addresses written in `text` (`https://firma.cz/o-nas`,
-/// `www.firma.cz`, `firma.cz`): a request that names a company's site.
+/// `www.firma.cz`, `firma.cz`): a request that names a company's site. A
+/// file name (`firma.pptx`, `FILE_ENDINGS`) is none.
 pub fn addresses_in(text: &str) -> Vec<Url> {
     let mut found: Vec<Url> = Vec::new();
     for word in text.split_whitespace() {
         let word = word.trim_matches(|c: char| matches!(c, ',' | '.' | ';' | ':' | '!' | '?' | '(' | ')' | '"' | '\'' | '„' | '“' | '<' | '>'));
         // A host (`firma.cz`), with a path or not (`firma.cz/o-nas`).
         let host = word.split('/').next().unwrap_or_default();
-        let named = word.contains("://") || word.starts_with("www.") || host.rsplit_once('.').is_some_and(|(name, end)| !name.is_empty() && (2..=6).contains(&end.len()) && end.chars().all(|c| c.is_ascii_alphabetic()) && !word.contains('@'));
+        let bare = |(name, end): (&str, &str)| {
+            !name.is_empty() && (2..=6).contains(&end.len()) && end.chars().all(|c| c.is_ascii_alphabetic()) && !word.contains('@') && !FILE_ENDINGS.contains(&end.to_ascii_lowercase().as_str())
+        };
+        let named = word.contains("://") || word.starts_with("www.") || host.rsplit_once('.').is_some_and(bare);
         if !named {
             continue;
         }
@@ -747,6 +759,15 @@ mod tests {
         assert_eq!(addresses_in("podle webu pekarna.cz/o-nas").iter().map(Url::to_string).collect::<Vec<_>>(), ["https://pekarna.cz/o-nas"]);
         // A date or a number with a slash is no address.
         assert!(addresses_in("Kolo 1.5/3 a datum 12.3/2024").is_empty());
+    }
+
+    #[test]
+    fn a_file_name_in_a_request_is_no_site() {
+        let found = |text: &str| addresses_in(text).iter().map(Url::to_string).collect::<Vec<_>>();
+        assert!(found("Udělej kvíz z prezentace firma.pptx").is_empty());
+        assert_eq!(found("podle quiz.json a otazky.docx a foto.JPG, final.quiz pak pekarna.cz"), ["https://pekarna.cz/"]);
+        // A scheme or www. makes one a site whatever its ending.
+        assert_eq!(found("viz https://example.zip a www.firma.mov"), ["https://example.zip/", "https://www.firma.mov/"]);
     }
 
     #[test]

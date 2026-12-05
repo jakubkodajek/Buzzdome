@@ -466,6 +466,18 @@ mod tests {
     }
 
     #[test]
+    fn a_file_the_request_names_is_not_looked_up_as_a_site() {
+        let fetched = RefCell::new(Vec::new());
+        let fetch = |url: &str| {
+            fetched.borrow_mut().push(url.to_string());
+            Some((url.to_string(), "<title>Pekárna</title><p>Text.</p>".to_string()))
+        };
+        let found = research(&model(), &asked("Udělej kvíz z prezentace firma.pptx, otazky.docx a foto.jpg pro pekarna.cz", true), &AtomicBool::new(false), &|_| {}, plan(&[]), fetch, true).unwrap();
+        assert_eq!(fetched.into_inner(), ["https://pekarna.cz/"]);
+        assert!(!found.failed);
+    }
+
+    #[test]
     fn a_search_reads_its_best_results_once_and_none_on_the_local_network() {
         let results = r#"<a class="result__a" href="//duckduckgo.com/l/?uddg=http%3A%2F%2F192.168.1.1%2Fadmin&rut=x">Router</a>
             <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.bakerini.cz%2Fkontakt%2F&rut=x">Bakerini</a>
