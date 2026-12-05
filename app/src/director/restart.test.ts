@@ -31,15 +31,20 @@ describe("restartOutcome", () => {
 
   it("on No tells that the step the question would take by itself now waits for Next, when it closed while asking paused the clock", () => {
     const settings = (allAnswered: "wait" | "reveal" | "nextSlide") => ({ ...running.settings, allAnswered });
-    const closedHeld = { ...viewIn({ phase: "question", step: "closed" }, { next: true }), settings: settings("reveal") };
+    const closedHeld = { ...viewIn({ phase: "question", step: "closed" }, { next: true }), settings: settings("reveal"), stepHeld: true };
     const autoStep = { action: "reveal", inMs: 3_000, totalMs: 3_000 } as const;
     expect(restartOutcome(false, asked, closedHeld)).toEqual({ notice: "restartStepHeld", tone: "warn" });
     expect(restartOutcome(false, asked, { ...closedHeld, settings: settings("nextSlide") })).toEqual({ notice: "restartStepHeld", tone: "warn" });
     // The step is on its way (older rules), the quiz takes no step by itself, the clock was not paused by asking, or another slide.
-    expect(restartOutcome(false, asked, { ...closedHeld, autoStep })).toBeNull();
-    expect(restartOutcome(false, asked, { ...closedHeld, settings: settings("wait") })).toBeNull();
+    expect(restartOutcome(false, asked, { ...closedHeld, autoStep, stepHeld: false })).toBeNull();
+    expect(restartOutcome(false, asked, { ...closedHeld, settings: settings("wait"), stepHeld: false })).toBeNull();
     expect(restartOutcome(false, askedRunning, closedHeld)).toBeNull();
     expect(restartOutcome(false, asked, { ...closedHeld, slideIndex: 1 })).toBeNull();
+  });
+
+  it("on No says nothing of a held step when none was due: the question closed by time up, or the quizmaster ended it", () => {
+    const closed = { ...viewIn({ phase: "question", step: "closed" }, { next: true }), settings: { ...running.settings, allAnswered: "reveal" as const }, stepHeld: false };
+    expect(restartOutcome(false, asked, closed)).toBeNull();
   });
 
   it("tells why the question no longer starts again, from where the show is", () => {

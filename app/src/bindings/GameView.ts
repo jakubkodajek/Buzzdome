@@ -90,6 +90,10 @@ stepNo: number,
  */
 autoStep: AutoStepView | null, 
 /**
+ * See `Game::step_held`.
+ */
+stepHeld: boolean, 
+/**
  * The quiz's settings, for what the windows show: the projector hides
  * what they say it hides.
  */
