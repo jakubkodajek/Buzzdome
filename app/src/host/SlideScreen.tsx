@@ -14,7 +14,7 @@ import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/sli
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
 import { podiumBlocks } from "./podium";
 import { chartShares, keepsChartRoom } from "./answer-chart";
-import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, waitingStrip } from "./crowd";
+import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, waitingBuzzers, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
@@ -231,7 +231,6 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const closed = step === "closed" || step === "revealed";
   const remaining = clock?.remainingMs ?? null;
   const enabled = view.players.filter((p) => p.enabled);
-  const waiting = enabled.filter((p) => !p.answered);
   // In the show the quiz's settings can keep the answer and a buzz's points off the screen (spec QZ-11);
   // a hidden answer hides the counts that would give it away too.
   const show = mode === "show";
@@ -250,7 +249,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   if (view.results) {
     if (!hidesAnswer) middle = <ResultBars results={view.results} />;
   } else if (question.mode === "everyone" && !closed) {
-    middle = <Waiting buzzers={waiting.map((p) => p.buzzer)} />;
+    middle = <Waiting buzzers={waitingBuzzers(view.players)} />;
   }
 
   const buzzed = view.players.find((p) => p.buzzer === view.buzzed);

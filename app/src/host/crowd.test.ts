@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunks, LEADERBOARD_COLUMNS, LEADERBOARD_ROWS, leaderboardPages, longestWord, MAX_WAITING_CELLS, queueStrip, waitingStrip } from "./crowd";
+import { chunks, LEADERBOARD_COLUMNS, LEADERBOARD_ROWS, leaderboardPages, longestWord, MAX_WAITING_CELLS, queueStrip, waitingBuzzers, waitingStrip } from "./crowd";
 
 describe("waitingStrip", () => {
   it("gives every waiting buzzer a cell while they fit, in more rows as more wait", () => {
@@ -74,5 +74,12 @@ describe("longestWord", () => {
     expect(longestWord("Ústav pro studium záhad, Ostrava-Poruba")).toBe(8);
     expect(longestWord("Zlatá Čeština — Špičkoví")).toBe(8);
     expect(longestWord("  Tým \t Dvacet ")).toBe(6);
+  });
+});
+
+describe("waitingBuzzers", () => {
+  it("lists the buzzers still to answer by number, not in the ranking order the view gives", () => {
+    const player = (buzzer: number, answered = false, enabled = true) => ({ buzzer, answered, enabled });
+    expect(waitingBuzzers([player(5), player(3), player(1, true), player(2), player(4), player(6, false, false)])).toEqual([2, 3, 4, 5]);
   });
 });

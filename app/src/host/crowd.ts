@@ -32,6 +32,19 @@ export function waitingStrip(waiting: number): WaitingStrip {
 }
 
 /**
+ * The buzzers still to answer, by number: `players` come in ranking order
+ * (`GameView.players`), which changes every question, and a team finds its
+ * number in a long strip only if the numbers stay in order. The last cell
+ * that counts the rest stands for the highest numbers.
+ */
+export function waitingBuzzers(players: readonly { buzzer: number; enabled: boolean; answered: boolean }[]): number[] {
+  return players
+    .filter((p) => p.enabled && !p.answered)
+    .map((p) => p.buzzer)
+    .sort((a, b) => a - b);
+}
+
+/**
  * How many characters a team name's longest word has, a word ending where
  * a line may break (a space, after a dash), so slide.css can draw the name
  * small enough for that word to fit a line of its registration cell.
