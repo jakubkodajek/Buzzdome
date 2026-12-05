@@ -10,6 +10,7 @@ import { ErrorBoundary, QuietBoundary, RenderFailed } from "../error-boundary";
 import { errorNotice, errorText } from "../messages";
 import { NoticeBox, NotSavedBanner } from "../notice";
 import {
+  resumableShow,
   useBackendEvent,
   useClock,
   useGameView,
@@ -366,7 +367,7 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
   const { t } = useApp();
   const run = useRun();
   const { recent } = showStart;
-  const stale = staleFile(showStart.draft);
+  const stale = staleFile(showStart.draft.state === "read" ? showStart.draft.draft : null);
   return (
     <div className="start-pane">
       {showStart.starting ? (
@@ -374,7 +375,7 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
           {t("quizOpening")}
         </p>
       ) : (
-        <p className="muted">{t(showStart.last.session ? "welcome" : "welcomeNoResume")}</p>
+        <p className="muted">{t(resumableShow(showStart.last) ? "welcome" : "welcomeNoResume")}</p>
       )}
       {stale && (
         <div className="start-stale">
@@ -480,7 +481,8 @@ function CommandPanel(props: {
       setResumeProblem(null);
       return api.resumeLastSession(takeEdits).then((warnings) => warnings.length > 0 && caution(warnings.map((w) => errorText(t, w)).join(" ")), setResumeProblem);
     });
-  const problem = resumeProblem ?? last.problem;
+  const problem = resumeProblem ?? (last.state === "failed" ? last.problem : null);
+  const resumable = resumableShow(last);
 
   const latestView = useLatest(view);
   const hint = (key: string) => keyHint(t, key);
@@ -509,11 +511,11 @@ function CommandPanel(props: {
         {!view ? (
           <>
             {/* First while it is offered: after a crash it is the way back. */}
-            {last.session && (
+            {resumable && (
               <CommandButton
                 icon={<NextIcon />}
                 label={t("resume")}
-                hint={resumeInfo(t, lang, last.session)}
+                hint={resumeInfo(t, lang, resumable)}
                 disabled={showStart.starting}
                 onClick={resume}
               />
