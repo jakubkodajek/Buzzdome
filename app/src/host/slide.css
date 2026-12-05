@@ -957,6 +957,15 @@
   min-height: calc(10 * 70px + 9 * 10px);
 }
 
+/* A full page with its places under it (857px) leaves the heading too little
+   of a centred slide's room (920px): the slide takes less padding and gap
+   then, so the heading keeps its full size above a page of twenty. */
+.center-slide:has(> .leaderboard.paged) {
+  gap: 24px;
+  padding-top: 40px;
+  padding-bottom: 40px;
+}
+
 .leaderboard-page {
   margin: 0;
   font-size: 34px;

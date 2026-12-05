@@ -12,7 +12,9 @@
 //   off-screen   a control lies outside the window with no way to scroll to it
 //   stage        (projector scenes) a text reaches past the 1920x1080 stage,
 //                is cut off by a box it lies in, or spills out of its own box
-//                (an answer's text out of its tile, the seconds out of the clock)
+//                (an answer's text out of its tile, the seconds out of the clock);
+//                a ranking's heading drawn at its smallest because the
+//                leaderboard leaves it no room
 //
 // Usage (from the repo root, with `cd app && npm run dev` running):
 //   node .claude/skills/buzzdome-layout/check-layout.mjs [--url http://localhost:5173] [--only director|editor|host] [--lang cs|en] [--size WxH] [--shots <dir>]
@@ -248,6 +250,12 @@ function inspectStage() {
     if (tr.left < box.left - tolerance || tr.right > box.right + tolerance || tr.top < box.top - overhang || tr.bottom > box.bottom + overhang) {
       found.push(`stage: ${what} spills out of its ${tile ? "tile" : "box"} (${at(tr)} in ${at(box)})`);
     }
+  }
+  // A ranking (end of round, final) whose leaderboard leaves its heading no room at any size: the heading shrinks to its floor.
+  for (const slide of stage.querySelectorAll(".center-slide")) {
+    if (!slide.querySelector(".leaderboard")) continue;
+    const fit = parseFloat(slide.style.getPropertyValue("--fit") || "1");
+    if (fit <= 0.3) found.push(`stage: the ranking's heading is drawn at its floor (--fit ${fit}): the leaderboard leaves it no room`);
   }
   return [...new Set(found)];
 }
