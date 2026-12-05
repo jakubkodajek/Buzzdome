@@ -302,7 +302,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const noSlide = slide === null;
   // A file operation under way takes no other, and the editor stays open until it ends (its result lands here).
   const busy = editor.status.busy !== null;
-  // Changes the AI assistant writes land in this Studio: leaving it meanwhile would lose them.
+  // Changes the AI assistant writes land in this Studio: leaving it meanwhile (back to the Director, or into a test run) would lose them.
   const aiMaking = useAiMaking();
   const built: Actions = {
     file: { label: t("ribbonFile"), keys: ["F1", "Alt+F"], inFields: true, run: () => setBackstage("info") },
@@ -388,9 +388,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
       },
     },
     notes: { label: t("viewNotes"), icon: <NotesIcon />, checked: notesShown, run: () => setNotesShown(!notesShown) },
-    testRun: { label: t("testFromStart"), icon: <PlayIcon />, keys: ["F5"], inFields: true, appliesField: true, disabled: slides.length === 0 || busy, run: () => testRun() },
+    testRun: { label: t("testFromStart"), icon: <PlayIcon />, keys: ["F5"], inFields: true, appliesField: true, disabled: slides.length === 0 || busy || aiMaking, note: aiMaking ? t("editorAiExit") : undefined, run: () => testRun() },
     quizSettings: { label: t("quizSettings"), icon: <GearIcon />, disabled: !open, run: () => setBackstage("settings") },
-    testRunHere: { label: t("testFromHere"), icon: <PreviewIcon />, keys: ["Shift+F5"], inFields: true, appliesField: true, disabled: noSlide || busy || view === "categories", run: () => testRun(index) },
+    testRunHere: { label: t("testFromHere"), icon: <PreviewIcon />, keys: ["Shift+F5"], inFields: true, appliesField: true, disabled: noSlide || busy || aiMaking || view === "categories", note: aiMaking ? t("editorAiExit") : undefined, run: () => testRun(index) },
     importSheet: sheet.importSheet,
     sheetTemplate: sheet.sheetTemplate,
     exportSheet: sheet.exportSheet,

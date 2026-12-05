@@ -550,13 +550,17 @@ fn import_row(row: &Row, categories: &[Category], place: &Place, shuffler: &mut 
     // Only a section reads a leading line break, as an empty title.
     let raw = row.get(Field::Text);
     let text = raw.trim_start().to_string();
-    // Answers keep their places among the sheet's answer columns up to the
-    // last one filled, so an empty cell between them stays an empty answer
-    // and the others their letters.
+    // With a right answer marked, answers keep their places among the
+    // sheet's answer columns up to the last one filled, so an empty cell
+    // between them stays an empty answer and the others their letters.
+    // With none marked the first answer is right and all are shuffled
+    // (`question`), so empty cells are no answers: the first one filled is right.
     let columns = (0..MAX_ANSWERS).map(Field::Answer).filter(|&field| row.has_column(field));
     let cells: Vec<Option<(String, bool)>> = columns.map(|field| answer(row.get(field))).collect();
+    let marked = cells.iter().flatten().any(|(_, correct)| *correct);
     let filled = cells.iter().rposition(Option::is_some).map_or(0, |last| last + 1);
-    let answers: Vec<(String, bool)> = cells.into_iter().take(filled).map(Option::unwrap_or_default).collect();
+    let answers: Vec<(String, bool)> =
+        if marked { cells.into_iter().take(filled).map(Option::unwrap_or_default).collect() } else { cells.into_iter().flatten().collect() };
     let content = match kind {
         Some(Kind::Question) => SlideContent::Question(question(text, answers, None, row, place, shuffler, notes)),
         Some(Kind::FastestFinger) => SlideContent::Question(question(text, answers, Some(AnswerMode::FastestFinger), row, place, shuffler, notes)),
@@ -1766,6 +1770,12 @@ mod tests {
         let imported = import(&[&["Question", "Answer 1", "Answer 2", "Answer 3", "Answer 4"], &["Q?", "", "[B]", "", ""]]);
         let back = question(slides(&imported)[0]);
         assert_eq!((back.answers.clone(), correct(back)), (vec![String::new(), "B".to_string()], vec![1]));
+
+        // With none marked the first answer filled is right, as before: an empty cell is no answer to be right.
+        let imported = import(&[&["Question", "Answer 1", "Answer 2", "Answer 3"], &["Q?", "", "Right", "Wrong"]]);
+        let back = question(slides(&imported)[0]);
+        assert_eq!(back.answers.len(), 2);
+        assert_eq!(back.answers[correct(back)[0]], "Right");
     }
 
     #[test]

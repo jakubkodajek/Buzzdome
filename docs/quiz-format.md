@@ -529,7 +529,7 @@ File › Import shows an example sheet, its headings and types taken from
 | --- | --- | --- |
 | `Type` | `Typ` | The slide type (below); `Question` for a question, which an empty cell also means. |
 | `Question` | `Otázka` | The text. |
-| `Answer 1`-`Answer 6` | `Odpověď 1`-`Odpověď 6` | Answers. `[Paris]` marks a right one, and every answer in brackets is right; with none marked, the first is right and the answers are shuffled. Answers keep their columns up to the last one filled: an empty cell between filled ones is an empty answer, so the others keep their letters. |
+| `Answer 1`-`Answer 6` | `Odpověď 1`-`Odpověď 6` | Answers. `[Paris]` marks a right one, and every answer in brackets is right; with none marked, the first is right and the answers are shuffled. With a right one marked, answers keep their columns up to the last one filled: an empty cell between filled ones is an empty answer, so the others keep their letters; with none marked, empty cells are skipped. |
 | `Notes` | `Poznámky` | Notes for the quizmaster. |
 | `Answer time` | `Čas na odpověď` | Seconds, 0 to 3600; 20 when empty. |
 | `Points`, `Points at end` | `Body`, `Body na konci` | Points (10 when empty), falling from the start to the end value when both are given. |
