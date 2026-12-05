@@ -1,11 +1,12 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { ANSWER_LETTERS } from "../answers";
 import { TEXT_LIMITS } from "../bindings/Constants";
 import { useApp } from "../app-context";
 import type { StringKey } from "../i18n";
-import { isCorrect, slideTitle } from "../quiz";
+import { useLatest } from "../hooks";
+import { isCorrect, sameContext, slideContexts, slideTitle, type SlideContext } from "../quiz";
 import { createStore, useStore } from "../store";
-import type { Quiz, Slide } from "../types";
+import type { Category, Quiz, Slide } from "../types";
 import type { Action } from "./actions";
 import { ContextMenu } from "./controls";
 import { slideProperties, type SlideEditing } from "./properties";
@@ -22,6 +23,9 @@ const COLUMNS: [ColumnId, StringKey][] = [
   ["penalty", "propPenalty"],
   ["notes", "notes"],
 ];
+
+/** The categories of a quiz without any, one array so rows are not drawn again for a new empty one. */
+const NO_CATEGORIES: readonly Category[] = [];
 
 /** The columns hidden, kept while the editor is not shown (a test run, the Director). */
 const hiddenColumns = createStore<ReadonlySet<ColumnId>>(new Set());
@@ -44,6 +48,25 @@ export function TableView({ quiz, selected, onSelect, onOpen, editingFor }: Tabl
   const hidden = useStore(hiddenColumns);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const shown = (column: ColumnId) => !hidden.has(column);
+  // A row is drawn again only when what it shows changes (its slide, place, context or selection), not on
+  // every keystroke in another row: what it calls is the latest of the editor's, read when it is called.
+  const contexts = useMemo(() => slideContexts(quiz), [quiz]);
+  const latest = useLatest({ editingFor, onSelect, onOpen });
+  const rowEditing = useCallback((slide: Slide, context: SlideContext, categories: readonly Category[]): SlideEditing => {
+    const now = () => latest.current.editingFor(slide);
+    return {
+      slide,
+      context,
+      categories,
+      update: (change, field) => now().update(change, field),
+      chooseMedia: (kinds, apply) => now().chooseMedia(kinds, apply),
+      trimSound: () => now().trimSound(),
+      trimVideo: () => now().trimVideo(),
+      normalizeSound: () => now().normalizeSound(),
+    };
+  }, [latest]);
+  const select = useCallback((index: number) => latest.current.onSelect(index), [latest]);
+  const openRow = useCallback((index: number) => latest.current.onOpen(index), [latest]);
 
   const columnActions: Action[] = COLUMNS.map(([column, label]) => ({
     label: t(label),
@@ -77,11 +100,14 @@ export function TableView({ quiz, selected, onSelect, onOpen, editingFor }: Tabl
             <SlideRow
               key={slide.id}
               index={i}
+              slide={slide}
+              context={contexts[i]}
+              categories={quiz.categories ?? NO_CATEGORIES}
               selected={i === selected}
-              editing={editingFor(slide)}
-              shown={shown}
-              onSelect={() => onSelect(i)}
-              onOpen={() => onOpen(i)}
+              hidden={hidden}
+              editingFor={rowEditing}
+              onSelect={select}
+              onOpen={openRow}
             />
           ))}
         </tbody>
@@ -92,17 +118,35 @@ export function TableView({ quiz, selected, onSelect, onOpen, editingFor }: Tabl
   );
 }
 
-function SlideRow(props: { index: number; selected: boolean; editing: SlideEditing; shown: (column: ColumnId) => boolean; onSelect: () => void; onOpen: () => void }) {
-  const { index, selected, editing, shown, onSelect, onOpen } = props;
+interface SlideRowProps {
+  index: number;
+  slide: Slide;
+  /** What the slide shows from the rest of the quiz; compared by what it shows. */
+  context: SlideContext;
+  /** The quiz's categories, whose look the slide can take on (the same array while they do not change). */
+  categories: readonly Category[];
+  selected: boolean;
+  hidden: ReadonlySet<ColumnId>;
+  /** How the row's slide is changed: the same function on every render, whose changes go through the latest `TableViewProps.editingFor`. */
+  editingFor: (slide: Slide, context: SlideContext, categories: readonly Category[]) => SlideEditing;
+  onSelect: (index: number) => void;
+  onOpen: (index: number) => void;
+}
+
+/** A slide's row, drawn again only when its props change (`sameRow`). */
+const SlideRow = memo(function SlideRow({ index, slide, context, categories, selected, hidden, editingFor, onSelect, onOpen }: SlideRowProps) {
   const { t } = useApp();
-  const { slide, update } = editing;
+  const editing = editingFor(slide, context, categories);
+  const { update } = editing;
   const rows = slideProperties(t, editing);
+  const shown = (column: ColumnId) => !hidden.has(column);
+  const select = () => onSelect(index);
   const q = slide.type === "question" ? slide : null;
   const cell = (column: ColumnId, content: ReactNode) => shown(column) && <td className={q ? "" : "na"}>{content}</td>;
 
   return (
-    <tr className={selected ? "selected" : ""} onFocusCapture={onSelect} onClick={onSelect}>
-      <th scope="row" className="row-number" onDoubleClick={onOpen}>
+    <tr className={selected ? "selected" : ""} onFocusCapture={select} onClick={select}>
+      <th scope="row" className="row-number" onDoubleClick={() => onOpen(index)}>
         {index + 1}
       </th>
       <td>{rows.type.control}</td>
@@ -164,5 +208,19 @@ function SlideRow(props: { index: number; selected: boolean; editing: SlideEditi
         </td>
       )}
     </tr>
+  );
+}, sameRow);
+
+function sameRow(a: SlideRowProps, b: SlideRowProps): boolean {
+  return (
+    a.index === b.index &&
+    a.slide === b.slide &&
+    sameContext(a.context, b.context) &&
+    a.categories === b.categories &&
+    a.selected === b.selected &&
+    a.hidden === b.hidden &&
+    a.editingFor === b.editingFor &&
+    a.onSelect === b.onSelect &&
+    a.onOpen === b.onOpen
   );
 }
