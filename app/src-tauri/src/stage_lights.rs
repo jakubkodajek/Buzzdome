@@ -156,12 +156,7 @@ impl StageLights {
     /// (edited by hand) is not used; the lights start with the default.
     /// The blackout and the held look kept at `live_path` stand again.
     pub fn start(app: &AppHandle, path: PathBuf, live_path: PathBuf) -> StageLights {
-        let (file, kept) = AppFile::load::<LightsSetup>(path);
-        if let Some(lost) = file.lost() {
-            app_log::note(&format!("lights setup not read: {} (kept as {:?})", lost.detail, lost.kept_as));
-        }
-        let refused = kept.check().err();
-        let setup = if refused.is_some() { LightsSetup::default() } else { kept };
+        let (file, setup, refused) = read_setup(path);
         let notify = {
             let app = app.clone();
             move |status: &LightsStatus| {
@@ -174,7 +169,13 @@ impl StageLights {
         if let Some(lost) = live_file.lost() {
             app_log::note(&format!("lights blackout and hold not read: {} (kept as {:?})", lost.detail, lost.kept_as));
         }
-        live.fit_and_keep(&setup, &live_file);
+        // Not kept against a default that stands in for a refused setup:
+        // the file stays as the quizmaster's own setup left it.
+        if refused.is_some() {
+            live.fit(&setup);
+        } else {
+            live.fit_and_keep(&setup, &live_file);
+        }
         let held = Held { hold: live.hold, blackout: live.blackout };
         let lights = Lights::start(setup.clone(), held, now_ms, lights::engine::Openers::default(), notify);
         let looks = StageLooks::new(&setup);
@@ -268,6 +269,25 @@ impl StageLights {
     fn cue(&self, cue: Cue) {
         self.lights.send(Control::Cue(cue));
         self.lights.send(Control::Signal(lights::Signal::Cue { cue }));
+    }
+}
+
+/// Reads the setup kept at `path`: one that cannot be read is kept aside
+/// (`AppFile::load`), and one that does not pass its checks (edited by
+/// hand, or by another version) is copied aside (`AppFile::copy_aside`),
+/// so the next change kept does not lose it, and is not used: the
+/// default stands in for it. Gives why it was refused.
+fn read_setup(path: PathBuf) -> (AppFile, LightsSetup, Option<SetupError>) {
+    let (file, kept) = AppFile::load::<LightsSetup>(path);
+    if let Some(lost) = file.lost() {
+        app_log::note(&format!("lights setup not read: {} (kept as {:?})", lost.detail, lost.kept_as));
+    }
+    match kept.check() {
+        Ok(()) => (file, kept, None),
+        Err(refused) => {
+            app_log::note(&format!("lights setup refused: {refused} (copied to {:?})", file.copy_aside()));
+            (file, LightsSetup::default(), Some(refused))
+        }
     }
 }
 
@@ -439,6 +459,33 @@ mod tests {
         live.change(|live| live.hold = Some(13), &with_new);
         assert_eq!(live.hold, Some(13));
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_refused_setup_is_copied_aside_before_a_change_overwrites_it() {
+        let dir = std::env::temp_dir().join(format!("lights-refused-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(LIGHTS_FILE);
+        // The quizmaster's setup with a value out of range, as a hand edit leaves it.
+        let mut setup = serde_json::to_value(LightsSetup::default()).unwrap();
+        setup["master"] = serde_json::json!(101);
+        setup["looks"][0]["name"] = serde_json::json!("My own look");
+        let original = serde_json::to_string_pretty(&setup).unwrap();
+        std::fs::write(&path, &original).unwrap();
+        let (file, used, refused) = read_setup(path.clone());
+        assert!(refused.is_some());
+        assert_eq!(used, LightsSetup::default());
+        let aside = dir.join("lights.json.refused");
+        assert_eq!(std::fs::read_to_string(&aside).unwrap(), original);
+        // A second start keeps the one copy.
+        let (_, _, again) = read_setup(path.clone());
+        assert!(again.is_some());
+        assert!(!dir.join("lights.json.refused-2").exists());
+        // The next change kept leaves the copy.
+        file.store(&used).unwrap();
+        assert_eq!(std::fs::read_to_string(&aside).unwrap(), original);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

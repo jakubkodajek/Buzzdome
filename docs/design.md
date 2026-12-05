@@ -2281,6 +2281,8 @@ change what a replay does.
   so the crate's tests need no device libraries.
 - `app/src-tauri/src/stage_lights.rs` keeps the setup in `lights.json`
   (`AppFile`, checked with `LightsSetup::check` before it is kept or used;
+  one refused at start is copied to `lights.json.refused` and the default
+  stands in for it, without rewriting `lights-live.json` against that;
   `lights_store` writes off the windows' thread under a lock of its own
   held until the lights have the setup, so the last kept is the one used),
   keeps the quizmaster's blackout and held look in `lights-live.json`
