@@ -819,9 +819,23 @@ fn fit(slide: &mut Slide, row: &Row, place: &Place, notes: &mut Notes) {
     }
 }
 
-/// A whole number, also as Excel may write one (`10.0`, `10,0`).
+/// A whole number, also as Excel may write one (`10.0`, `10,0`). A comma
+/// that groups thousands (`1,000`) is refused: it means a thousand in
+/// English and 1 in Czech, so neither reading is safe.
 fn integer(value: &str) -> Option<i64> {
+    if groups_thousands(value) {
+        return None;
+    }
     value.parse().ok().or_else(|| decimal(value).filter(|n| n.fract() == 0.0 && n.abs() < 1e15).map(|n| n as i64))
+}
+
+/// `value` is digits grouped in threes by commas, as `1,000` or `-12,345,000`.
+fn groups_thousands(value: &str) -> bool {
+    let mut groups = value.strip_prefix('-').unwrap_or(value).split(',');
+    let first = groups.next().unwrap_or_default();
+    let digits = |group: &str| group.bytes().all(|b| b.is_ascii_digit());
+    let rest: Vec<&str> = groups.collect();
+    (1..=3).contains(&first.len()) && digits(first) && !rest.is_empty() && rest.iter().all(|group| group.len() == 3 && digits(group))
 }
 
 /// A whole number in `range`, as the type it is stored in.
@@ -1317,6 +1331,24 @@ mod tests {
             [
                 &ImportIssue::BadValue { column: "Answer time".into(), value: "soon".into() },
                 &ImportIssue::BadValue { column: "Points".into(), value: "1000000".into() },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_number_with_a_thousands_comma_is_not_read_as_a_decimal() {
+        // "1,000" is a thousand in English and 1 in Czech: refused with a
+        // note, not imported as 1 point. A decimal comma still reads.
+        let imported = import(&[&["Question", "Points", "Penalty", "Answer time"], &["A", "1,000", "-1,000", "10,0"], &["B", "12,345,000", "5", "20"]]);
+        let a = question(slides(&imported)[0]);
+        assert_eq!((a.points, a.penalty, a.time_limit_s), (DEFAULT_POINTS, 0, 10));
+        assert_eq!(question(slides(&imported)[1]).points, DEFAULT_POINTS);
+        assert_eq!(
+            issues(&imported),
+            [
+                &ImportIssue::BadValue { column: "Points".into(), value: "1,000".into() },
+                &ImportIssue::BadValue { column: "Penalty".into(), value: "-1,000".into() },
+                &ImportIssue::BadValue { column: "Points".into(), value: "12,345,000".into() },
             ]
         );
     }
