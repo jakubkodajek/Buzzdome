@@ -243,6 +243,13 @@ describe("slides", () => {
     expect(setSoundOptions(billboard, { replay }).sound?.replay).toBeNull();
   });
 
+  it("starts a sound with the clock on slides with a clock only", () => {
+    const board = setSound(newSlide("billboard", "b"), "media/b.mp3");
+    expect(setSoundOptions(board, { start: "withClock" }).sound?.start).toBe(board.sound?.start);
+    const onDemand = setSoundOptions(board, { start: "onDemand" });
+    expect(setSoundOptions(onDemand, { start: "withClock", volume: 50 }).sound).toMatchObject({ start: "onDemand", volume: 50 });
+  });
+
   it("keeps a video's options playable: parts, volume, speed and intro pause within limits", () => {
     const clip = setVideo(question(), "media/clip.mp4");
     expect(clip.video).toEqual({

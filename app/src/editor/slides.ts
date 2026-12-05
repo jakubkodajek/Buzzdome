@@ -364,13 +364,16 @@ export function setSound(slide: Slide, file: string | null): Slide {
 
 /**
  * Changes the sound's options, kept playable (see `playable`): loudness
- * gain within its limits to 0.1 dB.
+ * gain within its limits to 0.1 dB, and a start with the clock on slides
+ * with a clock only, so a selection of a question and a billboard set
+ * together keeps the billboard's start.
  */
 export function setSoundOptions(slide: Slide, options: Partial<Omit<SoundClip, "file">>): Slide {
   const sound = slide.sound && playable(slide, { ...slide.sound, ...options });
   if (!sound) return slide;
   const gainDb = Math.round(Math.min(MAX_GAIN_DB, Math.max(MIN_GAIN_DB, Number.isFinite(sound.gainDb) ? sound.gainDb : 0)) * 10) / 10;
-  return { ...slide, sound: { ...sound, gainDb } };
+  const start = sound.start === "withClock" && !plays(slide.type).clockAndReveal ? slide.sound!.start : sound.start;
+  return { ...slide, sound: { ...sound, gainDb, start } };
 }
 
 /**
