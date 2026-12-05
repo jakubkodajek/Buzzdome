@@ -13,7 +13,7 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME, MAX_TEXT_SIZE, TEXT_LIMITS } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_NAME_CHARS, MAX_PLAYER_VOLUME, MAX_TEXT_SIZE, TEXT_LIMITS } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
@@ -384,6 +384,15 @@ const SCENES: Record<string, GameView | null> = {
     phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
     clock: { limitMs: 20000, remainingMs: 12400, elapsedMs: 7600, running: true, points: 81 },
     players: players(answered.map((a, i) => ({ ...a, joker: { on: i === 1 || i === 3, chosen: i === 1 || i === 3, left: i === 1 || i === 3 ? 1 : 2, canChange: true } }))),
+    answeredCount: 4,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true, setJoker: true },
+    settings: { ...DEFAULT_QUIZ_SETTINGS, jokers: 2 },
+  }, "endQuestion"),
+  // The same with two names as long as a name may be (AD-31): the badge stays whole on one line, the names end in an ellipsis.
+  jokersLong: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 12400, elapsedMs: 7600, running: true, points: 81 },
+    players: players(answered.map((a, i) => ({ ...a, name: i === 1 ? LONG_NAME : i === 3 ? "Zlatá Čeština — Špičkoví Přemýšlivci ze Žďáru nad Sázavou, z.s.".slice(0, MAX_NAME_CHARS) : NAMES[i], joker: { on: i === 1 || i === 3, chosen: i === 1 || i === 3, left: 1, canChange: true } }))),
     answeredCount: 4,
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true, setJoker: true },
     settings: { ...DEFAULT_QUIZ_SETTINGS, jokers: 2 },

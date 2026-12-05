@@ -909,7 +909,14 @@
   animation: slide-up 0.25s ease-out;
 }
 
+/* The badge stays whole on one line; the names give way and end in an ellipsis. */
+.joker-label {
+  flex: none;
+  white-space: nowrap;
+}
+
 .joker-names {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
