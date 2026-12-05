@@ -288,7 +288,12 @@ pub fn read_page(html: &str) -> Page {
         }
         if !closing && SKIPPED.contains(&name.as_str()) && !tag.ends_with('/') {
             // To its end, also when it holds other tags.
-            rest = &html[end_of(&lower, html.len() - rest.len(), &name)..];
+            let (from, to) = (html.len() - rest.len(), end_of(&lower, html.len() - rest.len(), &name));
+            if name == "nav" {
+                // A menu says nothing itself, but links to the pages that say most.
+                links_in(&html[from..to], &mut page.links);
+            }
+            rest = &html[to..];
             text.push('\n');
             continue;
         }
@@ -321,6 +326,23 @@ pub fn read_page(html: &str) -> Page {
     page.description = one_line(&decoded(&page.description));
     page.text = lines(&decoded(&text));
     page
+}
+
+/// Adds the links of the `<a href>` tags in `html` to `links`, up to `MAX_LINKS`.
+fn links_in(html: &str, links: &mut Vec<String>) {
+    let mut rest = html;
+    while let Some(open) = rest.find('<') {
+        rest = &rest[open..];
+        let Some(close) = tag_end(rest) else { break };
+        let tag = &rest[1..close];
+        rest = &rest[close + 1..];
+        let name: String = tag.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+        if name.eq_ignore_ascii_case("a") && links.len() < MAX_LINKS {
+            if let Some(href) = attribute(tag, "href") {
+                links.push(href);
+            }
+        }
+    }
 }
 
 /// Where the tag that `rest` begins with ends (its `>`, outside quotes).
@@ -590,8 +612,8 @@ mod tests {
         assert_eq!(page.title, "Pekárna Novák & syn");
         assert_eq!(page.description, "Pečeme od roku 1921 v Brně.");
         assert_eq!(page.text, "Naše pekárna\nChléb pečeme v peci na dřevo.\nDenně 2 000 bochníků – už 100 let.\nPec z roku 1921\nKváskový chléb\nRohlíky\nKontakt Jinde Ceník\nProdukty E-mail");
-        // Links in the menu are skipped with it; the others are kept as written.
-        assert_eq!(page.links, ["kontakt.html", "https://jinde.cz/x", "/cenik.pdf", "/produkty#chleb", "mailto:info@example.com"]);
+        // The menu's text is skipped but its links are kept, all as written.
+        assert_eq!(page.links, ["/", "/o-nas/", "kontakt.html", "https://jinde.cz/x", "/cenik.pdf", "/produkty#chleb", "mailto:info@example.com"]);
     }
 
     #[test]
@@ -613,6 +635,15 @@ mod tests {
             .to_vec();
         let followed: Vec<String> = links_to_follow(&base, &links, 3).iter().map(Url::to_string).collect();
         assert_eq!(followed, ["https://www.pekarna.cz/o-nas/", "https://www.pekarna.cz/produkty", "https://www.pekarna.cz/kontakt.html"]);
+    }
+
+    #[test]
+    fn the_pages_a_sites_menu_links_to_are_followed_before_its_articles() {
+        let page = read_page(r#"<header><nav><a href="/o-nas/">O nás</a><a href="/historie/">Historie</a><a href="/produkty/">Produkty</a><a href="/kontakt/">Kontakt</a></nav></header>
+            <main><a href="/aktuality/novy-chleb-2026">Nový chléb</a><a href="/blog/recept-na-babovku">Bábovka</a></main><footer><a href="/ochrana-osobnich-udaju">GDPR</a></footer>"#);
+        let base = Url::parse("https://pekarna.cz/").unwrap();
+        let followed: Vec<String> = links_to_follow(&base, &page.links, 2).iter().map(Url::to_string).collect();
+        assert_eq!(followed, ["https://pekarna.cz/o-nas/", "https://pekarna.cz/historie/"]);
     }
 
     #[test]
