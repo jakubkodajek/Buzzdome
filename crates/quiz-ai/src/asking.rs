@@ -170,6 +170,8 @@ pub fn research<E: From<Halt> + PartialEq>(
         }
         tell(LocalModelProgress::Reading { url: url.to_string() });
         Ok(match fetch(url) {
+            // A cancel while the page arrived stops before it is read.
+            Some(_) if stop.load(Ordering::SeqCst) => return Err(Halt::Cancelled.into()),
             Some((at, html)) => {
                 if !tried.insert(web_page::page_key(&at)) && web_page::page_key(&at) != web_page::page_key(url) {
                     // Redirected to a page read before.
@@ -478,6 +480,30 @@ mod tests {
         let cancelled = |_: Value, _: &dyn Fn(LocalModelProgress)| Err(Failure::Halt(Halt::Cancelled));
         let stopped = research(&model(), &asked("Kvíz", true), &AtomicBool::new(false), &|_| {}, cancelled, |_| None, true);
         assert_eq!(stopped.unwrap_err(), Failure::Halt(Halt::Cancelled));
+    }
+
+    #[test]
+    fn a_cancel_while_a_page_is_read_stops_before_it_is_parsed_or_another_is_read() {
+        let stop = AtomicBool::new(false);
+        let fetched = RefCell::new(Vec::new());
+        // A show begins while the page arrives.
+        let fetch = |url: &str| {
+            fetched.borrow_mut().push(url.to_string());
+            stop.store(true, Ordering::SeqCst);
+            Some((url.to_string(), "<title>Pekárna</title><a href=/o-nas>O nás</a>".to_string()))
+        };
+        let found = research(&model(), &asked("Kvíz o https://pekarna.cz", true), &stop, &|_| {}, plan(&["Pekárna Brno"]), fetch, true);
+        assert_eq!(found.unwrap_err(), Failure::Halt(Halt::Cancelled));
+        assert_eq!(fetched.into_inner(), ["https://pekarna.cz/"]);
+
+        // Also when that page was the last to read.
+        let stop = AtomicBool::new(false);
+        let last = |url: &str| {
+            stop.store(true, Ordering::SeqCst);
+            Some((url.to_string(), "<p>Pekárna</p>".to_string()))
+        };
+        let found = research(&model(), &asked("Kvíz o https://pekarna.cz", true), &stop, &|_| {}, plan(&[]), last, true);
+        assert_eq!(found.unwrap_err(), Failure::Halt(Halt::Cancelled));
     }
 
     #[test]

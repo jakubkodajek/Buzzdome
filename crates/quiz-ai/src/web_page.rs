@@ -360,7 +360,10 @@ fn decoded(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
-        let Some(end) = rest[1..].find(';').map(|e| e + 1).filter(|&e| e <= 10) else {
+        // A reference is at most ten bytes long: only those are looked at,
+        // so a page of many '&' is read in linear time. The ';' is one
+        // byte, so it ends on a character boundary.
+        let Some(end) = rest.as_bytes().iter().take(11).skip(1).position(|&b| b == b';').map(|e| e + 1) else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -603,6 +606,17 @@ mod tests {
         let page = read_page(&html);
         assert_eq!(page.text, "Pekárna\nBrno");
         assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn a_page_of_many_ampersands_is_read_in_linear_time() {
+        let amps = "&".repeat(1_000_000);
+        let started = std::time::Instant::now();
+        assert_eq!(decoded(&amps), amps);
+        assert_eq!(read_page(&format!("<p>{amps}</p>")).text, amps);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+        // A reference still ends at its ';' within ten bytes, also after letters of several bytes.
+        assert_eq!(decoded("&#x10FFFF;&amp;ž&#382;&ž;&123456789;&nbsp"), "\u{10FFFF}&žž&ž;&123456789;&nbsp");
     }
 
     #[test]
