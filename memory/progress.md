@@ -388,3 +388,22 @@ Template:
 - Open: a question's own picture still yields to text (AD-35 limit);
   FR-23 part c (sound board and voice over the intro); Windows-only code
   in helper_process.rs is compiled only on Windows CI.
+
+## 2026-12-05 - deep-branch-hunt (every code branch, before the 1.7.0 tag)
+- Done: a final check of main 1.7.0 (BF247 lights hold after a refused
+  setup, setup told only while running, answer chart room, docs), then
+  a branch-by-branch hunt over 12 areas gave DB-1..DB-38 (6 major), all
+  fixed with regression tests. Behaviour chosen with the recommended
+  options: an open leaderboard holds an automatic step that would start
+  under it (DB-1, rules 9); sheet answers keep their column place when a
+  right answer is marked (DB-3); typed Excel cells (flags, dates,
+  decimals) get an import note and flags follow the quiz language
+  (DB-4); cancelling "Restart the question?" after the step got held
+  shows a caution (DB-22); a hidden answer hides the answer chart
+  (DB-23); registration draws buzzers above 100 (DB-25); Studio cannot
+  be left or test-run while the AI assistant writes (DB-33).
+- Report: /mnt/project-files/reviews/deep-2026-12-05/findings.json.
+- Open: a fastest-finger question with no readable right answer from an
+  AI is not flagged (judged by hand); whole-number percent cells (100 %
+  as 1) get no import note; registration with very many buzzers above
+  100 is not layout-checked.

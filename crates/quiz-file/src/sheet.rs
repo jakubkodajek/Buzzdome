@@ -386,16 +386,6 @@ fn unpacked_size(path: &Path, max: u64) -> Result<u64> {
     Ok(total)
 }
 
-/// A cell as text in one fixed wording, Czech for dates and flags, as the
-/// reader does not know the quiz's language and quizzes are written in
-/// Czech Excel (which turns a typed `17.11.1989` or `Pravda` into a date or
-/// a flag); an import words flags in the quiz's language (`flags_in`).
-/// It is not what Excel shows (that depends on the cell's format and the
-/// computer's language): a number keeps a decimal point (`30`, `1.5`), so
-/// points and times read as numbers; a date `17.11.1989`, a time
-/// `10:30` (`10:30:15` with seconds), both `17.11.1989 10:30`, a duration
-/// `25:30`, a flag `PRAVDA` / `NEPRAVDA`. An error, or a formula with no
-/// value saved, is empty.
 /// The type of value a cell holds when it is no text whose words
 /// `cell_text` may change: a flag, a date or time, or a number that is no
 /// whole number (a percentage, or a decimal comma, reads as `0.71`).
@@ -408,6 +398,16 @@ fn cell_type(cell: &Data) -> Option<CellType> {
     }
 }
 
+/// A cell as text in one fixed wording, Czech for dates and flags, as the
+/// reader does not know the quiz's language and quizzes are written in
+/// Czech Excel (which turns a typed `17.11.1989` or `Pravda` into a date or
+/// a flag); an import words flags in the quiz's language (`flags_in`).
+/// It is not what Excel shows (that depends on the cell's format and the
+/// computer's language): a number keeps a decimal point (`30`, `1.5`), so
+/// points and times read as numbers; a date `17.11.1989`, a time
+/// `10:30` (`10:30:15` with seconds), both `17.11.1989 10:30`, a duration
+/// `25:30`, a flag `PRAVDA` / `NEPRAVDA`. An error, or a formula with no
+/// value saved, is empty.
 fn cell_text(cell: &Data) -> String {
     match cell {
         Data::Error(_) | Data::Empty => String::new(),
