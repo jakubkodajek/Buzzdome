@@ -1598,7 +1598,10 @@ between the two could go wrong mid-show.
   clock bytes can look like one (a remote key, say); a length above the
   longest payload the receiver sends (10, a press) is noise at once, so a
   spoiled length byte holds up a press behind it at most until its own
-  end has come.
+  end has come. A message's bytes come in one burst, so a start whose rest
+  has not come 100 ms after the last report is read on a byte at a time
+  too: a spoiled header or a message cut short holds a shorter message
+  behind it, such as a remote key, for 100 ms at most.
 - Set-up: connect `10 00` (the answer starts `10`; it was `10 82`), take
   buzzers 1 to 64 (`14 3F`: radio IDs 0 to 63, answer `14 01`), open the
   receiver `12 00` (answer `12 01`). Each step waits for the answer to the

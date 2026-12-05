@@ -41,6 +41,10 @@ const REMOTE: u8 = 0x34;
 /// the button, the colour shown, three timer and three clock bytes). A
 /// message that says it is longer is a spoiled one.
 const LONGEST_PAYLOAD: usize = 10;
+/// How long the start of a message waits for its rest once the receiver
+/// is quiet: a message's bytes come in one burst, so after this its start
+/// is a spoiled one, and the whole messages after it are read.
+const PENDING_WAIT_MS: u64 = 100;
 
 /// Each button's code, in the high four bits of a press message's button byte.
 /// The big button sends 5 (hardware test, 2026-10-25), which the guide
@@ -208,9 +212,23 @@ fn parse(header: [u8; 2], bytes: &[u8]) -> Parsed<'_> {
 /// look like one, which is no message of its own. A header spoiled into a
 /// length no message has is noise at once, so it holds up no message
 /// behind it; one spoiled into a possible length holds up the bytes
-/// behind it only until its own end has come (`LONGEST_PAYLOAD`).
+/// behind it only until its own end has come (`LONGEST_PAYLOAD`), or
+/// until the receiver has been quiet a while (`stale_messages`).
 fn messages(header: [u8; 2], pending: &mut Vec<u8>, bytes: &[u8]) -> Vec<Vec<u8>> {
     pending.extend_from_slice(bytes);
+    read_out(header, pending, true)
+}
+
+/// The payloads of the whole messages in `pending` once no more bytes will
+/// come: the start of a message whose rest did not come is noise, so the
+/// messages after it are read; `pending` is left empty.
+fn stale_messages(header: [u8; 2], pending: &mut Vec<u8>) -> Vec<Vec<u8>> {
+    read_out(header, pending, false)
+}
+
+/// The payloads of the messages in `pending`, which keeps the start of
+/// one that is not whole if `wait`, else skips it as noise.
+fn read_out(header: [u8; 2], pending: &mut Vec<u8>, wait: bool) -> Vec<Vec<u8>> {
     let mut payloads = Vec::new();
     let mut at = 0;
     while at < pending.len() {
@@ -219,8 +237,8 @@ fn messages(header: [u8; 2], pending: &mut Vec<u8>, bytes: &[u8]) -> Vec<Vec<u8>
                 payloads.push(payload.to_vec());
                 at += len;
             }
-            Parsed::Noise => at += 1,
-            Parsed::Incomplete => break,
+            Parsed::Incomplete if wait => break,
+            Parsed::Noise | Parsed::Incomplete => at += 1,
         }
     }
     pending.drain(..at);
@@ -463,6 +481,18 @@ impl Protocol for Enjoy303s {
     /// one (`messages`).
     fn decode(&mut self, report: &[u8]) -> Vec<Press> {
         let payloads = messages(FROM_RECEIVER, &mut self.pending, cp2110::received(report));
+        payloads.iter().filter_map(|payload| self.read(payload)).collect()
+    }
+
+    /// Reads what is left of a message whose rest did not come within
+    /// `PENDING_WAIT_MS` of the last report (`stale_messages`): a spoiled
+    /// header or a message cut short then holds no remote key behind it
+    /// until the next bytes come.
+    fn decode_quiet(&mut self, heard_ms: u64, now_ms: u64) -> Vec<Press> {
+        if self.pending.is_empty() || now_ms.saturating_sub(heard_ms) < PENDING_WAIT_MS {
+            return Vec::new();
+        }
+        let payloads = stale_messages(FROM_RECEIVER, &mut self.pending);
         payloads.iter().filter_map(|payload| self.read(payload)).collect()
     }
 
@@ -1095,6 +1125,30 @@ mod tests {
         let mut got = p.decode(&input(&press[..13]));
         got.extend(p.decode(&input(&press[13..])));
         assert_eq!((got, p.take_remote()), (vec![Press::timed(5, Button::Big, 0x02a527)], vec![]));
+    }
+
+    #[test]
+    fn a_remote_key_behind_a_spoiled_header_comes_once_the_receiver_is_quiet() {
+        let (mut p, _) = opened();
+        // A header spoiled into a length of 8, which owes 12 bytes, then the tick's 6.
+        let stream = [&[0x27, 0xa5, 0x08][..], &message(&[REMOTE, 0x8b])].concat();
+        assert!(p.decode(&input(&stream)).is_empty());
+        assert!(p.take_remote().is_empty(), "the rest of the message may still come");
+        // The report came at 1000 ms; the reads after it time out.
+        assert!(p.decode_quiet(1_000, 1_000 + PENDING_WAIT_MS - 1).is_empty());
+        assert!(p.take_remote().is_empty(), "still within the wait");
+        assert!(p.decode_quiet(1_000, 1_000 + PENDING_WAIT_MS).is_empty());
+        assert_eq!(p.take_remote(), [RemoteKey::Tick]);
+        assert!(p.decode_quiet(1_000, 2_000).is_empty());
+        assert!(p.take_remote().is_empty(), "given once");
+        // Lined up again.
+        assert_eq!(p.decode(&input(&press_message(0, 0x10, READY, 5))), [Press::timed(1, Button::A, 5)]);
+        assert!(p.decode_quiet(3_000, 9_000).is_empty());
+        // A press split over two reports a moment apart is still read whole.
+        let press = press_message(1, 0x20, READY, 7);
+        assert!(p.decode(&input(&press[..6])).is_empty());
+        assert!(p.decode_quiet(10_000, 10_020).is_empty());
+        assert_eq!(p.decode(&input(&press[6..])), [Press::timed(2, Button::B, 7)]);
     }
 
     #[test]

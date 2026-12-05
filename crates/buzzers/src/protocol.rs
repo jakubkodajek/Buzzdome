@@ -34,6 +34,15 @@ pub trait Protocol: Send {
     /// buzzer's own timer are ordered by it in fastest finger (`timer_order`).
     fn decode(&mut self, report: &[u8]) -> Vec<Press>;
 
+    /// The presses in what `decode` holds back as the start of a message
+    /// whose rest has not come, once the receiver has been quiet long
+    /// enough that it will not: the last report came at `heard_ms`, and it
+    /// is `now_ms` now, both on the show clock. Taken after every read;
+    /// remote keys and dropped presses are taken as after `decode`.
+    fn decode_quiet(&mut self, _heard_ms: u64, _now_ms: u64) -> Vec<Press> {
+        Vec::new()
+    }
+
     /// The presses `decode` read but did not pass on, as ones that cannot
     /// count now, since this was last asked: for the raw log only.
     fn take_dropped(&mut self) -> Vec<Press> {

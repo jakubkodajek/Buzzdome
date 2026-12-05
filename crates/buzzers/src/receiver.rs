@@ -299,6 +299,7 @@ pub fn spawn<E: From<ReceiverEvent> + Send + 'static>(
         colours: LightColours::default(),
         outbox: VecDeque::new(),
         next_write: Instant::now(),
+        heard_ms: 0,
     };
     let join = std::thread::Builder::new()
         .name("buzzer-receiver".into())
@@ -347,6 +348,10 @@ struct Worker<E> {
     /// Reports waiting to be written, in order.
     outbox: VecDeque<Report>,
     next_write: Instant,
+    /// When the last report came, on the show clock: what the protocol
+    /// holds back of a message waits for its rest from then
+    /// (`Protocol::decode_quiet`).
+    heard_ms: u64,
 }
 
 impl<E: From<ReceiverEvent>> Worker<E> {
@@ -369,6 +374,7 @@ impl<E: From<ReceiverEvent>> Worker<E> {
                     Err(e) => self.lost(ReceiverProblem::ConnectionLost, &e),
                 }
                 let now_ms = self.config.clock.now_ms();
+                self.quiet(now_ms);
                 if let Some(conn) = self.conn.as_mut() {
                     let reports = conn.protocol.follow_up(now_ms);
                     self.queue(reports);
@@ -506,11 +512,32 @@ impl<E: From<ReceiverEvent>> Worker<E> {
     fn report(&mut self, bytes: &[u8]) {
         let Some(conn) = self.conn.as_mut() else { return };
         let at_ms = self.config.clock.now_ms();
+        self.heard_ms = at_ms;
         let read = conn.protocol.decode(bytes);
+        self.decoded(bytes, read, at_ms);
+    }
+
+    /// Reads what the protocol held back of a message whose rest did not
+    /// come (`Protocol::decode_quiet`), as a report without bytes; nothing
+    /// when it held nothing back.
+    fn quiet(&mut self, now_ms: u64) {
+        let Some(conn) = self.conn.as_mut() else { return };
+        let read = conn.protocol.decode_quiet(self.heard_ms, now_ms);
+        self.decoded(&[], read, now_ms);
+    }
+
+    /// Passes on the presses `read` from `bytes` at `at_ms`, and the
+    /// remote keys and dropped presses read with them; a report without
+    /// bytes that read nothing is not logged.
+    fn decoded(&mut self, bytes: &[u8], read: Vec<Press>, at_ms: u64) {
+        let Some(conn) = self.conn.as_mut() else { return };
         let mut dropped = conn.protocol.take_dropped();
         let remote = conn.protocol.take_remote();
         // The report may have changed what the protocol knows of the receiver.
         let kind = conn.protocol.kind();
+        if bytes.is_empty() && read.is_empty() && dropped.is_empty() && remote.is_empty() && kind == conn.kind {
+            return;
+        }
         let status = (kind != conn.kind).then(|| {
             conn.kind = kind;
             connected_status(conn)
