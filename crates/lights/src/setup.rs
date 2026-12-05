@@ -452,6 +452,9 @@ impl LightsSetup {
             ensure(look.intensity <= 100, out_of_range(Part::Look))?;
             ensure((MIN_EFFECT_MS..=MAX_EFFECT_MS).contains(&look.step_ms), out_of_range(Part::Look))?;
             ensure(look.fade_ms <= MAX_FADE_MS, out_of_range(Part::Look))?;
+            ensure(look.fixtures.len() <= MAX_FIXTURES, SetupError::TooMany { what: Part::Fixture })?;
+            let mut lit = BTreeSet::new();
+            ensure(look.fixtures.iter().all(|id| lit.insert(*id)), SetupError::SameId { what: Part::Fixture })?;
             ensure(look.fixtures.iter().all(|id| fixtures.contains(id)), SetupError::Missing)?;
             ensure(look.channels.len() <= MAX_LOOK_CHANNELS, SetupError::TooMany { what: Part::Channel })?;
             ensure(look.channels.iter().all(|c| in_universe(usize::from(c.address))), out_of_range(Part::Channel))?;
@@ -547,6 +550,19 @@ mod tests {
         let mut setup = LightsSetup::default();
         setup.flashes.insert(Cue::Buzz, Flash { look: 5, ms: 50 });
         assert_eq!(setup.check(), Err(SetupError::OutOfRange { what: Part::Flash }));
+    }
+
+    #[test]
+    fn a_look_lists_each_fixture_once_and_no_more_than_a_setup_has() {
+        let fixtures: Vec<Fixture> = (0..MAX_FIXTURES as u32).map(|i| par(i + 1, 1 + 3 * i as u16 % 500)).collect();
+        let mut setup = LightsSetup { fixtures, ..LightsSetup::default() };
+        // Every fixture listed once, as the Lights tab never does (it lists none then), still passes.
+        setup.looks[1].fixtures = (1..=MAX_FIXTURES as u32).collect();
+        assert_eq!(setup.check(), Ok(()));
+        setup.looks[1].fixtures = vec![MAX_FIXTURES as u32; 200_000];
+        assert_eq!(setup.check(), Err(SetupError::TooMany { what: Part::Fixture }));
+        setup.looks[1].fixtures = vec![3, 4, 3];
+        assert_eq!(setup.check(), Err(SetupError::SameId { what: Part::Fixture }));
     }
 
     #[test]
