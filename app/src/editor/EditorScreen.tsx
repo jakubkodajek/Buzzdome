@@ -40,8 +40,8 @@ import { DesignArea, NotesBox, ScreenArea } from "./DesignArea";
 import { EditSlideDialog } from "./EditSlideDialog";
 import { isUnsaved, needsInfo, type OpenQuiz } from "./editor-state";
 import { isMediaElement, type ElementId } from "./elements";
-import { applyEdit, fieldsMerge } from "./history";
-import { changeCount, changeEdits } from "./ai-changes";
+import { fieldsMerge } from "./history";
+import { makeAsked } from "./ai-changes";
 import { LayoutGallery } from "./LayoutGallery";
 import { NewQuizDialog, QuizStartDialog } from "./QuizStartDialog";
 import { DEFAULT_LAYOUT, slideFromLayout, type SlideLayout } from "./layouts";
@@ -273,9 +273,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const insertImported = (imported: Slide[]) => {
     const { quiz: now, index: at } = latest.current;
     if (!now) return 0;
-    // A row that names a category is formatted like it.
-    list.insert(withFreshIds(now, imported).map((s) => formatImported(s, now.categories ?? [])), at + 1);
-    return imported.length;
+    // A row that names a category is formatted like it; none is in when File › New, Open or Close runs.
+    return list.insert(withFreshIds(now, imported).map((s) => formatImported(s, now.categories ?? [])), at + 1) ? imported.length : 0;
   };
   const sheet = useSheetActions(editor, quiz, (imported) => {
     const inserted = insertImported(imported);
@@ -283,15 +282,11 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     return inserted;
   });
   // The AI assistant's changes go only into the draft they were asked for: the backend copied the files they use into that draft.
-  const changeAsked = (draft: string, asked: Quiz, changes: QuizChange[]) => {
-    const { quiz: now, draftId } = latest.current;
-    if (draftId !== draft || !now) return null;
-    const made = changeEdits(now, asked, changes);
-    editor.edit(made.edit);
-    // What was added is selected, so the quizmaster sees it.
-    const first = made.added.length > 0 ? applyEdit(now, made.edit).slides.findIndex((s) => s.id === made.added[0]) : -1;
-    if (first >= 0) list.select(first);
-    return { made: changeCount(made.counts), skipped: made.counts.skipped };
+  const changeAsked = async (draft: string, asked: Quiz, changes: QuizChange[], wanted: () => boolean) => {
+    const made = await makeAsked(editor, () => latest.current, draft, asked, changes, wanted);
+    // What was added is selected (by id, as the slides of this render are those before the edit), so the quizmaster sees it.
+    if ("made" in made && made.selection) list.setSelection(made.selection);
+    return made;
   };
   const aiPanelShown = aiOpen && view !== "categories" && open !== null;
   // The backend refuses what a show cannot play (not a category's problems,
@@ -525,6 +520,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               // Quick changes of one setting are one undo step, of two different ones two.
               onSettings={(settings) => quiz && editor.edit({ type: "setSettings", settings }, fieldsMerge("settings", settingsOf(quiz), settings))}
               onSounds={(sounds) => quiz && editor.edit({ type: "setSounds", sounds }, fieldsMerge("sounds", soundsOf(quiz), sounds))}
+              onSoundChoice={(slot, choice) => editor.edit({ type: "setSoundChoice", slot, choice }, `sounds.slots.${slot}`)}
               onPickMedia={(kinds) => editor.pickMedia(kinds)}
               onShowSlide={(id) => {
                 list.setSelection(selectIds([id], 0));
@@ -621,7 +617,14 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                     </>
                   ) : view === "table" ? (
                     <div className="studio-center table-center">
-                      <TableView quiz={quiz} selected={index} onSelect={(i) => list.select(i)} onOpen={(i) => setDialog({ id: slides[i].id, focus: "slide" })} editingFor={editingFor} />
+                      <TableView
+                        quiz={quiz}
+                        current={index}
+                        selected={new Set(selected)}
+                        onSelect={(i, keys) => list.setSelection((now) => clickSlide(now, slides, i, keys))}
+                        onOpen={(i) => setDialog({ id: slides[i].id, focus: "slide" })}
+                        editingFor={editingFor}
+                      />
                     </div>
                   ) : (
                     <CategoryView quiz={quiz} categories={categories} canvasTheme={canvasTheme} onMenu={(e) => openMenu(e, { kind: "category" })} />

@@ -3,6 +3,7 @@
 
 import type { Category, Quiz, QuizChange } from "../types";
 import { applyEdit, type Edit } from "./history";
+import { selectIds, type SlideSelection } from "./selection";
 import { withFreshIds } from "./slides";
 
 /** What the changes did, for the note in the panel. */
@@ -22,6 +23,54 @@ export interface ChangeEdits {
   counts: ChangeCounts;
   /** The ids of the slides added, in order, to select them. */
   added: string[];
+}
+
+/**
+ * The selection of the first slide `made` added to `quiz`, by its id, so
+ * it selects that slide whichever render (before or after the edit lands)
+ * reads it; null when none was added.
+ */
+export function addedSelection(quiz: Quiz, made: ChangeEdits): SlideSelection | null {
+  const [first] = made.added;
+  if (first === undefined) return null;
+  const index = applyEdit(quiz, made.edit).slides.findIndex((slide) => slide.id === first);
+  return index < 0 ? null : selectIds([first], index);
+}
+
+/** What became of the model's changes: made (how many, how many skipped, what to select), or not made and why. */
+export type AskedResult = { made: number; skipped: number; selection: SlideSelection | null } | { notMade: "otherQuiz" | "closed" | "cancelled" };
+
+/** What `makeAsked` needs of the editor (`QuizEditor`). */
+export interface AskedEditor {
+  edit: (edit: Edit) => boolean;
+  whenEditable: () => Promise<string | null>;
+}
+
+/**
+ * Makes the model's `changes`, written for the quiz `asked` in the draft
+ * `draft`, in that draft as one undo step, from the quiz as `latest` gives
+ * it. A reply that comes while File › New, Open or Close runs is held until
+ * it ends and made only if the same draft is still open and the reply is
+ * still `wanted` (not stopped meanwhile), so the panel never says changes
+ * were made that were not.
+ */
+export async function makeAsked(
+  editor: AskedEditor,
+  latest: () => { quiz: Quiz | null; draftId: string | null },
+  draft: string,
+  asked: Quiz,
+  changes: readonly QuizChange[],
+  wanted: () => boolean = () => true,
+): Promise<AskedResult> {
+  for (;;) {
+    const { quiz, draftId } = latest();
+    if (draftId !== draft || !quiz) return { notMade: draftId === null ? "closed" : "otherQuiz" };
+    const made = changeEdits(quiz, asked, changes);
+    if (editor.edit(made.edit)) return { made: changeCount(made.counts), skipped: made.counts.skipped, selection: addedSelection(quiz, made) };
+    const open = await editor.whenEditable();
+    if (open !== draft) return { notMade: open === null ? "closed" : "otherQuiz" };
+    if (!wanted()) return { notMade: "cancelled" };
+  }
 }
 
 /**

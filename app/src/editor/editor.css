@@ -2751,6 +2751,13 @@
   background: #f1f6fd;
 }
 
+/* Selected with the current row (Ctrl or Shift click), as a thumbnail is. */
+.slide-table tr.selected.also .row-number {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--accent-soft);
+}
+
 .slide-table td.na {
   background: #f7f7f7;
 }
@@ -3232,7 +3239,15 @@
   filter: brightness(1.15);
 }
 
+/* One line: only the file's path gives way to a long path, cut at its start; the rest keeps its width. */
+.studio-status > :not(.status-path, .spacer) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .status-path {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

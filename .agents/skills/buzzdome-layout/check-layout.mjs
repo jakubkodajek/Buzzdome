@@ -116,6 +116,13 @@ function inspect(bars) {
       const off = r.top < -1 || r.left < -1 || r.bottom > vh + 1 || r.right > vw + 1;
       const atEdge = { top: r.top <= 120, bottom: Math.abs(r.bottom - vh) <= 1, left: Math.abs(r.left) <= 1 }[edge];
       if (off || !atEdge) found.push(`bar: ${name(el)} is at ${Math.round(r.left)},${Math.round(r.top)}-${Math.round(r.right)},${Math.round(r.bottom)}, not on the ${edge} edge of ${vw}x${vh}`);
+      // A top or bottom bar is one line: an item taller than the bar wrapped and is cut.
+      if (edge === "top" || edge === "bottom") {
+        for (const item of el.children) {
+          const ir = item.getBoundingClientRect();
+          if (ir.height > r.height + 1) found.push(`bar: ${name(item)} in ${name(el).split(" ")[0]} is ${Math.round(ir.height)} px tall, more than the bar's ${Math.round(r.height)} px`);
+        }
+      }
     }
   }
   // What a control's ancestors let show of it: their clipping boxes, intersected.
@@ -304,6 +311,15 @@ for (const size of SIZES) {
       await eachTab(page, ".backstage-menu [data-page]", (what) => visit(`file ${what}`));
       for (const e of errors) problems.push(`editor: page error: ${e}`);
       await close();
+      // A quiz file deep in a synced folder: its long path must leave the status bar one line.
+      const long = await check("editor path=long", "/preview.html?window=director&scene=none&path=long&draft=unsaved", size, lang, async (p) => {
+        await p.locator(".command-panel .command", { hasText: /Editor kvízů|Quiz editor/ }).click();
+        await p.locator(".quiz-start-dialog .continue").click();
+        await p.waitForSelector(".ribbon-tabs", { timeout: 10000 });
+      });
+      await long.visit("status bar");
+      for (const e of long.errors) problems.push(`editor path=long: page error: ${e}`);
+      await long.close();
     }
     if ((!only || only === "host") && lang === LANGS[0]) {
       for (const scene of scenes) {

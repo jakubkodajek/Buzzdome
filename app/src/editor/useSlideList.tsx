@@ -57,8 +57,8 @@ export interface SlideList {
   selectPart: (part: ElementId) => void;
   /** Changes the slides `ids` as one undo step; quick changes to one `field` of them merge. */
   update: (ids: string[], change: (s: Slide) => Slide, field?: string) => void;
-  /** Inserts slides at `at` as one change and selects them. */
-  insert: (inserted: Slide[], at: number) => void;
+  /** Inserts slides at `at` as one change and selects them; whether they were inserted (`QuizEditor.edit`). */
+  insert: (inserted: Slide[], at: number) => boolean;
   actions: Record<SlideListActionId, Action>;
 }
 
@@ -83,8 +83,9 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
       field === undefined ? undefined : `${ids.join(",")}:${field}`,
     );
   const insert = (inserted: Slide[], at: number) => {
-    editor.edit(insertSlides(inserted, at));
+    if (!editor.edit(insertSlides(inserted, at))) return false;
     setSelection(selectIds(inserted.map((s) => s.id), at));
+    return true;
   };
   /** Removes the selected slides as one change; the slide after them is selected. */
   const removeSelected = () => {

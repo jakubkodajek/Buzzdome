@@ -149,6 +149,52 @@ describe("DraftSession", () => {
     expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", b, true, expect.any(Number));
   });
 
+  it("writes a change waiting behind the save as unsaved when it differs from the quiz saved, though it was given as saved", async () => {
+    const { draftApi } = fakeApi();
+    const session = new DraftSession(draftApi, 1000);
+    const [a, b] = [quiz("A"), quiz("B")];
+    session.write("draft-1", b, true, () => undefined);
+    await session.exclusive("save", async (api) => {
+      await api.editorSave("draft-1", b, false, false, PICKER);
+      // An Undo while the file was written: back to A, which was the saved quiz then.
+      session.write("draft-1", a, false, () => undefined);
+      session.saved("draft-1", b);
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", a, true, expect.any(Number));
+    expect(draftApi.editorPending).toHaveBeenCalled();
+  });
+
+  it("writes a change waiting behind the save as saved when it is the quiz saved, though it was given as unsaved", async () => {
+    const { draftApi } = fakeApi();
+    const session = new DraftSession(draftApi, 1000);
+    const b = quiz("B");
+    session.write("draft-1", b, true, () => undefined);
+    await session.exclusive("save", async (api) => {
+      await api.editorSave("draft-1", b, false, false, PICKER);
+      // An Undo and a Redo while the file was written: back to B, given as unsaved then.
+      session.write("draft-1", b, true, () => undefined);
+      session.saved("draft-1", b);
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", b, false, expect.any(Number));
+  });
+
+  it("writes the editor's quiz again after a save of another, as the save put the saved quiz in the draft", async () => {
+    const { draftApi } = fakeApi();
+    const session = new DraftSession(draftApi, 1000);
+    const [a, b] = [quiz("A"), quiz("B")];
+    session.write("draft-1", a, true, () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    await session.exclusive("save", async (api) => {
+      await api.editorSave("draft-1", b, false, false, PICKER);
+      session.saved("draft-1", b);
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draftApi.editorUpdate).toHaveBeenCalledTimes(2);
+    expect(draftApi.editorUpdate).toHaveBeenLastCalledWith("draft-1", a, true, expect.any(Number));
+  });
+
   it("lets go of a write for a draft another has replaced, and of the old draft's failing changes", async () => {
     const { draftApi, calls } = fakeApi();
     const session = new DraftSession(draftApi, 1000);

@@ -77,6 +77,8 @@ const resume = params.get("resume");
 const saving = params.get("saving");
 /** `unreadable`: the editor's draft does not read; `failing`: writing it fails, as on a full disk; `busy`: a sheet import does not finish; `unsaved`: it has changes its quiz file does not have; `changed`: it has, and its quiz file changed on disk since, so Save asks until a save renews it. */
 const draft = params.get("draft");
+/** `long`: the draft's quiz file is deep in a synced folder with long names, as on OneDrive (the editor's status bar). */
+const sourcePath = params.get("path") === "long" ? "C:\\Users\\Moderator\\OneDrive - Spolek přátel hospodských kvízů\\Dokumenty\\Kvízy 2026\\Prosinec\\Vánoční hospodský kvíz – finální verze pro tisk a projektor (opravená).quiz" : "C:\\Kvizy\\hospodsky-kviz.quiz";
 /** Whether the draft's changed quiz file (`draft=changed`) was saved over or away from, so Save no longer asks. */
 let changedFileSaved = false;
 /** The AI assistant's model: `none` is not chosen yet; `offline`: its server does not answer; `slow`: asking it never ends; `fail`: its answer is not changes; `webpartly`: some web pages could not be read. */
@@ -1070,7 +1072,7 @@ mockIPC(
         return { meta: { quizTitle: quiz.title, sourcePath: null, startedMs: Date.now() - 3_600_000 }, commandCount: 57, position: { at: "question", number: 7, count: 20 } };
       case "editor_load":
         if (draft === "unreadable") return Promise.reject({ code: "draftNotRead", detail: "expected value at line 1 column 1" });
-        return { id: "draft-1", quiz: firstDraft?.quiz ?? editorQuiz, sourcePath: "C:\\Kvizy\\hospodsky-kviz.quiz", savesInPlace: true, unsaved: firstDraft?.unsaved ?? (draft === "unsaved" || draft === "changed"), sourceChanged: draft === "changed" && !changedFileSaved, mediaRoot: "/src/dev/", ...editorProblems(), dropped: [] };
+        return { id: "draft-1", quiz: firstDraft?.quiz ?? editorQuiz, sourcePath, savesInPlace: true, unsaved: firstDraft?.unsaved ?? (draft === "unsaved" || draft === "changed"), sourceChanged: draft === "changed" && !changedFileSaved, mediaRoot: "/src/dev/", ...editorProblems(), dropped: [] };
       case "editor_new":
         return { id: `draft-${++drafts}`, quiz: { ...editorQuiz, title: (payload as { title: string }).title, slides: [], welcome: { ...DEFAULT_WELCOME, on: true } }, sourcePath: null, savesInPlace: false, unsaved: false, mediaRoot: "/src/dev/", problems: [], warnings: [], dropped: [] };
       case "recent_files":
