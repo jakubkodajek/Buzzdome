@@ -13,7 +13,7 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME, TEXT_LIMITS } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_NAME_CHARS, MAX_PLAYER_VOLUME, MAX_POINTS, MAX_TEXT_SIZE, MAX_TIME_LIMIT_S, TEXT_LIMITS } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
@@ -135,6 +135,15 @@ function players(overrides: Partial<PlayerView>[] = []): PlayerView[] {
 /** A team name as long as a name may be, for the projector's scenes with long names. */
 const LONG_NAME = "Hospodští géniové z Dolní Lhoty nad Vltavou a okolí, z.s.";
 
+/** A word with no place to break it, for the projector's scenes with long words. */
+const LONG_WORD = "Donaudampfschiffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft";
+
+/** Czech words up to `n` characters, for the scenes with texts as long as the quiz format allows. */
+const words = (n: number) => "Pražský hrad a Karlův most patří mezi nejnavštěvovanější památky v celé republice ".repeat(Math.ceil(n / 80)).slice(0, n).trimEnd();
+
+/** A slide's style with every text at the largest size the editor allows. */
+const LARGEST: SlideStyle = { headline: { size: MAX_TEXT_SIZE }, text: { size: MAX_TEXT_SIZE }, answers: { size: MAX_TEXT_SIZE } };
+
 /**
  * A full event: `n` teams, ranked by falling score, the first `answeredBy`
  * of them having answered, for the projector's scenes with many teams.
@@ -218,6 +227,9 @@ const STYLE: SlideStyle = {
 
 /** A welcome screen with everything on it. */
 const WELCOME: Welcome = { on: true, heading: "Páteční kvíz", logo: "media/landscape.svg", intro: "media/landscape.svg", introSound: false, footer: "Začínáme ve 20:00, týmy po čtyřech" };
+/** A welcome heading and footer as long as the quiz format allows, in Czech with its diacritics. */
+const LONG_HEADING = "Vánoční hospodský kvíz Sdružení přátel Říčan a okolí, ročník 2026 – velké finále roku".slice(0, TEXT_LIMITS.welcomeHeading);
+const LONG_FOOTER = "Vstupné dobrovolné, výtěžek jde na opravu kostela sv. Petra a Pavla; týmy po čtyřech, začínáme přesně ve 20:00, občerstvení u baru".slice(0, TEXT_LIMITS.welcomeFooter);
 
 /** A picture behind a slide, with the options a new background gets. */
 const BACKGROUND: Background = { file: "media/landscape.svg", repeat: true, muted: true, sync: false };
@@ -297,6 +309,11 @@ const SCENES: Record<string, GameView | null> = {
   welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
   welcomeVideo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, intro: VIDEO.file, introSound: true }, introSound: true, buzzersHeld: true }, "registration"),
+  // A heading and a footer as long as the format allows (AD-33): each on two lines at most, drawn smaller, by the logo and without it.
+  welcomeLong: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, heading: LONG_HEADING, footer: LONG_FOOTER }, buzzersHeld: true }, "registration"),
+  welcomeLongNoLogo: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, logo: null, heading: LONG_HEADING, footer: LONG_FOOTER }, buzzersHeld: true }, "registration"),
+  // A heading that is one long word: it breaks only at the floor.
+  welcomeLongWord: view({ phase: { phase: "welcome" }, slide: null, welcome: { ...WELCOME, heading: LONG_WORD, footer: `${LONG_WORD} ${LONG_WORD}`.slice(0, TEXT_LIMITS.welcomeFooter) }, buzzersHeld: true }, "registration"),
   billboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: quiz.slides[0] }, "nextSlide"),
   ready: view({}, "startQuestion"),
   running: view({
@@ -371,6 +388,15 @@ const SCENES: Record<string, GameView | null> = {
     controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true, setJoker: true },
     settings: { ...DEFAULT_QUIZ_SETTINGS, jokers: 2 },
   }, "endQuestion"),
+  // The same with two names as long as a name may be (AD-31): the badge stays whole on one line, the names end in an ellipsis.
+  jokersLong: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 20000, remainingMs: 12400, elapsedMs: 7600, running: true, points: 81 },
+    players: players(answered.map((a, i) => ({ ...a, name: i === 1 ? LONG_NAME : i === 3 ? "Zlatá Čeština — Špičkoví Přemýšlivci ze Žďáru nad Sázavou, z.s.".slice(0, MAX_NAME_CHARS) : NAMES[i], joker: { on: i === 1 || i === 3, chosen: i === 1 || i === 3, left: 1, canChange: true } }))),
+    answeredCount: 4,
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true, setJoker: true },
+    settings: { ...DEFAULT_QUIZ_SETTINGS, jokers: 2 },
+  }, "endQuestion"),
   ffJoker: view({
     phase: { phase: "question", step: "revealed", winner: 3 },
     slideIndex: 7,
@@ -435,7 +461,15 @@ const SCENES: Record<string, GameView | null> = {
     slide: { ...quiz.slides[1], picture: "media/landscape.svg", sound: SONG },
   }, "nextSlide"),
   billboardPicture: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], picture: "media/landscape.svg" } }, "nextSlide"),
+  // A title that is a web address, and a text with a word as long as a title may be (AD-29): they wrap on the stage.
+  urlBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: "www.hospodskykvizostrava.cz/registrace", text: "Výsledky najdete na https://www.facebook.com/hospodskykvizostravaporuba/posts" } as Quiz["slides"][number] }, "nextSlide"),
+  longWordBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: LONG_WORD, text: `${LONG_WORD} ${LONG_WORD}` } as Quiz["slides"][number] }, "nextSlide"),
+  // A picture with a text as long as the format allows (AD-35): the picture keeps 40 % of the stage, the text is drawn smaller.
+  fullBillboardPicture: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
+  fullExplanationPicture: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: { ...quiz.slides[4], picture: "media/landscape.svg", text: words(TEXT_LIMITS.text) } as Quiz["slides"][number] }, "nextSlide"),
   background: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], background: BACKGROUND } }, "nextSlide"),
+  // A ring clock with the longest time limit (AD-53): four digits inside the ring.
+  ringLongClock: view({ slide: { ...quiz.slides[1], timeLimitS: MAX_TIME_LIMIT_S, style: { timer: "ring" } } as Quiz["slides"][number] }, "startQuestion"),
   // A question's video in each step, with its effect fading over the answer time.
   videoReady: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: VIDEO } }, "startQuestion"),
   videoRunning: view({
@@ -529,6 +563,9 @@ const SCENES: Record<string, GameView | null> = {
   // An end of round title as long as it may be (TEXT_LIMITS.title) over a full leaderboard.
   longTitleLeaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: "Které z následujících měst neleží na řece a přitom má historické centrum zapsané" } as Quiz["slides"][number], players: crowd(47) }, "nextSlide"),
   // Names and texts as long as they may be: the buzz bar, the podium, a question and answers that need smaller text.
+  // Scores as large as a score gets (MAX_POINTS) and below zero beside names as long as a name may be (AD-32): every score whole.
+  bigScores: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: quiz.slides[5], players: players([{ name: LONG_NAME, score: MAX_POINTS }, { score: 99_999 }, { name: LONG_NAME.slice(0, MAX_NAME_CHARS) }, {}, {}, {}, { score: -1_234 }, { name: LONG_NAME, score: -12_345 }]) }, "nextSlide"),
+  bigScoresOverlay: view({ leaderboardVisible: true, players: players([{ name: LONG_NAME, score: MAX_POINTS }, { score: 99_999 }, {}, {}, {}, {}, { score: -1_234 }, { name: LONG_NAME, score: -12_345 }]) }, "startQuestion"),
   longName: view({
     phase: { phase: "question", step: "buzzed", buzzer: 1, button: "big", clock: { limitMs: 30000, elapsedBeforeMs: 4300, runningSinceMs: null, pressesFromMs: 0 } },
     slideIndex: 7,
@@ -582,6 +619,31 @@ const SCENES: Record<string, GameView | null> = {
     answerCounts: [1, 2, 1, 0],
     results: { right: 2, wrong: 2, none: 1 },
   }, "showAnswer"),
+  // One answer as long as an answer may be and one word (AD-5): both columns keep one width, the word is drawn smaller before it breaks.
+  longWordAnswer: view({
+    slide: { ...quiz.slides[1], answers: [LONG_WORD.padEnd(TEXT_LIMITS.answer, "s"), "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // An answer that is a web address.
+  urlAnswer: view({
+    slide: { ...quiz.slides[1], answers: ["https://cs.wikipedia.org/wiki/Nejdelší_slovo_v_češtině", "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // Text size 200 % (AD-36): answers of 30 characters at 200 % under a question at 100 %; they fit their tiles on their own.
+  bigAnswers: view({
+    slide: { ...quiz.slides[1], text: "Který panovník založil roku 1348 pražskou univerzitu?", answers: ["Karel IV. Lucemburský 1348", "Václav IV. Lucemburský 1378", "Jan Lucemburský roku 1310", "Zikmund Lucemburský 1419"], style: { answers: { size: MAX_TEXT_SIZE } } } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // Every text as long as the quiz format allows and at 200 %: drawn as small as the floor allows, never off the stage.
+  fullBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: words(TEXT_LIMITS.title), text: words(TEXT_LIMITS.text), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullExplanation: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: { ...quiz.slides[4], text: words(TEXT_LIMITS.text), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullEndOfRound: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: words(TEXT_LIMITS.title), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullSixAnswers: view({
+    slideIndex: 8,
+    slide: { ...quiz.slides[8], text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // The same beside a picture (AD-36): the answers' rows keep their height while their text shrinks, and grow at the floor; the picture gives the room.
+  fullSixAnswersPicture: view({
+    slideIndex: 8,
+    slide: { ...quiz.slides[8], picture: "media/landscape.svg", text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
+  }, "startQuestion"),
   // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away.
   hiddenAnswer: view({
     phase: { phase: "question", step: "revealed", winner: null },
@@ -593,6 +655,8 @@ const SCENES: Record<string, GameView | null> = {
   }, "nextSlide"),
   // A question's video whose file is missing: no empty frame where it would be.
   brokenVideo: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: { ...VIDEO, file: "media/missing.webm" } } }, "startQuestion"),
+  // A question's picture that is an empty file (AD-34): the question lays out as without one, and the Director is told.
+  brokenPicture: view({ slide: { ...quiz.slides[1], picture: "media/zero.png" } }, "startQuestion"),
   styledBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...setBodyText(quiz.slides[0], "Zeměpis a historie"), style: STYLE } }, "nextSlide"),
 };
 

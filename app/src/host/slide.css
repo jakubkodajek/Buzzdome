@@ -8,7 +8,10 @@
    falling back to the theme's look), --text-scale for their size and
    --answer-fill for the answers' panels. The texts of a question, an
    information slide, an explanation and a ranking's title are also
-   multiplied by --fit, which makes them small enough to fit (fit-text.ts).
+   multiplied by --fit, which makes them small enough to fit (fit-text.ts),
+   a question's answers by their own --fit-box; never below --fit-floor of
+   the theme's size, or the author's size where that is smaller
+   (drawnScale in fit-text.ts).
    Every rounded corner is multiplied by --theme-roundness, 0 in a theme
    with square corners. */
 
@@ -89,19 +92,25 @@
   text-align: center;
 }
 
+/* A long word or a web address wraps rather than running off the stage;
+   it is first drawn smaller (fit-text.ts measures it unbroken). */
 .slide-title {
+  max-width: 100%;
   margin: 0;
-  font-size: calc(110px * var(--text-scale, 1) * var(--fit, 1));
+  font-size: calc(110px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .slide-title.small {
-  font-size: calc(80px * var(--text-scale, 1) * var(--fit, 1));
+  font-size: calc(80px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
 }
 
 .slide-text {
+  max-width: 100%;
   margin: 0;
-  font-size: calc(48px * var(--text-scale, 1) * var(--fit, 1));
+  font-size: calc(48px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
+  overflow-wrap: anywhere;
   line-height: 1.35;
   white-space: pre-line;
   opacity: 0.9;
@@ -140,8 +149,10 @@
 }
 
 .explained-question {
+  max-width: 100%;
   margin: 0;
-  font-size: calc(46px * var(--fit, 1));
+  overflow-wrap: anywhere;
+  font-size: calc(46px * max(var(--fit-floor, 0), var(--fit, 1)));
   font-weight: 700;
   line-height: 1.2;
   opacity: 0.85;
@@ -174,8 +185,9 @@
 
 .explanation-text {
   margin: 0;
-  max-width: 1500px;
-  font-size: calc(50px * var(--text-scale, 1) * var(--fit, 1));
+  max-width: min(1500px, 100%);
+  overflow-wrap: anywhere;
+  font-size: calc(50px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
   line-height: 1.35;
   white-space: pre-line;
 }
@@ -225,11 +237,32 @@
   gap: 36px;
 }
 
-.welcome-heading {
+/* The heading and the footer wrap to two lines at most, drawn smaller
+   (--fit-box, fit-text.ts, each on its own) where they need it; only a
+   text that does not fit even at the floor is ended after two lines. */
+.welcome-heading,
+.welcome-footer-text {
   min-width: 0;
+  max-height: calc(2 * 1.15em);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.welcome-heading {
+  font-size: calc(72px * max(var(--fit-floor, 0), var(--fit-box, 1)));
+}
+
+.welcome-footer-text {
+  display: block;
+  font-size: calc(40px * max(var(--fit-floor, 0), var(--fit-box, 1)));
+}
+
+.welcome-heading[data-overflows],
+.welcome-footer-text[data-overflows] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .welcome-logo {
@@ -250,12 +283,6 @@
 .welcome-intro {
   flex: 1 1 0;
   width: 100%;
-}
-
-.welcome-screen .welcome-footer {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Cells big enough to read from the room, a team's name on up to two
@@ -484,16 +511,20 @@
 
 .question-text {
   margin: 0 0 40px;
-  font-size: calc(66px * var(--text-scale, 1) * var(--fit, 1));
+  font-size: calc(66px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
   line-height: 1.18;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .answers {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-auto-rows: 170px;
+  /* Two columns of one width, whatever their answers hold. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* A row as tall as --answer-row, taller where an answer's text needs it
+     and the screen has the room (fit-text.ts draws it smaller otherwise). */
+  --answer-row: 170px;
+  grid-auto-rows: auto;
   gap: 34px 46px;
   align-content: start;
   padding: 0 40px;
@@ -503,9 +534,10 @@
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0 70px 0 110px;
+  min-width: 0;
+  padding: 10px 70px 10px 110px;
   border-radius: calc(22px * var(--theme-roundness));
-  font-size: calc(52px * var(--text-scale, 1) * var(--fit, 1));
+  font-size: calc(52px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit-box, var(--fit, 1))));
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.12)), var(--answer-fill, var(--answer));
   border: 4px solid rgba(255, 255, 255, 0.55);
   box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.45);
@@ -530,10 +562,15 @@
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
 }
 
-/* A long word wraps rather than leaving its tile. */
+.answers > .answer {
+  min-height: var(--answer-row);
+}
+
+/* A long word, URL or number wraps rather than leaving its tile; it is
+   first drawn smaller (fit-text.ts measures it unbroken, `.fitting`). */
 .answer-text {
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .answer-0 { --answer: var(--theme-answer-0); --answer-text: var(--theme-answer-0-text); --answer-dim-text: var(--theme-answer-0-dim-text); }
@@ -872,7 +909,14 @@
   animation: slide-up 0.25s ease-out;
 }
 
+/* The badge stays whole on one line; the names give way and end in an ellipsis. */
+.joker-label {
+  flex: none;
+  white-space: nowrap;
+}
+
 .joker-names {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -921,9 +965,13 @@
   gap: 10px;
 }
 
+/* A row is 770px wide; its score column holds the page's longest score
+   (--score-chars, at most 0.7em a character, 100000 or -12345 too) and
+   the name takes the rest, so the columns line up from row to row. */
 .leaderboard li {
   display: grid;
-  grid-template-columns: 70px 560px 140px;
+  grid-template-columns: 70px minmax(0, 1fr) max(140px, calc(var(--score-chars, 3) * 0.7em + 20px));
+  width: 770px;
   align-items: center;
   height: 70px;
   font-size: 40px;
@@ -1109,6 +1157,15 @@
   min-height: 0;
 }
 
+/* A slide's picture or video keeps at least --least-media of the stage's
+   height (40 %), or its own height where that is less: below that the
+   texts are drawn smaller first (fit-text.ts), and only at their floor
+   does the picture get smaller. */
+.slide-media,
+.explanation-media {
+  --least-media: 432px;
+}
+
 .slide-media {
   max-height: 560px;
 }
@@ -1145,26 +1202,33 @@
   pointer-events: none;
 }
 
-/* With a picture the answers give up height to it. */
+/* With a picture the answers give up height to it: their rows keep their
+   height, the picture has the room, while their text can shrink
+   (--fit-keep-height, fit-text.ts). Only an answer that does not fit its
+   row even at the floor makes its row taller, and the picture smaller. */
 .question-screen.has-media .answers {
+  --answer-row: 120px;
   flex: 0 0 auto;
-  grid-auto-rows: 120px;
   gap: 24px 46px;
+}
+
+.question-screen.has-media .answers > .answer {
+  --fit-keep-height: 1;
 }
 
 /* Five or six answers: three rows in the same space. */
 .answers.answers-6 {
-  grid-auto-rows: 120px;
+  --answer-row: 120px;
   gap: 24px 40px;
 }
 
 .question-screen.has-media .answers.answers-6 {
-  grid-auto-rows: 96px;
+  --answer-row: 96px;
 }
 
 .question-screen.has-media .question-text {
   margin-bottom: 30px;
-  font-size: calc(56px * var(--text-scale, 1) * var(--fit, 1));
+  font-size: calc(56px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
 }
 
 /* Styled texts: the ones a slide's own style changes (slide-style.ts).
@@ -1231,4 +1295,25 @@
   padding: calc(var(--style-boxed, 0) * 0.15em) calc(var(--style-boxed, 0) * 0.5em);
   border-radius: calc(var(--style-boxed, 0) * var(--theme-roundness) * 22px);
   align-self: var(--style-stretch, auto);
+}
+
+/* While fit-text.ts measures a screen: words kept whole, so a text that
+   fits only by breaking one counts as too large. */
+.fitting .answer-text,
+.fitting .question-text,
+.fitting .slide-title,
+.fitting .slide-text,
+.fitting .explanation-text,
+.fitting .explained-question,
+.fitting .welcome-heading,
+.fitting .welcome-footer-text {
+  overflow-wrap: normal;
+}
+
+/* A text with a word too long for its box even at the floor (fit-text.ts,
+   `fitScreen`): the word breaks while the screen is fitted too, so the
+   text is drawn as large as it fits with it broken. */
+.fitting [data-break-words],
+.fitting [data-break-words] .answer-text {
+  overflow-wrap: anywhere;
 }

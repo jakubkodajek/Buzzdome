@@ -6,6 +6,7 @@ import { previewView } from "../host/preview";
 import type { Phase } from "../types";
 import { fontFamily } from "./fonts";
 import {
+  barSurfaces,
   contrast,
   dimmedAnswer,
   isThemeMissing,
@@ -119,6 +120,21 @@ describe("themes", () => {
       const stage = readableText(theme.colors.text) === "#ffffff" ? "#ffffff" : "#000000";
       expect(contrast(themed["--theme-stage-number"], stage), `${theme.id} stage`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  // AD-30: in the last seconds the hourglass, stopwatch and bar clocks draw their seconds on the bar.
+  it("draws the clock's urgent seconds in a colour that reads on the bar and its boxes", () => {
+    for (const theme of THEMES) {
+      const themed = themeStyle(theme) as Record<string, string>;
+      for (const surface of [...barSurfaces(theme.colors.bar), ...statSurfaces(theme.colors.bar)]) {
+        expect(contrast(themed["--theme-urgent-digits"], surface), `${theme.id} ${surface}`).toBeGreaterThanOrEqual(3);
+      }
+      // The glow is the wrong answer's only while the digits are in its colour.
+      expect(themed["--theme-urgent-glow"]).toBe(themed["--theme-urgent-digits"] === theme.colors.wrong ? themed["--theme-wrong-glow"] : "transparent");
+    }
+    // Classic's red on its dark blue bar reads at 1.1-1.7:1, so its seconds turn white.
+    expect((themeStyle(classic) as Record<string, string>)["--theme-urgent-digits"]).toBe("#ffffff");
+    expect(barSurfaces("#ffffff")).toEqual([mixColor("#ffffff", "#ffffff", 0.16), mixColor("#ffffff", "#000000", 0.3)]);
   });
 
   it("never picks a number colour that reads worse than both white and dark text", () => {
