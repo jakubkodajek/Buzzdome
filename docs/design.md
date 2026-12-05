@@ -2300,10 +2300,11 @@ change what a replay does.
   and at start, as look ids are reused), and the look the running show's
   stage shows (`Live::stage_look`, by the desk's own rule,
   `lights::StageLooks`): handed to a thread of its own that writes it,
-  so the show thread never waits for the disk, and cleared when the show
-  ends. A show resumed after a crash gives the lights its stage with that
+  so the show thread never waits for the disk; once the show ends its last
+  look stays kept, and is cleared when a new show begins. A show resumed
+  after a crash or after End show gives the lights its stage with that
   look (`Control::Resume`), so a stage that keeps the look before shows the
-  look it had, not the no-show look; a new show ignores it,
+  look it had, never the no-show look while a show runs; a new show ignores it,
   and tells the lights thread what the show did: after every show change and
   every tick of the show thread it queues the cues of the change's effects,
   then the stage, slide and buzz, only when they changed. Sending is a

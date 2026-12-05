@@ -5,8 +5,9 @@
 //! journaled, as they follow the show's state (`Game::stage`). The
 //! quizmaster's blackout and held look are kept in `lights-live.json`, so
 //! they stand again after a restart or a crash, and so is the look the
-//! running show's stage shows, so that a show resumed after a crash in a
-//! stage that keeps the look before shows that look again.
+//! show's stage last showed, so that a show resumed after a crash, or
+//! after the quizmaster ended it, in a stage that keeps the look before
+//! shows that look again.
 
 use crate::app_file::{AppFile, SettingsLost};
 use crate::app_log;
@@ -39,8 +40,9 @@ struct Live {
     blackout: bool,
     #[serde(default)]
     hold: Option<LookId>,
-    /// The look the running show's stage shows (`Desk::stage_look`), for
-    /// its resume after a crash; none while no show runs.
+    /// The look the show's stage shows (`Desk::stage_look`), or showed
+    /// last once the show ended, for its resume after a crash or an end;
+    /// none from a new show's beginning until its first moment.
     #[serde(default)]
     stage_look: Option<LookId>,
 }
@@ -92,8 +94,9 @@ struct Told {
     /// The look of the show's stage, by the lights' own rule
     /// (`StageLooks`), as the desk has it.
     stage_look: Option<LookId>,
-    /// The stage's look kept by a show the app stopped in, for that show's
-    /// resume (`show_begins`); taken by the first moment of the show.
+    /// The stage's look kept by a show the app stopped in, or the last
+    /// one of a show that ended, for that show's resume (`show_begins`);
+    /// taken by the first moment of the show, dropped by a new show.
     resume: Option<LookId>,
     /// The stage's look last handed to the file.
     kept: Option<LookId>,
@@ -102,6 +105,47 @@ struct Told {
 }
 
 impl Told {
+    /// A show begins: `resumed` after the app stopped or the show ended,
+    /// so its stage shows the look kept from it; a new show lets go of
+    /// that look, also in the file.
+    fn show_begins(&mut self, resumed: bool) {
+        if !resumed {
+            self.resume = None;
+            self.keep(None);
+        }
+    }
+
+    /// What to tell the lights of the show's `moment`, with a show
+    /// `running` or none: the stage, a resume's kept look, and the events.
+    /// Hands the stage's look to be kept while a show runs; once it ends,
+    /// its last look stays kept, and is the one a resume of it shows, so a
+    /// stage that keeps the look before never shows the no-show look while
+    /// a show runs.
+    fn follow(&mut self, running: bool, moment: ShowMoment) -> Vec<Control> {
+        let resume = if running { self.resume.take() } else { None };
+        if moment == self.moment && resume.is_none() {
+            return Vec::new();
+        }
+        let mut controls = Vec::new();
+        if !running && self.moment != ShowMoment::NO_SHOW {
+            self.resume = self.stage_look;
+        }
+        if let Some(kept) = resume {
+            controls.push(Control::Resume { stage: moment.stage, kept: Some(kept) });
+            self.stage_look = self.looks.resumed(moment.stage, Some(kept), self.stage_look);
+        } else if moment.stage != self.moment.stage {
+            controls.push(Control::Stage(moment.stage));
+            self.stage_look = self.looks.look(moment.stage, self.stage_look);
+        }
+        controls.extend(moment.signals_since(&self.moment).into_iter().map(Control::Signal));
+        self.moment = moment;
+        if running {
+            let look = self.stage_look;
+            self.keep(look);
+        }
+        controls
+    }
+
     /// Hands `look` to the thread that keeps it, when it changed.
     fn keep(&mut self, look: Option<LookId>) {
         if look != self.kept {
@@ -218,34 +262,16 @@ impl StageLights {
     /// A show begins: `resumed` after the app stopped, so its stage shows
     /// the look kept from it; a new show leaves that look be.
     fn show_begins(&self, resumed: bool) {
-        let mut told = self.told.lock().unwrap();
-        if !resumed {
-            told.resume = None;
-        }
+        self.told.lock().unwrap().show_begins(resumed);
     }
 
     /// Tells the lights where the show is now: its stage, slide and buzz;
     /// hands the stage's look to be kept while a show runs.
     fn follow(&self, game: Option<&Game>, now: u64) {
         let moment = game.map_or(ShowMoment::NO_SHOW, |game| moment(game, now));
-        let mut told = self.told.lock().unwrap();
-        let resume = if game.is_some() { told.resume.take() } else { None };
-        if moment == told.moment && resume.is_none() {
-            return;
+        for control in self.told.lock().unwrap().follow(game.is_some(), moment) {
+            self.lights.send(control);
         }
-        if let Some(kept) = resume {
-            self.lights.send(Control::Resume { stage: moment.stage, kept: Some(kept) });
-            told.stage_look = told.looks.resumed(moment.stage, Some(kept), told.stage_look);
-        } else if moment.stage != told.moment.stage {
-            self.lights.send(Control::Stage(moment.stage));
-            told.stage_look = told.looks.look(moment.stage, told.stage_look);
-        }
-        for signal in moment.signals_since(&told.moment) {
-            self.lights.send(Control::Signal(signal));
-        }
-        told.moment = moment;
-        let kept = if game.is_some() { told.stage_look } else { None };
-        told.keep(kept);
     }
 
     /// Takes a new setup's looks for the stages, as the desk does (`Desk::set_setup`).
@@ -254,6 +280,8 @@ impl StageLights {
         told.looks = StageLooks::new(setup);
         told.stage_look = told.looks.look(told.moment.stage, told.stage_look);
         told.resume = told.looks.known(told.resume);
+        // As `Live::fit` lets go of it in the file.
+        told.kept = told.looks.known(told.kept);
         if told.moment != ShowMoment::NO_SHOW {
             let look = told.stage_look;
             told.keep(look);
@@ -514,6 +542,50 @@ mod tests {
         keep_stage_looks(kept.clone(), looks);
         assert_eq!(AppFile::load::<Live>(path.clone()).1, Live { blackout: false, hold: Some(5), stage_look: Some(3) });
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn an_ended_show_resumed_in_a_stage_that_keeps_the_look_before_shows_its_last_look() {
+        let mut setup = LightsSetup::default();
+        // The explanation keeps the look before; the question's is 2, no show's 12.
+        setup.stages.remove(&Stage::Explanation);
+        let (keep, kept) = mpsc::channel();
+        let looks = StageLooks::new(&setup);
+        let mut told = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: None, kept: None, keep };
+        let question = ShowMoment { stage: Stage::QuestionReady, slide: Some(1), buzzer: None };
+        let explanation = ShowMoment { stage: Stage::Explanation, slide: Some(2), buzzer: None };
+        told.show_begins(false);
+        told.follow(true, question);
+        told.follow(true, explanation);
+        assert_eq!(told.stage_look, Some(2));
+        // End show: the lights show no show's look, and the show's last stays kept.
+        told.follow(false, ShowMoment::NO_SHOW);
+        assert_eq!(told.stage_look, Some(12));
+        assert_eq!(kept.try_iter().last(), Some(Some(2)), "the file keeps the ended show's look for a restart");
+        // Resume in the same run.
+        told.show_begins(true);
+        let controls = told.follow(true, explanation);
+        assert!(
+            matches!(controls.first(), Some(Control::Resume { stage: Stage::Explanation, kept: Some(2) })),
+            "{controls:?}"
+        );
+        assert_eq!(told.stage_look, Some(2), "never the no-show look while a show runs");
+        // Ended again, then the app restarts: the look comes from the file.
+        told.follow(false, ShowMoment::NO_SHOW);
+        let looks = StageLooks::new(&setup);
+        let (keep, _kept) = mpsc::channel();
+        let file_look = Some(2);
+        let mut restarted = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: file_look, kept: file_look, keep };
+        restarted.show_begins(true);
+        assert!(matches!(restarted.follow(true, explanation).first(), Some(Control::Resume { kept: Some(2), .. })));
+        assert_eq!(restarted.stage_look, Some(2));
+        // A new show lets go of the ended show's look, also in the file.
+        told.show_begins(false);
+        assert_eq!(told.resume, None);
+        assert_eq!(kept.try_iter().last(), Some(None));
+        let controls = told.follow(true, question);
+        assert!(matches!(controls.first(), Some(Control::Stage(Stage::QuestionReady))), "{controls:?}");
+        assert_eq!(kept.try_iter().last(), Some(Some(2)));
     }
 
     #[test]
