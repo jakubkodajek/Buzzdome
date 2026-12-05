@@ -106,6 +106,19 @@ export function isFieldTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "SELECT" || isTypingTarget(target);
 }
 
+/**
+ * The control a pointer pick (`pointerup` on `target`) leaves focused that
+ * would take the arrow keys a clicker sends: a slider, or a choice of a
+ * radio group, whose arrows choose another. While a show runs it lets go of
+ * focus, so the arrows move the show and not the control unseen; a keyboard
+ * user who tabbed into one keeps its arrows. Null for any other target.
+ */
+export function pointerFocusToDrop(target: EventTarget | null): HTMLElement | null {
+  const element = target as (KeyTarget & { closest?: (selector: string) => Element | null }) | null;
+  if (element?.tagName === "INPUT" && element.type === "range") return element as HTMLElement;
+  return (element?.closest?.('[role="radio"]') as HTMLElement | null | undefined) ?? null;
+}
+
 /** Whether the app runs on macOS, where Cmd does what Ctrl does elsewhere. */
 const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 
@@ -179,9 +192,9 @@ export function useShortcuts(view: GameView | null, onToggleProjector?: () => vo
       const command = commandForKey(key, view, director);
       if (command) dispatch(command);
     };
-    // A slider keeps no focus once let go, so the arrow keys never move it unseen.
+    // A slider or a radio choice keeps no focus once let go, so the arrow keys never move it unseen.
     const onPointerUp = (event: PointerEvent) => {
-      if (view && event.target instanceof HTMLInputElement && event.target.type === "range") event.target.blur();
+      if (view) pointerFocusToDrop(event.target)?.blur();
     };
     window.addEventListener("keydown", onKeyFirst, true);
     window.addEventListener("keydown", onKey);
