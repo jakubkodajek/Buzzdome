@@ -438,13 +438,15 @@ fn iso_duration_seconds(iso: &str) -> Option<i64> {
 /// A CSV file as a table. Excel writes it in the system's code page and
 /// list separator unless told otherwise, so both are recognised: UTF-8
 /// (with or without a byte order mark) or UTF-16 with one, else Windows-1250
-/// (Central European); semicolons, commas or tabs, by the headings row.
+/// (Central European); semicolons, commas or tabs, by the headings row,
+/// and one column when the headings row has none of them (`ONE_COLUMN`).
 /// Refused at the first record that does not fit in `room` or spans more
 /// than `MAX_SHEET_COLUMNS` columns.
 fn csv_table(bytes: &[u8], room: Room) -> Result<Table> {
     let decoded = decode_text(bytes);
     let (skipped, named, text) = leading_lines(&decoded);
-    let mut reader = csv::ReaderBuilder::new().has_headers(false).flexible(true).delimiter(named.unwrap_or_else(|| separator(text))).from_reader(text.as_bytes());
+    let delimiter = named.unwrap_or_else(|| if has_separator(text) { separator(text) } else { ONE_COLUMN });
+    let mut reader = csv::ReaderBuilder::new().has_headers(false).flexible(true).delimiter(delimiter).from_reader(text.as_bytes());
     let mut rows: Vec<Vec<String>> = Vec::new();
     let mut text_bytes = 0;
     for record in reader.records() {
@@ -506,6 +508,26 @@ pub fn decode_text_start(bytes: &[u8]) -> Cow<'_, str> {
         Err(e) if e.error_len().is_none() => decode_text(&bytes[..e.valid_up_to()]),
         _ => decode_text(bytes),
     }
+}
+
+/// The delimiter a CSV file whose headings row has no separator is read
+/// with: a byte that UTF-8 text never holds, so each line is one cell.
+/// Czech Excel separates cells with `;` and leaves a comma in a cell
+/// unquoted, so a one-column file of `Sokoli, Praha` must not be cut there.
+const ONE_COLUMN: u8 = 0xFF;
+
+/// Whether the headings row holds a separator (`;`, tab or `,`) outside quotes.
+fn has_separator(text: &str) -> bool {
+    let mut quoted = false;
+    for c in text.bytes() {
+        match c {
+            b'"' => quoted = !quoted,
+            b'\n' if !quoted => break,
+            b';' | b'\t' | b',' if !quoted => return true,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The separator the headings row uses most, outside quotes; a comma if none.
@@ -679,6 +701,28 @@ mod tests {
         let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain("Q\tA1\nŽ\tx\n".encode_utf16().flat_map(u16::to_le_bytes)).collect();
         assert_eq!(csv_table(&utf16, Room::FULL).unwrap().rows[1], ["Ž", "x"]);
         assert_eq!((separator("Q"), separator("\"a;b\",c")), (b',', b','));
+    }
+
+    #[test]
+    fn a_one_column_csv_keeps_the_commas_czech_excel_leaves_unquoted() {
+        let names = team_names("Tým\r\nSokoli, Praha\r\nSokoli, Brno\r\n".as_bytes(), true).unwrap();
+        assert_eq!(names, ["Tým", "Sokoli, Praha", "Sokoli, Brno"]);
+        let teams = quiz_core::team_names(names.iter().skip(1).map(String::as_str)).unwrap();
+        assert_eq!(teams.len(), 2, "two teams, none dropped");
+
+        let question = csv_table("Otázka\r\nKolik je 1,5 + 2,5?\r\n".as_bytes(), Room::FULL).unwrap();
+        assert_eq!(question.rows, [vec!["Otázka"], vec!["Kolik je 1,5 + 2,5?"]]);
+        let imported = import_tables(&[question], &[], 1).unwrap();
+        let SlideContent::Question(question) = &imported.slides[0].1.content else { panic!("a question") };
+        assert_eq!(question.text, "Kolik je 1,5 + 2,5?");
+        assert!(imported.notes.into_vec().is_empty(), "no unknown column");
+
+        let quoted = csv_table("Otázka\r\n\"Dva řádky,\r\nse středníkem; a čárkou\"\r\nDalší, otázka\r\n".as_bytes(), Room::FULL).unwrap();
+        assert_eq!(quoted.rows, [vec!["Otázka"], vec!["Dva řádky,\nse středníkem; a čárkou"], vec!["Další, otázka"]]);
+
+        let named = csv_table(b"sep=,\r\nQuestion\r\na,b\r\n", Room::FULL).unwrap();
+        assert_eq!(named.rows[1], ["a", "b"], "a sep= line still wins");
+        assert!(matches!(csv_table(b"Q\r\na\r\nb\r\n", room(2)), Err(QuizFileError::SpreadsheetTooLarge)), "the row limit holds");
     }
 
     #[test]
