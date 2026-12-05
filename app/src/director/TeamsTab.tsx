@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { buttonName } from "../answers";
 import { api } from "../api";
 import { useApp, useDispatch, useReport, useRun } from "../app-context";
@@ -96,6 +96,17 @@ function NameCell({ buzzer, name }: { buzzer: BuzzerId; name: string }) {
   );
 }
 
+/**
+ * Enter in a field that applies what was typed with `apply` (true once it
+ * applied): the field then lets go of focus, as the name cell does, so the
+ * show's keys work again and an arrow key does not change the typed value.
+ */
+function appliedOnEnter(apply: () => boolean) {
+  return (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && apply()) e.currentTarget.blur();
+  };
+}
+
 /** Why the saved team names were not read when the app started, if so. */
 function TeamsLost({ lost }: { lost: SettingsLost | null }) {
   const { t } = useApp();
@@ -142,18 +153,20 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
   const [deltaText, setDeltaText] = useState("");
   const delta = typedDelta(deltaText);
   const adjustTyped = () => {
-    if (delta === null || selected.size === 0) return;
+    if (delta === null || selected.size === 0) return false;
     adjust(delta);
     setDeltaText("");
+    return true;
   };
   // Refused mid-question like the jumps (`Controls.goTo`), and asks first.
   const resetScores = () => run(confirmAction(t, t("resetScoresConfirm"), t("resetScores")).then((yes) => yes && dispatch({ type: "resetScores" })));
 
   const added = typedBuzzer(newBuzzer);
   const addPlayer = () => {
-    if (added === null) return;
+    if (added === null) return false;
     dispatch({ type: "addPlayer", buzzer: added, name: "" });
     setNewBuzzer("");
+    return true;
   };
 
   return (
@@ -178,9 +191,9 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
           title={t("scoreDelta")}
           aria-label={t("scoreDelta")}
           onChange={(e) => setDeltaText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && adjustTyped()}
+          onKeyDown={appliedOnEnter(adjustTyped)}
         />
-        <button disabled={selected.size === 0 || delta === null} title={t("scoreDelta")} onClick={adjustTyped}>
+        <button disabled={selected.size === 0 || delta === null} title={t("scoreDelta")} onClick={() => adjustTyped()}>
           {t("scoreDeltaApply")}
         </button>
         <button disabled={selected.size === 0} onClick={() => forSelected((buzzer) => ({ type: "setPlayerEnabled", buzzer, enabled: false }))}>
@@ -204,9 +217,9 @@ function ShowTeams({ view, lost }: { view: GameView; lost: SettingsLost | null }
           aria-label={t("addPlayerHint")}
           className="narrow add-buzzer"
           onChange={(e) => setNewBuzzer(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && addPlayer()}
+          onKeyDown={appliedOnEnter(addPlayer)}
         />
-        <button disabled={added === null} onClick={addPlayer}>
+        <button disabled={added === null} onClick={() => addPlayer()}>
           {t("addPlayer")}
         </button>
       </div>
