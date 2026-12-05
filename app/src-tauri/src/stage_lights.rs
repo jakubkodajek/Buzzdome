@@ -83,7 +83,31 @@ struct LiveKept {
     /// while one changes, from the lights to the file, so the file ends
     /// with the last.
     live: Mutex<Live>,
+    /// The live state as read from the file, while the setup kept at start
+    /// is refused and the default stands in for it: what the file keeps,
+    /// with only the stage's look changed, so a held look the default
+    /// lacks stays for the quizmaster's own setup. None once a setup is
+    /// kept or the quizmaster changes the live state. Taken under `live`.
+    as_read: Mutex<Option<Live>>,
     file: AppFile,
+}
+
+/// Reads the blackout, the held look and the stage's look kept at
+/// `live_path`, fitted to `setup` (`Live::fit`). Not kept against a default
+/// that stands in for a `refused` setup: the file stays as the
+/// quizmaster's own setup left it.
+fn read_live(live_path: PathBuf, setup: &LightsSetup, refused: bool) -> LiveKept {
+    let (file, mut live) = AppFile::load::<Live>(live_path);
+    if let Some(lost) = file.lost() {
+        app_log::note(&format!("lights blackout and hold not read: {} (kept as {:?})", lost.detail, lost.kept_as));
+    }
+    let as_read = refused.then_some(live);
+    if refused {
+        live.fit(setup);
+    } else {
+        live.fit_and_keep(setup, &file);
+    }
+    LiveKept { live: Mutex::new(live), as_read: Mutex::new(as_read), file }
 }
 
 /// What the lights were last told of the show.
@@ -162,7 +186,8 @@ impl Told {
 
 /// Keeps the stage's look each time it changes, off the show thread: the
 /// show never waits for a disk. Only the last of looks that came at once
-/// is written; one that cannot be written is noted only.
+/// is written; one that cannot be written is noted only. While the setup
+/// is refused, the file keeps the rest as it was read (`LiveKept::as_read`).
 fn keep_stage_looks(kept: Arc<LiveKept>, looks: Receiver<Option<LookId>>) {
     while let Ok(mut look) = looks.recv() {
         while let Ok(later) = looks.try_recv() {
@@ -171,7 +196,15 @@ fn keep_stage_looks(kept: Arc<LiveKept>, looks: Receiver<Option<LookId>>) {
         let mut live = kept.live.lock().unwrap();
         if live.stage_look != look {
             live.stage_look = look;
-            if let Err(e) = kept.file.store(&*live) {
+            let mut as_read = kept.as_read.lock().unwrap();
+            let stored = match as_read.as_mut() {
+                Some(copy) => {
+                    copy.stage_look = look;
+                    *copy
+                }
+                None => *live,
+            };
+            if let Err(e) = kept.file.store(&stored) {
                 app_log::note(&format!("the stage's look not kept: {e}"));
             }
         }
@@ -214,17 +247,8 @@ impl StageLights {
         };
         // Read before the lights start, so their first frame already
         // keeps the blackout and the held look.
-        let (live_file, mut live) = AppFile::load::<Live>(live_path);
-        if let Some(lost) = live_file.lost() {
-            app_log::note(&format!("lights blackout and hold not read: {} (kept as {:?})", lost.detail, lost.kept_as));
-        }
-        // Not kept against a default that stands in for a refused setup:
-        // the file stays as the quizmaster's own setup left it.
-        if refused.is_some() {
-            live.fit(&setup);
-        } else {
-            live.fit_and_keep(&setup, &live_file);
-        }
+        let kept = read_live(live_path, &setup, refused.is_some());
+        let live = *kept.live.lock().unwrap();
         let held = Held { hold: live.hold, blackout: live.blackout };
         let lights = Lights::start(setup.clone(), held, now_ms, lights::engine::Openers::default(), notify);
         let looks = StageLooks::new(&setup);
@@ -238,7 +262,7 @@ impl StageLights {
             kept: live.stage_look,
             keep,
         };
-        let live = Arc::new(LiveKept { live: Mutex::new(live), file: live_file });
+        let live = Arc::new(kept);
         std::thread::Builder::new()
             .name("lights-live".into())
             .spawn({
@@ -262,6 +286,8 @@ impl StageLights {
         drop(setup);
         self.lights.send(Control::Hold(live.hold));
         self.lights.send(Control::Blackout(live.blackout));
+        // The quizmaster's own change: the file keeps the live state as the lights have it.
+        *self.live.as_read.lock().unwrap() = None;
         self.live.file.store(&*live)
     }
 
@@ -420,7 +446,10 @@ pub async fn lights_store(app: AppHandle, setup: LightsSetup) -> CmdResult<()> {
         state.file.store(&setup)?;
         *state.setup.lock().unwrap() = setup.clone();
         *state.refused.lock().unwrap() = None;
-        state.live.live.lock().unwrap().fit_and_keep(&setup, &state.live.file);
+        let mut live = state.live.live.lock().unwrap();
+        *state.live.as_read.lock().unwrap() = None;
+        live.fit_and_keep(&setup, &state.live.file);
+        drop(live);
         state.told_setup(&setup);
         state.lights.send(Control::Setup(setup));
         Ok(())
@@ -555,7 +584,7 @@ mod tests {
     fn the_stage_look_is_kept_off_the_show_thread_and_only_the_last_of_a_burst() {
         let path = std::env::temp_dir().join(format!("lights-live-kept-{}.json", std::process::id()));
         let (file, live) = AppFile::load::<Live>(path.clone());
-        let kept = Arc::new(LiveKept { live: Mutex::new(Live { hold: Some(5), ..live }), file });
+        let kept = Arc::new(LiveKept { live: Mutex::new(Live { hold: Some(5), ..live }), as_read: Mutex::new(None), file });
         let (keep, looks) = mpsc::channel();
         let mut told = Told { moment: ShowMoment::NO_SHOW, looks: StageLooks::default(), stage_look: None, resume: None, running: false, kept: None, keep };
         told.keep(Some(2));
@@ -565,6 +594,24 @@ mod tests {
         // The thread ends once the sender is gone; here it runs on the test's.
         keep_stage_looks(kept.clone(), looks);
         assert_eq!(AppFile::load::<Live>(path.clone()).1, Live { blackout: false, hold: Some(5), stage_look: Some(3) });
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn with_a_refused_setup_the_stage_look_is_kept_without_letting_go_of_the_held_look() {
+        let path = std::env::temp_dir().join(format!("lights-live-refused-{}.json", std::process::id()));
+        // The quizmaster held look 20 of the own setup, which is refused at
+        // this start, so the default, which lacks it, stands in.
+        std::fs::write(&path, r#"{"blackout":true,"hold":20,"stageLook":21}"#).unwrap();
+        let kept = Arc::new(read_live(path.clone(), &LightsSetup::default(), true));
+        assert_eq!(*kept.live.lock().unwrap(), Live { blackout: true, hold: None, stage_look: None }, "the lights let go of it");
+        let (keep, looks) = mpsc::channel();
+        // The show's first moment.
+        keep.send(Some(2)).unwrap();
+        drop(keep);
+        keep_stage_looks(kept.clone(), looks);
+        let (_, file) = AppFile::load::<Live>(path.clone());
+        assert_eq!(file, Live { blackout: true, hold: Some(20), stage_look: Some(2) }, "the file keeps the quizmaster's hold");
         std::fs::remove_file(path).unwrap();
     }
 
