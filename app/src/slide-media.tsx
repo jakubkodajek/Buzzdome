@@ -45,7 +45,9 @@ export function drawnMedia(slide: Slide, toUrl: (reference: string | null) => st
  * fails leaves no empty frame, and in the show the Director is told once
  * for each file (`firstFailure`). The screen that lays out around it
  * passes its `files`, so the two agree on what failed. In the show
- * (`live`) the video plays along with the show (`ShowVideo`).
+ * (`live`) the video plays along with the show (`ShowVideo`): it starts
+ * over for each asking of the slide, so a restarted question plays its
+ * video from the start as it plays its sound.
  */
 export function SlideMedia(props: { slide: Slide; className: string; mode?: ScreenMode; live?: LiveShow; files?: FailedFiles }) {
   const { slide, className, mode = "show", live } = props;
@@ -64,7 +66,7 @@ export function SlideMedia(props: { slide: Slide; className: string; mode?: Scre
     return (
       <div className={className} data-element="video">
         {mode === "show" && live ? (
-          <ShowVideo key={`${live.view.slideIndex}:${drawn.url}`} clip={video} url={drawn.url} view={live.view} clock={live.clock} onError={onError} />
+          <ShowVideo key={`${live.view.slideIndex}:${live.view.askings}:${drawn.url}`} clip={video} url={drawn.url} view={live.view} clock={live.clock} onError={onError} />
         ) : (
           <video key={drawn.url} src={drawn.url} muted controls={mode === "preview"} preload="metadata" playsInline onError={onError} />
         )}
