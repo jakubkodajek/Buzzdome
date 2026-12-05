@@ -610,8 +610,8 @@ pub fn import_media(root: &Path, source: MediaSource) -> Result<String> {
 /// and the copy gets a number added (see `numbered`). A name is taken by
 /// a file whose name is one file with it on Windows or macOS
 /// (`quiz_core::file_key`), so a folder made on Linux opens on them. A copy
-/// that fails leaves nothing behind: it is written under a name no media
-/// file has (`.part`) and renamed when complete.
+/// that fails leaves nothing behind: it is written under a short name no
+/// media file has (`partial_name`) and renamed when complete.
 fn place_file(folder: &Path, name: &str, source: MediaSource) -> Result<String> {
     let existing = names_by_key(folder, name)?;
     for n in 1.. {
@@ -619,7 +619,7 @@ fn place_file(folder: &Path, name: &str, source: MediaSource) -> Result<String> 
         match existing.get(&file_key(&name)) {
             None => {
                 let path = folder.join(&name);
-                let partial = format!("{name}.part");
+                let partial = partial_name(&name);
                 let copied = source.write_to(folder, &partial).and_then(|_| fs::rename(folder.join(&partial), &path).context(FileAction::Move, &path));
                 if copied.is_err() {
                     let _ = fs::remove_file(folder.join(&partial));
@@ -656,19 +656,42 @@ fn names_by_key(folder: &Path, name: &str) -> Result<HashMap<String, String>> {
 }
 
 /// The `n`th name to try for a file: `name` itself, then with `-n` before its
-/// extension, which keeps a portable name portable.
+/// extension, which keeps a portable name portable; its stem shortened
+/// where the name would be longer than a file system allows.
 fn numbered(name: &str, n: u32) -> String {
-    if n == 1 {
-        return name.to_string();
-    }
     let file_name = name.rfind('/').map_or(0, |slash| slash + 1);
-    match name[file_name..].rfind('.') {
-        Some(dot) if dot > 0 => {
-            let (stem, extension) = name.split_at(file_name + dot);
-            format!("{stem}-{n}{extension}")
-        }
-        _ => format!("{name}-{n}"),
+    let (stem, extension) = match name[file_name..].rfind('.') {
+        Some(dot) if dot > 0 => name.split_at(file_name + dot),
+        _ => (name, ""),
+    };
+    let number = if n == 1 { String::new() } else { format!("-{n}") };
+    // A file name is at most MAX_FILE_NAME_BYTES on every system: the stem
+    // gives way to the number, on a character boundary.
+    let room = MAX_FILE_NAME_BYTES.saturating_sub(number.len() + extension.len());
+    let mut end = stem.len().min(file_name + room);
+    while !stem.is_char_boundary(end) {
+        end -= 1;
     }
+    if end <= file_name {
+        // No room for the stem at all: the name is left as it is, and writing it fails cleanly.
+        return format!("{stem}{number}{extension}");
+    }
+    format!("{}{number}{extension}", &stem[..end])
+}
+
+/// The bytes a file's name may have on Windows, macOS and Linux (NTFS
+/// counts UTF-16 units, which are never more than UTF-8 bytes).
+const MAX_FILE_NAME_BYTES: usize = 255;
+
+/// The name a copy into the folder of `name` is written under until it is
+/// complete: short whatever `name` is, so it fits where `name` does; hidden
+/// and ending `.part`, which no media file has (the media library leaves it
+/// out); and unique to this process and copy, so two imports never meet.
+fn partial_name(name: &str) -> String {
+    static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let within = name.rfind('/').map_or("", |slash| &name[..=slash]);
+    let copy = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{within}.copy-{}-{copy}.part", std::process::id())
 }
 
 /// New names for media, from `renames`.
@@ -1711,6 +1734,25 @@ mod tests {
         assert_eq!(dropped("Ku\u{30a}n\u{30c}.png", b"horse"), "media/Ku\u{30a}n\u{30c}.png");
         assert_eq!(dropped("kůň.png", b"other"), "media/kůň-2.png");
         assert_eq!(fs::read(root.join("media/flag-2.png")).unwrap(), b"two");
+    }
+
+    #[test]
+    fn a_media_file_whose_name_is_as_long_as_a_file_system_allows_is_imported_and_numbered() {
+        let root = temp("import-long");
+        let dropped = |name: &str, bytes: &[u8]| import_media(&root, MediaSource::Bytes { name, bytes });
+        let long = format!("{}.mp3", "a".repeat(251));
+        assert_eq!(long.len(), 255);
+        assert_eq!(dropped(&long, b"one").unwrap(), format!("media/{long}"));
+        // Another file of that name is numbered within the limit.
+        let second = dropped(&long, b"two").unwrap();
+        assert_eq!(second, format!("media/{}-2.mp3", "a".repeat(249)));
+        assert_eq!(fs::read(root.join(&second)).unwrap(), b"two");
+        // Two bytes a letter: shortened on a character boundary.
+        let czech = format!("{}.mp3", "ř".repeat(125));
+        assert_eq!(dropped(&czech, b"one").unwrap(), format!("media/{czech}"));
+        assert_eq!(dropped(&czech, b"two").unwrap(), format!("media/{}-2.mp3", "ř".repeat(124)));
+        // Nothing but the media is left in the folder.
+        assert_eq!(fs::read_dir(root.join("media")).unwrap().count(), 4);
     }
 
     #[test]
