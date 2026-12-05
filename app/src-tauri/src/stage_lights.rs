@@ -56,6 +56,12 @@ impl Live {
         hold || stage_look
     }
 
+    /// Changes it by `change`, keeping only looks `setup` has (`fit`).
+    fn change(&mut self, change: impl FnOnce(&mut Live), setup: &LightsSetup) {
+        change(self);
+        self.fit(setup);
+    }
+
     /// Lets go of a held or kept look `setup` lacks (`fit`) and keeps that
     /// in `file`; one that cannot be written is noted only, as the next
     /// start lets go of the look again.
@@ -127,8 +133,11 @@ pub struct StageLights {
     lights: Lights,
     file: AppFile,
     /// Held while a change is kept, from the file to the lights, so the
-    /// last setup kept is the one the lights take. Taken off the windows'
-    /// thread only (`lights_store`); `setup` and `refused` are taken under it.
+    /// last setup kept is the one the lights take, and while the blackout
+    /// or held look changes (`set_live`), so a hold is checked against the
+    /// setup the lights have. Taken off the windows' thread only
+    /// (`lights_store`, `lights_hold`, `lights_blackout`); `setup`,
+    /// `refused`, the live state and `told` are taken under it, in that order.
     storing: Mutex<()>,
     /// The setup as kept.
     setup: Mutex<LightsSetup>,
@@ -189,10 +198,16 @@ impl StageLights {
     }
 
     /// Changes the blackout or the held look by `change`: the lights take
-    /// it at once, then it is kept for the next start.
+    /// it at once, then it is kept for the next start. A held look the
+    /// setup kept lacks is let go of, as the lights do (`Desk::hold`), so
+    /// the file and the lights agree. Under `storing`, so the setup cannot
+    /// change in between.
     fn set_live(&self, change: impl FnOnce(&mut Live)) -> CmdResult<()> {
+        let _storing = self.storing.lock().unwrap();
+        let setup = self.setup.lock().unwrap();
         let mut live = self.live.live.lock().unwrap();
-        change(&mut live);
+        live.change(change, &setup);
+        drop(setup);
         self.lights.send(Control::Hold(live.hold));
         self.lights.send(Control::Blackout(live.blackout));
         self.live.file.store(&*live)
@@ -399,6 +414,30 @@ mod tests {
         assert_eq!(Live::default(), Live { blackout: false, hold: None, stage_look: None });
         // A file from before the stage's look was kept.
         assert_eq!(serde_json::from_str::<Live>(r#"{"blackout":true,"hold":4}"#).unwrap(), Live { blackout: true, hold: Some(4), stage_look: None });
+    }
+
+    #[test]
+    fn a_hold_of_a_look_not_yet_stored_is_not_kept_and_does_not_come_back_after_a_restart() {
+        let before = LightsSetup::default();
+        let mut with_new = before.clone();
+        let mut new_look = with_new.looks[0].clone();
+        new_look.id = 13;
+        with_new.looks.push(new_look);
+        let path = std::env::temp_dir().join(format!("lights-live-unknown-hold-{}.json", std::process::id()));
+        let (file, mut live) = AppFile::load::<Live>(path.clone());
+        // The Hold button of look 13, before the Lights tab stored it.
+        live.change(|live| live.hold = Some(13), &before);
+        assert_eq!(live.hold, None, "the lights refuse it (`Desk::hold`), so the file does not keep it");
+        file.store(&live).unwrap();
+        // The look is stored, then the app restarts.
+        live.fit_and_keep(&with_new, &file);
+        let (_, mut kept) = AppFile::load::<Live>(path.clone());
+        kept.fit(&with_new);
+        assert_eq!(kept.hold, None);
+        // A look the setup has is held.
+        live.change(|live| live.hold = Some(13), &with_new);
+        assert_eq!(live.hold, Some(13));
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
