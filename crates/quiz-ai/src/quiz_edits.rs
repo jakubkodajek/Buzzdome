@@ -460,7 +460,23 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
     // The categories change first, so a slide added in the same reply takes on its new category's look.
     let sets_categories = |change: &&ModelChange| change.action == Some(Action::Quiz) && change.set.contains_key("categories");
     let ordered = edits.changes.iter().filter(sets_categories).chain(edits.changes.iter().filter(|change| !sets_categories(change)));
+    // Slides whose id another slide has too (a quiz written so, which its
+    // check reports): a change aimed at one, found by its id, would change
+    // or remove the other, so it is left out.
+    let repeated = |number: usize| {
+        let at = number.min(quiz.slides.len()).checked_sub(1).and_then(|i| quiz.slides.get(i));
+        at.is_some_and(|slide| quiz.slides.iter().filter(|other| other.id == slide.id).count() > 1)
+    };
     for change in ordered {
+        let aimed = match change.action {
+            Some(Action::Add) => vec![change.after.or(change.slide).unwrap_or_else(|| selected.map_or(quiz.slides.len(), |index| index + 1))],
+            Some(Action::Edit | Action::Delete | Action::Move) => change.slide.into_iter().chain(change.after.filter(|_| change.action == Some(Action::Move))).collect(),
+            Some(Action::Quiz) | None => Vec::new(),
+        };
+        if aimed.into_iter().any(repeated) {
+            resolved.left_out += 1;
+            continue;
+        }
         // After slide `number`: 0 is the start, past the end is the end; after a slide deleted, after the one before it.
         // The places on the way, from the slide named to the one it now means.
         let places = |number: usize| -> Vec<Option<String>> {
@@ -637,7 +653,12 @@ fn apply_one(quiz: &mut Quiz, change: &QuizChange, ids: &mut Ids) {
                 *had = Slide::clone(slide);
             }
         }
-        QuizChange::RemoveSlide { id } => quiz.slides.retain(|slide| slide.id != *id),
+        // One slide, as the editor removes it, also of a quiz whose ids repeat.
+        QuizChange::RemoveSlide { id } => {
+            if let Some(at) = quiz.slides.iter().position(|slide| slide.id == *id) {
+                quiz.slides.remove(at);
+            }
+        }
         QuizChange::MoveSlide { id, after } => {
             if let Some(from) = quiz.slides.iter().position(|slide| slide.id == *id) {
                 let moved = quiz.slides.remove(from);
@@ -1237,6 +1258,26 @@ mod tests {
             let correct = add(right.clone());
             assert!(correct.as_ref().is_none_or(Vec::is_empty), "{right}: a wrong answer marked correct: {correct:?}");
         }
+    }
+
+    #[test]
+    fn a_change_of_a_slide_whose_id_another_has_is_left_out() {
+        let q = |id: &str, text: &str| slide(json!({ "id": id, "type": "question", "mode": "everyone", "text": text, "answers": ["A", "B"], "correct": [{ "answer": 0 }] }));
+        let repeated = Quiz::new("Q", vec![q("q1", "Round 1 Q1"), q("q2", "Round 1 Q2"), q("q1", "Round 2 Q1")]);
+        for change in [
+            json!({ "action": "edit", "slide": 3, "set": { "text": "Round 2 Q1 fixed" } }),
+            json!({ "action": "delete", "slide": 3 }),
+            json!({ "action": "move", "slide": 1, "after": 2 }),
+            json!({ "action": "add", "after": 3, "slides": [{ "type": "billboard", "title": "X" }] }),
+        ] {
+            let done = resolve(&repeated, &edits(json!([change.clone()])), &[], None, &[], 1);
+            assert_eq!((done.changes.len(), done.left_out), (0, 1), "{change}");
+        }
+        // Slide 2's id is its own: its change is made.
+        let own = resolve(&repeated, &edits(json!([{ "action": "delete", "slide": 2 }])), &[], None, &[], 1);
+        assert_eq!(apply(&repeated, &own.changes).slides.len(), 2);
+        // Removing a slide by its id removes one slide.
+        assert_eq!(apply(&repeated, &[QuizChange::RemoveSlide { id: "q1".into() }]).slides.len(), 2);
     }
 
     #[test]
