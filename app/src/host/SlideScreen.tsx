@@ -163,9 +163,15 @@ function Registration({ view }: { view: GameView }) {
   const names = new Map(view.players.map((p) => [p.buzzer, p.name]));
   const highest = Math.max(20, ...view.players.map((p) => p.buzzer));
   const cells = Array.from({ length: Math.min(highest, MAX_REGISTER_CELLS) }, (_, i) => i + 1);
+  const screen = useRef<HTMLDivElement>(null);
+  const themeId = useTheme()?.id ?? null;
+  // The quiz's title on two lines at most, drawn smaller where the hint and the buzzers' grid would not fit under it.
+  useFitText(screen, { texts: ".welcome-heading, .welcome-body" }, JSON.stringify([view.quizTitle, cells.length, themeId]));
   return (
-    <div className="welcome">
-      <header className="welcome-header">{view.quizTitle}</header>
+    <div ref={screen} className="welcome registration">
+      <header className="welcome-header">
+        <span className="welcome-heading">{view.quizTitle}</span>
+      </header>
       <div className="welcome-body">
         <p className="slide-text">{t("lobbyHint")}</p>
         <div className={cells.length > ROOMY_REGISTER_CELLS ? "register-grid dense" : "register-grid"}>

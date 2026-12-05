@@ -516,6 +516,10 @@ const SCENES: Record<string, GameView | null> = {
   styled: view({ slide: { ...quiz.slides[1], style: STYLE } }, "startQuestion"),
   // A full event: 50 buzzers registered, 46 of them still to answer, a ranking of 47 that pages.
   crowdLobby: view({ phase: { phase: "lobby" }, slide: null, players: crowd(50) }, "startQuiz"),
+  // The same with a quiz title as long as a title may be (DB-26) and with one that is one long word: the title is drawn
+  // smaller, on two lines at most, so the hint and every row of the grid stay between the header and the footer.
+  crowdLobbyLongTitle: view({ phase: { phase: "lobby" }, slide: null, players: crowd(50), quizTitle: "Velký vánoční hospodský kvíz Spolku přátel hospodských kvízů z Ostravy-Poruby 26" }, "startQuiz"),
+  lobbyLongWordTitle: view({ phase: { phase: "lobby" }, slide: null, players: crowd(50), quizTitle: LONG_WORD }, "startQuiz"),
   crowd: view({
     phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
     clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
