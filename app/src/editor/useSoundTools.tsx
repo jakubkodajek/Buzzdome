@@ -12,6 +12,7 @@ import { LOUDNESS_STATUS_KEYS, measureSound, normalizedGain, readLoudnessTarget,
 import { setSoundOptions, setVideoOptions } from "./slides";
 import { TrimDialog } from "./TrimDialog";
 import { VideoTrimDialog } from "./VideoTrimDialog";
+import { useClosedWhenGone } from "./window-gone";
 
 export interface SoundTools {
   /** Opens the trim window for a slide's sound or video. */
@@ -38,6 +39,14 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
   const quiz = open?.history.present ?? null;
   const slides = quiz?.slides ?? [];
   const trimSlide = trimOf === null ? undefined : slides.find((s) => s.id === trimOf.id);
+  // A change made meanwhile (an AI reply, a picked picture that replaces the video) can take the trimmed sound or video away.
+  const trimming = useClosedWhenGone(
+    trimOf !== null,
+    trimOf !== null && Boolean(trimOf.media === "sound" ? trimSlide?.sound : trimSlide?.video),
+    quiz !== null,
+    () => setTrimOf(null),
+    "trimGone",
+  );
   const updateSlide = (id: string, update: (s: Slide) => Slide) => edit({ type: "updateSlide", id, update });
 
   const normalize = (id: string) => {
@@ -102,7 +111,7 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
     trim: (id, media) => setTrimOf({ id, media }),
     normalize,
     normalizeAll: () => setLoudness(true),
-    windowOpen: Boolean(trimSlide) || loudness,
+    windowOpen: trimming || loudness,
     windows,
   };
 }

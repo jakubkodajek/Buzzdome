@@ -38,6 +38,7 @@ import { CategoryView } from "./CategoryView";
 import { ContextMenu } from "./controls";
 import { DesignArea, NotesBox, ScreenArea } from "./DesignArea";
 import { EditSlideDialog } from "./EditSlideDialog";
+import { useClosedWhenGone } from "./window-gone";
 import { isUnsaved, needsInfo, type OpenQuiz } from "./editor-state";
 import { isMediaElement, type ElementId } from "./elements";
 import { fieldsMerge } from "./history";
@@ -216,6 +217,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const contexts = useMemo(() => (quiz ? slideContexts(quiz) : []), [quiz]);
   const several = selected.length > 1;
   const dialogSlide = dialog ? slides.find((s) => s.id === dialog.id) : undefined;
+  // A change made meanwhile (an AI reply) can remove the slide whose Edit dialog is open.
+  const dialogShown = useClosedWhenGone(dialog !== null, dialogSlide !== undefined, quiz !== null, () => setDialog(null), "editSlideGone");
   const unsaved = open !== null && isUnsaved(open);
   const { problems, warnings } = open ?? NOTHING_CHECKED;
   // Nothing to save: every change is in the quiz file that Save writes (a new quiz has none yet, a JSON quiz is saved as one).
@@ -416,7 +419,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
       ? [...CATEGORY_VIEW_KEYS.map((id) => actions[id]), ...Object.values(categories.actions), escape, menuKey]
       : [...Object.values(actions), escape, menuKey];
   // Dialogs and menus take the keys; the FILE page only the ones that work anywhere.
-  useActionKeys(asking || dialog || menu || gallery || sound.windowOpen || sheet.windowOpen ? [] : backstageShown ? all.filter((a) => a.inFields) : all);
+  useActionKeys(asking || dialogShown || menu || gallery || sound.windowOpen || sheet.windowOpen ? [] : backstageShown ? all.filter((a) => a.inFields) : all);
 
   const menuContext: MenuContext = {
     actions,
