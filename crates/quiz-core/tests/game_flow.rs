@@ -3308,6 +3308,82 @@ fn a_show_begun_before_rules_version_9_replays_an_edited_quiz_with_moved_slides_
     assert_eq!(Game::replay(quiz(four_questions()), &show.journal, RULES_VERSION).quiz(), &quiz(four_questions()));
 }
 
+/// `show`'s quiz with `jokers` jokers a team, as an edited quiz to take.
+fn with_jokers_now(show: &Show, jokers: u8) -> Box<Quiz> {
+    let mut edited = show.game.quiz().clone();
+    edited.settings.jokers = jokers;
+    Box::new(edited)
+}
+
+/// Team 1 answers the question on screen right: Next starts it, B is right.
+fn answered_right(show: &mut Show, at: u64) {
+    show.run(at, Command::Next).unwrap();
+    show.press(at, 1, Button::B);
+    show.run(at + 500, Command::Next).unwrap(); // its answer
+}
+
+#[test]
+fn an_edited_quiz_without_jokers_takes_back_a_joker_played_for_the_next_question() {
+    let mut show = with_jokers(vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)], 1);
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    assert!(show.game.joker_chosen(1), "played from the lobby for q1");
+    show.run(600, Command::TakeQuiz { quiz: with_jokers_now(&show, 0) }).unwrap();
+    assert!(!show.game.joker_chosen(1));
+    let joker = show.game.view(600).players[0].joker;
+    assert!(!joker.on && !joker.chosen && joker.left == 0);
+    show.run(1_000, Command::Next).unwrap(); // q1, ready
+    assert!(!show.game.plays_joker(1));
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 100, "a quiz without jokers doubles nothing");
+}
+
+#[test]
+fn an_edited_quiz_with_fewer_jokers_takes_back_the_ones_on_questions_not_ended_beyond_the_new_count() {
+    let slides = || vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone), question("q3", AnswerMode::Everyone)];
+    // Team 1 plays a joker on q1, which ends, then one for q2: two of two.
+    let mut show = with_jokers(slides(), 2);
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    show.run(1_000, Command::Next).unwrap(); // q1, ready
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 200);
+    show.run(3_000, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    assert!(show.game.joker_chosen(1), "played for q2");
+    // One joker a team now: the one on q1 ended and stands, the one for q2 goes.
+    show.run(3_100, Command::TakeQuiz { quiz: with_jokers_now(&show, 1) }).unwrap();
+    assert!(!show.game.joker_chosen(1));
+    assert_eq!(show.game.jokers_left(1), 0);
+    assert_eq!(show.score(1), 200, "what q1 gave stands");
+    show.run(4_000, Command::Next).unwrap(); // q2, ready
+    answered_right(&mut show, 5_000);
+    assert_eq!(show.score(1), 300);
+
+    // A team within the new count keeps the joker it played for the next question.
+    let mut show = with_jokers(slides(), 2);
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    show.run(600, Command::TakeQuiz { quiz: with_jokers_now(&show, 1) }).unwrap();
+    assert!(show.game.joker_chosen(1));
+    show.run(1_000, Command::Next).unwrap();
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 200);
+}
+
+#[test]
+fn a_show_begun_before_rules_version_9_keeps_a_joker_played_for_the_next_question_in_an_edited_quiz_without_jokers() {
+    let quiz = Quiz { settings: QuizSettings { jokers: 1, ..stepped() }, ..quiz(vec![question("q1", AnswerMode::Everyone)]) };
+    let mut show = Show { game: Game::replay(quiz.clone(), &[], 8), journal: Vec::new() };
+    show.press(0, 1, Button::Big);
+    show.run(500, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    show.run(600, Command::TakeQuiz { quiz: with_jokers_now(&show, 0) }).unwrap();
+    assert!(show.game.joker_chosen(1));
+    show.run(1_000, Command::Next).unwrap();
+    answered_right(&mut show, 2_000);
+    assert_eq!(show.score(1), 200, "as it was played");
+    assert_eq!(Game::replay(quiz, &show.journal, 8), show.game);
+}
+
 #[test]
 fn an_edited_quiz_taken_on_a_scored_question_keeps_that_slide_as_played() {
     let mut show = Show::new(vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)]);

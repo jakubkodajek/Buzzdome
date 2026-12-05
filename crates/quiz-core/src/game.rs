@@ -53,7 +53,9 @@ pub type BuzzerId = u16;
 /// The quizmaster's pause stands after a buzz judged wrong or a judged
 /// player switched off (`Game::runs_after_buzz`), and a paused question
 /// that closes for having nobody left to answer holds its step
-/// (`QuizSettings::all_answered`) for the quizmaster's Next.
+/// (`QuizSettings::all_answered`) for the quizmaster's Next. A quiz taken
+/// with fewer jokers takes back jokers played on questions not ended
+/// (`Command::TakeQuiz`).
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -338,7 +340,10 @@ pub enum Command {
     /// (`may_give`). A quiz taken while a question waits for its reading
     /// leaves it waiting, even if the show then reads nothing (the taken
     /// quiz reads less and the quizmaster did not switch reading); the
-    /// Director's `ReadingDone` or Next starts it.
+    /// Director's `ReadingDone` or Next starts it. From rules version 9 a
+    /// quiz that gives fewer jokers takes back those played on questions
+    /// that have not ended beyond its count, all of them in a quiz without
+    /// jokers (`Game::trim_jokers`); before, they stayed and doubled.
     TakeQuiz {
         #[serde(deserialize_with = "journaled_quiz")]
         quiz: Box<Quiz>,
@@ -1636,6 +1641,9 @@ impl Game {
                     taken.slides[slide] = self.quiz.slides[slide].clone();
                 }
                 self.quiz = taken;
+                if self.rules_version >= 9 {
+                    self.trim_jokers();
+                }
                 Ok(vec![])
             }
             Command::PlayVideo => {
@@ -1645,6 +1653,28 @@ impl Game {
                 self.video_plays = self.video_plays.saturating_add(1);
                 self.hold_pending_step();
                 Ok(vec![])
+            }
+        }
+    }
+
+    /// Takes back the jokers played on questions that have not ended
+    /// (`closed_questions`) beyond what the quiz's settings now give a
+    /// player (`QuizSettings::jokers`), all of them in a quiz without
+    /// jokers, where none could be taken back by hand: a quiz taken during
+    /// the show (`Command::TakeQuiz`) may give fewer. Those on questions
+    /// that ended stand, as their scores do; the later ones go first.
+    fn trim_jokers(&mut self) {
+        let allowed = usize::from(self.quiz.settings.jokers);
+        let mut played: BTreeMap<BuzzerId, usize> = BTreeMap::new();
+        for &(_, buzzer) in &self.jokers {
+            *played.entry(buzzer).or_default() += 1;
+        }
+        let unended: Vec<(usize, BuzzerId)> = self.jokers.iter().rev().copied().filter(|(slide, _)| !self.closed_questions.contains(slide)).collect();
+        for joker in unended {
+            let count = played.entry(joker.1).or_default();
+            if *count > allowed {
+                *count -= 1;
+                self.jokers.remove(&joker);
             }
         }
     }

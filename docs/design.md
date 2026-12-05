@@ -516,6 +516,11 @@ version), so a migration must read journals too (`docs/quiz-format.md`).
 `meta.json` then names the new media folder and title. What the show did
 stands: scores, questions that ended and jokers are not worked out again,
 so a right answer changed on a question already played changes no score.
+From rules version 9 a quiz that gives fewer jokers (`jokers`) takes
+back the jokers played on questions that have not ended beyond its count,
+all of them when it has none, so no joker doubles a question of a quiz
+shown without jokers (`Game::trim_jokers`); those on questions that ended
+stand.
 The question on screen once it has results (closed or its answer shown,
 `Game::scored_slide`) keeps its slide as played, since its lights, counts
 and marks on screen are judged by its answers, and the Director says so
