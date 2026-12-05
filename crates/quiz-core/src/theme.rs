@@ -522,9 +522,15 @@ pub fn is_blank_label(text: &str) -> bool {
 }
 
 /// A character that takes no room in a name: a soft hyphen, a zero-width
-/// space or joiner, a direction mark, a word joiner, a byte order mark.
+/// space or joiner, a direction mark, a word joiner, a byte order mark, a
+/// combining grapheme joiner, the Mongolian vowel separator, the Hangul
+/// fillers (U+115F, U+1160, U+3164, U+FFA0, which read as letters but show
+/// nothing) and the blank braille pattern.
 fn is_invisible(c: char) -> bool {
-    matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{feff}')
+    matches!(
+        c,
+        '\u{ad}' | '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+    )
 }
 
 /// `name` in plain letters: lower-case ASCII letters and digits without
@@ -1021,6 +1027,18 @@ mod tests {
         let (read, ignored) = ThemeManifest::from_json(&written.to_string()).unwrap();
         assert_eq!(read, changed);
         assert_eq!(ignored.len(), 3, "{ignored:?}");
+    }
+
+    #[test]
+    fn fillers_that_show_nothing_neither_make_a_name_new_nor_fill_a_blank_one() {
+        for (a, b) in [("Night", "Night\u{3164}"), ("Night", "Nig\u{115F}ht"), ("Night", "Nig\u{1160}ht"), ("Night", "Night\u{FFA0}"), ("Night", "Night\u{2800}"), ("Night", "Night\u{180E}"), ("Night", "N\u{034F}ight")] {
+            assert!(same_theme_name(a, b), "{a:?} {b:?}");
+        }
+        for blank in ["\u{3164}", "\u{115F}", "\u{1160}", "\u{FFA0}", "\u{2800}", " \u{3164} \u{2800}"] {
+            assert!(is_blank_label(blank), "{blank:?}");
+        }
+        // A Hangul syllable is a letter.
+        assert!(!is_blank_label("\u{D55C}") && !same_theme_name("Night", "Night\u{D55C}"));
     }
 
     #[test]
