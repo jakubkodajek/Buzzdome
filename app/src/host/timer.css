@@ -2,7 +2,8 @@
    pixels like slide.css. The ring and the stopwatch are clock faces, the
    same in every look; what runs out (--timer-fill) and the seconds
    (--timer-digits) take the theme's accent, and its colour for a wrong
-   answer in the last seconds while the clock counts. Rounded corners follow the theme (--theme-roundness). */
+   answer in the last seconds while the clock counts (on the bar, a colour
+   that reads there). Rounded corners follow the theme (--theme-roundness). */
 
 .timer {
   --timer-fill: var(--theme-accent);
@@ -16,6 +17,17 @@
   --timer-fill: var(--theme-wrong);
   --timer-digits: var(--theme-wrong);
   --timer-glow: var(--theme-wrong-glow);
+}
+
+/* Seconds drawn on the bar itself (hourglass, stopwatch) or on a box on
+   it (bar): in a colour that reads there (--theme-urgent-digits, the
+   wrong answer's colour where it does). The ring and the digital display
+   have faces of their own. */
+.timer-hourglass.urgent,
+.timer-stopwatch.urgent,
+.timer-bar.urgent {
+  --timer-digits: var(--theme-urgent-digits);
+  --timer-glow: var(--theme-urgent-glow);
 }
 
 .timer svg {

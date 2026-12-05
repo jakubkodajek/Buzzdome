@@ -123,6 +123,11 @@ const BAR_SHEEN_CSS = `linear-gradient(180deg, ${veilOf(WHITE, BAR_SHEEN.top)} 0
 /** A leaderboard row's sheen as CSS, from `TILE_SHEEN`. */
 const TILE_SHEEN_CSS = `linear-gradient(180deg, ${veilOf(WHITE, TILE_SHEEN.top)}, ${veilOf(BLACK, TILE_SHEEN.bottom)})`;
 
+/** The colours of a bar at the top and bottom of its sheen: what a clock's seconds drawn on it must read on. */
+export function barSurfaces(bar: string): string[] {
+  return [mixColor(bar, WHITE, BAR_SHEEN.top), mixColor(bar, BLACK, BAR_SHEEN.bottom)];
+}
+
 /** The colours the info panel's boxes take over the bar's sheen, top and bottom: what their digits must read on. */
 export function statSurfaces(bar: string): string[] {
   return [mixColor(bar, WHITE, BAR_SHEEN.top), mixColor(bar, BLACK, BAR_SHEEN.bottom)].map((sheen) => mixColor(sheen, BLACK, STAT_SHADE));
@@ -151,6 +156,8 @@ export function themeStyle(theme: Theme): CSSProperties {
   // Numbers are drawn in the accent wherever it reads on what is under them.
   const statNumber = readableAccent(colors.accent, ...statSurfaces(colors.bar));
   const tileNumber = readableAccent(colors.accent, ...tileSurfaces(colors.tile));
+  // A clock's seconds in its last seconds, on the bar (hourglass, stopwatch) or a box on it (bar): the wrong answer's colour where it reads.
+  const urgentDigits = readableAccent(colors.wrong, ...barSurfaces(colors.bar), ...statSurfaces(colors.bar));
   const accentGlow = withAlpha(colors.accent, 0x73);
   const vars: Record<string, string> = {
     "--theme-text": colors.text,
@@ -179,6 +186,9 @@ export function themeStyle(theme: Theme): CSSProperties {
     "--theme-wrong": colors.wrong,
     "--theme-wrong-text": readableText(colors.wrong),
     "--theme-wrong-glow": withAlpha(colors.wrong, 0x99),
+    "--theme-urgent-digits": urgentDigits,
+    // The red glow only round red digits: it would blur light or dark ones.
+    "--theme-urgent-glow": urgentDigits === colors.wrong ? withAlpha(colors.wrong, 0x99) : "transparent",
     // The ring round the right answer, in the stage's text colour, which reads on its background.
     "--theme-ring": colors.text,
     "--theme-dim-veil": dimVeil(theme, dimShare(theme, false)),
