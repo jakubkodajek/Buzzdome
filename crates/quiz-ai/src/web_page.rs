@@ -426,9 +426,15 @@ const TELLING: [&str; 24] = [
 /// legal pages, cookies, sign-in, cart.
 const NOT_TELLING: [&str; 14] = ["gdpr", "privacy", "soukromi", "ochrana-osobnich", "osobni-udaje", "cookie", "obchodni-podminky", "terms", "login", "prihlaseni", "kosik", "cart", "registrace", "podminky"];
 
-/// Whether the page at `url` is one of those (`NOT_TELLING`), so that it is not read.
+/// Whether the page at `url` is one of those (`NOT_TELLING`), so that it
+/// is not read: by its path and query, not by the site's name (`kosik.cz`,
+/// `cartier.com`).
 pub fn says_nothing(url: &str) -> bool {
-    let lower = url.to_ascii_lowercase();
+    let page = match Url::parse(url) {
+        Ok(parsed) => format!("{}?{}", parsed.path(), parsed.query().unwrap_or_default()),
+        Err(_) => url.to_string(),
+    };
+    let lower = page.to_ascii_lowercase();
     NOT_TELLING.iter().any(|word| lower.contains(word))
 }
 
@@ -691,6 +697,9 @@ mod tests {
     fn legal_pages_are_not_read() {
         assert!(says_nothing("https://bakchus.cz/ochrana-osobnich-udaju") && says_nothing("https://a.cz/en/privacy-policy") && says_nothing("https://a.cz/cookies"));
         assert!(!says_nothing("https://a.cz/o-nas") && !says_nothing("https://a.cz/nase-nabidka"));
+        // A site's own name says nothing of its pages.
+        assert!(!says_nothing("https://kosik.cz/") && !says_nothing("https://www.cartier.com/historie") && !says_nothing("https://cookie-bakery.cz/o-nas"));
+        assert!(says_nothing("https://kosik.cz/login"));
         let base = Url::parse("https://a.cz/").unwrap();
         assert_eq!(links_to_follow(&base, &["/gdpr".to_string(), "/o-nas".to_string()], 3), [Url::parse("https://a.cz/o-nas").unwrap()]);
     }

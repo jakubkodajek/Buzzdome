@@ -123,8 +123,8 @@ impl Research {
 /// the latest message names (all the quizmaster's messages, `for_quiz`) are read
 /// with a few of their pages that say most about the company
 /// (`web_page::links_to_follow`), then the searches' best results, at most
-/// `web_page::MAX_PAGES` pages in all, none of them a legal page
-/// (`web_page::says_nothing`) or on the local network unless the request
+/// `web_page::MAX_PAGES` pages in all, none of them a legal page the
+/// request did not name (`web_page::says_nothing`) or on the local network unless the request
 /// named it (`web_page::may_read`). `fetch` gets a page's address and
 /// gives back the address it was read at and its HTML, or None. A search
 /// or page that fails is passed over, and said so.
@@ -165,7 +165,9 @@ pub fn research<E: From<Halt> + PartialEq>(
             return Err(Halt::Cancelled.into());
         }
         let allowed = Url::parse(url).is_ok_and(|parsed| web_page::may_read(&parsed, &sites));
-        if pages.len() >= web_page::MAX_PAGES || !allowed || web_page::says_nothing(url) || !tried.insert(web_page::page_key(url)) {
+        // A page the quizmaster named is read, whatever its address says.
+        let named = sites.iter().any(|site| site.as_str() == url);
+        if pages.len() >= web_page::MAX_PAGES || !allowed || (!named && web_page::says_nothing(url)) || !tried.insert(web_page::page_key(url)) {
             return Ok(Ok(None));
         }
         tell(LocalModelProgress::Reading { url: url.to_string() });
@@ -443,6 +445,24 @@ mod tests {
         let text = found.text(local_model::MAX_TEXT_CHARS).unwrap();
         assert!(text.contains("Pečeme od 1921") && text.contains("Založil ji Jan Novák v Brně."), "{text}");
         assert_eq!(steps.borrow()[0], LocalModelProgress::Planning);
+    }
+
+    #[test]
+    fn a_site_the_request_names_is_read_whatever_words_its_address_has() {
+        for (prompt, site) in [
+            ("Kvíz o firmě Košík podle webu kosik.cz", "https://kosik.cz/"),
+            ("Kvíz o hodinkách podle cartier.com", "https://cartier.com/"),
+            ("Kvíz z pravidel na souteze.cz/podminky", "https://souteze.cz/podminky"),
+        ] {
+            let fetched = RefCell::new(Vec::new());
+            let fetch = |url: &str| {
+                fetched.borrow_mut().push(url.to_string());
+                Some((url.to_string(), "<title>Firma</title><p>Text.</p>".to_string()))
+            };
+            let found = research(&model(), &asked(prompt, true), &AtomicBool::new(false), &|_| {}, plan(&[]), fetch, true).unwrap();
+            assert_eq!(fetched.into_inner(), [site], "{prompt}");
+            assert_eq!(found.sources.len(), 1, "{prompt}");
+        }
     }
 
     #[test]
