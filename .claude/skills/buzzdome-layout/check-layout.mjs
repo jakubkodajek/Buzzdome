@@ -60,7 +60,7 @@ const scenes = (() => {
  * the smallest the Director allows (`minWidth`/`minHeight` in tauri.conf.json),
  * full HD at 150 % and 125 %, HD at 100 %, 16:10 full HD at 150 %. Monitors:
  * full HD (or 4K at 200 %), QHD at 100 % and 125 %, 4K at 150 % and 100 %,
- * ultrawide 2560x1080 and 3440x1440. Projectors (full screen): XGA 4:3 and WXGA 16:10.
+ * ultrawide 2560x1080 and 3440x1440. Projectors (full screen): XGA 4:3, WXGA 16:10 and full HD.
  * `--size WxH` checks one of them.
  */
 const ALL_SIZES = [
@@ -78,6 +78,7 @@ const ALL_SIZES = [
   { width: 3440, height: 1360, scale: 1 },
   { width: 1024, height: 768, scale: 1 },
   { width: 1280, height: 800, scale: 1 },
+  { width: 1920, height: 1080, scale: 1 },
 ];
 const SIZES = option("size", null)
   ? ALL_SIZES.filter((s) => `${s.width}x${s.height}` === option("size"))
