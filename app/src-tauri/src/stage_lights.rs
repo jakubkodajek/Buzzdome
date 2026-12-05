@@ -14,7 +14,7 @@ use crate::error::{AppError, CmdResult};
 use crate::{now_ms, off_ui};
 use lights::dmx::FoundOutput;
 use lights::setup::SetupError;
-use lights::{Control, Lights, LightsSetup, LightsStatus, LookId, ShowMoment, StageLooks, Universe};
+use lights::{Control, Held, Lights, LightsSetup, LightsStatus, LookId, ShowMoment, StageLooks, Universe};
 use quiz_core::{Cue, Effect, Game, Phase, QuestionStep, Stage};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -168,14 +168,15 @@ impl StageLights {
                 let _ = app.emit(STATUS_EVENT, status);
             }
         };
-        let lights = Lights::start(setup.clone(), now_ms, lights::engine::Openers::default(), notify);
+        // Read before the lights start, so their first frame already
+        // keeps the blackout and the held look.
         let (live_file, mut live) = AppFile::load::<Live>(live_path);
         if let Some(lost) = live_file.lost() {
             app_log::note(&format!("lights blackout and hold not read: {} (kept as {:?})", lost.detail, lost.kept_as));
         }
         live.fit_and_keep(&setup, &live_file);
-        lights.send(Control::Hold(live.hold));
-        lights.send(Control::Blackout(live.blackout));
+        let held = Held { hold: live.hold, blackout: live.blackout };
+        let lights = Lights::start(setup.clone(), held, now_ms, lights::engine::Openers::default(), notify);
         let looks = StageLooks::new(&setup);
         let (keep, to_keep) = mpsc::channel();
         let told = Told {
