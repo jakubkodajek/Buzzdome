@@ -6,7 +6,7 @@
 
 use crate::{place_file, write_atomic, Context, FileAction, MediaSource, QuizFileError, Result};
 use calamine::{open_workbook_auto, Data, DataRef, Reader, SheetType, SheetVisible, Sheets, XlsxError};
-use quiz_core::{defused, export_table, import_tables, is_safe_reference, rows_without_correct, Category, ImportIssue, ImportNote, Quiz, QuizLanguage, Slide, Table};
+use quiz_core::{defused, export_table, import_tables, is_safe_reference, rows_without_correct, Category, CellType, ImportIssue, ImportNote, Quiz, QuizLanguage, Slide, Table, TypedCell};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -35,6 +35,10 @@ pub const MAX_SHEET_COLUMNS: usize = 200;
 /// without a limit, cells that all name one long shared string would take
 /// gigabytes.
 pub const MAX_SHEET_TEXT_BYTES: usize = 16 << 20;
+/// The most cells an import names as stored as another type of value than
+/// text (`Table::typed`), over all sheets: enough to show the author which
+/// cells to check.
+pub const MAX_SHEET_TYPED_CELLS: usize = 1_000;
 /// The most JSON the sheet reader process reports (`SheetRead`): the
 /// tables of the largest import read.
 pub const MAX_SHEET_REPORT_BYTES: usize = report_bound(Room::FULL);
@@ -72,9 +76,12 @@ pub struct SheetExport {
 /// file is looked for where its cell says, relative to the spreadsheet, and
 /// else next to it by its name, so a sheet made on another computer works
 /// with its media beside it. A file taken from outside the sheet's folder
-/// gets a note; a network or device path is never read.
-pub fn import_sheet(path: &Path, tables: &[Table], categories: &[Category], root: &Path, seed: u64) -> Result<SheetImport> {
-    let imported = import_tables(tables, categories, seed)?;
+/// gets a note; a network or device path is never read. A flag cell reads
+/// in the quiz's `language` (`TRUE`, `PRAVDA`), and a text cell stored as
+/// another type of value gets a note (`ImportIssue::TypedValue`).
+pub fn import_sheet(path: &Path, tables: &[Table], categories: &[Category], root: &Path, seed: u64, language: QuizLanguage) -> Result<SheetImport> {
+    let tables: Vec<Table> = tables.iter().map(|table| flags_in(table, language)).collect();
+    let imported = import_tables(&tables, categories, seed)?;
     let folder = path.parent().unwrap_or(Path::new(""));
     let mut notes = imported.notes;
     // The reference each file got and whether it came from outside the sheet's folder, or why it got none.
@@ -109,6 +116,25 @@ pub fn import_sheet(path: &Path, tables: &[Table], categories: &[Category], root
         slide.rename_media(&renamed);
     }
     Ok(SheetImport { slides, notes: notes.into_vec() })
+}
+
+/// `table` with its flag cells worded in `language`: the reader words them
+/// in Czech (`cell_text`), as it does not know the quiz.
+fn flags_in(table: &Table, language: QuizLanguage) -> Table {
+    let mut table = table.clone();
+    if language == QuizLanguage::Cs {
+        return table;
+    }
+    for cell in table.typed.iter().filter(|cell| cell.kind == CellType::Flag) {
+        if let Some(text) = table.rows.get_mut(cell.row as usize).and_then(|row| row.get_mut(cell.column as usize)) {
+            *text = match text.as_str() {
+                "PRAVDA" => "TRUE".to_string(),
+                "NEPRAVDA" => "FALSE".to_string(),
+                _ => continue,
+            };
+        }
+    }
+    table
 }
 
 /// Where the file a media cell names was found.
@@ -208,15 +234,18 @@ pub fn team_names(bytes: &[u8], csv: bool) -> Result<Vec<String>> {
 struct Room {
     rows: usize,
     text: usize,
+    /// Cells still named as stored as another type of value (`Table::typed`).
+    typed: usize,
 }
 
 impl Room {
-    const FULL: Room = Room { rows: MAX_SHEET_ROWS, text: MAX_SHEET_TEXT_BYTES };
+    const FULL: Room = Room { rows: MAX_SHEET_ROWS, text: MAX_SHEET_TEXT_BYTES, typed: MAX_SHEET_TYPED_CELLS };
 
     /// What is left once `table`, which has rows, is read; `table` and
-    /// `csv_table` refuse a table that does not fit.
+    /// `csv_table` refuse a table that does not fit, and `table` names
+    /// no more typed cells than there is room for.
     fn after(self, table: &Table) -> Room {
-        Room { rows: self.rows - table.rows.len(), text: self.text - text_bytes(table) }
+        Room { rows: self.rows - table.rows.len(), text: self.text - text_bytes(table), typed: self.typed - table.typed.len() }
     }
 }
 
@@ -227,11 +256,17 @@ fn text_bytes(table: &Table) -> usize {
 /// The most JSON that tables read within `room` take as a `SheetRead`:
 /// each byte of text at most six (a control character is written
 /// `\u001f`), each cell three more (quotes and comma), each row three
-/// (brackets and comma) and each table, which has a row, its fields.
+/// (brackets and comma) and each table, which has a row, its fields. Each
+/// typed cell takes its fields, a comma between it and the one before, and
+/// a table with one the list.
 const fn report_bound(room: Room) -> usize {
     const TABLE: usize = r#"{"name":"","first_row":4294967295,"rows":[]},"#.len();
     const REPORT: usize = r#"{"Tables":[]}"#.len();
-    6 * room.text + 3 * room.rows * MAX_SHEET_COLUMNS + 3 * room.rows + TABLE * room.rows + REPORT
+    const TYPED: usize = r#"{"row":4294967295,"column":4294967295,"kind":"DateTime"}"#.len();
+    const TYPED_LIST: usize = r#","typed":[]"#.len();
+    let typed_tables = if room.typed < room.rows { room.typed } else { room.rows };
+    let typed = TYPED * room.typed + (room.typed - typed_tables) + TYPED_LIST * typed_tables;
+    6 * room.text + 3 * room.rows * MAX_SHEET_COLUMNS + 3 * room.rows + TABLE * room.rows + typed + REPORT
 }
 
 fn read_tables_within(path: &Path, max_bytes: u64, mut room: Room) -> Result<Vec<Table>> {
@@ -267,14 +302,17 @@ fn unreadable(e: impl std::fmt::Display) -> QuizFileError {
 /// the cells in between; the parser reads an `.xls` or `.ods` sheet whole
 /// (the app's sheet reader process stops it past a memory limit).
 fn sheet_table(workbook: &mut Sheets<BufReader<fs::File>>, name: String, room: Room) -> Result<Table> {
-    let text = |value: &DataRef| cell_text(&Data::from(value.clone()));
+    let text = |value: &DataRef| {
+        let value = Data::from(value.clone());
+        (cell_text(&value), cell_type(&value))
+    };
     match workbook {
         Sheets::Xlsx(book) => match book.worksheet_cells_reader(&name) {
             Ok(mut cells) => {
                 let cells = std::iter::from_fn(|| cells.next_cell().transpose());
                 table(name, cells.map(|cell| cell.map(|cell| (cell.get_position(), text(cell.get_value()))).map_err(unreadable)), room)
             }
-            Err(XlsxError::NotAWorksheet(_)) => Ok(Table { name, first_row: 1, rows: Vec::new() }),
+            Err(XlsxError::NotAWorksheet(_)) => Ok(Table { name, first_row: 1, ..Table::default() }),
             Err(e) => Err(unreadable(e)),
         },
         Sheets::Xlsb(book) => {
@@ -285,7 +323,7 @@ fn sheet_table(workbook: &mut Sheets<BufReader<fs::File>>, name: String, room: R
         whole => {
             let range = whole.worksheet_range(&name).map_err(unreadable)?;
             let (top, left) = range.start().unwrap_or((0, 0));
-            let cells = range.used_cells().map(|(row, column, value)| Ok(((top + row as u32, left + column as u32), cell_text(value))));
+            let cells = range.used_cells().map(|(row, column, value)| Ok(((top + row as u32, left + column as u32), (cell_text(value), cell_type(value)))));
             table(name, cells, room)
         }
     }
@@ -295,15 +333,21 @@ fn sheet_table(workbook: &mut Sheets<BufReader<fs::File>>, name: String, room: R
 /// Its rows run from the first row with a value to the last, and cells keep
 /// their columns, so a note can name a column by its letters. Refused as
 /// soon as the cells with a value span more rows than `room` has or more
-/// than `MAX_SHEET_COLUMNS` columns, or hold more text with the name.
-fn table(name: String, cells: impl Iterator<Item = Result<((u32, u32), String)>>, room: Room) -> Result<Table> {
+/// than `MAX_SHEET_COLUMNS` columns, or hold more text with the name. A
+/// cell stored as another type of value than text is named in
+/// `Table::typed` while `room` has room for it.
+fn table(name: String, cells: impl Iterator<Item = Result<((u32, u32), (String, Option<CellType>))>>, room: Room) -> Result<Table> {
     let mut filled = Vec::new();
+    let mut typed = Vec::new();
     let (mut top, mut bottom, mut right) = (u32::MAX, 0, 0);
     let mut text_bytes = name.len();
     for cell in cells {
-        let ((row, column), text) = cell?;
+        let ((row, column), (text, kind)) = cell?;
         if text.is_empty() {
             continue;
+        }
+        if let Some(kind) = kind.filter(|_| typed.len() < room.typed) {
+            typed.push(TypedCell { row, column, kind });
         }
         (top, bottom, right) = (top.min(row), bottom.max(row), right.max(column));
         text_bytes += text.len();
@@ -313,13 +357,16 @@ fn table(name: String, cells: impl Iterator<Item = Result<((u32, u32), String)>>
         filled.push((row, column, text));
     }
     if filled.is_empty() {
-        return Ok(Table { name, first_row: 1, rows: Vec::new() });
+        return Ok(Table { name, first_row: 1, ..Table::default() });
     }
     let mut rows = vec![vec![String::new(); right as usize + 1]; (bottom - top) as usize + 1];
     for (row, column, text) in filled {
         rows[(row - top) as usize][column as usize] = text;
     }
-    Ok(Table { name, first_row: top.saturating_add(1), rows })
+    for cell in &mut typed {
+        cell.row -= top;
+    }
+    Ok(Table { name, first_row: top.saturating_add(1), rows, typed })
 }
 
 /// What a workbook that is a ZIP archive (xlsx, xlsm, ods) unpacks to,
@@ -339,9 +386,22 @@ fn unpacked_size(path: &Path, max: u64) -> Result<u64> {
     Ok(total)
 }
 
+/// The type of value a cell holds when it is no text whose words
+/// `cell_text` may change: a flag, a date or time, or a number that is no
+/// whole number (a percentage, or a decimal comma, reads as `0.71`).
+fn cell_type(cell: &Data) -> Option<CellType> {
+    match cell {
+        Data::Bool(_) => Some(CellType::Flag),
+        Data::DateTime(_) | Data::DateTimeIso(_) | Data::DurationIso(_) => Some(CellType::DateTime),
+        Data::Float(value) if value.fract() != 0.0 => Some(CellType::Number),
+        _ => None,
+    }
+}
+
 /// A cell as text in one fixed wording, Czech for dates and flags, as the
-/// sheet's language is not known and quizzes are written in Czech Excel
-/// (which turns a typed `17.11.1989` or `Pravda` into a date or a flag).
+/// reader does not know the quiz's language and quizzes are written in
+/// Czech Excel (which turns a typed `17.11.1989` or `Pravda` into a date or
+/// a flag); an import words flags in the quiz's language (`flags_in`).
 /// It is not what Excel shows (that depends on the cell's format and the
 /// computer's language): a number keeps a decimal point (`30`, `1.5`), so
 /// points and times read as numbers; a date `17.11.1989`, a time
@@ -487,7 +547,7 @@ fn csv_cells(bytes: &[u8], room: Room, cells: Cells) -> Result<Table> {
         rows.extend((0..blank).map(|_| Vec::new()));
         rows.push(row);
     }
-    Ok(Table { name: String::new(), first_row: skipped + 1, rows })
+    Ok(Table { name: String::new(), first_row: skipped + 1, rows, ..Table::default() })
 }
 
 /// The blank lines at the start of `bytes`, the bytes the csv reader read
@@ -892,7 +952,7 @@ mod tests {
         let path = dir.join("quiz.xlsx");
         let cell = r#"<row r="1"><c r="A1" t="inlineStr"><is><t>Q</t></is></c></row>"#;
         workbook(&path, &[("Q", false, cell), ("A rather long name", false, ""), ("R", false, cell)]);
-        let tables = read_tables_within(&path, MAX_SHEET_BYTES, Room { rows: 2, text: 4 }).unwrap();
+        let tables = read_tables_within(&path, MAX_SHEET_BYTES, Room { rows: 2, text: 4, ..Room::FULL }).unwrap();
         assert_eq!(tables.iter().map(|table| table.name.as_str()).collect::<Vec<_>>(), ["Q", "R"]);
         fs::write(dir.join("empty.csv"), "").unwrap();
         assert_eq!(read_tables(&dir.join("empty.csv")).unwrap(), []);
@@ -903,12 +963,13 @@ mod tests {
     fn the_report_of_the_most_a_room_holds_is_within_its_bound() {
         // The worst case: a table for each row, every row as wide as allowed,
         // all text control characters, which JSON writes six bytes long.
-        let room = Room { rows: 3, text: 30 };
+        let room = Room { rows: 3, text: 30, typed: 3 };
         let tables: Vec<Table> = (0..room.rows)
             .map(|i| Table {
                 name: if i == 0 { "\u{1}".repeat(room.text) } else { String::new() },
                 first_row: u32::MAX,
                 rows: vec![vec![String::new(); MAX_SHEET_COLUMNS]],
+                typed: vec![TypedCell { row: u32::MAX, column: u32::MAX, kind: CellType::DateTime }],
             })
             .collect();
         assert_eq!(tables.iter().map(text_bytes).sum::<usize>(), room.text);
@@ -948,7 +1009,7 @@ mod tests {
                    Again?;pictures/flag.png;C:\\Users\\Ann\\anthem.mp3;stage.jpg\n";
         fs::write(sheets.join("quiz.csv"), csv).unwrap();
 
-        let imported = import_sheet(&sheets.join("quiz.csv"), &read_tables(&sheets.join("quiz.csv")).unwrap(), &[], &root, 1).unwrap();
+        let imported = import_sheet(&sheets.join("quiz.csv"), &read_tables(&sheets.join("quiz.csv")).unwrap(), &[], &root, 1, QuizLanguage::Cs).unwrap();
         assert_eq!(imported.slides.len(), 2);
         for slide in &imported.slides {
             assert_eq!(slide.picture.as_deref(), Some("media/flag.png"));
@@ -978,7 +1039,7 @@ mod tests {
         let csv = format!("Question;Picture\nUp?;../private.png\nFull?;{full}\nShare?;{share}\nNear?;\\\\server\\share\\near.png\nNt?;\\??\\UNC\\server\\near.png\n");
         fs::write(sheets.join("quiz.csv"), csv).unwrap();
 
-        let imported = import_sheet(&sheets.join("quiz.csv"), &read_tables(&sheets.join("quiz.csv")).unwrap(), &[], &root, 1).unwrap();
+        let imported = import_sheet(&sheets.join("quiz.csv"), &read_tables(&sheets.join("quiz.csv")).unwrap(), &[], &root, 1, QuizLanguage::Cs).unwrap();
         let pictures: Vec<Option<&str>> = imported.slides.iter().map(|slide| slide.picture.as_deref()).collect();
         assert_eq!(pictures, [Some("media/private.png"), Some("media/private.png"), None, Some("media/near.png"), Some("media/near.png")]);
         let note = |issue, row| ImportNote { issue, places: vec![Place { sheet: String::new(), row }] };
@@ -1025,7 +1086,7 @@ mod tests {
         assert_eq!(fs::read(out.join("waves.mp4")).unwrap(), b"mine");
 
         let draft = dir.join("draft-2");
-        let back = import_sheet(&out.join("quiz.csv"), &read_tables(&out.join("quiz.csv")).unwrap(), &[], &draft, 1).unwrap();
+        let back = import_sheet(&out.join("quiz.csv"), &read_tables(&out.join("quiz.csv")).unwrap(), &[], &draft, 1, QuizLanguage::Cs).unwrap();
         assert!(back.notes.is_empty(), "{:?}", back.notes);
         assert_eq!(back.slides[1].picture.as_deref(), Some("media/flag-2.png"));
         assert_eq!(back.slides[0].background, Some(Background::new("media/waves-2.mp4")));
@@ -1127,13 +1188,40 @@ mod tests {
     }
 
     #[test]
+    fn typed_answers_are_noted_and_flags_follow_the_quiz_language() {
+        let dir = temp_dir("typed");
+        let text = |cell: &str, value: &str| format!(r#"<c r="{cell}" t="inlineStr"><is><t>{value}</t></is></c>"#);
+        let headings = ["Question", "Answer 1", "Answer 2", "Answer 3", "Points"];
+        let heading_cells: String = headings.iter().zip('A'..).map(|(heading, column)| text(&format!("{column}1"), heading)).collect();
+        let sheet = format!(
+            r#"<row r="1">{heading_cells}</row><row r="2">{}<c r="B2" t="b"><v>1</v></c><c r="C2" t="b"><v>0</v></c><c r="D2"><v>0.71</v></c><c r="E2"><v>20</v></c></row>"#,
+            text("A2", "True?")
+        );
+        let path = dir.join("quiz.xlsx");
+        workbook(&path, &[("Round", false, &sheet)]);
+        let tables = read_tables(&path).unwrap();
+        let place = Place { sheet: "Round".into(), row: 2 };
+        let note = |column: &str, value: &str| ImportNote { issue: ImportIssue::TypedValue { column: column.into(), value: value.into() }, places: vec![place.clone()] };
+
+        let imported = import_sheet(&path, &tables, &[], &dir, 1, QuizLanguage::En).unwrap();
+        let SlideContent::Question(question) = &imported.slides[0].content else { panic!("a question") };
+        assert_eq!(question.answers, ["TRUE", "FALSE", "0.71"]);
+        assert_eq!(imported.notes, [note("Answer 1", "TRUE"), note("Answer 2", "FALSE"), note("Answer 3", "0.71")], "not the whole number of points");
+
+        let imported = import_sheet(&path, &tables, &[], &dir, 1, QuizLanguage::Cs).unwrap();
+        let SlideContent::Question(question) = &imported.slides[0].content else { panic!("a question") };
+        assert_eq!(question.answers, ["PRAVDA", "NEPRAVDA", "0.71"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn a_file_that_is_no_spreadsheet_is_refused() {
         let dir = temp_dir("refused");
         fs::write(dir.join("notes.xlsx"), b"not a zip").unwrap();
         assert!(matches!(read_tables(&dir.join("notes.xlsx")), Err(QuizFileError::Spreadsheet(_))));
         fs::write(dir.join("songs.csv"), "Title,Artist\nSong,Band\n").unwrap();
         let songs = dir.join("songs.csv");
-        assert!(matches!(import_sheet(&songs, &read_tables(&songs).unwrap(), &[], &dir, 1), Err(QuizFileError::Sheet(_))));
+        assert!(matches!(import_sheet(&songs, &read_tables(&songs).unwrap(), &[], &dir, 1, QuizLanguage::Cs), Err(QuizFileError::Sheet(_))));
         fs::remove_dir_all(&dir).unwrap();
     }
 

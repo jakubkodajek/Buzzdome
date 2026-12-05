@@ -376,7 +376,7 @@ plays.
 | `noAnswerPenalty` | true/false | In an everyone-answers question a player switched on who gives no answer loses the question's `penalty`, as for a wrong answer (default false). |
 | `hideAnswer` | true/false | The projector does not mark the right answers when they are shown, so the quizmaster can tell them; the Director still marks them, and the buzzers still light right or wrong (default false). |
 | `hideBuzzPoints` | true/false | The projector does not show the points a fastest-finger buzz won or lost; the leaderboard still shows the scores (default false). |
-| `answerChart` | true/false | Once an everyone-answers question's answer is shown, the projector draws a bar on each answer for the share of the players the question counted who gave it (default false: the counts only). |
+| `answerChart` | true/false | Once an everyone-answers question's answer is shown, the projector draws a bar on each answer for the share of the players the question counted who gave it; none with `hideAnswer`, which hides the counts too (default false: the counts only). |
 | `jokers` | number | Jokers each player has for the show, 0 to 5 (default 0: none; more reads as 5). A joker doubles what one question gives the player, the penalty too (spec SF-8). |
 | `language` | text | The language the quiz is written in, for the voice that reads it out: `cs` (default) or `en`. |
 | `readAloud` | text | What the Director reads out when a question comes on screen (spec SN-10): `off` (default), `question` (its text), or `questionAndAnswers` (its text, then each answer after its letter). |
@@ -497,16 +497,21 @@ the export names the rows of such questions: imported again, their first
 answer is correct.
 
 **Cell values.** A workbook cell that is no text is read as text in one
-fixed wording, Czech for dates and flags, as the sheet's language is not
-known and Czech Excel turns a typed `17.11.1989` or `Pravda` into a date or
-a flag. It is not always what Excel shows: a number keeps a decimal point
-(`30`, `1.5`, also an answer typed `3,14` in Czech Excel, which comes in as
-`3.14`; type such an answer with a leading `'` to keep the comma), a date `17.11.1989`, a
-time `10:30` (`10:30:15` with seconds), a date and time `17.11.1989 10:30`,
-a duration `25:30`, a flag `PRAVDA` or `NEPRAVDA`. A date's own display
+fixed wording, Czech for dates, as Czech Excel turns a typed `17.11.1989`
+or `Pravda` into a date or a flag. It is not always what Excel shows: a
+number keeps a decimal point (`30`, `1.5`, also an answer typed `3,14` in
+Czech Excel, which comes in as `3.14`; type such an answer with a leading
+`'` to keep the comma), a percentage its stored value (`71 %` comes in as
+`0.71`, as the cell's number format is not read), a date `17.11.1989`, a
+time `10:30` (`10:30:15` with seconds, so a score `2:1` comes in as
+`02:01`), a date and time `17.11.1989 10:30`, a duration `25:30`, a flag
+`PRAVDA` or `NEPRAVDA` in a Czech quiz and `TRUE` or `FALSE` in an English
+one (the quiz's language, File › Quiz settings). A date's own display
 format is not read, so a typed `1.2` that Excel made a date comes in as
 `1.2.2026`; type such answers with a leading `'`. An error, and a formula
-with no value saved, are empty.
+with no value saved, are empty. A question, answer or notes cell that is
+a flag, a date or time, or a number that is no whole number gets an import
+note naming its column, row and value, so the author can check it.
 
 **Sheets and rows.** The headings are in a sheet's first row with values,
 a CSV file's first line. A heading is known whatever its case, accents,
@@ -524,7 +529,7 @@ File › Import shows an example sheet, its headings and types taken from
 | --- | --- | --- |
 | `Type` | `Typ` | The slide type (below); `Question` for a question, which an empty cell also means. |
 | `Question` | `Otázka` | The text. |
-| `Answer 1`-`Answer 6` | `Odpověď 1`-`Odpověď 6` | Answers. `[Paris]` marks a right one, and every answer in brackets is right; with none marked, the first is right and the answers are shuffled. |
+| `Answer 1`-`Answer 6` | `Odpověď 1`-`Odpověď 6` | Answers. `[Paris]` marks a right one, and every answer in brackets is right; with none marked, the first is right and the answers are shuffled. With a right one marked, answers keep their columns up to the last one filled: an empty cell between filled ones is an empty answer, so the others keep their letters; with none marked, empty cells are skipped. |
 | `Notes` | `Poznámky` | Notes for the quizmaster. |
 | `Answer time` | `Čas na odpověď` | Seconds, 0 to 3600; 20 when empty. |
 | `Points`, `Points at end` | `Body`, `Body na konci` | Points (10 when empty), falling from the start to the end value when both are given. |

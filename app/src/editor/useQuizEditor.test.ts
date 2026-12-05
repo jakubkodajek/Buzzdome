@@ -266,6 +266,17 @@ describe("useQuizEditor", () => {
       expect(writes).toBe(0);
     });
 
+    it("is reported as not made once the quizmaster left Studio, so the panel never claims it", async () => {
+      const asked = open().history.present;
+      const updates = backend.state.updates;
+      await act(async () => root.unmount());
+      // The Studio that asked is gone; what it last saw still names the same draft.
+      const result = await makeAsked(editor, latest, "draft-1", asked, changes);
+      await flush();
+      expect(result).toEqual({ notMade: "closed" });
+      expect(backend.state.updates).toBe(updates);
+    });
+
     it("is made at once when no file operation runs", async () => {
       const result = await act(async () => makeAsked(editor, latest, "draft-1", open().history.present, changes));
       await flush();

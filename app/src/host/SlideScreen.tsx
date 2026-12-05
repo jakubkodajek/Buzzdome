@@ -13,8 +13,8 @@ import { useTheme } from "../theme/context";
 import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/slide-style";
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
 import { podiumBlocks } from "./podium";
-import { chartShares } from "./answer-chart";
-import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, waitingStrip } from "./crowd";
+import { chartShares, keepsChartRoom } from "./answer-chart";
+import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, registerCells, waitingBuzzers, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
@@ -153,19 +153,23 @@ function styledText(slide: Slide | null, text: StyledText): CSSProperties {
   return textStyleCss(styleOf(slide?.style, text), text);
 }
 
-/** The most buzzer numbers registration shows, and the most it shows in cells big enough to read from the room. */
-const MAX_REGISTER_CELLS = 100;
+/** The most cells registration shows big enough to read from the room; more are drawn denser. */
 const ROOMY_REGISTER_CELLS = 50;
 
-/** Registration: every buzzer number, lit once it is pressed, with its team's name once paired. */
+/** Registration: the buzzer numbers (`registerCells`), each lit once it is pressed, with its team's name once paired. */
 function Registration({ view }: { view: GameView }) {
   const { t } = useApp();
   const names = new Map(view.players.map((p) => [p.buzzer, p.name]));
-  const highest = Math.max(20, ...view.players.map((p) => p.buzzer));
-  const cells = Array.from({ length: Math.min(highest, MAX_REGISTER_CELLS) }, (_, i) => i + 1);
+  const cells = registerCells(view.players);
+  const screen = useRef<HTMLDivElement>(null);
+  const themeId = useTheme()?.id ?? null;
+  // The quiz's title on two lines at most, drawn smaller where the hint and the buzzers' grid would not fit under it.
+  useFitText(screen, { texts: ".welcome-heading, .welcome-body" }, JSON.stringify([view.quizTitle, cells.length, themeId]));
   return (
-    <div className="welcome">
-      <header className="welcome-header">{view.quizTitle}</header>
+    <div ref={screen} className="welcome registration">
+      <header className="welcome-header">
+        <span className="welcome-heading">{view.quizTitle}</span>
+      </header>
       <div className="welcome-body">
         <p className="slide-text">{t("lobbyHint")}</p>
         <div className={cells.length > ROOMY_REGISTER_CELLS ? "register-grid dense" : "register-grid"}>
@@ -231,9 +235,8 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const closed = step === "closed" || step === "revealed";
   const remaining = clock?.remainingMs ?? null;
   const enabled = view.players.filter((p) => p.enabled);
-  const waiting = enabled.filter((p) => !p.answered);
   // In the show the quiz's settings can keep the answer and a buzz's points off the screen (spec QZ-11);
-  // a hidden answer hides the counts that would give it away too.
+  // a hidden answer hides the counts that would give it away too, and the answer chart drawn from them.
   const show = mode === "show";
   const hidesAnswer = show && view.settings.hideAnswer;
   // The picture or video as drawn: one that failed to load leaves the layout of a question without one.
@@ -242,13 +245,18 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const hasMedia = drawnMedia(question, toUrl, files.failed) !== null;
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId]));
+  // The answers keep room for the chart's bars (slide.css), so the fit measures them with it.
+  const chartRoom = keepsChartRoom(view, question, hidesAnswer);
+  // The bar placed over the screen's foot (the buzz bar of a fastest-finger question from its first step on, so the text
+  // does not jump when it slides in; else the joker strip while a team plays its joker): the fit keeps the text above it.
+  const barRoom = question.mode === "fastestFinger" ? "bar-room" : enabled.some((p) => p.joker.on) ? "joker-room" : null;
+  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom, barRoom]));
 
   let middle: ReactNode = null;
   if (view.results) {
     if (!hidesAnswer) middle = <ResultBars results={view.results} />;
   } else if (question.mode === "everyone" && !closed) {
-    middle = <Waiting buzzers={waiting.map((p) => p.buzzer)} />;
+    middle = <Waiting buzzers={waitingBuzzers(view.players)} />;
   }
 
   const buzzed = view.players.find((p) => p.buzzer === view.buzzed);
@@ -260,7 +268,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   // Answers in a text colour of the slide's own fade less at the reveal; on a tile that mostly shows through, in the stage's text colour (slide.css).
   const look = answerLook(styleOf(question.style, "answer")) ?? "";
   const marksAnswer = step === "revealed" && !hidesAnswer;
-  const chart = chartShares(view);
+  const chart = chartShares(view, hidesAnswer);
   const buzzPoints = barPlayer?.delta ?? 0;
   const jokers = enabled.filter((p) => p.joker.on);
   const buzzBar = question.mode === "fastestFinger" && step !== "ready";
@@ -270,7 +278,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const queue = turns.length > 1 || (turns.length === 1 && !barPlayer);
 
   return (
-    <div ref={screen} className={hasMedia ? "question-screen has-media" : "question-screen"}>
+    <div ref={screen} className={["question-screen", hasMedia ? "has-media" : "", barRoom ?? ""].filter(Boolean).join(" ")}>
       <div className="info-panel">
         <Timer
           design={question.style?.timer}
@@ -298,7 +306,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
       {hasMedia && <SlideMedia slide={question} className="question-media" mode={mode} live={{ view, clock }} files={files} />}
 
       {question.answers.length > 0 && (
-        <div className={question.answers.length > MAX_EVERYONE_ANSWERS ? "answers answers-6" : "answers"}>
+        <div className={["answers", question.answers.length > MAX_EVERYONE_ANSWERS ? "answers-6" : "", chartRoom ? "chart-room" : ""].filter(Boolean).join(" ")}>
           {question.answers.map((answer, i) => {
             const share = view.answerShares[i] ?? null;
             const isCorrect = share !== null;

@@ -12,7 +12,13 @@
 //   off-screen   a control lies outside the window with no way to scroll to it
 //   stage        (projector scenes) a text reaches past the 1920x1080 stage,
 //                is cut off by a box it lies in, or spills out of its own box
-//                (an answer's text out of its tile, the seconds out of the clock)
+//                (an answer's text out of its tile, the seconds out of the clock);
+//                a ranking's heading drawn at its smallest because the
+//                leaderboard leaves it no room; an answer under the bar at
+//                the screen's foot (the buzz bar, the joker strip); a part of
+//                the welcome or registration screen's body under its header
+//                or footer; beside a stage of another shape, the slide's
+//                background around a screen drawn over it (the leaderboard)
 //
 // Usage (from the repo root, with `cd app && npm run dev` running):
 //   node .claude/skills/buzzdome-layout/check-layout.mjs [--url http://localhost:5173] [--only director|editor|host] [--lang cs|en] [--size WxH] [--shots <dir>]
@@ -247,6 +253,39 @@ function inspectStage() {
     const overhang = tile ? 0.15 * parseFloat(style.fontSize) * k : Infinity;
     if (tr.left < box.left - tolerance || tr.right > box.right + tolerance || tr.top < box.top - overhang || tr.bottom > box.bottom + overhang) {
       found.push(`stage: ${what} spills out of its ${tile ? "tile" : "box"} (${at(tr)} in ${at(box)})`);
+    }
+  }
+  // A ranking (end of round, final) whose leaderboard leaves its heading no room at any size: the heading shrinks to its floor.
+  for (const slide of stage.querySelectorAll(".center-slide")) {
+    if (!slide.querySelector(".leaderboard")) continue;
+    const fit = parseFloat(slide.style.getPropertyValue("--fit") || "1");
+    if (fit <= 0.3) found.push(`stage: the ranking's heading is drawn at its floor (--fit ${fit}): the leaderboard leaves it no room`);
+  }
+  // The bars placed over the question screen's foot cover no answer.
+  for (const bar of stage.querySelectorAll(".buzz-bar, .joker-strip")) {
+    const br = bar.getBoundingClientRect();
+    for (const answer of stage.querySelectorAll(".answer")) {
+      const ar = answer.getBoundingClientRect();
+      if (ar.bottom > br.top + tolerance && ar.top < br.bottom && ar.right > br.left && ar.left < br.right) {
+        found.push(`stage: .${[...answer.classList].join(".")} lies under .${[...bar.classList].join(".")} (${at(ar)} under ${at(br)})`);
+      }
+    }
+  }
+  // A screen drawn over the slide (the leaderboard) has its background in the bars beside a stage of another shape too.
+  const bleed = document.querySelector(".stage-bleed");
+  if (stage.querySelector(".overlay") && bleed && getComputedStyle(bleed).visibility !== "hidden") {
+    const point = sr.top > 4 ? [innerWidth / 2, sr.top / 2] : sr.left > 4 ? [sr.left / 2, innerHeight / 2] : null;
+    const there = point && document.elementFromPoint(...point);
+    if (there && !there.closest(".stage-bleed-overlay")) found.push(`stage: beside the stage, ${there.tagName.toLowerCase()}.${[...there.classList].join(".") || there.parentElement?.className} shows around the leaderboard drawn over the slide`);
+  }
+  // The welcome and registration screens' bars hold their own: nothing of the body (the hint, a row of buzzers) runs under them.
+  for (const bar of stage.querySelectorAll(".welcome > .welcome-header, .welcome > .welcome-footer")) {
+    const br = bar.getBoundingClientRect();
+    for (const part of bar.parentElement.querySelectorAll(".welcome-body > *, .register-grid > *")) {
+      const pr = part.getBoundingClientRect();
+      if (pr.height > 0 && pr.bottom > br.top + tolerance && pr.top < br.bottom - tolerance) {
+        found.push(`stage: ${part.tagName.toLowerCase()}${part.className ? `.${[...part.classList].join(".")}` : ""} "${part.textContent.trim().slice(0, 20)}" lies under .${[...bar.classList].join(".")} (${at(pr)} under ${at(br)})`);
+      }
     }
   }
   return [...new Set(found)];

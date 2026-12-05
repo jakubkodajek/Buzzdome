@@ -39,7 +39,7 @@ pub use model::{
     DEFAULT_POINTS, DEFAULT_TIME_LIMIT_S, FULL_SHARE, MAX_ANSWERS, MAX_EVERYONE_ANSWERS, MAX_POINTS, MAX_TIME_LIMIT_S,
     MIN_EVERYONE_ANSWERS, SCHEMA_VERSION,
 };
-pub use sheet::{defused, export_table, import_tables, rows_without_correct, ImportIssue, ImportNote, ImportedRows, Notes, Place, SheetError, Table};
+pub use sheet::{defused, export_table, import_tables, rows_without_correct, CellType, ImportIssue, ImportNote, ImportedRows, Notes, Place, SheetError, Table, TypedCell};
 pub use text::file_key;
 pub use text_limits::TextField;
 pub use stage::{Stage, LAST_SECONDS_MS};

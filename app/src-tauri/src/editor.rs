@@ -138,7 +138,27 @@ struct Pointer {
 /// saving makes it again and loses nothing; nor has one the pointer knows
 /// nothing about.
 fn source_changed(pointer: &Pointer, now: Option<FileStamp>) -> bool {
-    matches!((pointer.source_stamp, now), (Some(then), Some(now)) if then != now)
+    matches!((pointer.source_stamp, now), (Some(then), Some(now)) if !same_file(then, now))
+}
+
+/// How far a FAT drive's modification time can move for an untouched file:
+/// it keeps local time, which Windows reads with the offset of the moment,
+/// so a clock change or another time zone moves it by whole quarter hours,
+/// up to 14 hours, and it keeps times only to 2 s.
+const FAT_ZONE_STEP_MS: u64 = 15 * 60 * 1000;
+const FAT_MAX_SHIFT_MS: u64 = 14 * 60 * 60 * 1000;
+const FAT_GRANULARITY_MS: u64 = 2_000;
+
+/// Whether two stamps are of the same, untouched file: equal, or of the
+/// same size with times apart only as a FAT drive (a USB stick) moves them
+/// across a daylight-saving change or a change of time zone.
+fn same_file(then: FileStamp, now: FileStamp) -> bool {
+    if then.size != now.size {
+        return false;
+    }
+    let apart = then.modified_ms.abs_diff(now.modified_ms);
+    let off_step = apart % FAT_ZONE_STEP_MS;
+    apart <= FAT_MAX_SHIFT_MS + FAT_GRANULARITY_MS && (off_step <= FAT_GRANULARITY_MS || FAT_ZONE_STEP_MS - off_step <= FAT_GRANULARITY_MS)
 }
 
 /// The stamp of the file at `path` now; none when it is not there or its
@@ -611,10 +631,11 @@ pub async fn editor_import_sheet(app: AppHandle, window: Window, draft: String, 
     .await?;
     on_draft(app, draft, move |app, _, root, _| {
         let _disk = DiskWork::begin(app)?;
-        let categories = quiz_file::read_quiz_json(&root)?.categories;
+        let quiz = quiz_file::read_quiz_json(&root)?;
+        let categories = quiz.categories;
         // Shuffles the answers of a question with none marked right.
         let seed = nanos_now() as u64;
-        Ok(Some(quiz_file::import_sheet(&path, &tables, &categories, &root, seed)?))
+        Ok(Some(quiz_file::import_sheet(&path, &tables, &categories, &root, seed, quiz.settings.language)?))
     })
     .await
 }
@@ -882,6 +903,23 @@ mod tests {
         // Saved since: the pointer has the new stamp, so nothing changed.
         assert!(!source_changed(&stamped(&source), stamp_now(&source)));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_source_file_on_a_usb_stick_has_not_changed_when_the_clocks_change() {
+        // FAT keeps local time: after a daylight-saving change or in another
+        // time zone the same untouched file reads hours apart, and to 2 s.
+        let then = FileStamp { size: 1_000, modified_ms: 1_700_000_000_000 };
+        let pointer = Pointer { folder: "draft-1".into(), source_path: None, unsaved: false, dropped: Vec::new(), source_stamp: Some(then) };
+        let at = |shift_ms: i64| Some(FileStamp { modified_ms: then.modified_ms.checked_add_signed(shift_ms).unwrap(), ..then });
+        for shift_ms in [3_600_000, -3_600_000, 5 * 3_600_000 + 1_800_000, -14 * 3_600_000, 3_600_000 + 1_999, 1_998, -2_000] {
+            assert!(!source_changed(&pointer, at(shift_ms)), "{shift_ms} ms");
+        }
+        // Another time, or another size: changed.
+        for shift_ms in [10_000, 3_600_000 + 60_000, 15 * 3_600_000] {
+            assert!(source_changed(&pointer, at(shift_ms)), "{shift_ms} ms");
+        }
+        assert!(source_changed(&pointer, Some(FileStamp { size: 999, ..then })));
     }
 
     #[test]

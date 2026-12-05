@@ -133,15 +133,27 @@ fn strip_tags(html: &str) -> String {
     out
 }
 
+/// Endings of file names a request may name (an attached presentation,
+/// `firma.pptx`): a bare word with one is no site, though a few are also
+/// top-level domains (`.zip`, `.mov`), which a scheme or `www.` still name.
+const FILE_ENDINGS: [&str; 35] = [
+    "pptx", "ppt", "odp", "docx", "doc", "odt", "rtf", "txt", "pdf", "xlsx", "xls", "ods", "csv", "json", "xml", "quiz", "zip", "rar", "jpg", "jpeg", "png",
+    "gif", "webp", "svg", "bmp", "heic", "tiff", "mp3", "wav", "ogg", "flac", "mp4", "mov", "avi", "webm",
+];
+
 /// The web addresses written in `text` (`https://firma.cz/o-nas`,
-/// `www.firma.cz`, `firma.cz`): a request that names a company's site.
+/// `www.firma.cz`, `firma.cz`): a request that names a company's site. A
+/// file name (`firma.pptx`, `FILE_ENDINGS`) is none.
 pub fn addresses_in(text: &str) -> Vec<Url> {
     let mut found: Vec<Url> = Vec::new();
     for word in text.split_whitespace() {
         let word = word.trim_matches(|c: char| matches!(c, ',' | '.' | ';' | ':' | '!' | '?' | '(' | ')' | '"' | '\'' | '„' | '“' | '<' | '>'));
         // A host (`firma.cz`), with a path or not (`firma.cz/o-nas`).
         let host = word.split('/').next().unwrap_or_default();
-        let named = word.contains("://") || word.starts_with("www.") || host.rsplit_once('.').is_some_and(|(name, end)| !name.is_empty() && (2..=6).contains(&end.len()) && end.chars().all(|c| c.is_ascii_alphabetic()) && !word.contains('@'));
+        let bare = |(name, end): (&str, &str)| {
+            !name.is_empty() && (2..=6).contains(&end.len()) && end.chars().all(|c| c.is_ascii_alphabetic()) && !word.contains('@') && !FILE_ENDINGS.contains(&end.to_ascii_lowercase().as_str())
+        };
+        let named = word.contains("://") || word.starts_with("www.") || host.rsplit_once('.').is_some_and(bare);
         if !named {
             continue;
         }
@@ -237,8 +249,9 @@ pub fn web_address(typed: &str) -> Option<Url> {
         .then_some(url)
 }
 
-/// Elements whose content is no text of the page.
-const SKIPPED: [&str; 9] = ["script", "style", "noscript", "svg", "template", "iframe", "nav", "form", "button"];
+/// Elements whose content is no text of the page. Not a form: a site may
+/// hold its whole page in one (ASP.NET WebForms); its controls give no text.
+const SKIPPED: [&str; 10] = ["script", "style", "noscript", "svg", "template", "iframe", "nav", "button", "textarea", "select"];
 /// Elements that begin a new line.
 const BLOCKS: [&str; 29] = [
     "p", "div", "br", "li", "ul", "ol", "tr", "td", "th", "table", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "header", "footer", "main", "aside",
@@ -275,7 +288,12 @@ pub fn read_page(html: &str) -> Page {
         }
         if !closing && SKIPPED.contains(&name.as_str()) && !tag.ends_with('/') {
             // To its end, also when it holds other tags.
-            rest = &html[end_of(&lower, html.len() - rest.len(), &name)..];
+            let (from, to) = (html.len() - rest.len(), end_of(&lower, html.len() - rest.len(), &name));
+            if name == "nav" {
+                // A menu says nothing itself, but links to the pages that say most.
+                links_in(&html[from..to], &mut page.links);
+            }
+            rest = &html[to..];
             text.push('\n');
             continue;
         }
@@ -308,6 +326,23 @@ pub fn read_page(html: &str) -> Page {
     page.description = one_line(&decoded(&page.description));
     page.text = lines(&decoded(&text));
     page
+}
+
+/// Adds the links of the `<a href>` tags in `html` to `links`, up to `MAX_LINKS`.
+fn links_in(html: &str, links: &mut Vec<String>) {
+    let mut rest = html;
+    while let Some(open) = rest.find('<') {
+        rest = &rest[open..];
+        let Some(close) = tag_end(rest) else { break };
+        let tag = &rest[1..close];
+        rest = &rest[close + 1..];
+        let name: String = tag.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+        if name.eq_ignore_ascii_case("a") && links.len() < MAX_LINKS {
+            if let Some(href) = attribute(tag, "href") {
+                links.push(href);
+            }
+        }
+    }
 }
 
 /// Where the tag that `rest` begins with ends (its `>`, outside quotes).
@@ -426,9 +461,15 @@ const TELLING: [&str; 24] = [
 /// legal pages, cookies, sign-in, cart.
 const NOT_TELLING: [&str; 14] = ["gdpr", "privacy", "soukromi", "ochrana-osobnich", "osobni-udaje", "cookie", "obchodni-podminky", "terms", "login", "prihlaseni", "kosik", "cart", "registrace", "podminky"];
 
-/// Whether the page at `url` is one of those (`NOT_TELLING`), so that it is not read.
+/// Whether the page at `url` is one of those (`NOT_TELLING`), so that it
+/// is not read: by its path and query, not by the site's name (`kosik.cz`,
+/// `cartier.com`).
 pub fn says_nothing(url: &str) -> bool {
-    let lower = url.to_ascii_lowercase();
+    let page = match Url::parse(url) {
+        Ok(parsed) => format!("{}?{}", parsed.path(), parsed.query().unwrap_or_default()),
+        Err(_) => url.to_string(),
+    };
+    let lower = page.to_ascii_lowercase();
     NOT_TELLING.iter().any(|word| lower.contains(word))
 }
 
@@ -571,8 +612,19 @@ mod tests {
         assert_eq!(page.title, "Pekárna Novák & syn");
         assert_eq!(page.description, "Pečeme od roku 1921 v Brně.");
         assert_eq!(page.text, "Naše pekárna\nChléb pečeme v peci na dřevo.\nDenně 2 000 bochníků – už 100 let.\nPec z roku 1921\nKváskový chléb\nRohlíky\nKontakt Jinde Ceník\nProdukty E-mail");
-        // Links in the menu are skipped with it; the others are kept as written.
-        assert_eq!(page.links, ["kontakt.html", "https://jinde.cz/x", "/cenik.pdf", "/produkty#chleb", "mailto:info@example.com"]);
+        // The menu's text is skipped but its links are kept, all as written.
+        assert_eq!(page.links, ["/", "/o-nas/", "kontakt.html", "https://jinde.cz/x", "/cenik.pdf", "/produkty#chleb", "mailto:info@example.com"]);
+    }
+
+    #[test]
+    fn a_page_whose_content_is_in_a_form_gives_its_text_and_links() {
+        // As an ASP.NET WebForms site wraps its whole body; the form's own controls give no text.
+        let page = read_page(r#"<html><head><title>Pekárna Novák s.r.o.</title></head><body><form method="post" action="./Default.aspx" id="form1">
+            <input type="hidden" name="__VIEWSTATE" value="abc"><div><h1>O nás</h1><p>Pekárnu založil Jan Novák v roce 1921 v Brně.</p>
+            <a href="/historie.aspx">Historie</a><textarea name="q">napište nám</textarea><select name="s"><option>Brno</option></select>
+            <button>Odeslat</button></div></form></body></html>"#);
+        assert_eq!(page.text, "O nás\nPekárnu založil Jan Novák v roce 1921 v Brně.\nHistorie");
+        assert_eq!(page.links, ["/historie.aspx"]);
     }
 
     #[test]
@@ -583,6 +635,15 @@ mod tests {
             .to_vec();
         let followed: Vec<String> = links_to_follow(&base, &links, 3).iter().map(Url::to_string).collect();
         assert_eq!(followed, ["https://www.pekarna.cz/o-nas/", "https://www.pekarna.cz/produkty", "https://www.pekarna.cz/kontakt.html"]);
+    }
+
+    #[test]
+    fn the_pages_a_sites_menu_links_to_are_followed_before_its_articles() {
+        let page = read_page(r#"<header><nav><a href="/o-nas/">O nás</a><a href="/historie/">Historie</a><a href="/produkty/">Produkty</a><a href="/kontakt/">Kontakt</a></nav></header>
+            <main><a href="/aktuality/novy-chleb-2026">Nový chléb</a><a href="/blog/recept-na-babovku">Bábovka</a></main><footer><a href="/ochrana-osobnich-udaju">GDPR</a></footer>"#);
+        let base = Url::parse("https://pekarna.cz/").unwrap();
+        let followed: Vec<String> = links_to_follow(&base, &page.links, 2).iter().map(Url::to_string).collect();
+        assert_eq!(followed, ["https://pekarna.cz/o-nas/", "https://pekarna.cz/historie/"]);
     }
 
     #[test]
@@ -691,6 +752,9 @@ mod tests {
     fn legal_pages_are_not_read() {
         assert!(says_nothing("https://bakchus.cz/ochrana-osobnich-udaju") && says_nothing("https://a.cz/en/privacy-policy") && says_nothing("https://a.cz/cookies"));
         assert!(!says_nothing("https://a.cz/o-nas") && !says_nothing("https://a.cz/nase-nabidka"));
+        // A site's own name says nothing of its pages.
+        assert!(!says_nothing("https://kosik.cz/") && !says_nothing("https://www.cartier.com/historie") && !says_nothing("https://cookie-bakery.cz/o-nas"));
+        assert!(says_nothing("https://kosik.cz/login"));
         let base = Url::parse("https://a.cz/").unwrap();
         assert_eq!(links_to_follow(&base, &["/gdpr".to_string(), "/o-nas".to_string()], 3), [Url::parse("https://a.cz/o-nas").unwrap()]);
     }
@@ -738,6 +802,15 @@ mod tests {
         assert_eq!(addresses_in("podle webu pekarna.cz/o-nas").iter().map(Url::to_string).collect::<Vec<_>>(), ["https://pekarna.cz/o-nas"]);
         // A date or a number with a slash is no address.
         assert!(addresses_in("Kolo 1.5/3 a datum 12.3/2024").is_empty());
+    }
+
+    #[test]
+    fn a_file_name_in_a_request_is_no_site() {
+        let found = |text: &str| addresses_in(text).iter().map(Url::to_string).collect::<Vec<_>>();
+        assert!(found("Udělej kvíz z prezentace firma.pptx").is_empty());
+        assert_eq!(found("podle quiz.json a otazky.docx a foto.JPG, final.quiz pak pekarna.cz"), ["https://pekarna.cz/"]);
+        // A scheme or www. makes one a site whatever its ending.
+        assert_eq!(found("viz https://example.zip a www.firma.mov"), ["https://example.zip/", "https://www.firma.mov/"]);
     }
 
     #[test]

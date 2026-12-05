@@ -38,6 +38,7 @@ import { CategoryView } from "./CategoryView";
 import { ContextMenu } from "./controls";
 import { DesignArea, NotesBox, ScreenArea } from "./DesignArea";
 import { EditSlideDialog } from "./EditSlideDialog";
+import { useClosedWhenGone } from "./window-gone";
 import { isUnsaved, needsInfo, type OpenQuiz } from "./editor-state";
 import { isMediaElement, type ElementId } from "./elements";
 import { fieldsMerge } from "./history";
@@ -46,7 +47,7 @@ import { LayoutGallery } from "./LayoutGallery";
 import { NewQuizDialog, QuizStartDialog } from "./QuizStartDialog";
 import { DEFAULT_LAYOUT, slideFromLayout, type SlideLayout } from "./layouts";
 import { menuItems, type MenuContext, type MenuTarget } from "./menus";
-import { AiPanel } from "./AiPanel";
+import { AiPanel, useAiMaking } from "./AiPanel";
 import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPanel";
 import { slideProperties, type SlideEditing } from "./properties";
 import { selectionPages, sharedLookPart } from "./property-pages";
@@ -216,6 +217,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const contexts = useMemo(() => (quiz ? slideContexts(quiz) : []), [quiz]);
   const several = selected.length > 1;
   const dialogSlide = dialog ? slides.find((s) => s.id === dialog.id) : undefined;
+  // A change made meanwhile (an AI reply) can remove the slide whose Edit dialog is open.
+  const dialogShown = useClosedWhenGone(dialog !== null, dialogSlide !== undefined, quiz !== null, () => setDialog(null), "editSlideGone");
   const unsaved = open !== null && isUnsaved(open);
   const { problems, warnings } = open ?? NOTHING_CHECKED;
   // Nothing to save: every change is in the quiz file that Save writes (a new quiz has none yet, a JSON quiz is saved as one).
@@ -299,6 +302,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const noSlide = slide === null;
   // A file operation under way takes no other, and the editor stays open until it ends (its result lands here).
   const busy = editor.status.busy !== null;
+  // Changes the AI assistant writes land in this Studio: leaving it meanwhile (back to the Director, or into a test run) would lose them.
+  const aiMaking = useAiMaking();
   const built: Actions = {
     file: { label: t("ribbonFile"), keys: ["F1", "Alt+F"], inFields: true, run: () => setBackstage("info") },
     newQuiz: { label: t("newQuiz"), keys: ["Ctrl+N"], inFields: true, disabled: busy, run: () => setAsking("new") },
@@ -315,7 +320,13 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     },
     saveAs: { label: t("saveQuizAs"), keys: ["Ctrl+Shift+S"], inFields: true, appliesField: true, disabled: !open || busy, run: () => void editor.saveAs() },
     closeQuiz: { label: t("closeQuiz"), disabled: !open || busy, run: () => void editor.closeQuiz().then(loaded) },
-    exit: { label: t("backToDirector"), icon: <BackIcon />, disabled: busy, note: busy ? t("editorBusyExit") : undefined, run: onExit },
+    exit: {
+      label: t("backToDirector"),
+      icon: <BackIcon />,
+      disabled: busy || aiMaking,
+      note: busy ? t("editorBusyExit") : aiMaking ? t("editorAiExit") : undefined,
+      run: onExit,
+    },
     undo: {
       label: t("undo"),
       icon: <UndoIcon />,
@@ -377,9 +388,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
       },
     },
     notes: { label: t("viewNotes"), icon: <NotesIcon />, checked: notesShown, run: () => setNotesShown(!notesShown) },
-    testRun: { label: t("testFromStart"), icon: <PlayIcon />, keys: ["F5"], inFields: true, appliesField: true, disabled: slides.length === 0 || busy, run: () => testRun() },
+    testRun: { label: t("testFromStart"), icon: <PlayIcon />, keys: ["F5"], inFields: true, appliesField: true, disabled: slides.length === 0 || busy || aiMaking, note: aiMaking ? t("editorAiExit") : undefined, run: () => testRun() },
     quizSettings: { label: t("quizSettings"), icon: <GearIcon />, disabled: !open, run: () => setBackstage("settings") },
-    testRunHere: { label: t("testFromHere"), icon: <PreviewIcon />, keys: ["Shift+F5"], inFields: true, appliesField: true, disabled: noSlide || busy || view === "categories", run: () => testRun(index) },
+    testRunHere: { label: t("testFromHere"), icon: <PreviewIcon />, keys: ["Shift+F5"], inFields: true, appliesField: true, disabled: noSlide || busy || aiMaking || view === "categories", note: aiMaking ? t("editorAiExit") : undefined, run: () => testRun(index) },
     importSheet: sheet.importSheet,
     sheetTemplate: sheet.sheetTemplate,
     exportSheet: sheet.exportSheet,
@@ -416,7 +427,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
       ? [...CATEGORY_VIEW_KEYS.map((id) => actions[id]), ...Object.values(categories.actions), escape, menuKey]
       : [...Object.values(actions), escape, menuKey];
   // Dialogs and menus take the keys; the FILE page only the ones that work anywhere.
-  useActionKeys(asking || dialog || menu || gallery || sound.windowOpen || sheet.windowOpen ? [] : backstageShown ? all.filter((a) => a.inFields) : all);
+  useActionKeys(asking || dialogShown || menu || gallery || sound.windowOpen || sheet.windowOpen ? [] : backstageShown ? all.filter((a) => a.inFields) : all);
 
   const menuContext: MenuContext = {
     actions,
@@ -705,7 +716,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               onNew={createQuiz}
               onOpen={openQuiz}
               onForget={editor.forgetRecentFile}
-              onCancel={() => !busy && onExit()}
+              onCancel={() => !busy && !aiMaking && onExit()}
             />
           )}
           {asking === "new" && <NewQuizDialog busy={busy} onNew={createQuiz} onCancel={() => setAsking(null)} />}

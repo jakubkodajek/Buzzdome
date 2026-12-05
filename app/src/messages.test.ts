@@ -119,6 +119,9 @@ describe("import notes", () => {
       "Setting speed=500 in column “Video” is not valid; the default was kept.",
     );
     expect(importIssueText(cs, { code: "unknownType", value: "Bonus" })).toBe("Typ „Bonus“ aplikace nezná, řádek se načetl, jako by typ neměl.");
+    expect(importIssueText(en, { code: "typedValue", column: "Answer 1", value: "0.71" })).toBe(
+      "The sheet stored “0.71” in column “Answer 1” as a number, date or true/false value, not as text. Check that it reads as in the sheet.",
+    );
   });
 
   it("list the rows by sheet, a few of them", () => {

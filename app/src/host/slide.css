@@ -45,10 +45,19 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* Its layers stack among themselves, all under the stage. */
+  isolation: isolate;
 }
 
 .stage.bled {
   background: none;
+}
+
+/* A screen over the slide (the leaderboard, Stage.tsx): its background over the slide's, as on the stage. */
+.stage-bleed-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 /* Titles, names and big numbers. */
@@ -265,6 +274,29 @@
   overflow: hidden;
 }
 
+/* Registration's title, drawn smaller with the screen (--fit, fit-text.ts)
+   where the hint and the buzzers' grid would not fit under it. */
+.registration .welcome-heading {
+  display: block;
+  font-size: calc(72px * max(var(--fit-floor, 0), var(--fit, 1)));
+}
+
+/* What does not fit runs out at the bottom, where the fit measures it,
+   with no allowance for letters' overhang (fit-text.ts takes it from the
+   font size; the body has no text of its own, its hint and cells set
+   theirs). Less room between the hint and the grid, so a full grid keeps
+   the title as large as it can be. */
+.registration .welcome-body {
+  justify-content: safe center;
+  gap: 30px;
+  font-size: 0;
+}
+
+/* Clear of the footer: the grid's own box ends a little below its last row, and the fit measures the box. */
+.registration .register-grid {
+  padding-bottom: 14px;
+}
+
 .welcome-logo {
   display: flex;
   flex: none;
@@ -369,6 +401,18 @@
   display: flex;
   flex-direction: column;
   padding: 0 70px 60px;
+}
+
+/* Room at the foot for the bar placed over it (SlideScreen.tsx), so the
+   fit (fit-text.ts, which measures the flow against this padding) keeps
+   the answers above it: the buzz bar (150px) or the joker strip (96px),
+   with the screen's own 60px less the bar's edge. */
+.question-screen.bar-room {
+  padding-bottom: 170px;
+}
+
+.question-screen.joker-room {
+  padding-bottom: 116px;
 }
 
 .info-panel {
@@ -630,6 +674,14 @@
 
 .answer.has-chart .answer-count {
   bottom: 30px;
+}
+
+/* With the answer chart on, each answer keeps room at its foot for the bar
+   from the question's first step: the text is centred and fitted above it
+   (fit-text.ts), so a long answer is never drawn under the bar and does
+   not move at the reveal. */
+.answers.chart-room .answer {
+  padding-bottom: 40px;
 }
 
 /* The wrong answers fade at the reveal: a veil in the stage's colour
@@ -947,6 +999,15 @@
 /* Every page as tall as a full one, so a short last page does not move the heading. */
 .leaderboard.paged .leaderboard-columns {
   min-height: calc(10 * 70px + 9 * 10px);
+}
+
+/* A full page with its places under it (857px) leaves the heading too little
+   of a centred slide's room (920px): the slide takes less padding and gap
+   then, so the heading keeps its full size above a page of twenty. */
+.center-slide:has(> .leaderboard.paged) {
+  gap: 24px;
+  padding-top: 40px;
+  padding-bottom: 40px;
 }
 
 .leaderboard-page {

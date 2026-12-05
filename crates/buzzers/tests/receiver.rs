@@ -29,6 +29,9 @@ struct Wire {
     opens: usize,
     /// Makes the next read fail, as when the cable is pulled.
     break_link: bool,
+    /// A read returns as soon as a report comes, as hidapi's does, instead
+    /// of after its whole timeout.
+    early_reads: bool,
 }
 
 #[derive(Clone, Default)]
@@ -85,6 +88,17 @@ impl HidDevice for FakeDevice {
             Some(r) => {
                 buf[..r.len()].copy_from_slice(&r);
                 Ok(r.len())
+            }
+            None if self.0.lock().unwrap().early_reads => {
+                let deadline = Instant::now() + Duration::from_millis(timeout_ms as u64);
+                while Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(1));
+                    if let Some(r) = self.0.lock().unwrap().inbox.pop_front() {
+                        buf[..r.len()].copy_from_slice(&r);
+                        return Ok(r.len());
+                    }
+                }
+                Ok(0)
             }
             None => {
                 std::thread::sleep(Duration::from_millis(timeout_ms as u64));
@@ -521,15 +535,18 @@ fn orders_a_fastest_finger_buzz_by_the_buzzers_timers() {
     round_runs_for(200);
     // Buzzer 1's press arrives first, though buzzer 2 pressed sooner after its light.
     backend.0.lock().unwrap().inbox.extend([buzz_303s(1, 200), buzz_303s(2, 120)]);
-    let ReceiverEvent::Raw(first) = wait_for(&rx, |e| matches!(e, ReceiverEvent::Raw(r) if !r.decoded.is_empty())) else { unreachable!() };
-    assert_eq!(first.decoded[0].buzzer, 1);
-    let mut presses = Vec::new();
+    // Each press keeps the arrival of the report that carried it.
+    let (mut arrived, mut presses) = (Vec::new(), Vec::new());
     while presses.len() < 2 {
-        if let ReceiverEvent::Press { press, at_ms } = wait_for(&rx, |e| matches!(e, ReceiverEvent::Press { .. })) {
-            presses.push((press.buzzer, press.timer, at_ms));
+        match rx.recv_timeout(Duration::from_secs(3)).expect("timed out waiting for the presses") {
+            ReceiverEvent::Raw(raw) => arrived.extend(raw.decoded.iter().map(|press| (press.buzzer, raw.at_ms))),
+            ReceiverEvent::Press { press, at_ms } => presses.push((press.buzzer, press.timer, at_ms)),
+            _ => {}
         }
     }
-    assert_eq!(presses, [(2, Some(120), first.at_ms), (1, Some(200), first.at_ms)]);
+    assert_eq!(arrived.iter().map(|&(buzzer, _)| buzzer).collect::<Vec<_>>(), [1, 2]);
+    let at = |buzzer| arrived.iter().find(|&&(b, _)| b == buzzer).unwrap().1;
+    assert_eq!(presses, [(2, Some(120), at(2)), (1, Some(200), at(1))]);
 
     // Outside fastest finger a press goes on at once.
     set_mode_now(&handle, &backend, &rx, BuzzerMode::Answers);
@@ -689,6 +706,43 @@ fn a_press_just_before_a_round_begins_does_not_hide_the_first_one_in_it() {
     backend.0.lock().unwrap().inbox.push_back(buzz_303s(5, 8));
     let ReceiverEvent::Press { press, .. } = wait_for(&rx, |e| matches!(e, ReceiverEvent::Press { .. })) else { unreachable!() };
     assert_eq!(press, Press::timed(5, Button::Big, 8));
+    handle.shutdown();
+}
+
+#[test]
+fn a_press_made_dark_and_read_as_the_round_begins_is_dropped() {
+    let backend = FakeBackend::default();
+    // A long read that returns as soon as a report comes: the mode comes
+    // while it waits, the press right after.
+    let (handle, rx) = start_303s(&backend, ReceiverConfig { read_timeout_ms: 1_000, ..config() });
+    backend.0.lock().unwrap().early_reads = true;
+    set_mode_now(&handle, &backend, &rx, BuzzerMode::Off);
+    std::thread::sleep(Duration::from_millis(50));
+    handle.set_mode(BuzzerMode::FastestFinger);
+    std::thread::sleep(Duration::from_millis(5));
+    backend.0.lock().unwrap().inbox.push_back(buzz_303s_showing(5, 30_000, 0x00));
+    let pressed = |e: &ReceiverEvent| matches!(e, ReceiverEvent::Raw(r) if r.bytes.get(4) == Some(&0x32));
+    let ReceiverEvent::Raw(raw) = wait_for(&rx, pressed) else { unreachable!() };
+    assert!(raw.decoded.is_empty(), "the press is read in the round, as made while dark");
+    assert_eq!(raw.dropped, [Press::timed(5, Button::Big, 30_000)]);
+    handle.shutdown();
+}
+
+#[test]
+fn a_press_just_before_the_clock_starts_does_not_hide_the_first_answer() {
+    let backend = FakeBackend::default();
+    let (handle, rx) = start_303s(&backend, ReceiverConfig { repeat_gap_ms: 5_000, ..config() });
+    // A player presses A before the clock starts (the game does not take it)...
+    set_mode_now(&handle, &backend, &rx, BuzzerMode::Off);
+    backend.0.lock().unwrap().inbox.push_back(from_303s(&[0x32, 4, 0x10, 0x43, 30, 0, 0, 0, 0, 0]));
+    wait_for(&rx, |e| matches!(e, ReceiverEvent::Press { press, .. } if press.buzzer == 5));
+    // ...and again, in the next report, as the clock runs. No report between
+    // them: the thread takes the mode within a read's timeout.
+    handle.set_mode(BuzzerMode::Answers);
+    std::thread::sleep(Duration::from_millis(200));
+    backend.0.lock().unwrap().inbox.push_back(from_303s(&[0x32, 4, 0x10, 0x43, 8, 0, 0, 0, 0, 0]));
+    let ReceiverEvent::Raw(raw) = wait_for(&rx, |e| matches!(e, ReceiverEvent::Raw(r) if r.bytes.get(4) == Some(&0x32))) else { unreachable!() };
+    assert_eq!((raw.decoded.as_slice(), raw.dropped.as_slice()), (&[Press::timed(5, Button::A, 8)][..], &[][..]));
     handle.shutdown();
 }
 

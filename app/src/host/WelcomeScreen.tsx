@@ -30,7 +30,8 @@ export function WelcomeScreen({ view, mode }: { view: GameView; mode: ScreenMode
   const heading = welcome.heading || view.quizTitle;
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, { boxes: ".welcome-heading, .welcome-footer-text", apart: true }, JSON.stringify([heading, welcome.footer, logo, themeId]));
+  // The logo takes its width once it has loaded, which narrows the heading's room: the heading is fitted again then (`media`).
+  useFitText(screen, { boxes: ".welcome-heading, .welcome-footer-text", apart: true, media: ".welcome-logo" }, JSON.stringify([heading, welcome.footer, logo, themeId]));
   return (
     <div ref={screen} className="welcome welcome-screen">
       <header className="welcome-header">

@@ -55,7 +55,14 @@ function HostLayout() {
   return (
     <MediaRootContext value={mediaRoot}>
       <ThemeContext value={theme}>
-        <Stage className="host-viewport" screen={view ? screenOf(view) : "default"} slide={view?.slide ?? null} onHold={view?.onHold} bleed>
+        <Stage
+          className="host-viewport"
+          screen={view ? screenOf(view) : "default"}
+          slide={view?.slide ?? null}
+          onHold={view?.onHold}
+          bleed
+          overlay={view?.leaderboardVisible ? "leaderboard" : null}
+        >
           {view && (
             <>
               {/* A slide that fails to render leaves the stage bare and tells the Director; the next step, slide or screen tries afresh. */}

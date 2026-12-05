@@ -108,9 +108,11 @@ fn is_missing(path: &Path) -> bool {
 
 /// Whether the file `path` is gone: its folder is there and it is not. A
 /// file whose folder is not there either, on a USB stick that is not
-/// plugged in, say, may come back.
+/// plugged in, say, may come back. So may one at the root of a drive
+/// (`E:\finale.quiz`): a root is there whenever any drive has its letter,
+/// as another stick plugged in first.
 fn is_gone(path: &Path) -> bool {
-    is_missing(path) && path.parent().is_some_and(Path::is_dir)
+    is_missing(path) && path.parent().is_some_and(|folder| folder.parent().is_some() && folder.is_dir())
 }
 
 /// `paths` with `path` first, once, and at most `KEEP` of them.
@@ -194,6 +196,24 @@ mod tests {
         assert_eq!(recent.get(&gone).unwrap_err(), AppError::NotRecent);
         recent.forget(&unplugged);
         assert_eq!(RecentFiles::load(path).paths(), [here]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_missing_file_at_the_root_of_a_drive_is_kept() {
+        // Its root is there whenever any drive has the letter: another
+        // stick may hold it now.
+        let dir = folder("root");
+        std::fs::create_dir_all(&dir).unwrap();
+        let recent = RecentFiles::load(dir.join(RECENT_FILES));
+        let root = std::env::temp_dir().ancestors().last().unwrap().to_path_buf();
+        let at_root = root.join(format!("buzzdome-test-not-there-{}.quiz", std::process::id()));
+        let at_root = at_root.to_string_lossy().into_owned();
+        recent.remember(&at_root);
+        let failed = AppError::NotAQuizFile { detail: "not there".into() };
+        let away = AppError::QuizFileUnreachable { name: format!("buzzdome-test-not-there-{}.quiz", std::process::id()), folder: root.display().to_string() };
+        assert_eq!(recent.explain(&at_root, failed), away);
+        assert_eq!(recent.paths(), [at_root]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

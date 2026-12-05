@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import blueIcon from "../../src-tauri/icons/colors/buzzdome-blue.png";
 import greenIcon from "../../src-tauri/icons/colors/buzzdome-green.png";
 import orangeIcon from "../../src-tauri/icons/colors/buzzdome-orange.png";
@@ -58,6 +58,7 @@ const storedMonitor = () => readPreference(MONITOR_KEY) || null;
 
 export function useProjectorSettings(): ProjectorSettings {
   const run = useRun();
+  const { steps } = useApp();
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [monitor, setMonitorState] = useState<string | null>(storedMonitor);
   const [fullscreen, setFullscreenState] = useState(() => readPreference(FULLSCREEN_KEY) !== "off");
@@ -92,10 +93,20 @@ export function useProjectorSettings(): ProjectorSettings {
     [monitor, fullscreen, isOpen, run, setFullscreen],
   );
 
+  /** Whether an open or close of the projector is still unanswered. */
+  const switching = useRef(false);
   // The backend lists the monitors again when it opens the projector.
+  // Whether to open or close comes from the state the backend pushes back,
+  // so the toggle is a switch (`StepGuard.flip`), and it waits for the last
+  // open or close: the second click of a double click must not read the
+  // first one's answer and take the hall's screen away again.
   const toggle = useCallback(() => {
-    run(isOpen ? api.closeHostWindow() : api.openHostWindow(monitor, fullscreen));
-  }, [isOpen, monitor, fullscreen, run]);
+    if (switching.current) return;
+    steps.flip("projector", () => {
+      switching.current = true;
+      run((isOpen ? api.closeHostWindow() : api.openHostWindow(monitor, fullscreen)).finally(() => (switching.current = false)));
+    });
+  }, [isOpen, monitor, fullscreen, run, steps]);
 
   return useMemo(
     () => ({ monitors, refreshMonitors, monitor, fullscreen, setFullscreen, choose, isOpen, toggle }),

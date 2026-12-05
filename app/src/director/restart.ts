@@ -27,16 +27,27 @@ export function restartPause(view: GameView): { command: Command; seen: number }
  * from the show as it is once they answer (`now`): it may have moved on
  * while the dialog was open, also to another question (the projector's
  * keys step the show), which the answer never touches. No resumes only a
- * clock that asking paused, and only while it is still paused. Yes
+ * clock that asking paused, and only while it is still paused; if the
+ * question closed meanwhile on that paused clock, the step the quiz takes
+ * by itself once everyone answered is held (rules version 9), so No tells
+ * that it now waits for Next (`restartStepHeld`). Yes
  * restarts the question if it still can start again, else tells why it
  * does not (`tooLateNotice`).
  */
 export function restartOutcome(yes: boolean, asked: RestartAsked, now: GameView | null): RestartOutcome {
   const same = now !== null && now.slideIndex === asked.slideIndex ? now : null;
-  if (!yes) return asked.pausedClock && same?.controls.resumeClock ? { command: { type: "resumeClock" } } : null;
+  if (!yes) return noOutcome(asked, same);
   if (same?.controls.restartQuestion) return { command: { type: "restartQuestion" } };
   const notice = tooLateNotice(same);
   return { notice, tone: notice === "restartAlreadyDone" ? "info" : "warn" };
+}
+
+/** What No does on the question asked about, as it is now (`same`, null once the show left it). */
+function noOutcome(asked: RestartAsked, same: GameView | null): RestartOutcome {
+  if (!asked.pausedClock || !same) return null;
+  if (same.controls.resumeClock) return { command: { type: "resumeClock" } };
+  const held = same.phase.phase === "question" && same.phase.step === "closed" && same.autoStep === null && same.settings.allAnswered !== "wait";
+  return held ? { notice: "restartStepHeld", tone: "warn" } : null;
 }
 
 /** Why the question asked about no longer starts again, worded from where it is now: none once the show left it. */

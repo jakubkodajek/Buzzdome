@@ -129,6 +129,21 @@ impl Slots {
         Slots { slots, dims, dark: dark(setup) }
     }
 
+    /// `universe`, drawn with the fixtures of `before`, as these slots' fixtures
+    /// would start a fade from it: a channel that dims or colours in both
+    /// keeps its value, and every other one is dark, so a fixture changed or
+    /// replaced mid-fade never gets the old layout's values on its shutter,
+    /// strobe or fixed channels.
+    pub fn rebase(&self, before: &Slots, universe: &Universe) -> Universe {
+        let mut rebased = universe.clone();
+        for (i, (now, was)) in self.slots.iter().zip(&before.slots).enumerate() {
+            if !matches!((now, was), (Slot::Dims(_), Slot::Dims(_))) {
+                rebased.set(i + 1, self.dark.get(i + 1));
+            }
+        }
+        rebased
+    }
+
     /// The frame `progress` (0 to 1) of the way from `from` to `to`, with
     /// `extra` the addresses of the target look's own channels. Channels
     /// that dim or colour a fixture blend. Every other channel of a fixture

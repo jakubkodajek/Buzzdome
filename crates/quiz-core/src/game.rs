@@ -57,9 +57,11 @@ pub const MAX_BUZZER_ID: BuzzerId = BuzzerId::MAX;
 /// The quizmaster's pause stands after a buzz judged wrong or a judged
 /// player switched off (`Game::runs_after_buzz`), and a paused question
 /// that closes for having nobody left to answer holds its step
-/// (`QuizSettings::all_answered`) for the quizmaster's Next. A quiz taken
+/// (`QuizSettings::all_answered`) for the quizmaster's Next, as does a
+/// leaderboard on the projector when a step would start (`Game::holds_new_step`). A quiz taken
 /// with fewer jokers takes back jokers played on questions not ended
-/// (`Command::TakeQuiz`).
+/// (`Command::TakeQuiz`). A pause in the grace after time up leaves the
+/// clock to close the question (`PRESS_GRACE_MS`).
 pub const RULES_VERSION: u32 = 9;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -1524,6 +1526,16 @@ impl Game {
                 Ok(vec![])
             }
             Command::PauseClock => match &mut self.phase {
+                // At zero the time is up: the grace after it only waits for
+                // presses already on their way (`PRESS_GRACE_MS`), so a pause
+                // holds nothing and leaves the clock to close the question in
+                // time. Before rules version 9 it stopped the clock at zero,
+                // which ended the grace and refused presses made in time.
+                Phase::Question(QuestionStep::Running { clock })
+                    if self.rules_version >= 9 && clock.is_running() && clock.expired(now) =>
+                {
+                    Ok(vec![])
+                }
                 Phase::Question(QuestionStep::Running { clock }) if clock.is_running() => {
                     clock.pause(now);
                     clock.quizmaster_paused = true;
@@ -1841,11 +1853,20 @@ impl Game {
     /// answer it, for the step the quiz's settings then take (`pending_step`).
     /// From rules version 9 a question whose clock the quizmaster paused
     /// holds that step, as `PauseClock` would: it waits for their Next. A
-    /// running question's clock stands still only by their pause.
+    /// running question's clock stands still only by their pause. A
+    /// leaderboard on the projector holds it too (`holds_new_step`).
     fn close_answered(&mut self, now: u64) -> Vec<Effect> {
         let paused = self.rules_version >= 9 && self.clock().is_some_and(|clock| !clock.is_running());
-        self.auto_step_from = (!paused).then_some(now);
+        self.auto_step_from = (!paused && !self.holds_new_step()).then_some(now);
         self.close_question(now)
+    }
+
+    /// Whether a step the show would now begin to take by itself waits for
+    /// the quizmaster's Next instead: from rules version 9 while the
+    /// leaderboard is on the projector, as opening it holds a step already
+    /// pending (`ShowLeaderboard`).
+    fn holds_new_step(&self) -> bool {
+        self.rules_version >= 9 && self.leaderboard_visible
     }
 
     /// Closes the running question. An everyone-answers question counts
@@ -2011,10 +2032,11 @@ impl Game {
 
     /// Shows the question's answer at `now`, which ends it if it had not
     /// closed (a fastest finger judged right), for the step the quiz's
-    /// settings then take (`pending_step`).
+    /// settings then take (`pending_step`), unless the leaderboard holds
+    /// it (`holds_new_step`).
     fn reveal(&mut self, winner: Option<BuzzerId>, now: u64) {
         self.end_question(QuestionStep::Revealed { winner }, now);
-        self.auto_step_from = Some(now);
+        self.auto_step_from = (!self.holds_new_step()).then_some(now);
     }
 
     fn next(&mut self, now: u64) -> Result<Vec<Effect>, GameError> {

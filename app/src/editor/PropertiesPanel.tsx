@@ -273,6 +273,7 @@ export function PropertiesPanel({ header, pages, mixed, copied, onCopy, focusSea
         <input
           ref={search}
           type="search"
+          data-own-undo
           placeholder={t("searchProperties")}
           aria-label={t("searchProperties")}
           title={`${t("searchProperties")} (Ctrl+F)`}

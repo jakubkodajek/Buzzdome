@@ -84,6 +84,11 @@ describe("the Director", () => {
   });
 
   test("the check before the show: what is not ready, a fix for each, then hidden", async () => {
+    // The crawl before may leave the projector open: its click on "Close
+    // projector" can come within the projector switch's guard of the open
+    // and is then dropped, as a double click is.
+    if (await app.invoke<boolean>("host_window_open")) await app.invoke("close_host_window");
+    await waitFor("the projector closed", async () => !(await app.invoke<boolean>("host_window_open")));
     await app.press("demoQuiz");
     await app.waitView("the lobby", (v) => v.phase.phase === "lobby");
     await app.seeText(t("launchCheck"));

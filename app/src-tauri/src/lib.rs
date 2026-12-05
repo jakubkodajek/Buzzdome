@@ -333,8 +333,21 @@ fn apply_journaled(inner: &mut Inner, command: Command, at_ms: u64) -> CmdResult
     if inner.recovery_due {
         return Err(inner.save_problem.clone().unwrap_or(AppError::JournalBroken));
     }
-    let applied = apply_and_journal(game, inner.session.as_mut(), &stamped);
+    // The buzzers take the step's mode before the write, which can take a
+    // while: a press read meanwhile under the mode before would pass the
+    // round's checks (a buzzer pressed while dark, `buzzers::enjoy303s`)
+    // and reach the show after the step. A write that fails puts the mode back.
+    let before = game.buzzer_mode();
+    let driver = &mut inner.driver;
+    let applied = apply_and_journal_then(game, inner.session.as_mut(), &stamped, |next| {
+        if next.buzzer_mode() != before {
+            driver.set_mode(next.buzzer_mode());
+        }
+    });
     note_saved(inner, &applied);
+    if applied.is_err() {
+        send_mode(inner);
+    }
     let (next, effects) = applied?;
     inner.game = Some(next);
     Ok(Some(effects))
@@ -449,8 +462,20 @@ fn send_mode(inner: &mut Inner) {
 /// Applies `stamped` to a copy of `game` and journals it in `session` (none
 /// in a test run). Gives the copy, to replace the show, and its effects.
 fn apply_and_journal(game: &Game, session: Option<&mut Session>, stamped: &Stamped) -> CmdResult<(Game, Vec<Effect>)> {
+    apply_and_journal_then(game, session, stamped, |_| {})
+}
+
+/// `apply_and_journal`, calling `before_write` with the changed copy
+/// before it is journaled.
+fn apply_and_journal_then(
+    game: &Game,
+    session: Option<&mut Session>,
+    stamped: &Stamped,
+    before_write: impl FnOnce(&Game),
+) -> CmdResult<(Game, Vec<Effect>)> {
     let mut next = game.clone();
     let effects = next.apply(stamped)?;
+    before_write(&next);
     if let Some(session) = session {
         session.append(stamped)?;
     }
@@ -2149,11 +2174,38 @@ mod tests {
         // A fastest-finger question starts as it is shown: the buzzers take
         // presses as buzzes, then go dark and turn ready in two changes, so
         // every buzzer's timer starts from the second.
+        // The mode goes before the step is journaled too (`apply_journaled`).
         let shown = step(Command::GoTo { slide: fastest_finger }, 2_000);
-        assert_eq!(shown, ["mode FastestFinger", "lights [(3, Off)]", "lights [(3, Ready)]"]);
+        assert_eq!(shown, ["mode FastestFinger", "mode FastestFinger", "lights [(3, Off)]", "lights [(3, Ready)]"]);
         told.lock().unwrap().clear();
         replace_show(&mut inner, None, None);
         assert_eq!(*told.lock().unwrap(), ["mode Register", "lights [], others dark"], "the show ended");
+    }
+
+    #[test]
+    fn the_buzzers_take_a_steps_mode_before_it_is_journaled() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let root = sessions_dir("mode-before-write");
+        let quiz = Quiz::from_json(DEMO_QUIZ).unwrap();
+        let fastest_finger = quiz
+            .slides
+            .iter()
+            .position(|slide| matches!(&slide.content, quiz_core::SlideContent::Question(q) if q.mode == quiz_core::AnswerMode::FastestFinger))
+            .unwrap();
+        let mut inner = Inner { driver: Box::new(Recording(told.clone())), ..journaled_show(&root, vec![]) };
+        // A press read while the step is written is read in the round.
+        apply_journaled(&mut inner, Command::GoTo { slide: fastest_finger }, 2_000).unwrap().unwrap();
+        assert_eq!(*told.lock().unwrap(), ["mode FastestFinger"]);
+        // A step that keeps the mode does not tell it again.
+        told.lock().unwrap().clear();
+        apply_journaled(&mut inner, Command::Press { buzzer: 3, button: quiz_core::Button::Big }, 2_100).unwrap();
+        assert!(told.lock().unwrap().is_empty());
+        // A step not written leaves the buzzers in the mode of the step before.
+        told.lock().unwrap().clear();
+        inner.session.as_mut().unwrap().break_for_test();
+        assert!(apply_journaled(&mut inner, Command::Next, 3_000).is_err());
+        assert_eq!(*told.lock().unwrap(), ["mode Off", "mode FastestFinger"]);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

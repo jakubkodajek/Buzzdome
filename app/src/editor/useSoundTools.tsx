@@ -12,6 +12,7 @@ import { LOUDNESS_STATUS_KEYS, measureSound, normalizedGain, readLoudnessTarget,
 import { setSoundOptions, setVideoOptions } from "./slides";
 import { TrimDialog } from "./TrimDialog";
 import { VideoTrimDialog } from "./VideoTrimDialog";
+import { useClosedWhenGone } from "./window-gone";
 
 export interface SoundTools {
   /** Opens the trim window for a slide's sound or video. */
@@ -31,13 +32,22 @@ export interface SoundTools {
  * evening out loudness, one sound or all of them. It holds which window is
  * open and draws it.
  */
-export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey?: string) => void): SoundTools {
+export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey?: string) => boolean): SoundTools {
   const { t, lang, notify, caution, fail } = useApp();
   const [trimOf, setTrimOf] = useState<{ id: string; media: "sound" | "video" } | null>(null);
   const [loudness, setLoudness] = useState(false);
   const quiz = open?.history.present ?? null;
   const slides = quiz?.slides ?? [];
   const trimSlide = trimOf === null ? undefined : slides.find((s) => s.id === trimOf.id);
+  // A change made meanwhile (an AI reply, a picked picture that replaces the video) can take the trimmed sound or video away.
+  const trimming = useClosedWhenGone(
+    trimOf !== null,
+    trimOf !== null && Boolean(trimOf.media === "sound" ? trimSlide?.sound : trimSlide?.video),
+    quiz !== null,
+    () => setTrimOf(null),
+    "trimGone",
+  );
+  // Whether the editor took the change: not once the quizmaster left Studio, nor while another quiz takes this one's place.
   const updateSlide = (id: string, update: (s: Slide) => Slide) => edit({ type: "updateSlide", id, update });
 
   const normalize = (id: string) => {
@@ -47,8 +57,9 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
       (measured) => {
         const change = normalizedGain(sound.gainDb, measured, readLoudnessTarget());
         const { gainDb } = change;
-        // Only while the sound still plays the part that was measured.
-        if (gainDb !== null) updateSlide(id, (s) => (s.sound?.file === sound.file && sameSpan(s.sound.part, sound.part) ? setSoundOptions(s, { gainDb }) : s));
+        // Only while the sound still plays the part that was measured; measured once the editor no longer takes it, nothing changed.
+        const taken = gainDb === null || updateSlide(id, (s) => (s.sound?.file === sound.file && sameSpan(s.sound.part, sound.part) ? setSoundOptions(s, { gainDb }) : s));
+        if (!taken) return caution(t("normalizeNotTaken"));
         // Silent, too short or limited: it did not come out as asked.
         const done = change.status === "changed" || change.status === "atTarget";
         (done ? notify : caution)(t(change.message, { gain: decibels(gainDb ?? sound.gainDb, true, lang) }));
@@ -102,7 +113,7 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
     trim: (id, media) => setTrimOf({ id, media }),
     normalize,
     normalizeAll: () => setLoudness(true),
-    windowOpen: Boolean(trimSlide) || loudness,
+    windowOpen: trimming || loudness,
     windows,
   };
 }

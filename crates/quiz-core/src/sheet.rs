@@ -25,6 +25,33 @@ pub struct Table {
     /// The spreadsheet's number of the headings row (1 for the first row).
     pub first_row: u32,
     pub rows: Vec<Vec<String>>,
+    /// The cells whose text the spreadsheet stored as another type of
+    /// value (`TypedCell`), so they may not read as the sheet shows them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub typed: Vec<TypedCell>,
+}
+
+/// A cell the spreadsheet stored as a value of another type than text,
+/// which the reader words in a fixed way, not as the sheet shows it: a
+/// percentage `71 %` comes as `0.71`, a score `2:1` as the time `02:01`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TypedCell {
+    /// The cell's row in `Table::rows` (0 for the headings).
+    pub row: u32,
+    /// The cell's column in its row.
+    pub column: u32,
+    pub kind: CellType,
+}
+
+/// The type of value a spreadsheet stored in a cell (`TypedCell`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CellType {
+    /// A number that is no whole number, perhaps a percentage or a decimal comma.
+    Number,
+    /// A flag, true or false.
+    Flag,
+    /// A date, a time or a duration.
+    DateTime,
 }
 
 /// A row of a sheet, as the spreadsheet numbers it.
@@ -82,6 +109,10 @@ pub enum ImportIssue {
     /// A media file on a network share or device path (`\\server\share\…`),
     /// which is not read, and not next to the sheet by its name: left out.
     NetworkPath { file: String },
+    /// A text cell (question, answer, notes) the spreadsheet stored as a
+    /// number, a flag or a date or time (`TypedCell`): taken over as
+    /// `value`, which may not be what the sheet shows.
+    TypedValue { column: String, value: String },
 }
 
 /// An issue and the rows it came up in.
@@ -397,12 +428,29 @@ fn import_table(table: &Table, categories: &[Category], shuffler: &mut Shuffler,
             notes.add(issue, &at_headings);
         }
     }
-    let slides = data.iter().zip(table.first_row + 1..).filter_map(|(cells, row)| {
+    let slides = data.iter().zip(table.first_row + 1..).enumerate().filter_map(|(index, (cells, row))| {
         let place = Place { sheet: table.name.clone(), row };
+        note_typed(table, index + 1, &columns, notes, &place);
         let slide = import_row(&Row::new(&columns, headings, cells), categories, &place, shuffler, notes)?;
         Some((place, slide))
     });
     Some(slides.collect())
+}
+
+/// Notes the cells of `table`'s row `index` in a text column (question,
+/// answers, notes) that the spreadsheet stored as another type of value.
+fn note_typed(table: &Table, index: usize, columns: &[Option<Field>], notes: &mut Notes, place: &Place) {
+    for cell in table.typed.iter().filter(|cell| cell.row as usize == index) {
+        let column = cell.column as usize;
+        let Some(Some(field)) = columns.get(column) else { continue };
+        if !matches!(field, Field::Text | Field::Answer(_) | Field::Notes) {
+            continue;
+        }
+        let value = table.rows[index].get(column).map_or("", |value| value.trim());
+        if !value.is_empty() {
+            notes.add(ImportIssue::TypedValue { column: table.rows[0][column].trim().to_string(), value: value.to_string() }, place);
+        }
+    }
 }
 
 /// A column's letters as spreadsheets show them: A to Z, then AA.
@@ -444,6 +492,11 @@ impl<'a> Row<'a> {
 
     fn get(&self, field: Field) -> &'a str {
         self.cells[field.index()]
+    }
+
+    /// Whether the sheet has a column for `field`.
+    fn has_column(&self, field: Field) -> bool {
+        !self.headings[field.index()].is_empty()
     }
 
     /// The heading of `field`'s column, to name it in a note.
@@ -497,7 +550,17 @@ fn import_row(row: &Row, categories: &[Category], place: &Place, shuffler: &mut 
     // Only a section reads a leading line break, as an empty title.
     let raw = row.get(Field::Text);
     let text = raw.trim_start().to_string();
-    let answers: Vec<(String, bool)> = (0..MAX_ANSWERS).filter_map(|i| answer(row.get(Field::Answer(i)))).collect();
+    // With a right answer marked, answers keep their places among the
+    // sheet's answer columns up to the last one filled, so an empty cell
+    // between them stays an empty answer and the others their letters.
+    // With none marked the first answer is right and all are shuffled
+    // (`question`), so empty cells are no answers: the first one filled is right.
+    let columns = (0..MAX_ANSWERS).map(Field::Answer).filter(|&field| row.has_column(field));
+    let cells: Vec<Option<(String, bool)>> = columns.map(|field| answer(row.get(field))).collect();
+    let marked = cells.iter().flatten().any(|(_, correct)| *correct);
+    let filled = cells.iter().rposition(Option::is_some).map_or(0, |last| last + 1);
+    let answers: Vec<(String, bool)> =
+        if marked { cells.into_iter().take(filled).map(Option::unwrap_or_default).collect() } else { cells.into_iter().flatten().collect() };
     let content = match kind {
         Some(Kind::Question) => SlideContent::Question(question(text, answers, None, row, place, shuffler, notes)),
         Some(Kind::FastestFinger) => SlideContent::Question(question(text, answers, Some(AnswerMode::FastestFinger), row, place, shuffler, notes)),
@@ -819,9 +882,23 @@ fn fit(slide: &mut Slide, row: &Row, place: &Place, notes: &mut Notes) {
     }
 }
 
-/// A whole number, also as Excel may write one (`10.0`, `10,0`).
+/// A whole number, also as Excel may write one (`10.0`, `10,0`). A comma
+/// that groups thousands (`1,000`) is refused: it means a thousand in
+/// English and 1 in Czech, so neither reading is safe.
 fn integer(value: &str) -> Option<i64> {
+    if groups_thousands(value) {
+        return None;
+    }
     value.parse().ok().or_else(|| decimal(value).filter(|n| n.fract() == 0.0 && n.abs() < 1e15).map(|n| n as i64))
+}
+
+/// `value` is digits grouped in threes by commas, as `1,000` or `-12,345,000`.
+fn groups_thousands(value: &str) -> bool {
+    let mut groups = value.strip_prefix('-').unwrap_or(value).split(',');
+    let first = groups.next().unwrap_or_default();
+    let digits = |group: &str| group.bytes().all(|b| b.is_ascii_digit());
+    let rest: Vec<&str> = groups.collect();
+    (1..=3).contains(&first.len()) && digits(first) && !rest.is_empty() && rest.iter().all(|group| group.len() == 3 && digits(group))
 }
 
 /// A whole number in `range`, as the type it is stored in.
@@ -1146,7 +1223,7 @@ mod tests {
     use super::*;
 
     fn table(name: &str, rows: &[&[&str]]) -> Table {
-        Table { name: name.into(), first_row: 1, rows: rows.iter().map(|row| row.iter().map(|cell| cell.to_string()).collect()).collect() }
+        Table { name: name.into(), first_row: 1, rows: rows.iter().map(|row| row.iter().map(|cell| cell.to_string()).collect()).collect(), ..Table::default() }
     }
 
     fn import(rows: &[&[&str]]) -> ImportedRows {
@@ -1322,6 +1399,24 @@ mod tests {
     }
 
     #[test]
+    fn a_number_with_a_thousands_comma_is_not_read_as_a_decimal() {
+        // "1,000" is a thousand in English and 1 in Czech: refused with a
+        // note, not imported as 1 point. A decimal comma still reads.
+        let imported = import(&[&["Question", "Points", "Penalty", "Answer time"], &["A", "1,000", "-1,000", "10,0"], &["B", "12,345,000", "5", "20"]]);
+        let a = question(slides(&imported)[0]);
+        assert_eq!((a.points, a.penalty, a.time_limit_s), (DEFAULT_POINTS, 0, 10));
+        assert_eq!(question(slides(&imported)[1]).points, DEFAULT_POINTS);
+        assert_eq!(
+            issues(&imported),
+            [
+                &ImportIssue::BadValue { column: "Points".into(), value: "1,000".into() },
+                &ImportIssue::BadValue { column: "Penalty".into(), value: "-1,000".into() },
+                &ImportIssue::BadValue { column: "Points".into(), value: "12,345,000".into() },
+            ]
+        );
+    }
+
+    #[test]
     fn media_settings_in_braces_set_the_options() {
         let imported = import(&[
             &["Question", "Video", "Background video", "Sound"],
@@ -1435,6 +1530,19 @@ mod tests {
                 ImportNote { issue: ImportIssue::AnswersLeftOut, places: vec![at(5)] },
             ]
         );
+    }
+
+    #[test]
+    fn text_cells_the_spreadsheet_stored_as_other_values_are_noted() {
+        let rows: &[&[&str]] = &[&["Question", "Answer 1", "Answer 2", "Points", "Notes"], &["Share?", "0.71", "PRAVDA", "20", "17.11.1989"]];
+        let mut table = table("Round", rows);
+        let typed = |column, kind| TypedCell { row: 1, column, kind };
+        table.typed = vec![typed(1, CellType::Number), typed(2, CellType::Flag), typed(3, CellType::Number), typed(4, CellType::DateTime)];
+        let imported = import_tables(&[table], &[], 1).unwrap();
+        let place = Place { sheet: "Round".into(), row: 2 };
+        let typed = |column: &str, value: &str| ImportNote { issue: ImportIssue::TypedValue { column: column.into(), value: value.into() }, places: vec![place.clone()] };
+        assert_eq!(imported.notes.0, [typed("Answer 1", "0.71"), typed("Answer 2", "PRAVDA"), typed("Notes", "17.11.1989")], "not the points");
+        assert_eq!(question(slides(&imported)[0]).answers, ["0.71", "PRAVDA"], "taken over as read");
     }
 
     #[test]
@@ -1581,7 +1689,7 @@ mod tests {
             "only settings that differ from the defaults"
         );
 
-        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &quiz.categories, 3).unwrap();
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &quiz.categories, 3).unwrap();
         assert!(imported.notes.0.is_empty(), "{:?}", imported.notes);
         let mut expected = quiz.clone();
         let renamed = quiz.media_files().into_iter().map(|file| (file.to_string(), name(file).unwrap())).collect();
@@ -1614,7 +1722,7 @@ mod tests {
         assert_eq!(cell(&rows, 1, Field::Notes), "'-2+3+cmd|' /C calc'!A0");
         assert_eq!(cell(&rows, 1, Field::Text), "'=1+1", "six answers are answered aloud without a prefix");
 
-        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &[], 3).unwrap();
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &[], 3).unwrap();
         let back = &imported.slides[0].1;
         assert_eq!((question(back), &back.notes), (question(&quiz.slides[0]), &quiz.slides[0].notes));
     }
@@ -1636,8 +1744,38 @@ mod tests {
         let cells: Vec<&str> = (0..4).map(|i| cell(&rows, 1, Field::Answer(i))).collect();
         assert_eq!(cells, ["[[Paris]]", "'[sic]", "''[sic]", "'[=x]"]);
 
-        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows }], &[], 3).unwrap();
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &[], 3).unwrap();
         assert_eq!(question(&imported.slides[0].1), question(&quiz.slides[0]));
+    }
+
+    #[test]
+    fn an_empty_answer_between_filled_ones_keeps_its_place() {
+        let quiz = Quiz::new("Quiz", vec![Slide::new("q", SlideContent::Question(Question {
+            text: "Q?".into(),
+            mode: AnswerMode::Everyone,
+            answers: vec!["A".into(), String::new(), "C".into()],
+            correct: vec![CorrectAnswer::full(2)],
+            time_limit_s: 20,
+            points: 10,
+            points_end: None,
+            penalty: 0,
+            read_as: String::new(),
+        }))]);
+        assert!(quiz.validate().is_ok());
+        let rows = export_table(&quiz, QuizLanguage::En, |reference| Some(reference.to_string()));
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &[], 3).unwrap();
+        assert_eq!(question(&imported.slides[0].1), question(&quiz.slides[0]), "the right answer keeps its letter");
+
+        // Empty cells after the last answer are no answers.
+        let imported = import(&[&["Question", "Answer 1", "Answer 2", "Answer 3", "Answer 4"], &["Q?", "", "[B]", "", ""]]);
+        let back = question(slides(&imported)[0]);
+        assert_eq!((back.answers.clone(), correct(back)), (vec![String::new(), "B".to_string()], vec![1]));
+
+        // With none marked the first answer filled is right, as before: an empty cell is no answer to be right.
+        let imported = import(&[&["Question", "Answer 1", "Answer 2", "Answer 3"], &["Q?", "", "Right", "Wrong"]]);
+        let back = question(slides(&imported)[0]);
+        assert_eq!(back.answers.len(), 2);
+        assert_eq!(back.answers[correct(back)[0]], "Right");
     }
 
     #[test]

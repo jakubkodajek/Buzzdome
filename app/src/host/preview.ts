@@ -1,16 +1,18 @@
 import { DEFAULT_QUIZ_SETTINGS, FINAL_LAST_STEP } from "../bindings/Constants";
 import { shareOf } from "../quiz";
-import type { Controls, GameView, Phase, Slide, Welcome } from "../types";
+import type { Controls, GameView, Phase, QuizSettings, Slide, Welcome } from "../types";
 
 /** A preview is not a show: no command applies. */
 export const NO_CONTROLS: Controls = { next: false, remoteNext: false, judge: false, pauseClock: false, resumeClock: false, closeQuestion: false, playVideo: false, goTo: false, goToFinal: false, startOver: false, restartQuestion: false, setJoker: false, readingDone: false, nextStep: null };
 
 /**
  * The game state a slide is shown in before anyone plays: a question ready
- * to start, with nobody registered. The editor draws slides with it.
+ * to start, with nobody registered. The editor draws slides with it, with
+ * the quiz's `settings`, so a slide is laid out as the projector lays it
+ * out (the answers keep room for the answer chart).
  */
-export function previewView(slide: Slide, slideIndex: number, slideCount: number, quizTitle: string): GameView {
-  return { ...nobodyPlays(quizTitle, slideCount), slideIndex, phase: previewPhase(slide), slide, answerShares: answerShares(slide) };
+export function previewView(slide: Slide, slideIndex: number, slideCount: number, quizTitle: string, settings: QuizSettings = DEFAULT_QUIZ_SETTINGS): GameView {
+  return { ...nobodyPlays(quizTitle, slideCount), slideIndex, phase: previewPhase(slide), slide, answerShares: answerShares(slide), settings };
 }
 
 /** The welcome screen the show opens on, before anyone registered, for the editor to draw. */

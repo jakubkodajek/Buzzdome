@@ -459,6 +459,26 @@ fn a_press_counts_by_when_it_was_received() {
 }
 
 #[test]
+fn a_pause_in_the_grace_after_time_up_keeps_the_grace() {
+    // Pressed at 0:00, the pause has nothing left to hold: the clock stands at
+    // zero and only waits for presses still on their way.
+    let mut show = ten_seconds_from_1_000();
+    assert!(show.run(11_050, Command::PauseClock).unwrap().is_empty());
+    assert_eq!(show.game.due_command(11_060), None, "the rest of the grace stays");
+    assert_eq!(show.game.due_command(11_000 + PRESS_GRACE_MS), Some(Command::CloseQuestion));
+    // Received before time up, applied after the pause: counts.
+    show.press(10_990, 2, Button::B);
+    assert_eq!(show.game.responses().keys().copied().collect::<Vec<_>>(), vec![1, 2]);
+    // Before rules version 9 the pause stopped the clock at zero.
+    let mut show = Show::under(8, vec![question("q1", AnswerMode::Everyone)]);
+    show.press(0, 1, Button::Big);
+    show.run(0, Command::Next).unwrap();
+    show.run(1_000, Command::Next).unwrap();
+    show.run(11_050, Command::PauseClock).unwrap();
+    assert_eq!(show.game.due_command(11_060), Some(Command::CloseQuestion));
+}
+
+#[test]
 fn a_late_buzz_does_not_stop_a_fastest_finger_clock() {
     let mut show = Show::new(vec![question("q1", AnswerMode::FastestFinger)]);
     show.press(0, 1, Button::Big);
@@ -2380,6 +2400,49 @@ fn the_leaderboard_or_the_video_holds_the_step() {
     assert_eq!(show.game.due_command(60_000), None);
     let replayed = Game::replay(show.game.quiz().clone(), &show.journal, RULES_VERSION);
     assert_eq!(replayed.due_command(60_000), None, "the hold replays");
+}
+
+/// A show of `slides` whose quiz has the `stepped` settings but for
+/// `change`, begun under `rules_version`.
+fn show_setting_under(rules_version: u32, slides: Vec<Slide>, change: impl FnOnce(&mut QuizSettings)) -> Show {
+    let mut settings = stepped();
+    change(&mut settings);
+    let quiz = Quiz { settings, ..quiz(slides) };
+    Show { game: Game::replay(quiz, &[], rules_version), journal: Vec::new() }
+}
+
+#[test]
+fn a_leaderboard_already_open_holds_the_step_that_would_start() {
+    let two = || vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let all_answered = |s: &mut QuizSettings| {
+        s.all_answered = AllAnswered::NextSlide;
+        s.all_answered_delay_s = 3;
+    };
+
+    // Opened while the question runs, it holds the step everyone answering takes.
+    let mut show = running(show_setting(two(), all_answered));
+    show.run(2_500, Command::ShowLeaderboard { visible: true }).unwrap();
+    let mut show = everyone_answered(show);
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert_eq!(show.game.due_command(60_000), None);
+    assert_eq!(show.game.view(5_000).auto_step, None);
+    show.run(6_000, Command::ShowLeaderboard { visible: false }).unwrap();
+    assert_eq!(show.game.due_command(60_000), None, "held until Next");
+    let replayed = Game::replay(show.game.quiz().clone(), &show.journal, RULES_VERSION);
+    assert_eq!((replayed.due_command(60_000), replayed.recovery_command()), (None, None), "the hold replays");
+
+    // Opened on the closed question, it holds the step after the answer shown.
+    let mut show = everyone_answered(running(show_setting(two(), |s| s.next_after_reveal = true)));
+    show.run(4_500, Command::ShowLeaderboard { visible: true }).unwrap();
+    show.run(5_000, Command::Next).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Revealed { winner: None });
+    assert_eq!(show.game.due_command(60_000), None);
+
+    // A show begun under rules version 8 goes on as it did.
+    let mut show = running(show_setting_under(8, two(), all_answered));
+    show.run(2_500, Command::ShowLeaderboard { visible: true }).unwrap();
+    let show = everyone_answered(show);
+    assert_eq!(show.game.due_command(7_000), Some(Command::GoTo { slide: 1 }));
 }
 
 #[test]

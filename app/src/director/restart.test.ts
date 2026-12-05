@@ -29,6 +29,19 @@ describe("restartOutcome", () => {
     expect(restartOutcome(false, asked, null)).toBeNull();
   });
 
+  it("on No tells that the step the question would take by itself now waits for Next, when it closed while asking paused the clock", () => {
+    const settings = (allAnswered: "wait" | "reveal" | "nextSlide") => ({ ...running.settings, allAnswered });
+    const closedHeld = { ...viewIn({ phase: "question", step: "closed" }, { next: true }), settings: settings("reveal") };
+    const autoStep = { action: "reveal", inMs: 3_000, totalMs: 3_000 } as const;
+    expect(restartOutcome(false, asked, closedHeld)).toEqual({ notice: "restartStepHeld", tone: "warn" });
+    expect(restartOutcome(false, asked, { ...closedHeld, settings: settings("nextSlide") })).toEqual({ notice: "restartStepHeld", tone: "warn" });
+    // The step is on its way (older rules), the quiz takes no step by itself, the clock was not paused by asking, or another slide.
+    expect(restartOutcome(false, asked, { ...closedHeld, autoStep })).toBeNull();
+    expect(restartOutcome(false, asked, { ...closedHeld, settings: settings("wait") })).toBeNull();
+    expect(restartOutcome(false, askedRunning, closedHeld)).toBeNull();
+    expect(restartOutcome(false, asked, { ...closedHeld, slideIndex: 1 })).toBeNull();
+  });
+
   it("tells why the question no longer starts again, from where the show is", () => {
     const closed = viewIn({ phase: "question", step: "closed" }, { next: true });
     const revealed = viewIn({ phase: "question", step: "revealed", winner: null }, { next: true });

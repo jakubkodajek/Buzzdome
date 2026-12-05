@@ -556,6 +556,12 @@ impl Show {
         if after.rules_version() >= 9 && quizmaster_paused && runs && after.slide_index() == before.slide_index() {
             assert_eq!(stamped.command, Command::ResumeClock, "a clock the quizmaster paused runs again without their Resume");
         }
+        // From rules version 9 a leaderboard on the projector holds every
+        // step the show would take by itself: the one pending as it opened,
+        // and one that would begin while it is up.
+        if after.rules_version() >= 9 && after.leaderboard_visible() {
+            assert_eq!(after.view(self.now).auto_step, None, "a step comes by itself under the leaderboard: {stamped:?}");
+        }
         if let (Command::SetReadAloud { read_aloud }, Ok(_)) = (&stamped.command, result) {
             assert_eq!(after.read_aloud(), *read_aloud, "the switch did not take: {stamped:?}");
         }

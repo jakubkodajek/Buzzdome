@@ -307,6 +307,14 @@ const SCENES: Record<string, GameView | null> = {
       { name: "Sovy", buzzer: null },
     ],
   }, "startQuiz"),
+  // A late team on buzzer 150: its cell comes after the first 100 numbers.
+  lobbyHighBuzzer: view({
+    phase: { phase: "lobby" },
+    slide: null,
+    nextSlide: 0,
+    previousSlide: null,
+    players: [...players([{}, {}, { name: "" }, { name: "" }, { name: "" }]).slice(0, 5), { ...players([{}])[0], buzzer: 150, name: "Pozdní tým" }],
+  }, "startQuiz"),
   // The screen the show opens on: the logo by the heading, the intro picture, the footer.
   welcome: view({ phase: { phase: "welcome" }, slide: null, welcome: WELCOME, buzzersHeld: true }, "registration"),
   // The same with the intro video, looping without its sound.
@@ -422,6 +430,9 @@ const SCENES: Record<string, GameView | null> = {
   explanation: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: quiz.slides[4] }, "nextSlide"),
   leaderboard: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: quiz.slides[5] }, "nextSlide"),
   overlay: view({ leaderboardVisible: true }, "startQuestion"),
+  // The leaderboard over a slide with its own background picture (DB-24): on a 16:10 or 4:3 projector the bars above
+  // and below the stage show the leaderboard's background too, not the slide's.
+  overlayOverBackground: view({ leaderboardVisible: true, slide: { ...quiz.slides[1], background: BACKGROUND } as Quiz["slides"][number] }, "startQuestion"),
   final3: view({ phase: { phase: "final", step: 3 }, slideIndex: quiz.slides.length, slide: null, nextSlide: null, previousSlide: quiz.slides.length - 1 }, { finalStep: { place: null } }),
   // The final ranking's first step, before the third place shows.
   final0: view({ phase: { phase: "final", step: 0 }, slideIndex: quiz.slides.length, slide: null, nextSlide: null, previousSlide: quiz.slides.length - 1 }, { finalStep: { place: 3 } }),
@@ -516,6 +527,10 @@ const SCENES: Record<string, GameView | null> = {
   styled: view({ slide: { ...quiz.slides[1], style: STYLE } }, "startQuestion"),
   // A full event: 50 buzzers registered, 46 of them still to answer, a ranking of 47 that pages.
   crowdLobby: view({ phase: { phase: "lobby" }, slide: null, players: crowd(50) }, "startQuiz"),
+  // The same with a quiz title as long as a title may be (DB-26) and with one that is one long word: the title is drawn
+  // smaller, on two lines at most, so the hint and every row of the grid stay between the header and the footer.
+  crowdLobbyLongTitle: view({ phase: { phase: "lobby" }, slide: null, players: crowd(50), quizTitle: "Velký vánoční hospodský kvíz Spolku přátel hospodských kvízů z Ostravy-Poruby 26" }, "startQuiz"),
+  lobbyLongWordTitle: view({ phase: { phase: "lobby" }, slide: null, players: crowd(50), quizTitle: LONG_WORD }, "startQuiz"),
   crowd: view({
     phase: { phase: "question", step: "running", clock: { limitMs: 20000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
     clock: { limitMs: 20000, remainingMs: 4400, elapsedMs: 15600, running: true, points: 81 },
@@ -621,6 +636,20 @@ const SCENES: Record<string, GameView | null> = {
     answerCounts: [1, 2, 1, 0],
     results: { right: 2, wrong: 2, none: 1 },
   }, "showAnswer"),
+  // Long answers on three lines with the answer chart on: the bars keep room under the text.
+  longChart: view({
+    phase: { phase: "question", step: "revealed", winner: null },
+    slide: {
+      ...quiz.slides[1],
+      text: "Které město je hlavním městem Moravskoslezského kraje a zároveň třetím největším městem České republiky, hned po Praze a Brně?",
+      answers: ["Opava, historická metropole českého Slezska", "Ostrava", "Frýdek-Místek, dvojměstí na řece Ostravici", "Nový Jičín, město klobouků pod Beskydami a Frenštátu"],
+    } as Quiz["slides"][number],
+    results: { right: 2, wrong: 2, none: 1 },
+    players: players(answered.map((a, i) => ({ ...a, delta: [84, 80, 0, 0, 0][i] || null }))),
+    answeredCount: 4,
+    answerCounts: [1, 2, 1, 0],
+    settings: { ...DEFAULT_QUIZ_SETTINGS, answerChart: true },
+  }, "nextSlide"),
   // One answer as long as an answer may be and one word (AD-5): both columns keep one width, the word is drawn smaller before it breaks.
   longWordAnswer: view({
     slide: { ...quiz.slides[1], answers: [LONG_WORD.padEnd(TEXT_LIMITS.answer, "s"), "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
@@ -641,19 +670,32 @@ const SCENES: Record<string, GameView | null> = {
     slideIndex: 8,
     slide: { ...quiz.slides[8], text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
   }, "startQuestion"),
+  // A fastest-finger question with a long question and six long answers while the clock runs (DB-30): the fit keeps the
+  // answers above the bar at the screen's foot, which E and F would otherwise run under.
+  longFastestFinger: view({
+    phase: { phase: "question", step: "running", clock: { limitMs: 30000, elapsedBeforeMs: 0, runningSinceMs: 0, pressesFromMs: 0 } },
+    clock: { limitMs: 30000, remainingMs: 21400, elapsedMs: 8600, running: true, points: 129 },
+    slideIndex: 8,
+    slide: {
+      ...quiz.slides[8],
+      text: "Který český spisovatel napsal kromě divadelní hry R.U.R., v níž poprvé zaznělo slovo robot, také román Válka s mloky, Krakatit a řadu cestopisů, sloupků a pohádek pro děti?",
+      answers: ["Karel Čapek, autor R.U.R. a Krakatitu", "Jaroslav Hašek, autor Švejka a povídek", "Bohumil Hrabal, autor Ostře sledovaných", "Milan Kundera, Nesnesitelná lehkost bytí", "Josef Čapek, malíř a spisovatel pohádek", "Vladislav Vančura, Markéta Lazarová"],
+    } as Quiz["slides"][number],
+    controls: { ...NO_CONTROLS, next: true, pauseClock: true, closeQuestion: true, restartQuestion: true },
+  }, "endQuestion"),
   // The same beside a picture (AD-36): the answers' rows keep their height while their text shrinks, and grow at the floor; the picture gives the room.
   fullSixAnswersPicture: view({
     slideIndex: 8,
     slide: { ...quiz.slides[8], picture: "media/landscape.svg", text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
   }, "startQuestion"),
-  // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away.
+  // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away, and no answer chart though it is on.
   hiddenAnswer: view({
     phase: { phase: "question", step: "revealed", winner: null },
     results: { right: 2, wrong: 2, none: 1 },
     players: players(answered.map((a, i) => ({ ...a, delta: [84, 80, 0, 0, 0][i] || null }))),
     answeredCount: 4,
     answerCounts: [1, 2, 1, 0],
-    settings: { ...DEFAULT_QUIZ_SETTINGS, hideAnswer: true },
+    settings: { ...DEFAULT_QUIZ_SETTINGS, hideAnswer: true, answerChart: true },
   }, "nextSlide"),
   // A question's video whose file is missing: no empty frame where it would be.
   brokenVideo: view({ slideIndex: 2, slide: { ...quiz.slides[2], video: { ...VIDEO, file: "media/missing.webm" } } }, "startQuestion"),

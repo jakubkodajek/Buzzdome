@@ -99,7 +99,15 @@ impl Desk {
         self.stage_look = self.stage_looks.look(self.stage, self.stage_look);
         self.hold = self.hold.filter(exists);
         self.flash = self.flash.filter(|(id, _)| exists(id));
-        self.slots = Slots::new(&setup);
+        let slots = Slots::new(&setup);
+        if setup.fixtures != self.setup.fixtures {
+            // A fade running on goes from what the new fixtures would show.
+            if let Some(fade) = &mut self.fade {
+                fade.from = slots.rebase(&self.slots, &fade.from);
+            }
+            self.last = slots.rebase(&self.slots, &self.last);
+        }
+        self.slots = slots;
         self.setup = setup;
         // A look changed in place shows as changed from the next frame.
     }
@@ -476,5 +484,32 @@ mod tests {
         desk.set_setup(setup);
         assert_eq!(desk.held(), None);
         assert_eq!((red(&mut desk, 0), desk.look()), (128, Some(2)));
+    }
+
+    #[test]
+    fn a_fixture_replaced_mid_fade_never_gets_the_old_layouts_value_on_its_shutter() {
+        // Two Dimmer + RGB heads at 1 and 5; the question's look lights only
+        // the first and fades in over 800 ms.
+        let par = |id, address| Fixture { id, name: format!("PAR{id}"), address, channels: vec![Channel::Dimmer, Channel::Red, Channel::Green, Channel::Blue], labels: Vec::new() };
+        let setup = LightsSetup {
+            fixtures: vec![par(1, 1), par(2, 5)],
+            looks: vec![look(1, "#FFFFFF", 0), Look { fixtures: vec![1], ..look(2, "#FF0000", 800) }],
+            stages: BTreeMap::from([(Stage::Lobby, 1), (Stage::QuestionReady, 2)]),
+            ..LightsSetup::default()
+        };
+        let mut desk = Desk::new(setup.clone());
+        desk.set_stage(Stage::Lobby);
+        desk.frame(0);
+        assert!(desk.frame(5_000).get(5) > 0, "the second head is lit in the lobby");
+        desk.set_stage(Stage::QuestionReady);
+        desk.frame(5_100);
+        // Mid-fade, head 2 is replaced by one with a shutter where the dimmer was.
+        let mut replaced = setup;
+        replaced.fixtures[1].channels = vec![Channel::Shutter { open: 8, closed: 0 }, Channel::Dimmer, Channel::Red, Channel::Green];
+        desk.set_setup(replaced);
+        for now in (5_125..6_000).step_by(25) {
+            let shutter = desk.frame(now).get(5);
+            assert!(shutter == 8 || shutter == 0, "shutter {shutter} at {now}");
+        }
     }
 }

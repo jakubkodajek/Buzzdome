@@ -460,7 +460,23 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
     // The categories change first, so a slide added in the same reply takes on its new category's look.
     let sets_categories = |change: &&ModelChange| change.action == Some(Action::Quiz) && change.set.contains_key("categories");
     let ordered = edits.changes.iter().filter(sets_categories).chain(edits.changes.iter().filter(|change| !sets_categories(change)));
+    // Slides whose id another slide has too (a quiz written so, which its
+    // check reports): a change aimed at one, found by its id, would change
+    // or remove the other, so it is left out.
+    let repeated = |number: usize| {
+        let at = number.min(quiz.slides.len()).checked_sub(1).and_then(|i| quiz.slides.get(i));
+        at.is_some_and(|slide| quiz.slides.iter().filter(|other| other.id == slide.id).count() > 1)
+    };
     for change in ordered {
+        let aimed = match change.action {
+            Some(Action::Add) => vec![change.after.or(change.slide).unwrap_or_else(|| selected.map_or(quiz.slides.len(), |index| index + 1))],
+            Some(Action::Edit | Action::Delete | Action::Move) => change.slide.into_iter().chain(change.after.filter(|_| change.action == Some(Action::Move))).collect(),
+            Some(Action::Quiz) | None => Vec::new(),
+        };
+        if aimed.into_iter().any(repeated) {
+            resolved.left_out += 1;
+            continue;
+        }
         // After slide `number`: 0 is the start, past the end is the end; after a slide deleted, after the one before it.
         // The places on the way, from the slide named to the one it now means.
         let places = |number: usize| -> Vec<Option<String>> {
@@ -637,7 +653,12 @@ fn apply_one(quiz: &mut Quiz, change: &QuizChange, ids: &mut Ids) {
                 *had = Slide::clone(slide);
             }
         }
-        QuizChange::RemoveSlide { id } => quiz.slides.retain(|slide| slide.id != *id),
+        // One slide, as the editor removes it, also of a quiz whose ids repeat.
+        QuizChange::RemoveSlide { id } => {
+            if let Some(at) = quiz.slides.iter().position(|slide| slide.id == *id) {
+                quiz.slides.remove(at);
+            }
+        }
         QuizChange::MoveSlide { id, after } => {
             if let Some(from) = quiz.slides.iter().position(|slide| slide.id == *id) {
                 let moved = quiz.slides.remove(from);
@@ -831,26 +852,42 @@ fn plain_fields(fields: &mut Map<String, Value>, attachments: &[Option<AttachedF
     }
     let reason = fields.remove("reason").and_then(|reason| reason.as_str().map(str::trim).map(str::to_string)).filter(|reason| !reason.is_empty());
     if fields.contains_key("right") {
-        let right = fields.remove("right").map(|right| text_of(&right)).unwrap_or_default();
+        let right = fields.remove("right").map(|right| right_text(&right)).unwrap_or_default();
         let wrong: Vec<String> = match fields.remove("wrong") {
             Some(Value::Array(items)) => items.iter().map(text_of).collect(),
             Some(one) => vec![text_of(&one)],
             None => Vec::new(),
         };
-        let answers = usable_answers(&right, wrong);
+        let (answers, has_right) = usable_answers(&right, wrong);
         let order = shuffle.order(answers.len());
         fields.insert("answers".into(), json!(order.iter().map(|&i| &answers[i]).collect::<Vec<_>>()));
-        let right_at = order.iter().position(|&i| i == 0).unwrap_or(0);
-        fields.insert("correct".into(), json!([{ "answer": right_at }]));
+        // No right answer to mark: none is correct, and the quiz's check
+        // says so, rather than a wrong one marked correct.
+        let right_at = order.iter().position(|&i| i == 0).filter(|_| has_right);
+        fields.insert("correct".into(), json!(right_at.map(|at| json!({ "answer": at })).into_iter().collect::<Vec<_>>()));
     }
     // A correct answer given alone is a list of one.
     if let Some(one) = fields.get("correct").filter(|c| !c.is_array() && !c.is_null()).cloned() {
         fields.insert("correct".into(), json!([one]));
     }
-    // New answers without new correct ones: the correct ones that are still answers stay.
+    // New answers without new correct ones: the correct ones that are still
+    // answers stay, found by their text wherever they are now. One whose
+    // text is gone stays in its place only among as many answers (reworded).
     if let (Some(Value::Array(answers)), None, Some(Value::Array(had))) = (fields.get("answers"), fields.get("correct"), before.and_then(|b| b.get("correct"))) {
-        let count = answers.len();
-        let kept: Vec<Value> = had.iter().filter(|c| c.get("answer").and_then(Value::as_u64).is_some_and(|i| (i as usize) < count)).cloned().collect();
+        let old: Vec<String> = before.and_then(|b| b.get("answers")).and_then(Value::as_array).map(|a| a.iter().map(text_of).collect()).unwrap_or_default();
+        let new: Vec<String> = answers.iter().map(text_of).collect();
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let kept: Vec<Value> = had
+            .iter()
+            .filter_map(|c| {
+                let at = usize::try_from(c.get("answer").and_then(Value::as_u64)?).ok()?;
+                let found = old.get(at).and_then(|text| new.iter().position(|answer| same(answer, text)));
+                let now = found.or_else(|| (new.len() == old.len() && at < new.len()).then_some(at))?;
+                let mut kept = c.clone();
+                kept["answer"] = json!(now);
+                Some(kept)
+            })
+            .collect();
         fields.insert("correct".into(), Value::Array(kept));
     }
     if let Some(Value::Array(correct)) = fields.get("correct") {
@@ -937,11 +974,13 @@ fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) 
 }
 
 /// A correct answer as `quiz.json` writes it, from an index, an object, or
-/// the answer's text; none for one that is not among `answers`.
+/// the answer's text (a text that is an answer's is that answer, even when
+/// it is a number); none for one that is not among `answers`.
 fn correct_answer(written: &Value, answers: &[String]) -> Option<Value> {
     let index = |value: &Value| match value {
         Value::Number(n) => n.as_u64().and_then(|n| usize::try_from(n).ok()),
-        Value::String(s) => s.trim().parse().ok().or_else(|| answers.iter().position(|a| a.trim().eq_ignore_ascii_case(s.trim()))),
+        // An answer's own text first: "2" among the answers 1 to 4 is the answer 2, not the third.
+        Value::String(s) => answers.iter().position(|a| a.trim().eq_ignore_ascii_case(s.trim())).or_else(|| s.trim().parse().ok()),
         _ => None,
     };
     let (answer, share) = match written {
@@ -954,9 +993,20 @@ fn correct_answer(written: &Value, answers: &[String]) -> Option<Value> {
     })
 }
 
+/// The right answer as a model may write it: a text, the first of a list,
+/// or an object's `text` or `answer`.
+fn right_text(value: &Value) -> String {
+    match value {
+        Value::Array(items) => items.first().map(right_text).unwrap_or_default(),
+        Value::Object(object) => object.get("text").or_else(|| object.get("answer")).map(right_text).unwrap_or_default(),
+        other => text_of(other),
+    }
+}
+
 /// The right answer first, then the wrong ones a quiz can use: none empty,
-/// none twice (whatever the case and spaces), none that is itself a question.
-fn usable_answers(right: &str, wrong: Vec<String>) -> Vec<String> {
+/// none twice (whatever the case and spaces), no wrong one that is itself a
+/// question; and whether the right one is there, first.
+fn usable_answers(right: &str, wrong: Vec<String>) -> (Vec<String>, bool) {
     let clean = |text: &str| {
         let text = text.trim();
         // Brackets mark a correct answer in a sheet; a model copies them.
@@ -964,7 +1014,13 @@ fn usable_answers(right: &str, wrong: Vec<String>) -> Vec<String> {
     };
     let mut seen: Vec<String> = Vec::new();
     let mut answers = Vec::new();
-    for answer in std::iter::once(right.to_string()).chain(wrong) {
+    let right = clean(right);
+    let has_right = !right.is_empty();
+    if has_right {
+        seen.push(right.to_lowercase());
+        answers.push(right);
+    }
+    for answer in wrong {
         let answer = clean(&answer);
         let key = answer.to_lowercase();
         if answer.is_empty() || answer.ends_with('?') || seen.contains(&key) {
@@ -974,7 +1030,7 @@ fn usable_answers(right: &str, wrong: Vec<String>) -> Vec<String> {
         answers.push(answer);
     }
     answers.truncate(MAX_ANSWERS);
-    answers
+    (answers, has_right)
 }
 
 /// A text or a number as the text it says; anything else as none.
@@ -1183,6 +1239,48 @@ mod tests {
     }
 
     #[test]
+    fn a_right_answer_written_otherwise_is_read_or_marks_no_wrong_one_correct() {
+        let add = |right: Value| {
+            let done = resolve(&Quiz::new("Q", Vec::new()), &edits(json!([{ "action": "add", "after": 0, "slides": [
+                { "type": "question", "text": "Capital of France", "right": right, "wrong": ["Lyon", "Nice", "Lille"] }
+            ] }])), &[], None, &[], 1);
+            let changed = apply(&Quiz::new("Q", Vec::new()), &done.changes);
+            changed.slides.first().map(|slide| {
+                let question = question(slide);
+                question.correct.iter().map(|c| question.answers[c.answer].clone()).collect::<Vec<_>>()
+            })
+        };
+        for right in [json!(["Paris"]), json!({ "text": "Paris" }), json!({ "answer": "Paris" }), json!("Paris")] {
+            assert_eq!(add(right.clone()), Some(vec!["Paris".to_string()]), "{right}");
+        }
+        assert_eq!(add(json!("Paris?")), Some(vec!["Paris?".to_string()]), "the right answer is kept as written");
+        for right in [json!(""), json!([]), json!(null), json!({})] {
+            let correct = add(right.clone());
+            assert!(correct.as_ref().is_none_or(Vec::is_empty), "{right}: a wrong answer marked correct: {correct:?}");
+        }
+    }
+
+    #[test]
+    fn a_change_of_a_slide_whose_id_another_has_is_left_out() {
+        let q = |id: &str, text: &str| slide(json!({ "id": id, "type": "question", "mode": "everyone", "text": text, "answers": ["A", "B"], "correct": [{ "answer": 0 }] }));
+        let repeated = Quiz::new("Q", vec![q("q1", "Round 1 Q1"), q("q2", "Round 1 Q2"), q("q1", "Round 2 Q1")]);
+        for change in [
+            json!({ "action": "edit", "slide": 3, "set": { "text": "Round 2 Q1 fixed" } }),
+            json!({ "action": "delete", "slide": 3 }),
+            json!({ "action": "move", "slide": 1, "after": 2 }),
+            json!({ "action": "add", "after": 3, "slides": [{ "type": "billboard", "title": "X" }] }),
+        ] {
+            let done = resolve(&repeated, &edits(json!([change.clone()])), &[], None, &[], 1);
+            assert_eq!((done.changes.len(), done.left_out), (0, 1), "{change}");
+        }
+        // Slide 2's id is its own: its change is made.
+        let own = resolve(&repeated, &edits(json!([{ "action": "delete", "slide": 2 }])), &[], None, &[], 1);
+        assert_eq!(apply(&repeated, &own.changes).slides.len(), 2);
+        // Removing a slide by its id removes one slide.
+        assert_eq!(apply(&repeated, &[QuizChange::RemoveSlide { id: "q1".into() }]).slides.len(), 2);
+    }
+
+    #[test]
     fn an_edit_changes_only_the_fields_it_sets_and_null_removes_one() {
         let edited = resolved(json!([{ "action": "edit", "slide": 2, "set": { "text": "Hlavní město Moravy dnes?", "notes": null, "points": 50 } }]));
         let QuizChange::ReplaceSlide { slide } = &edited.changes[0] else { panic!("{edited:?}") };
@@ -1342,6 +1440,21 @@ mod tests {
     }
 
     #[test]
+    fn a_correct_answer_named_by_a_numeric_text_is_that_answer() {
+        let add = |answers: Value, correct: Value| {
+            let done = resolved(json!([{ "action": "add", "slides": [{ "type": "question", "mode": "everyone", "text": "?", "answers": answers, "correct": correct }] }]));
+            let QuizChange::InsertSlides { slides, .. } = &done.changes[0] else { panic!("{done:?}") };
+            let question = question(&slides[0]);
+            question.correct.iter().map(|c| question.answers[c.answer].clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(add(json!(["1", "2", "3", "4"]), json!(["2"])), ["2"]);
+        assert_eq!(add(json!(["1918", "1945", "1989", "1993"]), json!(["1989"])), ["1989"]);
+        // A number, or a text no answer has, is still an index.
+        assert_eq!(add(json!(["1", "2", "3", "4"]), json!([2])), ["3"]);
+        assert_eq!(add(json!(["Brno", "Praha"]), json!(["1"])), ["Praha"]);
+    }
+
+    #[test]
     fn a_slide_made_a_question_without_a_mode_is_answered_as_its_answers_allow() {
         let done = resolved(json!([{ "action": "edit", "slide": 1, "set": { "type": "question", "text": "Kde?", "answers": ["Brno", "Praha"], "correct": [1] } }]));
         let QuizChange::ReplaceSlide { slide } = &done.changes[0] else { panic!("{done:?}") };
@@ -1485,6 +1598,25 @@ mod tests {
         let fewer = resolve(&third, &edits(json!([{ "action": "edit", "slide": 2, "set": { "answers": ["a", "b"] } }])), &[], None, &[], 1);
         let QuizChange::ReplaceSlide { slide } = &fewer.changes[0] else { panic!("{fewer:?}") };
         assert!(question(slide).correct.is_empty(), "{:?}", question(slide).correct);
+    }
+
+    #[test]
+    fn new_answers_without_correct_ones_keep_the_correct_answer_by_its_text() {
+        let mut three = quiz();
+        three.slides[1] = slide(json!({ "id": "q1", "type": "question", "mode": "everyone", "text": "?", "answers": ["Brno", "Praha", "Ostrava"], "correct": [{ "answer": 1, "share": 50 }] }));
+        let correct = |answers: Value| {
+            let done = resolve(&three, &edits(json!([{ "action": "edit", "slide": 2, "set": { "answers": answers } }])), &[], None, &[], 1);
+            let QuizChange::ReplaceSlide { slide } = &done.changes[0] else { panic!("{done:?}") };
+            let question = question(slide);
+            question.correct.iter().map(|c| (question.answers[c.answer].clone(), c.share)).collect::<Vec<_>>()
+        };
+        // A wrong answer before it taken out, or the answers in another order: Praha stays correct.
+        assert_eq!(correct(json!(["Praha", "Ostrava"])), [("Praha".to_string(), 50)]);
+        assert_eq!(correct(json!(["Ostrava", " praha ", "Brno"])), [(" praha ".to_string(), 50)]);
+        // Reworded in its place among as many answers: it stays correct there.
+        assert_eq!(correct(json!(["Brno", "Praha (CZ)", "Ostrava"])), [("Praha (CZ)".to_string(), 50)]);
+        // Gone, among fewer answers: none is correct.
+        assert_eq!(correct(json!(["Brno", "Ostrava"])), []);
     }
 
     #[test]
