@@ -1816,7 +1816,10 @@ closes a question `PRESS_GRACE_MS` (250 ms) after time up, and only after it
 has handled every event received by that moment (`pump::Pump::once`), so a
 press that came in on time counts however far behind the thread is; the
 grace covers presses the receiver thread has read but not yet passed on.
-Later presses are refused. Each round, the thread reads the clock once,
+Later presses are refused. A question the quizmaster ends (or a switch
+closes) in that grace ends timed out, as by time up, and gives the
+time's-up cue too (`Game::close_question`): sound, stage-light flash and
+the OSC/MIDI cue, once whichever way it closes. Each round, the thread reads the clock once,
 handles the events received up to then and ticks at that moment; events
 that come in meanwhile wait for the next round, so a burst of presses never
 holds the clock or time up back.

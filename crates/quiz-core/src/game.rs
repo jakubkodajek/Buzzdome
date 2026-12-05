@@ -1533,14 +1533,9 @@ impl Game {
             },
             Command::CloseQuestion => match &self.phase {
                 Phase::Question(QuestionStep::Running { clock }) => {
-                    let timed_out = clock.expired(now);
                     // A clock left to run out with nobody left to answer (`closes_as_answered`).
-                    let answered = timed_out && self.quiz.settings.run_clock_out && self.nobody_left_to_answer();
-                    let mut effects = if answered { self.close_answered(now) } else { self.close_question(now) };
-                    if timed_out {
-                        effects.push(Effect::Sound { cue: Cue::TimeUp });
-                    }
-                    Ok(effects)
+                    let answered = clock.expired(now) && self.quiz.settings.run_clock_out && self.nobody_left_to_answer();
+                    Ok(if answered { self.close_answered(now) } else { self.close_question(now) })
                 }
                 _ => Err(GameError::NotNow),
             },
@@ -1847,11 +1842,16 @@ impl Game {
 
     /// Closes the running question. An everyone-answers question counts
     /// the players switched on now (`counted`) and scores their answers;
-    /// a right answer adds its time to the player's answering time.
+    /// a right answer adds its time to the player's answering time. One
+    /// whose time is up gives the time's-up cue, after its lights, however
+    /// it closes: by time up, or by the quizmaster or a switch in the
+    /// grace after it (`PRESS_GRACE_MS`), as it ends timed out
+    /// (`QuestionEnd::timed_out`).
     fn close_question(&mut self, now: u64) -> Vec<Effect> {
         let Some(q) = self.question().cloned() else {
             return vec![];
         };
+        let timed_out = self.clock().is_some_and(|clock| clock.expired(now));
         self.end_question(QuestionStep::Closed, now);
         if q.mode == AnswerMode::Everyone {
             self.counted = self.enabled_buzzers().collect();
@@ -1866,7 +1866,11 @@ impl Game {
                 }
             }
         }
-        vec![self.lights_now()]
+        let mut effects = vec![self.lights_now()];
+        if timed_out {
+            effects.push(Effect::Sound { cue: Cue::TimeUp });
+        }
+        effects
     }
 
     /// Ends the current question at `step`: closed, or won by a fastest

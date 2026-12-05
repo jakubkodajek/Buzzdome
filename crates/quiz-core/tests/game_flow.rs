@@ -394,6 +394,53 @@ fn everyone_answers_closes_on_time_up() {
     assert_eq!((show.score(1), show.score(2)), (95, 0));
 }
 
+/// The time's-up cues among `effects`.
+fn time_up_cues(effects: &[Effect]) -> usize {
+    effects.iter().filter(|&effect| *effect == Effect::Sound { cue: Cue::TimeUp }).count()
+}
+
+/// Two players, team 1 answered, in an everyone-answers question whose
+/// 10 s run from 1 000 to 11 000.
+fn ten_seconds_from_1_000() -> Show {
+    let mut show = Show::new(vec![question("q1", AnswerMode::Everyone)]);
+    show.press(0, 1, Button::Big);
+    show.press(0, 2, Button::Big);
+    show.run(0, Command::Next).unwrap();
+    show.run(1_000, Command::Next).unwrap();
+    show.press(2_000, 1, Button::B);
+    show
+}
+
+#[test]
+fn a_question_ended_in_the_grace_after_time_up_is_timed_out_and_gets_its_cue() {
+    // The quizmaster ends it 100 ms after zero, before the show thread would.
+    let mut show = ten_seconds_from_1_000();
+    assert_eq!(show.game.due_command(11_100), None);
+    let effects = show.run(11_100, Command::Next).unwrap();
+    assert!(show.game.question_end().unwrap().timed_out);
+    assert_eq!(time_up_cues(&effects), 1);
+    // So does switching off the last team left to answer.
+    let mut show = ten_seconds_from_1_000();
+    let effects = show.run(11_100, Command::SetPlayerEnabled { buzzer: 2, enabled: false }).unwrap();
+    assert_eq!(step(&show.game), QuestionStep::Closed);
+    assert!(show.game.question_end().unwrap().timed_out);
+    assert_eq!(time_up_cues(&effects), 1);
+}
+
+#[test]
+fn a_question_ended_before_time_up_gets_no_time_up_cue_and_time_up_gives_it_once() {
+    let mut show = ten_seconds_from_1_000();
+    let effects = show.run(10_900, Command::Next).unwrap();
+    assert!(!show.game.question_end().unwrap().timed_out);
+    assert_eq!(time_up_cues(&effects), 0);
+    // Time up from the show thread: one cue, after the lights.
+    let mut show = ten_seconds_from_1_000();
+    let due = show.game.due_command(11_000 + PRESS_GRACE_MS).unwrap();
+    let effects = show.run(11_000 + PRESS_GRACE_MS, due).unwrap();
+    assert_eq!(time_up_cues(&effects), 1);
+    assert_eq!(effects.last(), Some(&Effect::Sound { cue: Cue::TimeUp }));
+}
+
 #[test]
 fn a_press_counts_by_when_it_was_received() {
     let mut show = Show::new(vec![question("q1", AnswerMode::Everyone)]);
