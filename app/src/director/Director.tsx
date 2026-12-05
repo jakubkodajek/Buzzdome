@@ -467,7 +467,7 @@ function CommandPanel(props: {
   onEditor: (ask: boolean) => void;
 }) {
   const { view, projector, sound, voice, reading, showStart, testRun, onEditor } = props;
-  const { t, lang, notify, caution } = useApp();
+  const { t, lang, notify, caution, steps } = useApp();
   const dispatch = useDispatch();
   const run = useRun();
   const { last } = showStart;
@@ -532,15 +532,15 @@ function CommandPanel(props: {
               <div className="command-row">
                 {sound.available &&
                   (sound.playing ? (
-                    <CommandButton compact icon={<StopIcon />} label={t("stopSound")} onClick={sound.stop} />
+                    <CommandButton compact icon={<StopIcon />} label={t("stopSound")} onClick={() => steps.flip("slideSound", sound.stop)} />
                   ) : (
-                    <CommandButton compact icon={<SoundIcon />} label={t("playSound")} onClick={sound.play} />
+                    <CommandButton compact icon={<SoundIcon />} label={t("playSound")} onClick={() => steps.flip("slideSound", sound.play)} />
                   ))}
                 {voice.available &&
                   (voice.speaking ? (
-                    <CommandButton compact icon={<StopIcon />} label={t("stopReading")} onClick={voice.stop} />
+                    <CommandButton compact icon={<StopIcon />} label={t("stopReading")} onClick={() => steps.flip("reading", voice.stop)} />
                   ) : (
-                    <CommandButton compact icon={<SpeakIcon />} label={t("readQuestion")} onClick={voice.read} />
+                    <CommandButton compact icon={<SpeakIcon />} label={t("readQuestion")} onClick={() => steps.flip("reading", voice.read)} />
                   ))}
                 {view.controls.playVideo && <CommandButton compact icon={<VideoIcon />} label={t("playVideo")} onClick={() => dispatch({ type: "playVideo" })} />}
               </div>
