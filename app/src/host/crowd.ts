@@ -1,6 +1,23 @@
 // Screens that list every team, laid out for a full event (about 50
-// buzzers): the strip of buzzers still to answer, and the leaderboard's
-// pages.
+// buzzers): the registration's cells, the strip of buzzers still to answer,
+// and the leaderboard's pages.
+
+/** The fewest cells registration draws, and the most buzzer numbers it draws in a row from 1. */
+export const MIN_REGISTER_CELLS = 20;
+export const MAX_REGISTER_RUN = 100;
+
+/**
+ * The buzzer numbers registration draws a cell for, in order: every number
+ * from 1 to the highest registered (at least 20, at most 100), so a team
+ * finds its buzzer's place before it registers, then each registered buzzer
+ * above 100, so no team is left off the screen.
+ */
+export function registerCells(players: readonly { buzzer: number }[]): number[] {
+  const highest = Math.max(MIN_REGISTER_CELLS, ...players.map((p) => p.buzzer));
+  const run = Array.from({ length: Math.min(highest, MAX_REGISTER_RUN) }, (_, i) => i + 1);
+  const above = [...new Set(players.map((p) => p.buzzer).filter((buzzer) => buzzer > MAX_REGISTER_RUN))].sort((a, b) => a - b);
+  return [...run, ...above];
+}
 
 /** How many cells the waiting strip holds at most; past that the last one counts the rest. */
 export const MAX_WAITING_CELLS = 52;

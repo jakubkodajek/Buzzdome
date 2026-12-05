@@ -14,7 +14,7 @@ import { answerLook, styleOf, textStyleCss, type StyledText } from "../theme/sli
 import type { AnswerResults, BuzzView, ClockView, GameView, PlayerView, QuestionSlide, Slide } from "../types";
 import { podiumBlocks } from "./podium";
 import { chartShares, keepsChartRoom } from "./answer-chart";
-import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, waitingBuzzers, waitingStrip } from "./crowd";
+import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, registerCells, waitingBuzzers, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
@@ -153,16 +153,14 @@ function styledText(slide: Slide | null, text: StyledText): CSSProperties {
   return textStyleCss(styleOf(slide?.style, text), text);
 }
 
-/** The most buzzer numbers registration shows, and the most it shows in cells big enough to read from the room. */
-const MAX_REGISTER_CELLS = 100;
+/** The most cells registration shows big enough to read from the room; more are drawn denser. */
 const ROOMY_REGISTER_CELLS = 50;
 
-/** Registration: every buzzer number, lit once it is pressed, with its team's name once paired. */
+/** Registration: the buzzer numbers (`registerCells`), each lit once it is pressed, with its team's name once paired. */
 function Registration({ view }: { view: GameView }) {
   const { t } = useApp();
   const names = new Map(view.players.map((p) => [p.buzzer, p.name]));
-  const highest = Math.max(20, ...view.players.map((p) => p.buzzer));
-  const cells = Array.from({ length: Math.min(highest, MAX_REGISTER_CELLS) }, (_, i) => i + 1);
+  const cells = registerCells(view.players);
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
   // The quiz's title on two lines at most, drawn smaller where the hint and the buzzers' grid would not fit under it.

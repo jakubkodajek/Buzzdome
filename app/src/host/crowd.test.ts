@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunks, LEADERBOARD_COLUMNS, LEADERBOARD_ROWS, leaderboardPages, longestWord, MAX_WAITING_CELLS, queueStrip, waitingBuzzers, waitingStrip } from "./crowd";
+import { chunks, LEADERBOARD_COLUMNS, LEADERBOARD_ROWS, leaderboardPages, longestWord, MAX_WAITING_CELLS, queueStrip, registerCells, waitingBuzzers, waitingStrip } from "./crowd";
 
 describe("waitingStrip", () => {
   it("gives every waiting buzzer a cell while they fit, in more rows as more wait", () => {
@@ -81,5 +81,24 @@ describe("waitingBuzzers", () => {
   it("lists the buzzers still to answer by number, not in the ranking order the view gives", () => {
     const player = (buzzer: number, answered = false, enabled = true) => ({ buzzer, answered, enabled });
     expect(waitingBuzzers([player(5), player(3), player(1, true), player(2), player(4), player(6, false, false)])).toEqual([2, 3, 4, 5]);
+  });
+});
+
+describe("registerCells", () => {
+  const on = (...buzzers: number[]) => buzzers.map((buzzer) => ({ buzzer }));
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  it("numbers the buzzers from 1 to the highest registered, at least 20", () => {
+    expect(registerCells([])).toEqual(range(1, 20));
+    expect(registerCells(on(1, 5))).toEqual(range(1, 20));
+    expect(registerCells(on(3, 42))).toEqual(range(1, 42));
+    expect(registerCells(on(100))).toEqual(range(1, 100));
+  });
+
+  it("draws every registered buzzer above 100 too, in order, after the first 100", () => {
+    expect(registerCells(on(1, 2, 3, 4, 5, 150))).toEqual([...range(1, 100), 150]);
+    expect(registerCells(on(300, 7, 101, 65535))).toEqual([...range(1, 100), 101, 300, 65535]);
+    // A buzzer registered twice (as a team edits) still gets one cell.
+    expect(registerCells(on(150, 150))).toEqual([...range(1, 100), 150]);
   });
 });
