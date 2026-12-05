@@ -51,7 +51,7 @@ export function SlideScreen(props: { view: GameView; context: SlideContext; cloc
     case "endOfRound": {
       const title = view.slide?.type === "endOfRound" ? heading(view.slide.title, t("endOfRound")) : t("endOfRound");
       return (
-        <RankingScreen fit={[title, ranked(view).length]}>
+        <RankingScreen fit={[title, ranked(view).length, view.slide?.style ?? null]}>
           <h1 className="slide-title small" data-element="title" style={view.slide?.type === "endOfRound" ? look("title") : undefined}>
             {title}
           </h1>
@@ -91,7 +91,7 @@ export function SlideScreen(props: { view: GameView; context: SlideContext; cloc
 function RankingScreen({ fit, children }: { fit: unknown[]; children: ReactNode }) {
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".slide-title", JSON.stringify([...fit, themeId]));
+  useFitText(screen, { texts: ".slide-title" }, JSON.stringify([...fit, themeId]));
   return (
     <div ref={screen} className="center-slide">
       {children}
@@ -113,7 +113,7 @@ function BillboardScreen({ view, slide, clock, mode, placeholder }: ScreenProps<
   const { t } = useApp();
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".slide-title, .slide-text", JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
+  useFitText(screen, { texts: ".slide-title, .slide-text" }, JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
   return (
     <div ref={screen} className="center-slide">
       <h1 className="slide-title" data-element="title" style={styledText(slide, "title")}>
@@ -135,7 +135,7 @@ function ExplanationScreen({ view, slide, context, clock, mode, placeholder }: S
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
   const explains = context.explains;
-  useFitText(screen, ".explanation-text, .explained-question", JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
+  useFitText(screen, { texts: ".explanation-text, .explained-question" }, JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
   return (
     <div ref={screen} className="explanation-screen">
       {explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing">{t("noQuestionToExplain")}</p>}
@@ -237,7 +237,7 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const hidesAnswer = show && view.settings.hideAnswer;
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, ".answer, .question-text", JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, themeId]));
+  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, themeId]));
 
   let middle: ReactNode = null;
   if (view.results) {
@@ -492,7 +492,7 @@ function FinalScores({ players, step, title, titled, titleStyle, sample }: Final
   );
   if (step >= FINAL_LAST_STEP) {
     return (
-      <RankingScreen fit={[title, players.length, step]}>
+      <RankingScreen fit={[title, players.length, step, titleStyle]}>
         {heading(title)}
         <Leaderboard players={players} />
       </RankingScreen>
@@ -501,7 +501,7 @@ function FinalScores({ players, step, title, titled, titleStyle, sample }: Final
   // Steps 1..3 reveal third, second, then first place on a podium. Players
   // who share a place stand on its block with the score they share.
   return (
-    <RankingScreen fit={[step === 0 ? t("drumroll") : title, players.length, step]}>
+    <RankingScreen fit={[step === 0 ? t("drumroll") : title, players.length, step, titleStyle]}>
       {heading(step === 0 ? t("drumroll") : title)}
       <div className="podium">
         {podiumBlocks(players).map(({ place, named, more }) => {

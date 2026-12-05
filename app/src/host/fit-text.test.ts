@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FIT_FLOOR, fitScale, overflowsBox } from "./fit-text";
+import { MAX_TEXT_SIZE } from "../bindings/Constants";
+import { drawnScale, FIT_FLOOR, fitInSteps, fitScale, MIN_FIT, overflowsBox } from "./fit-text";
 
 describe("fitScale", () => {
   it("keeps text that fits at its size", () => {
@@ -67,5 +68,74 @@ describe("overflowsBox", () => {
     // The title's box and content both grow with the scale; the glyphs overflow by about 4% of the font size.
     const title = (scale: number) => ({ scrollHeight: Math.ceil(92 * scale), clientHeight: Math.round(88 * scale), fontSizePx: 80 * scale });
     expect(fitScale((scale) => overflowsBox(title(scale)))).toBe(1);
+  });
+});
+
+describe("drawnScale", () => {
+  // The floor is a share of the theme's size, not of the size the author chose (AD-36).
+  it("lets a text the author made larger shrink below its chosen size, down to the floor of the theme's size", () => {
+    expect(MIN_FIT).toBe(FIT_FLOOR / (MAX_TEXT_SIZE / 100));
+    expect(drawnScale(2, 1)).toBe(2);
+    expect(drawnScale(2, MIN_FIT)).toBeCloseTo(FIT_FLOOR);
+    expect(drawnScale(2, 0.5)).toBe(1);
+  });
+
+  it("stops a text at the theme's size at the floor", () => {
+    expect(drawnScale(1, 0.8)).toBe(0.8);
+    expect(drawnScale(1, MIN_FIT)).toBe(FIT_FLOOR);
+  });
+
+  it("keeps a text the author made smaller than the floor at its size", () => {
+    expect(drawnScale(0.5, 1)).toBe(0.5);
+    expect(drawnScale(0.5, MIN_FIT)).toBe(0.5);
+    expect(drawnScale(0.8, MIN_FIT)).toBe(FIT_FLOOR);
+  });
+});
+
+describe("fitScale with a floor", () => {
+  it("tries down to the floor it is given", () => {
+    expect(fitScale(() => true, MIN_FIT)).toBe(MIN_FIT);
+    expect(fitScale((scale) => scale > 0.45, MIN_FIT)).toBe(0.45);
+  });
+});
+
+describe("fitInSteps", () => {
+  /** A part of a screen whose fit is `scale` and that overflows while `overflows` says so. */
+  const part = (overflows: (self: number) => boolean) => {
+    const it = { scale: 1, set: (scale: number) => (it.scale = scale), overflows: () => overflows(it.scale) };
+    return it;
+  };
+
+  it("shrinks answers that do not fit their tiles and leaves a question that fits", () => {
+    const answers = part((scale) => scale > 0.5);
+    const screen = part(() => false);
+    expect(fitInSteps([answers], screen)).toEqual({ boxes: [0.5], screen: 1, overflows: false });
+    expect([answers.scale, screen.scale]).toEqual([0.5, 1]);
+  });
+
+  it("shrinks a question that does not fit the screen and leaves answers that fit", () => {
+    const answers = part(() => false);
+    const screen = part((scale) => scale > 0.7);
+    expect(fitInSteps([answers], screen)).toEqual({ boxes: [1], screen: 0.7, overflows: false });
+  });
+
+  it("gives the answers back the room the screen made", () => {
+    // The answers' rows take room the question leaves: at the question's full size they fit only at 0.6, once it is smaller at 0.8.
+    const screen = part((scale) => scale > 0.75);
+    const answers = part((scale) => scale > (screen.scale < 1 ? 0.8 : 0.6));
+    expect(fitInSteps([answers], screen)).toEqual({ boxes: [0.8], screen: 0.75, overflows: false });
+  });
+
+  it("fits boxes apart from each other", () => {
+    const heading = part((scale) => scale > 0.9);
+    const footer = part((scale) => scale > 0.65);
+    expect(fitInSteps([heading, footer], part(() => false)).boxes).toEqual([0.9, 0.65]);
+  });
+
+  it("says when even the floor does not fit", () => {
+    const answers = part(() => true);
+    const screen = part(() => false);
+    expect(fitInSteps([answers], screen)).toEqual({ boxes: [MIN_FIT], screen: 1, overflows: true });
+    expect(fitInSteps([], part(() => true))).toEqual({ boxes: [], screen: MIN_FIT, overflows: true });
   });
 });

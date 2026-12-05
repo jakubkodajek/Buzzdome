@@ -3,24 +3,81 @@
 // pushed off the stage. The projector, the editor's canvas and thumbnails
 // draw slides with the same code, so the author sees what the room will.
 
-import { useLayoutEffect, type RefObject } from "react";
+import { createContext, useContext, useLayoutEffect, type RefObject } from "react";
+import { MAX_TEXT_SIZE } from "../bindings/Constants";
 
-/** The smallest share of its size a text is drawn at to fit. */
+/**
+ * The smallest share of the theme's size a text is drawn at to fit. A
+ * text the author made larger (its style's size, `--text-scale`) may
+ * shrink below that size down to this share of the theme's; one made
+ * smaller than this keeps its size (`drawnScale`).
+ */
 export const FIT_FLOOR = 0.6;
+
+/** The smallest fit a screen is tried at: what takes a text at the largest size (`MAX_TEXT_SIZE`) to the floor. */
+export const MIN_FIT = FIT_FLOOR / (MAX_TEXT_SIZE / 100);
+
+/**
+ * The share of the theme's size a text of `textScale` is drawn at with
+ * `fit`: as slide.css computes a fitted text's size, never below the
+ * floor, or the author's own size where that is smaller.
+ */
+export function drawnScale(textScale: number, fit: number): number {
+  return Math.max(Math.min(textScale, FIT_FLOOR), textScale * fit);
+}
 
 /** How much smaller each try draws the text. */
 const FIT_STEP = 0.05;
 
 /**
  * The largest scale from 1 down in steps of `FIT_STEP` at which nothing
- * `overflows`; `FIT_FLOOR` when even that does not fit.
+ * `overflows`; `floor` when even that does not fit.
  */
-export function fitScale(overflows: (scale: number) => boolean): number {
+export function fitScale(overflows: (scale: number) => boolean, floor = FIT_FLOOR): number {
   for (let step = 0; ; step += 1) {
     const scale = Math.round((1 - step * FIT_STEP) * 100) / 100;
-    if (scale <= FIT_FLOOR || !overflows(scale)) return Math.max(scale, FIT_FLOOR);
+    if (scale <= floor || !overflows(scale)) return Math.max(scale, floor);
   }
 }
+
+/** A part of a screen that fits by its own scale: `set` draws it at a scale, `overflows` measures it as drawn. */
+export interface FitPart {
+  set: (scale: number) => void;
+  overflows: () => boolean;
+}
+
+/**
+ * Fits a screen in steps, each part as large as it fits (`fitScale` down
+ * to `floor`), and leaves each part at its scale: first the `boxes` alone
+ * (answers in their tiles, each box of a screen that fits them apart),
+ * with the rest of the screen at its size; then the `screen` for what
+ * still does not fit; then the boxes again, in the room the screen gave
+ * back. So a part that does not fit shrinks without shrinking one that
+ * does. `overflows`: something still does not fit at the floor.
+ */
+export function fitInSteps(boxes: readonly FitPart[], screen: FitPart, floor = MIN_FIT): { boxes: number[]; screen: number; overflows: boolean } {
+  const fit = (part: FitPart) => {
+    const scale = fitScale((tried) => {
+      part.set(tried);
+      return part.overflows();
+    }, floor);
+    part.set(scale);
+    return scale;
+  };
+  screen.set(1);
+  boxes.forEach(fit);
+  const screenScale = fit(screen);
+  const boxScales = boxes.map(fit);
+  return { boxes: boxScales, screen: screenScale, overflows: screen.overflows() || boxes.some((box) => box.overflows()) };
+}
+
+/**
+ * Where a screen's fit is told whether its content still does not fit at
+ * the floor: the editor's canvas warns the author (DesignArea.tsx). Not a
+ * quiz check: it needs the layout only a drawn slide has, which quiz-core
+ * cannot measure.
+ */
+export const FitReport = createContext<((overflows: boolean) => void) | null>(null);
 
 /**
  * How far past its box, as a share of its font size, a box's bare text may
@@ -119,29 +176,70 @@ function pastScreen(screen: HTMLElement): boolean {
   );
 }
 
+/** Whether a box laid out with a least height (an answer's tile, `min-height`) has grown taller than that to hold its text. */
+function grown(box: HTMLElement): boolean {
+  const least = parseFloat(getComputedStyle(box).minHeight);
+  return least > 0 && box.offsetHeight > least + 1;
+}
+
+/** What of a screen `useFitText` fits; each a selector. */
+export interface FitTexts {
+  /**
+   * Boxes whose texts fit on their own (`--fit-box` on each, which
+   * slide.css reads in place of `--fit`): together at one size, or each
+   * on its own with `apart`. A box overflows when its content does not fit
+   * it (`overflowsBox`), or when it grew past its least height and the
+   * screen no longer holds it (`grown`).
+   */
+  boxes?: string;
+  apart?: boolean;
+  /** Texts drawn at the screen's `--fit`, each of which must hold its content (`overflowsBox`). */
+  texts?: string;
+}
+
 /**
- * Sets `--fit` on the screen `screen` refers to: the scale its texts are
- * drawn at (slide.css multiplies their sizes by it) so that the screen and
- * every one of its `boxes` (a selector) hold their content, in height and
- * with every word whole in width; only at the floor may a word break. Measured again
- * when `content` changes and once a font has loaded.
+ * Sets the scales a screen's texts are drawn at (slide.css multiplies
+ * their sizes by them, never below the floor, `drawnScale`) so that the
+ * screen holds its parts and each of `boxes` and `texts` its content, in
+ * height and with every word whole in width; only at the floor may a word
+ * break. The boxes fit first, then the rest of the screen (`fitInSteps`):
+ * `--fit-box` on each box, `--fit` and `--fit-floor` on the screen.
+ * Measured again when `content` changes and once a font has loaded; what
+ * still does not fit at the floor is told to `FitReport`.
  */
-export function useFitText(screen: RefObject<HTMLElement | null>, boxes: string, content: string) {
+export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart = false, texts }: FitTexts, content: string) {
+  const report = useContext(FitReport);
   useLayoutEffect(() => {
     const element = screen.current;
     if (!element) return;
+    const all = (selector: string | undefined) => (selector ? [...element.querySelectorAll<HTMLElement>(selector)] : []);
     const fit = () => {
       // Measured with words kept whole (slide.css, `.fitting`): a text that would fit only by breaking a word is drawn smaller first.
       element.classList.add("fitting");
-      const scale = fitScale((tried) => {
-        element.style.setProperty("--fit", String(tried));
-        return pastScreen(element) || [...element.querySelectorAll(boxes)].some(tallerThanBox);
-      });
-      element.style.setProperty("--fit", String(scale));
+      element.style.setProperty("--fit-floor", String(FIT_FLOOR));
+      const boxed = all(boxes);
+      const groups = apart ? boxed.map((box) => [box]) : boxed.length > 0 ? [boxed] : [];
+      const parts = groups.map(
+        (group): FitPart => ({
+          set: (scale) => group.forEach((box) => box.style.setProperty("--fit-box", String(scale))),
+          overflows: () => group.some(tallerThanBox) || (group.some(grown) && pastScreen(element)),
+        }),
+      );
+      const whole: FitPart = {
+        set: (scale) => element.style.setProperty("--fit", String(scale)),
+        overflows: () => pastScreen(element) || all(texts).some(tallerThanBox),
+      };
+      const { overflows } = fitInSteps(parts, whole);
+      // A box that still does not fit at the floor: slide.css may end its text there (the welcome bars).
+      for (const box of boxed) box.toggleAttribute("data-overflows", tallerThanBox(box));
       element.classList.remove("fitting");
+      report?.(overflows);
     };
     fit();
     document.fonts?.addEventListener("loadingdone", fit);
-    return () => document.fonts?.removeEventListener("loadingdone", fit);
-  }, [screen, boxes, content]);
+    return () => {
+      document.fonts?.removeEventListener("loadingdone", fit);
+      report?.(false);
+    };
+  }, [screen, boxes, apart, texts, content, report]);
 }

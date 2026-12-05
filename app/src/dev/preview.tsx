@@ -13,7 +13,7 @@ import { installBrowserGuard } from "../browser-guard";
 import { setBodyText } from "../editor/slides";
 import { rightAnswers } from "../quiz";
 import { answerShares, NO_CONTROLS } from "../host/preview";
-import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME, TEXT_LIMITS } from "../bindings/Constants";
+import { ANSWER_BUTTONS, DEFAULT_QUIZ_SETTINGS, DEFAULT_WELCOME, MAX_BOARD_COLUMNS, MAX_BOARD_ROWS, MAX_PLAYER_VOLUME, MAX_TEXT_SIZE, TEXT_LIMITS } from "../bindings/Constants";
 import type {
   Background,
   BoardChange,
@@ -137,6 +137,12 @@ const LONG_NAME = "Hospodští géniové z Dolní Lhoty nad Vltavou a okolí, z.
 
 /** A word with no place to break it, for the projector's scenes with long words. */
 const LONG_WORD = "Donaudampfschiffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft";
+
+/** Czech words up to `n` characters, for the scenes with texts as long as the quiz format allows. */
+const words = (n: number) => "Pražský hrad a Karlův most patří mezi nejnavštěvovanější památky v celé republice ".repeat(Math.ceil(n / 80)).slice(0, n).trimEnd();
+
+/** A slide's style with every text at the largest size the editor allows. */
+const LARGEST: SlideStyle = { headline: { size: MAX_TEXT_SIZE }, text: { size: MAX_TEXT_SIZE }, answers: { size: MAX_TEXT_SIZE } };
 
 /**
  * A full event: `n` teams, ranked by falling score, the first `answeredBy`
@@ -595,6 +601,18 @@ const SCENES: Record<string, GameView | null> = {
   // An answer that is a web address.
   urlAnswer: view({
     slide: { ...quiz.slides[1], answers: ["https://cs.wikipedia.org/wiki/Nejdelší_slovo_v_češtině", "Ano", "Ne", "Možná"] } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // Text size 200 % (AD-36): answers of 30 characters at 200 % under a question at 100 %; they fit their tiles on their own.
+  bigAnswers: view({
+    slide: { ...quiz.slides[1], text: "Který panovník založil roku 1348 pražskou univerzitu?", answers: ["Karel IV. Lucemburský 1348", "Václav IV. Lucemburský 1378", "Jan Lucemburský roku 1310", "Zikmund Lucemburský 1419"], style: { answers: { size: MAX_TEXT_SIZE } } } as Quiz["slides"][number],
+  }, "startQuestion"),
+  // Every text as long as the quiz format allows and at 200 %: drawn as small as the floor allows, never off the stage.
+  fullBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], title: words(TEXT_LIMITS.title), text: words(TEXT_LIMITS.text), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullExplanation: view({ phase: { phase: "explanation" }, slideIndex: 4, slide: { ...quiz.slides[4], text: words(TEXT_LIMITS.text), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullEndOfRound: view({ phase: { phase: "endOfRound" }, slideIndex: 5, slide: { ...quiz.slides[5], title: words(TEXT_LIMITS.title), style: LARGEST } as Quiz["slides"][number] }, "nextSlide"),
+  fullSixAnswers: view({
+    slideIndex: 8,
+    slide: { ...quiz.slides[8], text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
   }, "startQuestion"),
   // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away.
   hiddenAnswer: view({
