@@ -39,10 +39,11 @@ export interface QuizEditor {
   /**
    * Changes the quiz; `merge` joins quick changes of one field into one undo
    * step. Whether the edit was taken: not while another draft is taking the
-   * open one's place (File › New, Open or Close runs).
+   * open one's place (File › New, Open or Close runs), nor once the editor
+   * is gone (the quizmaster left Studio), as nothing would land then.
    */
   edit: (edit: Edit, merge?: string) => boolean;
-  /** Once edits are taken again, the id of the draft open then (null for none); at once when they are now. */
+  /** Once edits are taken again, the id of the draft open then (null for none, also once the editor is gone); at once when they are now. */
   whenEditable: () => Promise<string | null>;
   undo: () => void;
   redo: () => void;
@@ -122,6 +123,15 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
     };
   }, [loads, tellChanged]);
 
+  // Whether the editor is still on screen: an answer that comes once the quizmaster left Studio (the AI assistant's, say) changes nothing.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const open = state.status === "open" ? state : null;
   useEffect(() => {
     if (state.status !== "loading") lastOpen.set(state.status === "open" ? state : null);
@@ -195,8 +205,8 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
       return true;
     });
 
-  // Edits given while another draft takes the open one's place would be lost with it.
-  const editable = () => drafts.editable();
+  // Edits given while another draft takes the open one's place would be lost with it, as would those given once the editor is gone.
+  const editable = () => mounted.current && drafts.editable();
 
   return {
     state,
@@ -207,7 +217,10 @@ export function useQuizEditor(onTestRun: () => void): QuizEditor {
       dispatch({ type: "edit", edit, merge, at: Date.now() });
       return true;
     },
-    whenEditable: () => drafts.whenEditable(),
+    whenEditable: async () => {
+      const draft = await drafts.whenEditable();
+      return mounted.current ? draft : null;
+    },
     undo: () => {
       if (editable()) dispatch({ type: "undo" });
     },

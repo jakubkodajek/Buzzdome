@@ -40,7 +40,7 @@ function quizOf(slides: Slide[]): OpenQuiz {
 describe("the trim window", () => {
   let tools: SoundTools;
   function Harness({ open }: { open: OpenQuiz }) {
-    tools = useSoundTools(open, () => {});
+    tools = useSoundTools(open, () => true);
     return createElement("div", null, tools.windows);
   }
   const draw = (open: OpenQuiz) => act(() => root.render(createElement(AppProvider, { show, children: createElement(Harness, { open }) })));

@@ -52,7 +52,9 @@ export interface AskedEditor {
  * it. A reply that comes while File › New, Open or Close runs is held until
  * it ends and made only if the same draft is still open and the reply is
  * still `wanted` (not stopped meanwhile), so the panel never says changes
- * were made that were not.
+ * were made that were not. One that comes once the editor is gone (the
+ * quizmaster left Studio) is not made either: its `edit` is not taken and
+ * `whenEditable` gives no draft, so it is reported "closed".
  */
 export async function makeAsked(
   editor: AskedEditor,

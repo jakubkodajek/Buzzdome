@@ -59,6 +59,11 @@ const START: PanelState = { entries: [], pending: null, message: "", files: [], 
 const panelState = createStore<PanelState>(START);
 const change = (next: Partial<PanelState>) => panelState.set({ ...panelState.get(), ...next });
 
+/** Whether the assistant is writing changes to the quiz now, which keep Studio open until they land (`AiPanelProps.onChange`). */
+export function useAiMaking(): boolean {
+  return useStore(panelState).job?.making === true;
+}
+
 /**
  * The latest request: one that is cancelled or followed by another stops
  * changing the panel, even while it still waits on a file or the model.

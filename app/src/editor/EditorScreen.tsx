@@ -47,7 +47,7 @@ import { LayoutGallery } from "./LayoutGallery";
 import { NewQuizDialog, QuizStartDialog } from "./QuizStartDialog";
 import { DEFAULT_LAYOUT, slideFromLayout, type SlideLayout } from "./layouts";
 import { menuItems, type MenuContext, type MenuTarget } from "./menus";
-import { AiPanel } from "./AiPanel";
+import { AiPanel, useAiMaking } from "./AiPanel";
 import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPanel";
 import { slideProperties, type SlideEditing } from "./properties";
 import { selectionPages, sharedLookPart } from "./property-pages";
@@ -302,6 +302,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const noSlide = slide === null;
   // A file operation under way takes no other, and the editor stays open until it ends (its result lands here).
   const busy = editor.status.busy !== null;
+  // Changes the AI assistant writes land in this Studio: leaving it meanwhile would lose them.
+  const aiMaking = useAiMaking();
   const built: Actions = {
     file: { label: t("ribbonFile"), keys: ["F1", "Alt+F"], inFields: true, run: () => setBackstage("info") },
     newQuiz: { label: t("newQuiz"), keys: ["Ctrl+N"], inFields: true, disabled: busy, run: () => setAsking("new") },
@@ -318,7 +320,13 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     },
     saveAs: { label: t("saveQuizAs"), keys: ["Ctrl+Shift+S"], inFields: true, appliesField: true, disabled: !open || busy, run: () => void editor.saveAs() },
     closeQuiz: { label: t("closeQuiz"), disabled: !open || busy, run: () => void editor.closeQuiz().then(loaded) },
-    exit: { label: t("backToDirector"), icon: <BackIcon />, disabled: busy, note: busy ? t("editorBusyExit") : undefined, run: onExit },
+    exit: {
+      label: t("backToDirector"),
+      icon: <BackIcon />,
+      disabled: busy || aiMaking,
+      note: busy ? t("editorBusyExit") : aiMaking ? t("editorAiExit") : undefined,
+      run: onExit,
+    },
     undo: {
       label: t("undo"),
       icon: <UndoIcon />,
@@ -708,7 +716,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               onNew={createQuiz}
               onOpen={openQuiz}
               onForget={editor.forgetRecentFile}
-              onCancel={() => !busy && onExit()}
+              onCancel={() => !busy && !aiMaking && onExit()}
             />
           )}
           {asking === "new" && <NewQuizDialog busy={busy} onNew={createQuiz} onCancel={() => setAsking(null)} />}
