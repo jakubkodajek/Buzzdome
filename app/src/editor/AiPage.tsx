@@ -172,6 +172,7 @@ export function AiPage() {
       <p className="backstage-hint">{t("aiInstructionsHint")}</p>
       <textarea
         className="ai-instructions"
+        data-own-undo
         aria-label={t("aiInstructionsTitle")}
         value={instructions}
         maxLength={page.maxInstructionsChars}
@@ -265,6 +266,7 @@ function LocalModelChoice() {
             <span>{t("aiLocalUrl")}</span>
             <input
               type="url"
+              data-own-undo
               value={url}
               spellCheck={false}
               onChange={(e) => {

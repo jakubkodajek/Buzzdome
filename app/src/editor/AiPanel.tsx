@@ -299,6 +299,8 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
     <aside
       className={dropping ? "ai-panel dropping" : "ai-panel"}
       aria-label={t("aiPanel")}
+      // Its fields are not part of the quiz: Ctrl+Z there fixes their text (`keyOwnedBy`).
+      data-own-undo
       onDragOver={onDragOver}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
       onDrop={onDrop}

@@ -76,6 +76,45 @@ describe("an action that takes the quiz as it is", () => {
   });
 });
 
+describe("undo in a field that is not part of the quiz", () => {
+  let root: Root;
+  beforeEach(() => {
+    root = createRoot(element("<div></div>"));
+  });
+  afterEach(() => act(() => root.unmount()));
+
+  it("leaves Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z to the field, and undoes the quiz from its own fields", () => {
+    const undo = vi.fn();
+    const redo = vi.fn();
+    act(() =>
+      root.render(
+        createElement(Keys, {
+          actions: [
+            { label: "Undo", keys: ["Ctrl+Z"], inFields: true, run: undo },
+            { label: "Redo", keys: ["Ctrl+Y", "Ctrl+Shift+Z"], inFields: true, run: redo },
+          ],
+        }),
+      ),
+    );
+    const press = (target: HTMLElement, key: string, shiftKey = false) => {
+      const event = new KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const message = element('<aside data-own-undo><textarea></textarea></aside>').querySelector("textarea")!;
+    const search = element('<input type="search" data-own-undo />');
+    for (const field of [message, search]) {
+      expect(press(field, "z")).toBe(false);
+      expect(press(field, "y")).toBe(false);
+      expect(press(field, "Z", true)).toBe(false);
+    }
+    expect(undo).not.toHaveBeenCalled();
+    expect(redo).not.toHaveBeenCalled();
+    expect(press(element("<textarea></textarea>"), "z")).toBe(true);
+    expect(undo).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a note on the actions that are off", () => {
   it("says why only on the listed actions that are off, and their tooltips show it with the keys", () => {
     const actions = {

@@ -130,12 +130,32 @@ export function keyBelongsTo(target: EventTarget | null, combo: string): boolean
   return DELETE_KEYS.has(combo) && target instanceof Element && target.closest(OWNS_DELETE) !== null;
 }
 
+/** The keys that undo and redo. */
+const UNDO_KEYS = new Set(["Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z"]);
+
+/**
+ * Fields that are not part of the quiz (a message to the AI, a property
+ * search, an AI app's settings) and so keep their own undo: Ctrl+Z typed
+ * there fixes the text, never undoes the quiz unseen.
+ */
+const OWNS_UNDO = "[data-own-undo]";
+
+/**
+ * Whether the key `combo` pressed on `target` is the target's alone, even
+ * for an action that works in fields (`Action.inFields`): undo and redo in
+ * a field that is not part of the quiz.
+ */
+export function keyOwnedBy(target: EventTarget | null, combo: string): boolean {
+  return UNDO_KEYS.has(combo) && isFieldTarget(target) && target instanceof Element && target.closest(OWNS_UNDO) !== null;
+}
+
 /** Runs the action whose keys are pressed. */
 export function useActionKeys(actions: Action[]) {
   const latest = useLatest(actions);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const combo = keyCombo(event);
+      if (keyOwnedBy(event.target, combo)) return;
       const typing = keyBelongsTo(event.target, combo);
       const action = latest.current.find((a) => a.keys?.includes(combo) && (a.inFields || !typing));
       if (!action) return;
