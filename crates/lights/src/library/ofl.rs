@@ -34,7 +34,10 @@
 //!
 //! A definition comes from a download too, so any input gives a result or
 //! an error, never a panic or an endless loop: values are shifted with
-//! checks, matrices and modes are capped.
+//! checks, matrices and modes are capped, and a definition with more modes
+//! or channels than any fixture needs is refused (`MAX_MODES`,
+//! `MAX_CHANNEL_DEFINITIONS`, `MAX_TEMPLATE_DEFINITIONS`), so converting
+//! one takes a bounded time.
 
 use super::{LibraryFixture, LibraryMode};
 use crate::setup::{Channel, MAX_FIXTURE_CHANNELS, MAX_LIGHTS_NAME_CHARS};
@@ -42,6 +45,15 @@ use crate::UNIVERSE_SIZE;
 use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, Visitor};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
+use std::collections::HashSet;
+
+/// Most modes a definition may have (the library's most is 181).
+pub const MAX_MODES: usize = 256;
+/// Most channels a definition may define, fine channels included.
+pub const MAX_CHANNEL_DEFINITIONS: usize = 2_048;
+/// Most template channels a definition may define, their fine channels
+/// included: each is matched against every channel of every mode.
+pub const MAX_TEMPLATE_DEFINITIONS: usize = 256;
 
 /// What became of one definition file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +82,7 @@ pub fn convert(manufacturer: &str, key: &str, text: &str) -> serde_json::Result<
     // A JSON value's map forgets the order of its keys, which
     // "eachPixelGroup" follows: read the group keys from the text.
     let groups = serde_json::from_str::<GroupKeys>(text)?.matrix.unwrap_or_default().pixel_groups.0;
+    check_size(&fixture)?;
     let definition = Definition::new(&fixture, groups);
     let modes: Vec<LibraryMode> = fixture
         .get("modes")
@@ -87,6 +100,20 @@ pub fn convert(manufacturer: &str, key: &str, text: &str) -> serde_json::Result<
         Some(name) if !modes.is_empty() => Converted::Fixture(LibraryFixture { manufacturer: manufacturer.to_owned(), name, key: key.to_owned(), modes }),
         _ => Converted::NoModes,
     })
+}
+
+/// Refuses a definition with more modes or channels than any fixture needs,
+/// as one that is no JSON is refused.
+fn check_size(fixture: &Value) -> serde_json::Result<()> {
+    let count = |name: &str| {
+        let channels = fixture.get(name).and_then(Value::as_object);
+        channels.into_iter().flat_map(|channels| channels.values()).map(|channel| 1 + channel.get("fineChannelAliases").and_then(Value::as_array).map_or(0, Vec::len)).sum::<usize>()
+    };
+    let modes = fixture.get("modes").and_then(Value::as_array).map_or(0, Vec::len);
+    if modes > MAX_MODES || count("availableChannels") > MAX_CHANNEL_DEFINITIONS || count("templateChannels") > MAX_TEMPLATE_DEFINITIONS {
+        return Err(<serde_json::Error as serde::de::Error>::custom("more modes or channels than a fixture has"));
+    }
+    Ok(())
 }
 
 /// `text` cut to a name's length.
@@ -135,8 +162,10 @@ struct Definition<'a> {
     channels: Map<String, Value>,
     templates: Map<String, Value>,
     matrix: Matrix,
-    /// The fine channels' keys; a template channel's still hold `$pixelKey`.
-    fine: Vec<&'a str>,
+    /// The fine channels' keys.
+    fine: HashSet<&'a str>,
+    /// Those of template channels, which still hold `$pixelKey`.
+    fine_templates: Vec<&'a str>,
 }
 
 impl<'a> Definition<'a> {
@@ -148,10 +177,10 @@ impl<'a> Definition<'a> {
             .flat_map(|channels| channels.values())
             .filter_map(|channel| channel.get("fineChannelAliases")?.as_array())
             .flatten()
-            .filter_map(Value::as_str)
-            .collect();
+            .filter_map(Value::as_str);
+        let (fine_templates, fine): (Vec<&str>, Vec<&str>) = fine.partition(|key| key.contains("$pixelKey"));
         let matrix = Matrix::new(fixture.get("matrix"), groups);
-        Definition { channels: object("availableChannels"), templates: object("templateChannels"), matrix, fine }
+        Definition { channels: object("availableChannels"), templates: object("templateChannels"), matrix, fine: fine.into_iter().collect(), fine_templates }
     }
 
     /// A mode's channels, labels and channels to check; none if a matrix in
@@ -204,7 +233,7 @@ impl<'a> Definition<'a> {
     }
 
     fn is_fine(&self, key: &str) -> bool {
-        self.fine.iter().any(|fine| *fine == key || fills(fine, key))
+        self.fine.contains(key) || self.fine_templates.iter().any(|fine| fills(fine, key))
     }
 
     /// Our channel for `key`, and whether to check it on the fixture: it
@@ -745,6 +774,33 @@ mod tests {
         for text in ["[1, 2", "[1, 2]", r#"{ "name": "x", "matrix": 5, "modes": [] }"#, &"[".repeat(10_000)] {
             assert!(convert("Test", "test/x", text).is_err(), "{text:.20}");
         }
+    }
+
+    /// A definition with `aliases` fine aliases of one dimmer and `modes`
+    /// modes of 512 channels.
+    fn sized(aliases: usize, modes: usize) -> Value {
+        let mode = json!({ "name": "m", "channels": vec!["D"; UNIVERSE_SIZE] });
+        json!({
+            "name": "X",
+            "availableChannels": { "D": { "fineChannelAliases": (0..aliases).map(|i| format!("f{i}")).collect::<Vec<_>>(), "capability": { "type": "Intensity" } } },
+            "modes": vec![mode; modes]
+        })
+    }
+
+    #[test]
+    fn a_definition_with_more_modes_or_channels_than_a_fixture_has_is_refused() {
+        let modes = fixture(&sized(MAX_CHANNEL_DEFINITIONS - 1, MAX_MODES)).modes;
+        assert_eq!(modes.len(), MAX_MODES);
+        assert_eq!(modes[0].channels, vec![Channel::Dimmer; UNIVERSE_SIZE]);
+        for too_big in [sized(MAX_CHANNEL_DEFINITIONS, 1), sized(1, MAX_MODES + 1)] {
+            assert!(convert("Test", "test/x", &too_big.to_string()).is_err());
+        }
+        let templates = json!({
+            "name": "X",
+            "templateChannels": (0..=MAX_TEMPLATE_DEFINITIONS).map(|i| (format!("T{i} $pixelKey"), json!({ "capability": { "type": "Intensity" } }))).collect::<Map<String, Value>>(),
+            "modes": [{ "name": "m", "channels": ["T0 1"] }]
+        });
+        assert!(convert("Test", "test/x", &templates.to_string()).is_err());
     }
 
     #[test]
