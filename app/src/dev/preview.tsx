@@ -639,6 +639,11 @@ const SCENES: Record<string, GameView | null> = {
     slideIndex: 8,
     slide: { ...quiz.slides[8], text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
   }, "startQuestion"),
+  // The same beside a picture (AD-36): the answers' rows keep their height while their text shrinks, and grow at the floor; the picture gives the room.
+  fullSixAnswersPicture: view({
+    slideIndex: 8,
+    slide: { ...quiz.slides[8], picture: "media/landscape.svg", text: words(TEXT_LIMITS.question), answers: quiz.slides[8].type === "question" ? quiz.slides[8].answers.map(() => words(TEXT_LIMITS.answer)) : [], style: LARGEST } as Quiz["slides"][number],
+  }, "startQuestion"),
   // The answer revealed with the quiz set to keep it off the screen: no marks, no counts that give it away.
   hiddenAnswer: view({
     phase: { phase: "question", step: "revealed", winner: null },

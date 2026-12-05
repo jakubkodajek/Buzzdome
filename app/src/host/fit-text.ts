@@ -272,6 +272,16 @@ function grown(box: HTMLElement): boolean {
   return least > 0 && box.offsetHeight > least + 1;
 }
 
+/**
+ * Whether a box keeps its least height while its text can still shrink
+ * (slide.css `--fit-keep-height: 1`: a question's answers beside its
+ * picture): until the floor, growing counts as not fitting even where the
+ * screen would hold it.
+ */
+function keepsHeight(box: HTMLElement): boolean {
+  return getComputedStyle(box).getPropertyValue("--fit-keep-height").trim() === "1";
+}
+
 /** What of a screen `useFitText` fits; each a selector. */
 export interface FitTexts {
   /**
@@ -279,7 +289,8 @@ export interface FitTexts {
    * slide.css reads in place of `--fit`): together at one size, or each
    * on its own with `apart`. A box overflows when its content does not fit
    * it (`overflowsBox`), or when it grew past its least height and the
-   * screen no longer holds it (`grown`).
+   * screen no longer holds it (`grown`), or keeps that height while its
+   * text can shrink (`keepsHeight`).
    */
   boxes?: string;
   apart?: boolean;
@@ -316,10 +327,12 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
       for (const box of boxed) box.removeAttribute("data-overflows");
       for (const text of [...boxed, ...all(texts)]) text.removeAttribute("data-break-words");
       const groups = apart ? boxed.map((box) => [box]) : boxed.length > 0 ? [boxed] : [];
+      // As drawn: a box grown to hold its text fits while the screen holds it.
+      const spills = (group: HTMLElement[]) => group.some(tallerThanBox) || (group.some(grown) && pastScreen(element));
       const parts = groups.map(
         (group): FitPart => ({
           set: (scale) => group.forEach((box) => box.style.setProperty("--fit-box", String(scale))),
-          overflows: () => group.some(tallerThanBox) || (group.some(grown) && pastScreen(element)),
+          overflows: () => spills(group) || group.some((box) => keepsHeight(box) && grown(box)),
           breakWords: () => breakLongWords(group),
         }),
       );
@@ -335,7 +348,7 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
         // Words kept whole: slide.css, `.fitting`.
         (keep) => element.classList.toggle("fitting", keep),
         // A picture made smaller at the floor is drawn as it fits; only text that does not is told.
-        () => !fits() || parts.some((part) => part.overflows()),
+        () => !fits() || groups.some(spills),
       );
       // A box that still does not fit at the floor: slide.css may end its text there (the welcome bars).
       for (const box of boxed) box.toggleAttribute("data-overflows", tallerThanBox(box));

@@ -1203,7 +1203,9 @@
 }
 
 /* With a picture the answers give up height to it: their rows keep their
-   height, the picture has the room. */
+   height, the picture has the room, while their text can shrink
+   (--fit-keep-height, fit-text.ts). Only an answer that does not fit its
+   row even at the floor makes its row taller, and the picture smaller. */
 .question-screen.has-media .answers {
   --answer-row: 120px;
   flex: 0 0 auto;
@@ -1211,7 +1213,7 @@
 }
 
 .question-screen.has-media .answers > .answer {
-  height: var(--answer-row);
+  --fit-keep-height: 1;
 }
 
 /* Five or six answers: three rows in the same space. */
