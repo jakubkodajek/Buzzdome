@@ -14,6 +14,10 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 pub type BuzzerId = u16;
 
+/// The largest buzzer number a command holds: the Director's buzzer fields
+/// take no more (`MAX_BUZZER_ID` in Constants.ts).
+pub const MAX_BUZZER_ID: BuzzerId = BuzzerId::MAX;
+
 /// The version of the rules a journal is replayed with. Bump it whenever
 /// the same commands give another show: a show begun under another
 /// version replays and runs to its end with that version's rules

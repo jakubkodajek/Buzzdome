@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BUTTONS, buttonName } from "../answers";
 import { api } from "../api";
 import { useApp, useRun } from "../app-context";
+import { MAX_BUZZER_ID } from "../bindings/Constants";
 import { timeOfDay } from "../format";
 import { useBackendEvent, useGameView, useLearnProgress } from "../hooks";
 import type { Translate } from "../i18n";
@@ -11,7 +12,7 @@ import { NoticeBox, ToneDot, type TonedNotice } from "../notice";
 import type { Button, BuzzerSeen, DeviceInfo, Press, PressEvent, RawReport, ReceiverInfo, ReceiverStatus, RemoteAction, RemoteKey, RemoteKeyAction } from "../types";
 import { confirmAction } from "../confirm";
 import { BuzzerColours } from "./BuzzerColours";
-import { MAX_BUZZER_ID, typedBuzzer } from "./team-selection";
+import { typedBuzzer } from "./team-selection";
 
 const LOG_LEN = 40;
 

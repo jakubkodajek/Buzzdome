@@ -212,7 +212,9 @@ export function systemWords(detail: string): string {
  * A failed backend call for the quizmaster. Anything that is not an
  * `AppError` (a failure inside Tauri's own IPC, a script error) is shown as
  * it is, except Tauri's refusal of an argument the command cannot hold
- * ("invalid args ..."), which is worded with its own text as the detail.
+ * ("invalid args ..."), which is worded with its own text as the detail:
+ * a last resort, as the Director's number fields keep to the bounds the
+ * backend exports (`bindings/Constants.ts`, `bindings/LightsConstants.ts`).
  */
 export function errorNotice(t: Translate, error: unknown): Notice {
   if (typeof error === "string" && error.startsWith("invalid args")) return { text: t("errValueNotTaken"), detail: error };

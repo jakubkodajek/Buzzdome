@@ -2,7 +2,7 @@ import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "r
 import { buttonName } from "../answers";
 import { api } from "../api";
 import { useApp, useDispatch, useReport, useRun } from "../app-context";
-import { MAX_NAME_CHARS, MAX_POINTS } from "../bindings/Constants";
+import { MAX_BUZZER_ID, MAX_NAME_CHARS, MAX_POINTS } from "../bindings/Constants";
 import { confirmAction } from "../confirm";
 import { seconds, signed } from "../format";
 import { usePreparedTeams, useTeamsLost } from "../hooks";
@@ -14,7 +14,7 @@ import { NoticeBox } from "../notice";
 import type { BuzzerId, Command, GameView, PlayerView, SettingsLost } from "../types";
 import { BuzzerChip, TeamList } from "./TeamList";
 import { draftAfterRename } from "./rename";
-import { clickSelection, MAX_BUZZER_ID, typedBuzzer, typedDelta } from "./team-selection";
+import { clickSelection, typedBuzzer, typedDelta } from "./team-selection";
 
 /**
  * In a show, its players and teams (`ShowTeams`). Before one, the team

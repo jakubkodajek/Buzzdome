@@ -7,6 +7,7 @@ import {
   FIRST_CUE_NOTE,
   FIRST_STAGE_NOTE,
   MAX_ARTNET_UNIVERSE,
+  MAX_DMX_VALUE,
   MAX_EFFECT_MS,
   MAX_FADE_MS,
   MAX_FIXTURE_CHANNELS,
@@ -15,9 +16,14 @@ import {
   MAX_LIGHTS_NAME_CHARS,
   MAX_LOOK_COLORS,
   MAX_LOOKS,
+  MAX_MIDI_CHANNEL,
+  MAX_OSC_PORT,
+  MAX_PERCENT,
   MAX_SACN_UNIVERSE,
   MIN_EFFECT_MS,
   MIN_FLASH_MS,
+  MIN_MIDI_CHANNEL,
+  MIN_OSC_PORT,
   MIN_SACN_UNIVERSE,
   SHOW_ENDED_NOTE,
   SHOW_STARTED_NOTE,
@@ -287,7 +293,7 @@ function LiveControl({ setup, change }: { setup: LightsSetup; change: Change }) 
       </div>
       <label className="inline">
         <span>{t("lightsMaster")}</span>
-        <NumberBox label={t("lightsMaster")} value={setup.master} min={0} max={100} unit="%" slider onChange={(master) => change((s) => ({ ...s, master }))} />
+        <NumberBox label={t("lightsMaster")} value={setup.master} min={0} max={MAX_PERCENT} unit="%" slider onChange={(master) => change((s) => ({ ...s, master }))} />
       </label>
     </fieldset>
   );
@@ -528,22 +534,22 @@ function FixtureRow(props: { fixture: Fixture; clash: boolean; onChange: (edit: 
               onChange={(kind) => setChannel(i, channelOf(kind))}
             />
             {channel.kind === "fixed" && (
-              <NumberBox label={t("lightsFixedValue")} value={channel.value} min={0} max={255} onChange={(value) => setChannel(i, { kind: "fixed", value })} />
+              <NumberBox label={t("lightsFixedValue")} value={channel.value} min={0} max={MAX_DMX_VALUE} onChange={(value) => setChannel(i, { kind: "fixed", value })} />
             )}
             {channel.kind === "dimmerRange" && (
               <>
                 <span className="lights-label">{t("lightsDimmerDark")}</span>
-                <NumberBox label={t("lightsDimmerDark")} value={channel.dark} min={0} max={255} onChange={(dark) => setChannel(i, { ...channel, dark })} />
+                <NumberBox label={t("lightsDimmerDark")} value={channel.dark} min={0} max={MAX_DMX_VALUE} onChange={(dark) => setChannel(i, { ...channel, dark })} />
                 <span className="lights-label">{t("lightsDimmerBright")}</span>
-                <NumberBox label={t("lightsDimmerBright")} value={channel.bright} min={0} max={255} onChange={(bright) => setChannel(i, { ...channel, bright })} />
+                <NumberBox label={t("lightsDimmerBright")} value={channel.bright} min={0} max={MAX_DMX_VALUE} onChange={(bright) => setChannel(i, { ...channel, bright })} />
               </>
             )}
             {channel.kind === "shutter" && (
               <>
                 <span className="lights-label">{t("lightsShutterOpen")}</span>
-                <NumberBox label={t("lightsShutterOpen")} value={channel.open} min={0} max={255} onChange={(open) => setChannel(i, { ...channel, open })} />
+                <NumberBox label={t("lightsShutterOpen")} value={channel.open} min={0} max={MAX_DMX_VALUE} onChange={(open) => setChannel(i, { ...channel, open })} />
                 <span className="lights-label">{t("lightsShutterClosed")}</span>
-                <NumberBox label={t("lightsShutterClosed")} value={channel.closed} min={0} max={255} onChange={(closed) => setChannel(i, { ...channel, closed })} />
+                <NumberBox label={t("lightsShutterClosed")} value={channel.closed} min={0} max={MAX_DMX_VALUE} onChange={(closed) => setChannel(i, { ...channel, closed })} />
               </>
             )}
           </span>
@@ -796,7 +802,7 @@ function LookRow(props: { look: Look; fixtures: Fixture[]; onChange: (edit: Part
       <div className="row">
         <label className="inline">
           <span>{t("lightsIntensity")}</span>
-          <NumberBox label={t("lightsIntensity")} value={look.intensity} min={0} max={100} unit="%" slider onChange={(intensity) => onChange({ intensity })} />
+          <NumberBox label={t("lightsIntensity")} value={look.intensity} min={0} max={MAX_PERCENT} unit="%" slider onChange={(intensity) => onChange({ intensity })} />
         </label>
         <label className="inline">
           <span>{t("lightsEffect")}</span>
@@ -819,7 +825,7 @@ function LookRow(props: { look: Look; fixtures: Fixture[]; onChange: (edit: Part
         </label>
         <label className="inline">
           <span>{t("lightsStrobeValue")}</span>
-          <NumberBox label={t("lightsStrobeValue")} value={look.strobe} min={0} max={255} onChange={(strobe) => onChange({ strobe })} />
+          <NumberBox label={t("lightsStrobeValue")} value={look.strobe} min={0} max={MAX_DMX_VALUE} onChange={(strobe) => onChange({ strobe })} />
         </label>
       </div>
       {(look.effect === "strobe" || look.strobe > 0) && <NoticeBox tone="warn" notice={{ text: t("lightsFlashingWarning") }} />}
@@ -961,7 +967,7 @@ function MessagesSection({ setup, change }: { setup: LightsSetup; change: Change
             </label>
             <label className="inline">
               <span>{t("lightsPort")}</span>
-              <NumberBox label={t("lightsPort")} value={osc.port} min={1} max={65535} onChange={(port) => setMessages({ osc: { ...osc, port } })} />
+              <NumberBox label={t("lightsPort")} value={osc.port} min={MIN_OSC_PORT} max={MAX_OSC_PORT} onChange={(port) => setMessages({ osc: { ...osc, port } })} />
             </label>
           </>
         )}
@@ -985,7 +991,7 @@ function MessagesSection({ setup, change }: { setup: LightsSetup; change: Change
             <button onClick={() => run(findPorts())}>{t("lightsFind")}</button>
             <label className="inline">
               <span>{t("lightsMidiChannel")}</span>
-              <NumberBox label={t("lightsMidiChannel")} value={midi.channel} min={1} max={16} onChange={(channel) => setMessages({ midi: { ...midi, channel } })} />
+              <NumberBox label={t("lightsMidiChannel")} value={midi.channel} min={MIN_MIDI_CHANNEL} max={MAX_MIDI_CHANNEL} onChange={(channel) => setMessages({ midi: { ...midi, channel } })} />
             </label>
           </>
         )}

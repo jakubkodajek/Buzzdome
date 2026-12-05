@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_POINTS } from "../bindings/Constants";
-import { clickSelection, MAX_BUZZER_ID, typedBuzzer, typedDelta, typedWhole } from "./team-selection";
+import { MAX_BUZZER_ID, MAX_POINTS } from "../bindings/Constants";
+import { clickSelection, typedBuzzer, typedDelta, typedWhole } from "./team-selection";
 
 const rows = [1, 2, 3, 4, 5];
 const plain = { toggle: false, range: false };

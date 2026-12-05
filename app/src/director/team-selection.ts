@@ -1,4 +1,4 @@
-import { MAX_POINTS } from "../bindings/Constants";
+import { MAX_BUZZER_ID, MAX_POINTS } from "../bindings/Constants";
 import type { BuzzerId } from "../types";
 
 /** How a row was clicked: with Ctrl (Cmd) to add or take away one, with Shift for a range. */
@@ -28,12 +28,6 @@ export function clickSelection(selected: ReadonlySet<BuzzerId>, rows: readonly B
   return selected.size === 1 && selected.has(buzzer) ? new Set() : new Set([buzzer]);
 }
 
-/**
- * The largest buzzer number: a `BuzzerId` is a u16 in quiz-core. Written
- * here until quiz-core exports it to `bindings/Constants.ts`.
- */
-export const MAX_BUZZER_ID = 65535;
-
 /** A whole number typed in `text`, from `min` to `max` inclusive; else null (also for an empty text). */
 export function typedWhole(text: string, min: number, max: number): number | null {
   const n = text.trim() === "" ? NaN : Number(text);
@@ -50,7 +44,7 @@ export function typedDelta(text: string): number | null {
   return n !== 0 ? n : null;
 }
 
-/** The buzzer number typed for a new player, or one to teach: a whole number from 1 to `MAX_BUZZER_ID`, else null. */
+/** The buzzer number typed for a new player, or one to teach: a whole number from 1 to `MAX_BUZZER_ID` (what a command holds), else null. */
 export function typedBuzzer(text: string): BuzzerId | null {
   return typedWhole(text, 1, MAX_BUZZER_ID);
 }
