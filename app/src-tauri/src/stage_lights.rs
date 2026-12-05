@@ -192,6 +192,22 @@ impl Told {
         controls
     }
 
+    /// Takes a new setup's looks for the stages, as the desk does
+    /// (`Desk::set_setup`); hands the stage's look to be kept only while a
+    /// journaled show runs, so a test run's look never replaces the one
+    /// kept for a resume.
+    fn setup(&mut self, setup: &LightsSetup) {
+        self.looks = StageLooks::new(setup);
+        self.stage_look = self.looks.look(self.moment.stage, self.stage_look);
+        self.resume = self.looks.known(self.resume);
+        // As `Live::fit` lets go of it in the file.
+        self.kept = self.looks.known(self.kept);
+        if self.running {
+            let look = self.stage_look;
+            self.keep(look);
+        }
+    }
+
     /// Hands `look` to the thread that keeps it, when it changed.
     fn keep(&mut self, look: Option<LookId>) {
         if look != self.kept {
@@ -325,16 +341,7 @@ impl StageLights {
 
     /// Takes a new setup's looks for the stages, as the desk does (`Desk::set_setup`).
     fn told_setup(&self, setup: &LightsSetup) {
-        let mut told = self.told.lock().unwrap();
-        told.looks = StageLooks::new(setup);
-        told.stage_look = told.looks.look(told.moment.stage, told.stage_look);
-        told.resume = told.looks.known(told.resume);
-        // As `Live::fit` lets go of it in the file.
-        told.kept = told.looks.known(told.kept);
-        if told.moment != ShowMoment::NO_SHOW {
-            let look = told.stage_look;
-            told.keep(look);
-        }
+        self.told.lock().unwrap().setup(setup);
     }
 
     /// Refuses `setup` as a change from the setup kept
@@ -718,6 +725,24 @@ mod tests {
         let controls = told.follow(true, explanation);
         assert!(matches!(controls.first(), Some(Control::Resume { stage: Stage::Explanation, kept: Some(7) })), "{controls:?}");
         assert_eq!(told.stage_look, Some(7));
+    }
+
+    #[test]
+    fn a_setup_stored_during_a_test_run_keeps_the_look_kept_for_a_resume() {
+        let mut setup = LightsSetup::default();
+        // The explanation keeps the look before; the question's is 2.
+        setup.stages.remove(&Stage::Explanation);
+        let looks = StageLooks::new(&setup);
+        let (keep, kept) = mpsc::channel();
+        // A stopped show waits for Resume; the file kept its look 5.
+        let file_look = Some(5);
+        let mut told = Told { moment: ShowMoment::NO_SHOW, stage_look: looks.look(Stage::NoShow, None), looks, resume: file_look, running: false, kept: file_look, keep };
+        // Studio's test run is at a question when the Lights tab stores a setup.
+        told.follow(false, ShowMoment { stage: Stage::QuestionReady, slide: Some(1), buzzer: None });
+        assert_eq!(told.stage_look, Some(2));
+        told.setup(&setup);
+        assert_eq!(kept.try_iter().last(), None, "the file keeps the stopped show's look");
+        assert_eq!(told.resume, file_look);
     }
 
     #[test]
