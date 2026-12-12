@@ -13,7 +13,10 @@ import {
   MAX_VIDEO_SPEED,
   MIN_GAIN_DB,
   MIN_VIDEO_SPEED,
+  TEXT_LIMITS,
 } from "../bindings/Constants";
+import { useRef } from "react";
+import { useApp } from "../app-context";
 import { sameSpan, WHOLE_FILE } from "../audio/clip-player";
 import { trackTime } from "../format";
 import type { StringKey, Translate } from "../i18n";
@@ -75,12 +78,14 @@ export interface SlideEditing {
   trimVideo: () => void;
   /** Measures the slide's sound and sets its loudness gain to the remembered target. */
   normalizeSound: () => void;
+  /** Opens the quiz's pronunciation list at `word`, added to it when new (blank: just the list); none where it cannot open (a category's sample slide). */
+  openPronunciations?: (word: string) => void;
 }
 
 const SLIDE_TYPES: SlideType[] = ["question", "billboard", "explanation", "endOfRound", "final"];
 
 /** Every property row of the slide being edited. */
-export function slideProperties(t: Translate, { slide, context, categories, update, chooseMedia, trimSound, trimVideo, normalizeSound }: SlideEditing) {
+export function slideProperties(t: Translate, { slide, context, categories, update, chooseMedia, trimSound, trimVideo, normalizeSound, openPronunciations }: SlideEditing) {
   const question = (change: (q: QuestionSlide) => QuestionSlide, field?: string) => update((s) => (s.type === "question" ? change(s) : s), field);
   const { row, limitedText, mediaRow: media, numberRow, flagRow, choiceRow } = rowBuilders(t);
   /** A media file of the slide: choose, remove, and Copy and Paste between slides. */
@@ -261,7 +266,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "questionText",
         "questionField",
         "descQuestionText",
-        limitedText("questionField", "question", q.text, (text) => update((s) => setHeadline(s, text), "text")),
+        <div className="with-pronunciations">
+          {limitedText("questionField", "question", q.text, (text) => update((s) => setHeadline(s, text), "text"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     /** How the voice says the question (spec SN-10). */
@@ -278,7 +286,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "title",
         "slideTitleField",
         "descTitle",
-        limitedText("slideTitleField", "title", s.title, (title) => update((x) => setHeadline(x, title), "title")),
+        <div className="with-pronunciations">
+          {limitedText("slideTitleField", "title", s.title, (title) => update((x) => setHeadline(x, title), "title"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     bodyText: (s: Extract<Slide, { type: "billboard" }>) =>
@@ -286,7 +297,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "bodyText",
         "slideTextField",
         "descBodyText",
-        limitedText("slideTextField", "text", s.text, (text) => update((x) => setBodyText(x, text), "text")),
+        <div className="with-pronunciations">
+          {limitedText("slideTextField", "text", s.text, (text) => update((x) => setBodyText(x, text), "text"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     explanationText: (s: Extract<Slide, { type: "explanation" }>) =>
@@ -294,7 +308,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "explanationText",
         "explanationField",
         "descExplanation",
-        limitedText("explanationField", "text", s.text, (text) => update((x) => setHeadline(x, text), "text")),
+        <div className="with-pronunciations">
+          {limitedText("explanationField", "text", s.text, (text) => update((x) => setHeadline(x, text), "text"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     /** Which question an explanation slide explains; set by where it stands. */
@@ -320,7 +337,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         `answer${i}.text`,
         "propAnswerText",
         "descAnswerText",
-        limitedText("propAnswerText", "answer", q.answers[i] ?? "", (text) => question((s) => setAnswer(s, i, text), `answer${i}`)),
+        <div className="with-pronunciations">
+          {limitedText("propAnswerText", "answer", q.answers[i] ?? "", (text) => question((s) => setAnswer(s, i, text), `answer${i}`))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     isCorrect: (q: QuestionSlide, i: number) =>
@@ -517,3 +537,44 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
 }
 
 export type SlideProperties = ReturnType<typeof slideProperties>;
+
+/** The text the quizmaster has selected, in a text field or on a slide: a word to add to the pronunciation list. */
+function selectedWord(field: Element | null = document.activeElement): string {
+  const text =
+    field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement
+      ? field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)
+      : (window.getSelection()?.toString() ?? "");
+  const word = text.trim().replace(/\s+/gu, " ");
+  // A word or a short phrase, not a whole sentence picked by mistake.
+  return word.length <= TEXT_LIMITS.pronunciation && !/[\r\n]/u.test(text.trim()) && /[\p{L}\p{N}]/u.test(word) ? word : "";
+}
+
+/**
+ * The way from a question to the quiz's pronunciation list: the word
+ * selected (in the question or on the slide) is added there, ready for how
+ * to say it; with none selected, the list opens.
+ */
+function PronunciationLink({ onOpen }: { onOpen: (word: string) => void }) {
+  const { t } = useApp();
+  // Read as the press starts, before the button takes the focus from the text field,
+  // or, reached with Tab, from the field it came from (a field keeps its selection when left).
+  const word = useRef("");
+  return (
+    <button
+      type="button"
+      className="link pronunciations-link"
+      title={t("pronunciationsLinkHint")}
+      onMouseDown={() => (word.current = selectedWord())}
+      onFocus={(e) => {
+        const from = e.relatedTarget;
+        if (from instanceof HTMLTextAreaElement || from instanceof HTMLInputElement) word.current = selectedWord(from);
+      }}
+      onClick={() => {
+        onOpen(word.current);
+        word.current = "";
+      }}
+    >
+      {t("pronunciationsFromSlide")}
+    </button>
+  );
+}

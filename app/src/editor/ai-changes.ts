@@ -165,6 +165,9 @@ export function changeEdits(quiz: Quiz, asked: Quiz, changes: readonly QuizChang
       case "setWelcome":
         if (!changedSince(asked.welcome, quiz.welcome) && push({ type: "setWelcome", welcome: change.welcome })) counts.quiz++;
         break;
+      case "setPronunciations":
+        if (!changedSince(asked.pronunciations ?? [], quiz.pronunciations ?? []) && push({ type: "setPronunciations", pronunciations: change.pronunciations })) counts.quiz++;
+        break;
       case "setCategories":
         if (!changedSince(asked.categories ?? [], quiz.categories ?? []) && categoryEdits(now.categories ?? [], change.categories).filter(push).length > 0) counts.quiz++;
         break;

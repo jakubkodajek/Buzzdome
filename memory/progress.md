@@ -484,3 +484,57 @@ Template:
 - Blockers / open questions: not done from the hunt: a larger minimum text
   frame (F7), type change covering own objects (F6), the Edit dialog over the
   text (F10), first move of a media question growing its text (F12).
+
+## 2026-12-12 - read-aloud-audit-fixes
+- Done: Fable's read-aloud audit, fixed in `crates/voice/src/speech/` and
+  `voice::Line::parts`: ordinals agree with more nouns and cases (kole, roce,
+  -ou, -em, léta, joined ordinals, "v 2. polovině 19. století"), rulers'
+  numerals follow the name's case, inner abbreviations ("např.", "tj.",
+  "e.g.") no longer end a sentence, new abbreviations and titles,
+  subtractions vs ranges vs scores, fractions, dotted Czech numbers, times
+  (h.mm, seconds, whole hours, ranges), ISO dates, more units and money,
+  spelled Czech acronyms and initials, text in capitals, signs (§ # ® ™ ©),
+  English decades, scales and single Roman numerals; parts with nothing to
+  say are passed over and parts end as sentences. UI (`read-aloud.ts`): an
+  info slide's lines are sentences, text boxes in reading order, the system
+  voice's fallback ends sentences the same way. Checked by ear: 342 test
+  lines re-rendered, 150 changed, all reviewed and heard with Whisper small
+  (`docs/design.md` 1.8).
+- Skipped on purpose: a spaced ":" between numbers stays (score or
+  division); the "jeden" noun list, ordinal gender guessing beyond the
+  lists, "1. Mistrovství" (a capital after an ordinal reads as a sentence
+  end), the audit's format question (C3).
+- State: branch `claude/project-thread-fohoh2`, merged with main at #102.
+- Next: PR, guardian review, merge and release with Jakub's go-ahead.
+
+
+## 2026-12-12 - pronunciation-list
+- Done: a per-quiz pronunciation list (`Quiz::pronunciations`, `{word, sayAs}`,
+  optional, no schema bump: older builds list it as not read and drop it on
+  save, as with `settings` before). Read leniently, limits 200 entries of 80
+  characters (`tooManyPronunciations`, `textTooLong`; keep from saving, not
+  from playing). `GameView.pronunciations` carries it to the show's reading;
+  `audio/pronunciation.ts` `pronounce` is applied in `read-aloud.ts` `said`,
+  the one place every voice line is made. Studio: File › Settings, after the
+  voice, rows of word / say as / try / remove / "N× v kvízu", an empty last
+  row adds one. AI: `{"action":"quiz","set":{"pronunciations":[...]}}`.
+- State: make check green; branch `claude/project-thread-fohoh2`.
+- Next: listen to a few entries with the real voice model in the app.
+
+## 2026-12-12 - read-aloud guardian round 1 (BF322-BF355)
+- Done: voice text fixes (ranges down from 100+ read "až", ambiguous units,
+  instrumental ordinals only after s/před/za/nad/pod/mezi, abbreviations kept
+  in shouted text, CD/XL/DC spelled not Roman, 1 and 2 agree with the noun,
+  genitive ordinals after a noun, units after "kolik", powers and roots,
+  "St." Street, an answer's own "A)" not said twice). Pronunciation list:
+  stable rows (an emptied row goes on blur), blank words never written,
+  states per row (twice, not in quiz, only another form, missing how to say),
+  forms the entry misses, paste of a two-column list, filter from 10 words,
+  own scroll box, "Přidat do slovníčku výslovnosti…" under a question's
+  "Jak přečíst" (adds the selected word); one-letter and capital entries
+  match as written, any apostrophe matches. MCP: heading levels as quiz-core
+  constants and in the guides, single-entry pronunciation changes, unread
+  values of change_quiz/write_quiz reported in leftOut, schema ranges.
+- Left: BF354 (look_at_picture SVG/video frames), BF334 nits (list in every
+  GameView), glued "5km" not matched by a "km" entry (voice reads units
+  itself), English "1,5 million" and ".5".

@@ -429,15 +429,21 @@ const TOOLS: [Tool; 13] = [
         title: "Change a quiz",
         description: "Changes the quiz.json of a quiz folder as the quizmaster asks, the way Buzzdome's editor does, without writing \
                       the whole quiz again: adds, edits, deletes and moves slides of every type, and changes the quiz's title, theme, \
-                      settings, sounds, welcome screen and categories. Slides are numbered from 1 in the order quiz.json lists them \
+                      settings, sounds, welcome screen, categories and pronunciation list. A list (categories, pronunciations) given in \
+                      \"set\" is the whole list as it is to be, so read_quiz first; single entries of the pronunciation list change \
+                      with \"addPronunciations\" ([{\"word\":..,\"sayAs\":..}]: each replaces the entry of its word, else is added) \
+                      and \"removePronunciations\" ([word, ...]). A word is the same in small or capital letters, but one of one \
+                      letter or all in capitals only as written (\"NATO\" is not \"nato\"); an entry past 200, longer than 80 characters, \
+                      a second one for a word, or a word to remove that the list does not have is left out and named in leftOut. Slides are numbered from 1 in the order quiz.json lists them \
                       (read_quiz), before any of these changes. Each change is one of: \
                       {\"action\":\"add\",\"after\":N,\"slides\":[slide, ...]} (new slides after slide N, 0 for the start); \
                       {\"action\":\"edit\",\"slide\":N,\"set\":{fields}} (a merge patch of slide N: fields set to null are removed, \
                       the others stay); {\"action\":\"delete\",\"slide\":N}; {\"action\":\"move\",\"slide\":N,\"after\":M}; \
-                      {\"action\":\"quiz\",\"set\":{\"title\"|\"theme\"|\"settings\"|\"sounds\"|\"welcome\"|\"categories\": ...}}. \
+                      {\"action\":\"quiz\",\"set\":{\"title\"|\"theme\"|\"settings\"|\"sounds\"|\"welcome\"|\"categories\"|\"pronunciations\"|\"addPronunciations\"|\"removePronunciations\": ...}}. \
                       Slides and fields are written as quiz_format describes them. It returns how many changes were made, how many \
                       could not be read and were left out, and the check of the changed quiz; its leftOut names values quiz.json had \
-                      that the app cannot read, which the rewritten quiz.json no longer has.",
+                      that the app cannot read, which the rewritten quiz.json no longer has, and values the changes wrote that it could \
+                      not read (out of range, say), which were left out or brought into range.",
         read_only: false,
         input: || {
             let changes = crate::quiz_edits::edits_schema()["properties"]["changes"].clone();
@@ -467,7 +473,8 @@ const TOOLS: [Tool; 13] = [
             let changed = crate::quiz_edits::apply(&quiz, &resolved.changes);
             let json = serde_json::to_string_pretty(&changed).expect("a quiz serializes");
             let mut check = workbench::write_quiz(&folder, &json).map_err(worded)?;
-            check.left_out.splice(0..0, workbench::dropped_words(&dropped));
+            // What the file had that did not read, then what the changes wrote that did not.
+            check.left_out.splice(0..0, workbench::dropped_words(&dropped).into_iter().chain(workbench::dropped_words(&resolved.dropped)));
             let mut content = vec![text_block(&told)];
             content.extend(checked(&noted(check, args.context), "The quiz is ready: save_quiz_file makes the .quiz file."));
             Ok(content)
@@ -716,6 +723,74 @@ mod tests {
         assert_eq!(replies[0]["result"]["isError"], false, "{}", text(&replies[0]));
         assert_eq!(Quiz::read_json(&crate::workbench::read_quiz(&folder).unwrap()).unwrap().quiz.slides.len(), 2);
         assert_eq!((replies[1]["result"]["isError"].clone(), replies[2]["result"]["isError"].clone()), (json!(true), json!(true)));
+    }
+
+    #[test]
+    fn an_assistant_sets_everything_the_editor_does_for_reading_aloud_layout_and_text_styles() {
+        let dir = scratch("mcp-change-all");
+        let folder = dir.join("quiz");
+        let quiz: Value = serde_json::from_str(&quiz_with_picture("")).unwrap();
+        let reading = json!({ "readAloud": "questionAndAnswers", "readCorrectAnswer": true, "readInfoSlides": true, "language": "en", "voice": 6, "voiceSpeed": 90, "clockAfterReading": true });
+        let h1 = quiz_core::stored_text_size(200, 66).unwrap();
+        let changes = json!([
+            { "action": "quiz", "set": { "settings": reading, "pronunciations": [{ "word": "Connery", "sayAs": "Konery" }, { "word": "Goethe", "sayAs": "Gerta" }] } },
+            { "action": "edit", "slide": 2, "set": { "readAs": "Capital of Moravia, the land?", "style": { "headline": { "size": h1, "bold": true, "font": "Georgia" } } } },
+            { "action": "edit", "slide": 1, "set": { "layout": [
+                { "kind": "part", "part": "title", "x": 100, "y": 80, "w": 1720, "h": 200 },
+                { "kind": "text", "text": "Good luck", "style": { "size": 160, "bold": true }, "x": 100, "y": 600, "w": 900, "h": 160 }
+            ] } },
+        ]);
+        let replies = session(&[&dir], &[call_tool(1, "write_quiz", json!({ "folder": folder, "quiz": quiz })), call_tool(2, "change_quiz", json!({ "folder": folder, "changes": changes }))]);
+        assert!(text(&replies[1]).starts_with("Made 3 of 3 changes"), "{}", text(&replies[1]));
+        let written = || -> Value { serde_json::from_str(&crate::workbench::read_quiz(&folder).unwrap()).unwrap() };
+        let quiz = written();
+        for (key, value) in reading.as_object().unwrap() {
+            assert_eq!(&quiz["settings"][key], value, "settings.{key}");
+        }
+        assert_eq!(quiz["slides"][1]["readAs"], "Capital of Moravia, the land?");
+        assert_eq!(quiz["slides"][1]["style"]["headline"], json!({ "size": h1, "bold": true, "font": "Georgia" }));
+        assert_eq!(quiz["slides"][0]["layout"][1]["style"], json!({ "size": 160, "bold": true }));
+        assert_eq!(quiz["slides"][0]["layout"][0]["part"], "title");
+        assert_eq!(quiz["schemaVersion"], 6, "a free layout writes schema 6");
+        // The pronunciation list is read back by read_quiz, then changed whole: an entry edited, one removed, one added; then emptied.
+        let replies = session(&[&dir], &[
+            call_tool(1, "read_quiz", json!({ "folder": folder })),
+            call_tool(2, "change_quiz", json!({ "folder": folder, "changes": [{ "action": "quiz", "set": { "pronunciations": [{ "word": "Connery", "sayAs": "Konnery" }, { "word": "Dvořák", "sayAs": "Dvorzhak" }] } }] })),
+        ]);
+        assert!(text(&replies[0]).contains("\"sayAs\": \"Gerta\""), "{}", text(&replies[0]));
+        assert_eq!(written()["pronunciations"], json!([{ "word": "Connery", "sayAs": "Konnery" }, { "word": "Dvořák", "sayAs": "Dvorzhak" }]));
+        session(&[&dir], &[call_tool(1, "change_quiz", json!({ "folder": folder, "changes": [{ "action": "quiz", "set": { "pronunciations": [] } }] }))]);
+        assert!(written().get("pronunciations").is_none());
+        // The format tells an assistant how: reading aloud, readAs, the list, layout and headings as sizes.
+        let replies = session(&[&dir], &[call_tool(1, "quiz_format", json!({}))]);
+        let format = text(&replies[0]);
+        for told in ["pronunciations", "readAs", "clockAfterReading", "Free layout", "heading 1 is 200 %"] {
+            assert!(format.contains(told), "quiz_format says {told}");
+        }
+    }
+
+    #[test]
+    fn writing_or_changing_a_value_that_does_not_read_says_so_in_left_out() {
+        let dir = scratch("mcp-left-out");
+        let folder = dir.join("quiz");
+        let mut quiz: Value = serde_json::from_str(&quiz_with_picture("")).unwrap();
+        quiz["slides"][0]["layout"] = json!([{ "kind": "text", "text": "Hi", "style": { "size": 999 }, "x": 0, "y": 0, "w": 400, "h": 100 }]);
+        let size = json!([{ "action": "edit", "slide": 2, "set": { "style": { "headline": { "size": 250 } } } }, { "action": "quiz", "set": { "settings": { "voice": 99 } } }]);
+        let replies = session(&[&dir], &[call_tool(1, "write_quiz", json!({ "folder": folder, "quiz": quiz })), call_tool(2, "change_quiz", json!({ "folder": folder, "changes": size }))]);
+        let left_out = |reply: &Value| -> Value {
+            let check = reply["result"]["content"].as_array().unwrap().iter().find_map(|c| c["text"].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok())).unwrap();
+            check["leftOut"].clone()
+        };
+        assert_eq!(left_out(&replies[0]), json!(["slide r1: the style value layout.0.style.size cannot be read"]), "{}", text(&replies[0]));
+        assert_eq!(
+            left_out(&replies[1]),
+            json!([
+                "slide q1: the style value style.headline cannot be read",
+                "the value settings.voice cannot be read as written, so the default or the nearest value allowed applies"
+            ]),
+            "{}",
+            text(&replies[1])
+        );
     }
 
     #[test]

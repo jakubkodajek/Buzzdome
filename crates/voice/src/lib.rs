@@ -106,6 +106,78 @@ const PAUSE_AFTER_ANSWER_MS: u32 = 450;
 const PAUSE_AFTER_TITLE_MS: u32 = 500;
 const PAUSE_AFTER_RIGHT_MS: u32 = 250;
 
+/// `answer`, the `index`th, without its letter written before it ("A) Praha",
+/// "C: Ostrava"), which the voice says by itself; "B. Obama" is a name.
+fn without_letter(answer: &str, index: usize) -> &str {
+    let trimmed = answer.trim_start();
+    let letter = u8::try_from(index).ok().filter(|i| *i < 26).map(|i| char::from(b'A' + i));
+    let mut chars = trimmed.chars();
+    match (letter, chars.next(), chars.next(), chars.next()) {
+        (Some(letter), Some(first), Some(')' | ':'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace() => {
+            let rest = trimmed[first.len_utf8() + 1..].trim_start();
+            if rest.is_empty() { answer } else { rest }
+        }
+        // "d. čtyři", "A. 5": a letter and a dot before a number, or a small
+        // letter before a lowercase word; "A. Lincoln", "A. thaliana" and
+        // "a. s." keep their initial.
+        (Some(letter), Some(first), Some('.'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace() => {
+            let rest = trimmed[first.len_utf8() + 1..].trim_start();
+            let mut rest_chars = rest.chars();
+            let abbreviation = matches!((rest_chars.next(), rest_chars.next()), (Some(c), Some('.') | None) if c.is_alphabetic());
+            // "A. thaliana", "E. coli": a capital initial before a small word is a genus.
+            let starts = rest.starts_with(|c: char| c.is_ascii_digit() || (c.is_lowercase() && first.is_lowercase()));
+            if starts && !abbreviation { rest } else { answer }
+        }
+        _ => answer,
+    }
+}
+
+/// Whether `answer` starts with the `index`th letter, in either case, a
+/// dot and a space ("C. žlutá").
+fn has_own_letter(answer: &str, index: usize) -> bool {
+    let letter = u8::try_from(index).ok().filter(|i| *i < 26).map(|i| char::from(b'A' + i));
+    let mut chars = answer.trim_start().chars();
+    matches!((letter, chars.next(), chars.next(), chars.next()), (Some(letter), Some(first), Some('.'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace())
+}
+
+/// The label of answers that each are one word and one capital letter
+/// after it ("Série M;;Série X;;Série Z"), the same word in each, with at
+/// least one letter that is no Roman numeral: a series of letters.
+fn letter_series(typed: &[(usize, &String)]) -> Option<String> {
+    if typed.len() < 2 {
+        return None;
+    }
+    let mut label: Option<String> = None;
+    let mut roman_only = true;
+    for (_, answer) in typed {
+        let (word, letter) = answer.trim().rsplit_once(' ')?;
+        let mut chars = letter.chars();
+        let one = chars.next().filter(|c| c.is_uppercase())?;
+        if chars.next().is_some() || word.contains(' ') || !word.chars().all(char::is_alphabetic) {
+            return None;
+        }
+        match &label {
+            Some(seen) if seen.to_lowercase() != word.to_lowercase() => return None,
+            Some(_) => {}
+            None => label = Some(word.to_string()),
+        }
+        roman_only &= "IVXLCDM".contains(one);
+    }
+    label.filter(|_| !roman_only)
+}
+
+/// `answer` without the letter and dot it starts with (`has_own_letter`);
+/// any other answer, a blank one too, as it is.
+fn own_letter_dropped(answer: &str) -> &str {
+    let trimmed = answer.trim_start();
+    let mut chars = trimmed.chars();
+    let rest = match (chars.next(), chars.next()) {
+        (Some(first), Some('.')) => trimmed[first.len_utf8() + 1..].trim_start(),
+        _ => return answer,
+    };
+    if rest.is_empty() { answer } else { rest }
+}
+
 /// `text` on one line, with no control characters, at most `MAX_TEXT_CHARS`.
 fn cleaned(text: &str) -> String {
     let cleaned: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(MAX_TEXT_CHARS).collect();
@@ -124,9 +196,14 @@ fn bounded(words: String) -> String {
     }
 }
 
-/// `words` ending as a sentence ends, so the voice falls at the end.
+/// `words` ending as a sentence ends, so the voice falls at the end: a
+/// comma or dash left at the end is dropped, and an end inside closing
+/// quotes or brackets counts ("Řekl „Ahoj!“").
 fn sentence(mut words: String) -> String {
-    if !words.ends_with(['.', '!', '?', '…', ':', ';']) {
+    let kept = words.trim_end_matches([',', '-', '–', '—', ' ']).len();
+    words.truncate(kept);
+    let inside = words.trim_end_matches(['"', '“', '”', '\'', '’', ')', ']', '»', '«']);
+    if !inside.ends_with(['.', '!', '?', '…', ':', ';']) {
         words.push('.');
     }
     words
@@ -155,18 +232,44 @@ impl Line {
     /// title, then the question and each answer's letter and the answer,
     /// or which of the answers was right (`correct`).
     pub fn parts(&self) -> Vec<Part> {
-        let spoken = |text: &str| bounded(speech::spoken(&cleaned(text), self.language));
+        // A text with nothing to say ("-", "?") is passed over as an empty one.
+        // The answers to a question that asks when ("Kdy je otevřeno?") read "9.00 - 17.00" as times.
+        let answers_when = speech::asks_when(&self.question, self.language);
+        let said_as = |text: &str, answer: bool| {
+            let said = bounded(speech::spoken_in(&cleaned(text), self.language, answer && answers_when));
+            if said.chars().any(char::is_alphanumeric) { said } else { String::new() }
+        };
+        let spoken = |text: &str| said_as(text, false);
+        let answer_spoken = |text: &str| said_as(text, true);
         let mut parts = Vec::new();
         let title = spoken(&self.title);
         if !title.is_empty() {
             parts.push(Part { words: sentence(title), pause_ms: PAUSE_AFTER_TITLE_MS });
         }
         // Each answer said, with its place: an empty one and one past the letters are passed over.
+        // "A. modrá;;B. zelená;;C. žlutá": every answer typed with its own letter
+        // and a dot; the letters go, as the voice says them.
+        let typed: Vec<(usize, &String)> = self.answers.iter().enumerate().filter(|(_, answer)| !answer.trim().is_empty()).collect();
+        // Letters that run A, B, C… in order are the answers' own, even before a
+        // capital ("A. Praha;;B. Brno", "A. Lincoln;;B. Franklin" says "Á. Lincoln",
+        // as the initial would). Before another initial ("A. C. Milan;;B. B. King")
+        // they may be initials too: kept.
+        let named = |rest: &str| {
+            let mut chars = rest.chars();
+            chars.next().is_some_and(char::is_uppercase) && chars.next() == Some('.')
+        };
+        let lettered_list = typed.len() >= 2 && typed.iter().all(|(i, answer)| has_own_letter(answer, *i) && !named(own_letter_dropped(answer)));
+        // "Série M;;Série X;;Série Z", "Part V;;Part W;;Part X": one label and a
+        // letter each, some not Roman: the letters name, so "X" is no ten (BF521).
+        let series = letter_series(&typed);
         let answers: Vec<(usize, String)> = self
             .answers
             .iter()
             .enumerate()
-            .map(|(i, answer)| (i, spoken(answer)))
+            .map(|(i, answer)| match series.as_ref().and_then(|_| answer.trim().rsplit_once(' ')) {
+                Some((label, letter)) => (i, format!("{} {letter}", answer_spoken(label))),
+                None => (i, answer_spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })),
+            })
             .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
             .collect();
         let lettered = |parts: &mut Vec<Part>, answers: &[(usize, String)]| {
@@ -255,6 +358,46 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_does_not_say_its_letter_twice() {
+        assert_eq!(words(&line("Kde?", &["A) Praha", "b) Brno", "C: Ostrava", "D)"]).parts()), ["Kde?", "Á.", "Praha.", "Bé.", "Brno.", "Cé.", "Ostrava.", "Dé.", "D)."]);
+        assert_eq!(words(&line("Kde?", &["B) Praha"]).parts()), ["Kde?", "Á.", "B) Praha."], "another letter is the answer's own");
+        assert_eq!(words(&Line { language: QuizLanguage::En, ..line("Who?", &["", "B. Obama"]) }.parts()), ["Who?", "B.", "B. Obama."], "an initial stays");
+    }
+
+    #[test]
+    fn answers_typed_with_their_letters_and_blank_ones_between_are_said_without_a_panic() {
+        assert_eq!(words(&line("Jaká?", &["A. modrá", "", "C. žlutá"]).parts()), ["Jaká?", "Á.", "modrá.", "Cé.", "žlutá."]);
+        let right = Line { correct: true, ..line("Jaká?", &["A. modrá", "", "C. žlutá", ""]) };
+        assert!(!right.parts().is_empty());
+        let right = Line { correct: true, ..line("Jaká?", &["", "B. y", "", "D. w"]) };
+        assert!(!right.parts().is_empty());
+        assert!(!line("Kde?", &["Č. x", "", "Ř.", "ř"]).parts().is_empty());
+    }
+
+    #[test]
+    fn any_list_of_answers_is_said_without_a_panic() {
+        // Every list of up to four answers from pieces a quizmaster types: blank,
+        // a letter and a dot, a letter alone, non-ASCII letters, a word.
+        let pieces = ["", " ", "A.", "A. x", "a. modrá", "B. y", "B.", "C. Lincoln", "Č. x", "Ř", "ř.", ".", "D. w", "-", "E. coli", "A) z", "1. první"];
+        let mut said = 0;
+        for a in pieces {
+            for b in pieces {
+                for c in pieces {
+                    for d in ["", "D. w", "Ž. ž"] {
+                        for correct in [false, true] {
+                            for language in [QuizLanguage::Cs, QuizLanguage::En] {
+                                let one = Line { correct, language, ..line("Q?", &[a, b, c, d]) };
+                                said += one.parts().len() + one.checked().parts().len();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(said > 0);
+    }
+
+    #[test]
     fn a_right_answer_is_said_by_its_letter_and_words() {
         let right = |answers: &[&str], language| Line { correct: true, language, ..line("Kde?", answers) };
         let one = right(&["", "Praha", ""], QuizLanguage::Cs).parts();
@@ -278,6 +421,14 @@ mod tests {
     #[test]
     fn a_line_is_said_as_spoken_words() {
         assert_eq!(line("Kdy skončila 2. světová válka?", &["1945", "1918"]).words(), "Kdy skončila druhá světová válka? Á. tisíc devět set čtyřicet pět. Bé. tisíc devět set osmnáct.");
+    }
+
+    #[test]
+    fn a_part_ends_as_a_sentence_and_one_with_nothing_to_say_is_passed_over() {
+        assert_eq!(words(&line("Hlavní město Francie –", &["Paříž,", "-", "Lyon"]).parts()), ["Hlavní město Francie.", "Á.", "Paříž.", "Cé.", "Lyon."]);
+        assert_eq!(words(&line("Kdo napsal „Babičku“", &[]).parts()), ["Kdo napsal „Babičku“."]);
+        assert_eq!(words(&line("Řekl „Ahoj!“", &[]).parts()), ["Řekl „Ahoj!“"]);
+        assert!(line("?", &["–", "…"]).is_empty());
     }
 
     #[test]

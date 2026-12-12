@@ -66,6 +66,9 @@ pub struct AiChanges {
     pub changes: Vec<QuizChange>,
     /// How many of the model's changes could not be read and were left out.
     pub left_out: usize,
+    /// Values the changes made wrote that the quiz could not read, so they
+    /// were left out or brought into range (`Resolved::dropped`).
+    pub dropped: Vec<quiz_core::ValidationError>,
     /// What the model says it changed, for the quizmaster.
     pub summary: String,
     /// The web pages read for them.
@@ -261,7 +264,7 @@ pub async fn editor_ask_local_model(app: AppHandle, draft: String, mut asked: Qu
     if resolved.changes.is_empty() {
         return Err(AppError::LocalModelNoChanges);
     }
-    Ok(AiChanges { changes: resolved.changes, left_out: resolved.left_out, summary: edits.summary, sources: found.sources, web_failed: found.failed })
+    Ok(AiChanges { changes: resolved.changes, left_out: resolved.left_out, dropped: resolved.dropped, summary: edits.summary, sources: found.sources, web_failed: found.failed })
 }
 
 /// The model's turn of the conversation about the quiz, as the panel shows it.

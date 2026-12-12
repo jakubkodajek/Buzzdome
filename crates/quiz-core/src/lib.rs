@@ -7,6 +7,7 @@ pub mod layout;
 pub mod media;
 pub mod media_player;
 pub mod model;
+pub mod pronunciation;
 pub mod results;
 pub mod settings;
 pub mod sheet;
@@ -42,6 +43,7 @@ pub use model::{
     MIN_EVERYONE_ANSWERS, SCHEMA_VERSION,
 };
 pub use sheet::{defused, export_table, import_tables, rows_without_correct, CellType, ImportIssue, ImportNote, ImportedRows, Notes, Place, SheetError, Table, TypedCell};
+pub use pronunciation::Pronunciation;
 pub use text::file_key;
 pub use text_limits::TextField;
 pub use stage::{Stage, LAST_SECONDS_MS};
@@ -49,7 +51,7 @@ pub use sound_board::{BoardChange, BoardError, Pad, PadClick, PadColor, PadSourc
 pub use sounds::{is_sound_id, QuizSounds, SoundChoice, SoundSlot, DEFAULT_EFFECTS_VOLUME, DEFAULT_MUSIC_VOLUME, MAX_SOUND_ID_LEN, MAX_SOUND_VOLUME};
 pub use style::{
     Color, FontName, Gradient, GradientKind, SlideStyle, TextAlign, TextSize, TextStyle, TimerDesign, Transparency, MAX_FONT_NAME_CHARS, MAX_TEXT_SIZE,
-    MAX_TRANSPARENCY, MIN_TEXT_SIZE,
+    MAX_TRANSPARENCY, MIN_TEXT_SIZE, NORMAL_TEXT_PX, TEXT_LEVELS, TEXT_PX, stored_text_size,
 };
 pub use theme::{
     is_theme_id, resolve_themes, Corners, HeadingCase, Ignored, ResolvedThemes, ScreenKey, SkippedTheme, Theme, ThemeError, ThemeFile, ThemeManifest,
@@ -100,10 +102,20 @@ mod ui_constants {
             ("MIN_TEXT_SIZE", crate::MIN_TEXT_SIZE.to_string()),
             ("MAX_TEXT_SIZE", crate::MAX_TEXT_SIZE.to_string()),
             ("MAX_FONT_NAME_CHARS", crate::MAX_FONT_NAME_CHARS.to_string()),
+            ("TEXT_PX", format!("{{ {} }} as const", crate::TEXT_PX.iter().map(|(name, px)| format!("{name}: {px}")).collect::<Vec<_>>().join(", "))),
+            ("NORMAL_TEXT_PX", crate::NORMAL_TEXT_PX.to_string()),
+            (
+                "TEXT_LEVELS",
+                format!(
+                    "{{ {} }} as const",
+                    crate::TEXT_LEVELS.iter().map(|(name, shown, bold)| format!("{name}: {{ shown: {shown}, bold: {bold} }}")).collect::<Vec<_>>().join(", ")
+                ),
+            ),
             ("MAX_TRANSPARENCY", crate::MAX_TRANSPARENCY.to_string()),
             ("MAX_CATEGORY_NAME_CHARS", crate::MAX_CATEGORY_NAME_CHARS.to_string()),
             ("FULL_SHARE", crate::FULL_SHARE.to_string()),
             ("TEXT_LIMITS", text_limits()),
+            ("MAX_PRONUNCIATIONS", crate::text_limits::MAX_PRONUNCIATIONS.to_string()),
             ("DEFAULT_QUIZ_SETTINGS", format!("{} as const", serde_json::to_string(&crate::QuizSettings::default()).unwrap())),
             ("MAX_ALL_ANSWERED_DELAY_S", crate::MAX_ALL_ANSWERED_DELAY_S.to_string()),
             ("MAX_AFTER_REVEAL_DELAY_S", crate::MAX_AFTER_REVEAL_DELAY_S.to_string()),

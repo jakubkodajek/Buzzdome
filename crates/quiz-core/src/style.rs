@@ -14,6 +14,31 @@ pub const MIN_TEXT_SIZE: u16 = 50;
 pub const MAX_TEXT_SIZE: u16 = 200;
 /// Longest font name, in characters.
 pub const MAX_FONT_NAME_CHARS: usize = 64;
+
+/// The size, in stage pixels, at which the projector draws each text at
+/// its theme's size (100 %), by how it is drawn: a title, a smaller one
+/// (the end of a round, the podium), a question, one beside a picture or a
+/// video, a slide's text, an explanation and an answer. `app/src/host/slide.css`
+/// draws them so (a UI test reads it there).
+pub const TEXT_PX: [(&str, u16); 7] =
+    [("title", 110), ("smallTitle", 80), ("question", 66), ("mediaQuestion", 56), ("text", 48), ("explanation", 50), ("answer", 52)];
+
+/// The size of a slide's normal text, in stage pixels: the 100 % the
+/// editor shows every text's size as a share of.
+pub const NORMAL_TEXT_PX: u16 = 48;
+
+/// The editor's text levels, as in Markdown: each one's size in percent of
+/// the normal text (`NORMAL_TEXT_PX`), and whether it is bold. A quiz file
+/// stores a level as the text's `size` (in percent of its own theme size)
+/// and `bold`.
+pub const TEXT_LEVELS: [(&str, u16, bool); 5] = [("h1", 200, true), ("h2", 160, true), ("h3", 130, true), ("h4", 115, true), ("normal", 100, false)];
+
+/// The `size` a text drawn at `text_px` stores to show at `percent` of
+/// the normal text, within the sizes a quiz file holds; none when out of them.
+pub fn stored_text_size(percent: u16, text_px: u16) -> Option<u16> {
+    let size = (f64::from(percent) * f64::from(NORMAL_TEXT_PX) / f64::from(text_px)).round() as u16;
+    (MIN_TEXT_SIZE..=MAX_TEXT_SIZE).contains(&size).then_some(size)
+}
 /// Most transparency, in percent: the fill no longer shows.
 pub const MAX_TRANSPARENCY: u8 = 100;
 
@@ -454,6 +479,11 @@ mod tests {
     #[test]
     fn sizes_and_transparency_stay_in_range() {
         assert!(TextSize::try_from(MIN_TEXT_SIZE).is_ok() && TextSize::try_from(MAX_TEXT_SIZE).is_ok());
+        // The normal text is the slide's text, and a level stores as the share of its own text's size.
+        assert_eq!(TEXT_PX.iter().find(|(name, _)| *name == "text").map(|(_, px)| *px), Some(NORMAL_TEXT_PX));
+        assert_eq!(stored_text_size(200, 110), Some(87), "an H1 title");
+        assert_eq!(stored_text_size(200, 48), Some(200), "an H1 text");
+        assert_eq!(stored_text_size(100, 110), None, "a title as small as normal text is out of the range");
         assert!(TextSize::try_from(MIN_TEXT_SIZE - 1).is_err() && TextSize::try_from(MAX_TEXT_SIZE + 1).is_err());
         assert!(Transparency::try_from(MAX_TRANSPARENCY).is_ok() && Transparency::try_from(MAX_TRANSPARENCY + 1).is_err());
     }

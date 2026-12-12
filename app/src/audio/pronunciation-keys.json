@@ -1,0 +1,194 @@
+[
+  {
+    "a": "Dvořák",
+    "b": "Dvořák",
+    "same": true,
+    "why": "composed and decomposed accents",
+    "keyA": "dvořák",
+    "keyB": "dvořák"
+  },
+  {
+    "a": "Dvořák",
+    "b": "Dvorak",
+    "same": false,
+    "why": "accents matter",
+    "keyA": "dvořák",
+    "keyB": "dvorak"
+  },
+  {
+    "a": "Sean Connery",
+    "b": " Sean   Connery ",
+    "same": true,
+    "why": "spaces around and runs of spaces",
+    "keyA": "sean connery",
+    "keyB": "sean connery"
+  },
+  {
+    "a": "O’Neill",
+    "b": "O'Neill",
+    "same": true,
+    "why": "every apostrophe alike",
+    "keyA": "o'neill",
+    "keyB": "o'neill"
+  },
+  {
+    "a": "O‘Neill",
+    "b": "OʼNeill",
+    "same": true,
+    "why": "every apostrophe alike",
+    "keyA": "o'neill",
+    "keyB": "o'neill"
+  },
+  {
+    "a": "Connery",
+    "b": "connery",
+    "same": true,
+    "why": "an ordinary word in either case",
+    "keyA": "connery",
+    "keyB": "connery"
+  },
+  {
+    "a": "Goethe",
+    "b": "GOETHE",
+    "same": false,
+    "why": "a word all in capitals only as written",
+    "keyA": "goethe",
+    "keyB": "GOETHE"
+  },
+  {
+    "a": "CONNERY",
+    "b": "Connery",
+    "same": false,
+    "why": "a word all in capitals only as written",
+    "keyA": "CONNERY",
+    "keyB": "connery"
+  },
+  {
+    "a": "NATO",
+    "b": "nato",
+    "same": false,
+    "why": "a word all in capitals only as written",
+    "keyA": "NATO",
+    "keyB": "nato"
+  },
+  {
+    "a": "NATO",
+    "b": "NATO",
+    "same": true,
+    "why": "as written",
+    "keyA": "NATO",
+    "keyB": "NATO"
+  },
+  {
+    "a": "A",
+    "b": "a",
+    "same": false,
+    "why": "a word of one letter only as written",
+    "keyA": "A",
+    "keyB": "a"
+  },
+  {
+    "a": "a",
+    "b": "a",
+    "same": true,
+    "why": "as written",
+    "keyA": "a",
+    "keyB": "a"
+  },
+  {
+    "a": "Sean CONNERY",
+    "b": "sean connery",
+    "same": true,
+    "why": "a phrase with small letters is not all in capitals",
+    "keyA": "sean connery",
+    "keyB": "sean connery"
+  },
+  {
+    "a": "ČSSR",
+    "b": "čssr",
+    "same": false,
+    "why": "capitals with accents",
+    "keyA": "ČSSR",
+    "keyB": "čssr"
+  },
+  {
+    "a": "Čapek",
+    "b": "čapek",
+    "same": true,
+    "why": "an accented capital in an ordinary word",
+    "keyA": "čapek",
+    "keyB": "čapek"
+  },
+  {
+    "a": "Sean\tConnery",
+    "b": "Sean Connery",
+    "same": true,
+    "why": "a tab is a space",
+    "keyA": "sean connery",
+    "keyB": "sean connery"
+  },
+  {
+    "a": "﻿Connery",
+    "b": "Connery",
+    "same": true,
+    "why": "U+FEFF is no part of a word",
+    "keyA": "connery",
+    "keyB": "connery"
+  },
+  {
+    "a": "SeanConnery",
+    "b": "Sean Connery",
+    "same": true,
+    "why": "U+0085 is a space on both sides",
+    "keyA": "sean connery",
+    "keyB": "sean connery"
+  },
+  {
+    "a": "Sean Connery",
+    "b": "Sean Connery",
+    "same": true,
+    "why": "a no-break space is a space",
+    "keyA": "sean connery",
+    "keyB": "sean connery"
+  },
+  {
+    "a": "İstanbul",
+    "b": "i̇stanbul",
+    "same": true,
+    "why": "capital I with a dot in small letters",
+    "keyA": "i̇stanbul",
+    "keyB": "i̇stanbul"
+  },
+  {
+    "a": "Οδυσσεύς",
+    "b": "ΟΔΥΣΣΕΥΣ",
+    "same": false,
+    "why": "a word in capitals stays as written",
+    "keyA": "οδυσσεύς",
+    "keyB": "ΟΔΥΣΣΕΥΣ"
+  },
+  {
+    "a": "Σοφός",
+    "b": "σοφός",
+    "same": true,
+    "why": "a final sigma in small letters",
+    "keyA": "σοφός",
+    "keyB": "σοφός"
+  },
+  {
+    "a": "Karel Ⅳ",
+    "b": "karel ⅳ",
+    "same": true,
+    "why": "a Roman numeral sign is a letter",
+    "keyA": "karel ⅳ",
+    "keyB": "karel ⅳ"
+  },
+  {
+    "a": "ⅣⅤ",
+    "b": "ⅳⅴ",
+    "same": false,
+    "why": "Roman numeral signs in capitals stay as written",
+    "keyA": "ⅣⅤ",
+    "keyB": "ⅳⅴ"
+  }
+]

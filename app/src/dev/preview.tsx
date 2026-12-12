@@ -812,6 +812,13 @@ const editorQuiz: Quiz = {
       style: { headline: { color: "#ffd54a", bold: true }, answers: { fill: { from: "#3a1c71", to: "#d76d77", kind: "horizontal" } } },
     },
   ],
+  // The pronunciation list in the quiz settings: words found in the quiz, and one that is not (a typo shows as found nowhere).
+  pronunciations: [
+    { word: "Sněžka", sayAs: "Sněška" },
+    { word: "Vltava", sayAs: "Vltava" },
+    { word: "Ostrava", sayAs: "Ostrava" },
+    { word: "Connery", sayAs: "Koneri" },
+  ],
 };
 
 /** What the backend's check finds in the editor's quiz, as `quizChecks` asks. */
@@ -1341,7 +1348,7 @@ mockIPC(
           { type: "insertSlides", after, slides: SHEET_IMPORT.slides },
         ];
         const summary = "Přidal jsem 3 kola o Praze za vybraný snímek a kvíz jsem pojmenoval Praha.";
-        return new Promise((resolve) => setTimeout(() => resolve({ changes, leftOut: aiModel === "webpartly" ? 1 : 0, summary, sources, webFailed: aiModel === "webpartly" }), 800));
+        return new Promise((resolve) => setTimeout(() => resolve({ changes, leftOut: aiModel === "webpartly" ? 1 : 0, dropped: [], summary, sources, webFailed: aiModel === "webpartly" }), 800));
       }
       case "editor_chat_local_model": {
         called.push({ cmd, ...(payload as object) });

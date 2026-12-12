@@ -71,6 +71,7 @@ export function TableView({ quiz, current, selected, onSelect, onOpen, editingFo
       trimSound: () => now().trimSound(),
       trimVideo: () => now().trimVideo(),
       normalizeSound: () => now().normalizeSound(),
+      openPronunciations: (word) => now().openPronunciations?.(word),
     };
   }, [latest]);
   const select = useCallback((index: number, keys: ClickKeys) => latest.current.onSelect(index, keys), [latest]);

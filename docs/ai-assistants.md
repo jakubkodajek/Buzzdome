@@ -216,7 +216,7 @@ a `.quiz` file.
 | `look_at_picture` | Shows the assistant a PNG, JPEG, GIF or WebP picture of up to 3 MB. |
 | `add_media` | Copies files into a quiz folder and returns their names in the quiz (`media/...`). |
 | `write_quiz` | Writes a whole quiz as the folder's `quiz.json` and lists its problems. |
-| `change_quiz` | Changes a folder's `quiz.json` as the quiz editor does: adds, edits (a JSON merge patch, RFC 7386), deletes and moves slides by their number, and changes the quiz's title, theme, settings, sounds, welcome screen and categories; the same changes the quiz editor's AI assistant makes (`quiz_ai::quiz_edits`). A slide given a category takes on its look, as in the editor. It says how many were made and left out, and lists the quiz's problems; `quiz.json` is written again whole, so a value it had that the app cannot read (a colour that is not hex, say) is not kept, and its `leftOut` names each, worded as `check_quiz` words it. |
+| `change_quiz` | Changes a folder's `quiz.json` as the quiz editor does: adds, edits (a JSON merge patch, RFC 7386), deletes and moves slides by their number, and changes the quiz's title, theme, settings (reading aloud too), sounds, welcome screen, categories and pronunciation list; with slides go a question's `readAs`, a free `layout` and text styles (headings 1 to 4 written as `size` and `bold`, `quiz_format` says how). The same changes the quiz editor's AI assistant makes (`quiz_ai::quiz_edits`). A slide given a category takes on its look, as in the editor. It says how many were made and left out, and lists the quiz's problems; `quiz.json` is written again whole, so a value it had that the app cannot read (a colour that is not hex, say) is not kept, and its `leftOut` names each, worded as `check_quiz` words it. |
 | `read_quiz` | Returns a quiz folder's `quiz.json`. |
 | `check_quiz` | Checks a quiz folder or `.quiz` file as the app does, without unpacking the file's media. |
 | `save_quiz_file` | Makes the `.quiz` file; refuses a quiz with problems, and an existing file unless `replace` is given. |
@@ -329,7 +329,9 @@ conversation: anything the editor can do (Jakub, 2026-11-24):
    selected. A slide or field of the quiz the quizmaster changed while the
    model wrote keeps the quizmaster's change. The panel shows the model's
    summary and how many changes were made, left out and kept as the
-   quizmaster had them. Changes asked for one quiz are not made in another
+   quizmaster had them, and each value a change wrote that the quiz could
+   not read (a size past its range, a pronunciation entry over its length
+   or past a full list), worded as File › Info words it. Changes asked for one quiz are not made in another
    opened meanwhile.
 
 A request stays small (at most 16 pictures and 20,000 characters of

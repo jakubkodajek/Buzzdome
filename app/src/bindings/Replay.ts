@@ -7,6 +7,6 @@ import type { Span } from "./Span";
  */
 export type Replay = { part: Span, 
 /**
- * Time between the reveal and the start of `part`.
+ * Time between the reveal and the start of `part`, up to `MAX_REPLAY_DELAY_MS`.
  */
 delayMs: number, };

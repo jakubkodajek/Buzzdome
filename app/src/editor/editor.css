@@ -3090,6 +3090,95 @@
   color: var(--muted);
 }
 
+/* The quiz's pronunciation list: word, how to say it, then its try, removal and how often the quiz has it. */
+.pronunciation-rows {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) minmax(150px, auto);
+  align-items: center;
+  gap: 6px 10px;
+  max-width: 640px;
+  margin: 8px 0 14px;
+  /* A long list scrolls in its own box, its head staying in view. */
+  max-height: min(480px, 55vh);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.pronunciation-head span {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+}
+
+.pronunciation-filter {
+  max-width: 320px;
+  margin-top: 4px;
+}
+
+/* A text the voice reads, with the way to the quiz's pronunciation list under it. */
+.with-pronunciations {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.with-pronunciations .pronunciations-link {
+  align-self: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+
+.studio .pronunciations-link {
+  display: inline-block;
+  margin: 4px 0 8px;
+}
+
+.pronunciation-head,
+.pronunciation-row {
+  display: contents;
+}
+
+.pronunciation-head span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pronunciation-head span:last-child {
+  grid-column: span 2;
+}
+
+.pronunciation-row input {
+  min-width: 0;
+  font-size: 14px;
+}
+
+.pronunciation-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pronunciation-count {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* What wants a look: a word twice, no word or no way to say it, a form of the word the entry misses. */
+.pronunciation-count.warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+/* A word the quiz does not have (yet): often a typo, or a word for a quiz still being written. */
+.pronunciation-count.none {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .sound-rows {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(200px, 260px) auto;

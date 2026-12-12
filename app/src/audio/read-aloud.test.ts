@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUIZ_SETTINGS } from "../bindings/Constants";
 import { translator } from "../i18n";
+import { settingsOf } from "../quiz";
 import type { GameView, Quiz, QuizSettings, ReadAloud, Slide } from "../types";
 import {
   answerLine,
@@ -11,6 +12,7 @@ import {
   momentOf,
   pickSystemVoice,
   READ_ALOUD_CHOICES,
+  readTexts,
   readingSwitchedOn,
   readingTapped,
   sampleUrl,
@@ -126,6 +128,30 @@ describe("infoLine", () => {
     // A slide whose own text is empty starts with its first text box.
     expect(infoLine({ ...explanation(""), layout: [box("Vltava")] }, settings)).toEqual({ ...said, question: "Vltava" });
   });
+
+  it("says each line of a text as a sentence, and text boxes from the top, then from the left", () => {
+    expect(infoLine(explanation("Kolo 2\nZeměpis"), settings)).toEqual({ ...said, question: "Kolo 2. Zeměpis" });
+    const box = (text: string, x: number, y: number) => ({ kind: "text" as const, text, x, y, w: 200, h: 100 });
+    const laidOut: Slide = { ...explanation(""), layout: [box("Dole", 0, 500), box("Vpravo", 600, 0), box("Vlevo", 0, 0)] };
+    expect(infoLine(laidOut, settings)).toEqual({ ...said, question: "Vlevo. Vpravo. Dole" });
+  });
+
+  it("goes on over a line broken by hand in the middle of a sentence", () => {
+    expect(infoLine(explanation("Hlavní město\nčeské republiky"), settings)?.question).toBe("Hlavní město české republiky");
+    expect(infoLine(explanation("Nejdelší řeka\nprotéká Prahou\n- Vltava"), settings)?.question).toBe("Nejdelší řeka protéká Prahou. - Vltava");
+    expect(infoLine(explanation("Bitva na\nBílé hoře\nV roce\n1620"), settings)?.question).toBe("Bitva na Bílé hoře. V roce 1620");
+    expect(infoLine(explanation("Kolo 2\nZeměpis"), settings)?.question).toBe("Kolo 2. Zeměpis");
+  });
+
+  it("says nothing for a text with no letter or digit", () => {
+    expect(infoLine(explanation(" – "), settings)).toBeNull();
+  });
+
+  it("says a right answer that is only a sign the voice says in words", () => {
+    const signs = withRight(question("Znak?", ["%", "§"]), [[0, 100]]);
+    expect(answerLine(signs, settings)?.answers).toEqual(["%", ""]);
+    expect(answerLine(withRight(question("Znak?", ["?", "§"]), [[0, 100]]), settings)).toBeNull();
+  });
 });
 
 describe("showReading", () => {
@@ -196,6 +222,7 @@ describe("lineText", () => {
 
   it("joins the title, the question and the answers a system voice reads instead", () => {
     expect(lineText({ ...said, title: "Kolo 2", question: "Kde?", answers: ["Brno", "", "Praha"] })).toBe("Kolo 2. Kde? Brno. Praha.");
+    expect(lineText({ ...said, question: "Hlavní město –", answers: ["Brno,", "Řekl „Ahoj!“", "x;"] })).toBe("Hlavní město. Brno. Řekl „Ahoj!“ x;");
   });
 });
 
@@ -217,6 +244,33 @@ describe("showLines", () => {
     ]);
     expect(voiceLine(question("  ", []), settings)).toBeNull();
     expect(voiceLine(null, settings)).toBeNull();
+  });
+});
+
+describe("the pronunciation list", () => {
+  const dictionary = [{ word: "Connery", sayAs: "Koneri" }, { word: "Bond", sayAs: "Bont" }];
+  const film = withRight(question("Kdo hrál Bonda po Connerym?", ["Connery", "Moore"]), [[0, 100]]);
+
+  it("applies to every line the voice reads: questions, read-as texts, answers, right answers and info slides", () => {
+    expect(voiceLine(film, settings, "questionAndAnswers", dictionary)?.answers).toEqual(["Koneri", "Moore"]);
+    expect(voiceLine({ ...film, readAs: "Kdo je Connery?" } as Slide, settings, "question", dictionary)?.question).toBe("Kdo je Koneri?");
+    expect(answerLine(film, settings, dictionary)?.answers).toEqual(["Koneri", ""]);
+    expect(infoLine(billboard("Bond", "Sean Connery"), settings, dictionary)).toEqual({ ...said, title: "Bont", question: "Sean Koneri" });
+    const view = { slide: film, settings, readAloud: "question", readCorrectAnswer: true, readInfoSlides: true, pronunciations: dictionary };
+    expect(showReading({ ...view, phase: { phase: "question", step: "ready" } } as unknown as GameView)?.line.question).toBe("Kdo hrál Bonda po Connerym?");
+    expect(showReading({ ...view, phase: { phase: "question", step: "revealed", winner: null } } as unknown as GameView)?.line.answers).toEqual(["Koneri", ""]);
+    expect(lineText(answerLine(film, settings, dictionary)!)).toBe("Správná odpověď je za Á. Koneri.");
+  });
+
+  it("is what the show's clips are prepared with", () => {
+    const quiz = { slides: [film], settings, pronunciations: dictionary } as unknown as Quiz;
+    const switches = { readAloud: "questionAndAnswers", readCorrectAnswer: false, readInfoSlides: false } as const;
+    expect(showLines(quiz, switches)[0].answers).toEqual(["Koneri", "Moore"]);
+  });
+
+  it("is looked up in every text the voice can read, as written", () => {
+    const quiz = { slides: [{ ...film, readAs: "Kdo?" }, billboard("Kolo", "Bond"), explanation("Proto.")], settings, pronunciations: dictionary } as unknown as Quiz;
+    expect(readTexts(quiz.slides, settingsOf(quiz))).toEqual(["", "Kdo?", "Connery", "Moore", "Kolo", "Bond", "", "Proto."]);
   });
 });
 
