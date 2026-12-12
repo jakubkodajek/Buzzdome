@@ -101,11 +101,15 @@ const TEXT_REACH_PX = 4;
  * layout a press goes through the empty part of a box, where it draws no
  * line of its text, to an object behind it that draws something there, so
  * a large text box laid over a heading does not keep it from being picked
- * (the box is picked where nothing behind it is drawn).
+ * (the box is picked where nothing behind it is drawn). A press anywhere in
+ * the `selected` object's frame keeps it, so its empty part moves it,
+ * unless another object draws something over it there.
  */
-export function elementAtPoint(stack: readonly Element[], x: number, y: number): ElementId {
+export function elementAtPoint(stack: readonly Element[], x: number, y: number, selected: ElementId | null = null): ElementId {
   let frame: Element | null = null;
   for (const element of stack) {
+    // The selected object anywhere in its frame, unless something drawn over it was met first.
+    if (selected !== null && elementAt(element) === selected) return selected;
     const text = element.closest(FREE_TEXT);
     if (text) {
       if (textAt(text, x, y)) return elementAt(text);

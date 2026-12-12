@@ -57,4 +57,18 @@ describe("a press on the canvas", () => {
     expect(elementAtPoint([stage], 5, 5)).toBe("slide");
     expect(elementAtPoint([], 5, 5)).toBe("slide");
   });
+
+  it("keeps the selected object where its frame is empty, over a heading", () => {
+    const { $, stage } = freeSlide();
+    const stack = [$("box"), $("box").parentElement!, $("title"), $("title").parentElement!.parentElement!, stage];
+    expect(elementAtPoint(stack, 50, 30, "item-3")).toBe("item-3");
+  });
+
+  it("picks what is drawn over the selected object, not the selected one", () => {
+    const { $, stage } = freeSlide();
+    const stack = [$("text"), $("box"), $("box").parentElement!, $("title"), $("title").parentElement!.parentElement!, stage];
+    expect(elementAtPoint(stack, 50, 110, "title")).toBe("item-3");
+    // Where the box draws nothing, the selected heading under it keeps the press.
+    expect(elementAtPoint(stack, 50, 30, "title")).toBe("title");
+  });
 });

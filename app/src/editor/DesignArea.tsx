@@ -102,13 +102,8 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     if (band) others.push({ x: 0, y: bandLimit(band), w: STAGE_WIDTH, h: 0 });
     setDrag({ target: on, handle, start, from: { x: event.clientX, y: event.clientY }, scale: found.scale, drawn: measured, others, now: null });
   };
-  /** What a press means: the selected object anywhere in its frame (so its empty part moves it), else `pressedAt`. */
-  const pressAt = (event: MouseEvent | PointerEvent): ElementId => {
-    const selected = target ? area.current?.querySelector(`[data-element="${element}"]`) : null;
-    const box = selected?.getBoundingClientRect();
-    const inside = box && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-    return inside ? element : pressedAt(event);
-  };
+  /** What a press means (`elementAtPoint`): the selected object anywhere in its frame, unless something is drawn over it there. */
+  const pressAt = (event: MouseEvent | PointerEvent): ElementId => pressedAt(event, target ? element : null);
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return;
     cancelled.current = false;
@@ -253,8 +248,8 @@ function keepsShape(slide: Slide, target: LayoutTarget, handle: Handle): boolean
 }
 
 /** The part of the slide a press means: through the empty part of a free layout's box (`elementAtPoint`). */
-function pressedAt(event: MouseEvent | PointerEvent): ElementId {
-  return elementAtPoint(document.elementsFromPoint(event.clientX, event.clientY), event.clientX, event.clientY);
+function pressedAt(event: MouseEvent | PointerEvent, selected: ElementId | null): ElementId {
+  return elementAtPoint(document.elementsFromPoint(event.clientX, event.clientY), event.clientX, event.clientY, selected);
 }
 
 /**
