@@ -61,18 +61,34 @@ describe("the editor's context menus", () => {
 
   it("offer a medium's tools on it, and the background's on the slide", () => {
     const wholeSlide = [t("cutSlide"), t("copySlide"), t("pasteSlide")];
-    expect(menu({ kind: "canvas", element: "sound" })).toEqual(["edit", "changeMedia", "removeMedia", "-", "trimSound", "normalizeSound", "-", ...wholeSlide]);
+    const layout = ["-", "bringToFront", "sendToBack", "resetLayout"];
+    expect(menu({ kind: "canvas", element: "sound" })).toEqual(["edit", "changeMedia", "removeMedia", "-", "trimSound", "normalizeSound", ...layout, "-", ...wholeSlide]);
     expect(menu({ kind: "canvas", element: "video" })).toContain("trimVideo");
     expect(menu({ kind: "canvas", element: "picture" })).not.toContain("trimVideo");
     expect(menu({ kind: "canvas", element: "slide" }, context(question, ["toggleBackground", "removeBackground"]))).toEqual([
       "edit",
       "-",
       "insertBackground",
+      ...layout,
       "-",
       "cut",
       "copy",
       "paste",
     ]);
-    expect(menu({ kind: "canvas", element: "timer" })).toEqual(["edit", "-", ...wholeSlide]);
+    expect(menu({ kind: "canvas", element: "timer" })).toEqual(["edit", ...layout, "-", ...wholeSlide]);
+  });
+
+  it("offer an object of the free layout its removal and arranging, leaving out what cannot be done now", () => {
+    const wholeSlide = [t("cutSlide"), t("copySlide"), t("pasteSlide")];
+    expect(menu({ kind: "canvas", element: "item-2" }, context(question, ["sendToBack"]))).toEqual([
+      "edit",
+      "removeObject",
+      "-",
+      "bringToFront",
+      "resetLayout",
+      "-",
+      ...wholeSlide,
+    ]);
+    expect(menu({ kind: "canvas", element: "question" }, context(question, ["bringToFront", "sendToBack", "resetLayout"]))).toEqual(["edit", "-", ...wholeSlide]);
   });
 });

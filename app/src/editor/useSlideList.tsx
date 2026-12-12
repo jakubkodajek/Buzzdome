@@ -104,8 +104,9 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
   const first = firstItem(selection, slides, fixedShown);
   const last = lastItem(selection, slides, fixedShown);
   const actions: Record<SlideListActionId, Action> = {
+    // While a part of the slide is selected, the clipboard still takes whole slides and says so.
     cut: {
-      label: t("cut"),
+      label: t(element === "slide" ? "cut" : "cutSlide"),
       icon: <CutIcon />,
       keys: ["Ctrl+X"],
       disabled: noSlide,
@@ -115,16 +116,17 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
         removeSelected();
       },
     },
-    copy: { label: t("copy"), icon: <CopyIcon />, keys: ["Ctrl+C"], disabled: noSlide, run: () => inOrder.length > 0 && setClipboard(inOrder) },
+    copy: { label: t(element === "slide" ? "copy" : "copySlide"), icon: <CopyIcon />, keys: ["Ctrl+C"], disabled: noSlide, run: () => inOrder.length > 0 && setClipboard(inOrder) },
     paste: {
-      label: t("paste"),
+      label: t(element === "slide" ? "paste" : "pasteSlide"),
       icon: <PasteIcon />,
       keys: ["Ctrl+V"],
       disabled: !quiz || !clipboard,
       run: () => quiz && clipboard && insert(withFreshIds(quiz, clipboard), index + 1),
     },
     delete: {
-      label: t("deleteSlide"),
+      // While a part of the slide is selected, it says that it deletes the whole slide.
+      label: t(element === "slide" ? "deleteSlide" : "deleteWholeSlide"),
       icon: <TrashIcon />,
       // Delete removes what is selected: the slides only while no part of one is (a picture, video or sound goes by itself).
       keys: element === "slide" ? ["Delete", "Backspace"] : undefined,

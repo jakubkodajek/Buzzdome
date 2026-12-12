@@ -5,7 +5,7 @@
 import type { StringKey, Translate } from "../i18n";
 import { isCorrect, plays } from "../quiz";
 import type { Slide } from "../types";
-import { answerIndex, type ElementId } from "./elements";
+import { answerIndex, itemIndex, type ElementId } from "./elements";
 import { slideProperties, type SlideEditing, type SlideProperties } from "./properties";
 import { commonRows, type PropertyRow } from "./property-rows";
 import { headlinePart, STYLED_PARTS, styledParts, type StyledPart } from "./slides";
@@ -74,6 +74,12 @@ function propertyPages(slide: Slide, element: ElementId, { slide: rows, style }:
   const part = lookPartOf(slide, element);
   const lookPage = part ? [page("design", [look(part)])] : [];
 
+  const item = itemIndex(element);
+  const object = item !== null ? slide.layout?.[item] : undefined;
+  if (item !== null && object?.kind === "text") {
+    return [page("text", [{ title: "sectionText", rows: [rows.boxText(item, object.text)] }]), page("design", [{ title: "sectionTextLook", rows: style.boxLook(item) }])];
+  }
+  if (item !== null && object?.kind === "picture") return [page("media", [{ title: "mediaPicture", rows: [rows.layoutPicture(item, object.file)] }])];
   if (answer !== null && slide.type === "question") {
     return [
       page("text", [

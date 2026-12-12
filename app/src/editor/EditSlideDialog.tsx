@@ -7,6 +7,7 @@ import { hasTitle, isCorrect, SLIDE_TYPE_LABEL } from "../quiz";
 import type { QuestionSlide, Slide } from "../types";
 import { Dialog } from "./controls";
 import type { ElementId } from "./elements";
+import { changeTextBox } from "./layout-edits";
 import { answerLimits, removeAnswer, setAnswerAt, toggleCorrect } from "./slides";
 
 const FORM_ID = "edit-slide";
@@ -104,6 +105,7 @@ export function EditSlideDialog(props: {
             />
           </label>
         )}
+        <TextBoxFields slide={draft} onChange={setDraft} />
         <label className="field">
           <span>{t("notes")}</span>
           <textarea rows={3} maxLength={TEXT_LIMITS.notes} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
@@ -111,6 +113,25 @@ export function EditSlideDialog(props: {
       </form>
     </Dialog>
   );
+}
+
+/** The text boxes of the slide's free layout, numbered when it has several. */
+function TextBoxFields({ slide, onChange }: { slide: Slide; onChange: (slide: Slide) => void }) {
+  const { t } = useApp();
+  const boxes = (slide.layout ?? []).flatMap((item, i) => (item.kind === "text" ? [{ i, text: item.text }] : []));
+  return boxes.map(({ i, text }, n) => (
+    <label key={i} className="field">
+      <span>{boxes.length > 1 ? `${t("textBox")} ${n + 1}` : t("textBox")}</span>
+      <textarea
+        data-field={`item-${i}`}
+        rows={3}
+        maxLength={TEXT_LIMITS.text}
+        placeholder={t("textBoxPlaceholder")}
+        value={text}
+        onChange={(e) => onChange(changeTextBox(slide, i, { text: e.target.value }))}
+      />
+    </label>
+  ));
 }
 
 function QuestionFields({ question, onChange }: { question: QuestionSlide; onChange: (question: QuestionSlide) => void }) {

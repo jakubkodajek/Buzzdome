@@ -12,6 +12,7 @@ import {
   MAX_EVERYONE_ANSWERS,
   MAX_GAIN_DB,
   MAX_INTRO_PAUSE_MS,
+  MAX_LAYOUT_ITEMS,
   MAX_POINTS,
   MAX_REPLAY_DELAY_MS,
   MAX_TIME_LIMIT_S,
@@ -21,6 +22,7 @@ import {
   NEW_VIDEO_INTRO_PAUSE_MS,
   TEXT_LIMITS,
 } from "../bindings/Constants";
+import { partsOf, takesLayout } from "../host/layout";
 import { hasTitle, isCorrect, plays, slideTitle } from "../quiz";
 import type {
   AnswerMode,
@@ -28,10 +30,12 @@ import type {
   Category,
   CorrectAnswer,
   Gradient,
+  LayoutItem,
   Quiz,
   QuestionSlide,
   Replay,
   Slide,
+  SlidePart,
   SlideStyle,
   SlideType,
   SoundClip,
@@ -41,6 +45,7 @@ import type {
   TimerDesign,
   VideoClip,
 } from "../types";
+import { changeTextBox } from "./layout-edits";
 
 /** Answers a new everyone-answers question starts with: one per buzzer button. */
 const DEFAULT_ANSWERS = MAX_EVERYONE_ANSWERS;
@@ -116,6 +121,11 @@ export function setEditedTexts(slide: Slide, opened: Slide, edited: Slide): Slid
   if (next.type === "question" && edited.type === "question" && opened.type === "question") {
     if (edited.answers !== opened.answers || edited.correct !== opened.correct) next = { ...next, answers: edited.answers, correct: edited.correct };
   }
+  // The text boxes typed into, where they still are.
+  edited.layout?.forEach((item, i) => {
+    const before = opened.layout?.[i];
+    if (item.kind === "text" && before?.kind === "text" && item.text !== before.text) next = changeTextBox(next, i, { text: item.text });
+  });
   return next;
 }
 
@@ -126,7 +136,8 @@ export function setEditedTexts(slide: Slide, opened: Slide, edited: Slide): Slid
  * replay parts of the sound and video; without a clock, a video effect,
  * and a sound waiting for the clock plays when the slide opens; on a
  * ranking, the picture and video. The headline is cut to the most the
- * new type's field takes (`TEXT_LIMITS`). The fill behind the slide and the clock's
+ * new type's field takes (`TEXT_LIMITS`). A free layout keeps its own
+ * objects and the parts the new type has (none on a ranking). The fill behind the slide and the clock's
  * design stay, and the headline keeps its look (`headlinePart`); the texts
  * that start anew start with the theme's look.
  */
@@ -139,8 +150,39 @@ export function convertSlide(slide: Slide, type: SlideType): Slide {
   const video = slide.video && !clockAndReveal ? { ...slide.video, replay: null, effect: null } : slide.video;
   const media = pictureAndVideo ? { picture: slide.picture, video } : { picture: null, video: null };
   const blank: Slide = { ...newSlide(type, id), notes, ...media, sound, background, category };
-  const converted = setHeadline(blank, firstChars(slideTitle(slide), TEXT_LIMITS[headlineField(blank)]));
+  const headed = setHeadline(blank, firstChars(slideTitle(slide), TEXT_LIMITS[headlineField(blank)]));
+  const layout = slide.layout && convertedLayout(slide.layout, type);
+  const converted = takesLayout(type) && layout ? { ...headed, layout } : headed;
   return withStyle(converted, { fill: slide.style?.fill, timer: slide.style?.timer, [headlinePart(type)]: slide.style?.[headlinePart(slide.type)] });
+}
+
+/** What a part of a slide is for, so a free layout keeps a part's frame for the new type's part that is for the same. */
+const PART_ROLE: Record<SlidePart, string> = { title: "heading", question: "heading", explained: "heading", text: "body", media: "media", timer: "timer", answers: "answers" };
+
+/**
+ * A free layout for a slide changed to `type`: its pictures and text boxes
+ * where they were; a part where the new type has one for the same
+ * (`PART_ROLE`: a billboard's title is a question's question), in its
+ * frame; and the new type's other parts in their default frames over the
+ * rest, so no picture or text box of the layout covers them, while the
+ * layout has room for them.
+ */
+export function convertedLayout(layout: readonly LayoutItem[], type: SlideType): LayoutItem[] {
+  const parts = partsOf(type);
+  const placed = new Set<SlidePart>();
+  const kept = layout.flatMap((item): LayoutItem[] => {
+    if (item.kind !== "part") return [item];
+    const same = parts.find((p) => PART_ROLE[p.part] === PART_ROLE[item.part] && !placed.has(p.part));
+    if (!same) return [];
+    placed.add(same.part);
+    return [{ ...item, part: same.part }];
+  });
+  // As many as the layout has room for (`MAX_LAYOUT_ITEMS`); a part left out is drawn behind the rest in its default frame.
+  const added = parts
+    .filter((p) => !placed.has(p.part))
+    .slice(0, Math.max(0, MAX_LAYOUT_ITEMS - kept.length))
+    .map((p): LayoutItem => ({ ...p.frame, kind: "part", part: p.part }));
+  return [...kept, ...added];
 }
 
 /** The part whose look the slide's headline (`slideTitle`) has: an explanation's text is its headline. */

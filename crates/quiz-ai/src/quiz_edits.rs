@@ -51,6 +51,7 @@ pub fn format_guide() -> String {
          \"sound\": {{\"file\": file}}, \"background\": {{\"file\": file}}, \"category\": a category's id, and \"style\" (below). \
          A file is \"attachment:N\" for the quizmaster's attachment N, or a file the quiz already uses (\"media/...\"). A slide \
          has a picture or a video, not both; an end of round and the final have neither.\n\
+         {}\n\
          Longest texts: quiz title {MAX_QUIZ_TITLE_CHARS}, question {MAX_QUESTION_CHARS}, answer {MAX_ANSWER_CHARS}, \
          slide title {MAX_TITLE_CHARS}, slide text {MAX_SLIDE_TEXT_CHARS}, notes {MAX_NOTES_CHARS} characters.\n\
          The quiz's own fields: \"title\", \"theme\" (one of the themes listed), \"settings\", \"sounds\", \"welcome\", \"categories\" (named looks: a slide with \"category\" takes on its style and background).\n\
@@ -58,6 +59,7 @@ pub fn format_guide() -> String {
         everyone.fewest,
         everyone.most,
         MAX_ANSWERS,
+        layout_guide(),
         [
             ("settings", schema_of::<QuizSettings>()),
             ("sounds", schema_of::<QuizSounds>()),
@@ -73,6 +75,32 @@ pub fn format_guide() -> String {
         .chain(std::iter::once(sound_moments()))
         .collect::<Vec<_>>()
         .join("\n")
+    )
+}
+
+/// How a slide's free layout is written: its objects, and the parts of
+/// each slide type that it places.
+fn layout_guide() -> String {
+    use quiz_core::{SlideType, MAX_LAYOUT_ITEMS, STAGE_HEIGHT, STAGE_WIDTH};
+    let name = |value: Value| value.as_str().unwrap_or_default().to_string();
+    let parts = SlideType::ALL
+        .into_iter()
+        .filter(|kind| !kind.parts().is_empty())
+        .map(|kind| {
+            let parts: Vec<String> = kind.parts().iter().filter_map(|part| serde_json::to_value(part).ok()).map(name).collect();
+            format!("{}: {}", serde_json::to_value(kind).map(name).unwrap_or_default(), parts.join(", "))
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    format!(
+        "Only when asked to place things freely, a slide that is no end of round or final may have \"layout\": the objects it shows \
+         anywhere on the {STAGE_WIDTH}x{STAGE_HEIGHT} stage, each over those before it, at most {MAX_LAYOUT_ITEMS}. Each is \
+         {{\"x\":..,\"y\":..,\"w\":..,\"h\":..}} in stage pixels from the top left, with one of {{\"kind\":\"part\",\"part\": a part of the \
+         slide}}, {{\"kind\":\"picture\",\"file\": file}} or {{\"kind\":\"text\",\"text\":\"...\",\"style\": as style.text}}. The parts \
+         ({parts}; media is the slide's picture or video, explained the question an explanation explains) keep their texts in \
+         the slide's fields; a part left out is drawn in a fixed default frame for the slide's type, under the rest. On a \
+         question keep the answers above y 910: the buzz bar and the joker strip slide in over the stage's foot, and the \
+         answers are lifted clear of them. A text shrinks to fit its box. \"layout\" is written whole; null lays the slide out by its type again."
     )
 }
 
@@ -783,7 +811,8 @@ fn without_unsafe_media(change: &mut QuizChange) {
 
 /// `slide` with only the files it can play: each in the quiz's media
 /// folder (`Slide::drop_unsafe_media`), a picture or a video but not both,
-/// and neither on an end of round or the final.
+/// and neither on an end of round or the final; and a free layout only
+/// where its type takes one, with at most `MAX_LAYOUT_ITEMS` objects.
 fn playable(mut slide: Slide) -> Slide {
     slide.drop_unsafe_media();
     if slide.picture.is_some() {
@@ -792,6 +821,13 @@ fn playable(mut slide: Slide) -> Slide {
     if !slide.content.slide_type().plays().picture_and_video {
         slide.picture = None;
         slide.video = None;
+    }
+    // A ranking is laid out by its type alone; a free layout has at most its number of objects.
+    if slide.content.slide_type().parts().is_empty() {
+        slide.layout = None;
+    }
+    if let Some(items) = &mut slide.layout {
+        items.truncate(quiz_core::MAX_LAYOUT_ITEMS);
     }
     slide
 }
@@ -970,6 +1006,19 @@ fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) 
                 fields.remove(clip);
             }
         }
+    }
+    // The pictures of a free layout: one whose file is none is left out.
+    if let Some(Value::Array(items)) = fields.get_mut("layout") {
+        items.retain_mut(|item| match item.get("file").cloned() {
+            Some(written) if item.get("kind").and_then(Value::as_str) == Some("picture") => match file(&written) {
+                Some(reference) => {
+                    item["file"] = json!(reference);
+                    true
+                }
+                None => false,
+            },
+            _ => true,
+        });
     }
 }
 
@@ -1359,6 +1408,35 @@ mod tests {
         // An attachment that is in no slide's draft is no file.
         assert_eq!(slides[0].picture, None);
         assert_eq!((slides[1].sound.as_ref().map(|s| s.file.as_str()), slides[1].picture.as_deref()), (Some("media/zvuk.mp3"), Some("media/brno.jpg")));
+    }
+
+    #[test]
+    fn a_free_layout_takes_attachments_and_stays_off_a_ranking() {
+        let files = [Some(AttachedFile { reference: "media/mapa.png".into(), kind: MediaKind::Image })];
+        let layout = json!([
+            { "x": 100, "y": 200, "w": 800, "h": 500, "kind": "part", "part": "media" },
+            { "x": 1000, "y": 200, "w": 600, "h": 400, "kind": "picture", "file": "attachment:1" },
+            { "x": 0, "y": 0, "w": 300, "h": 300, "kind": "picture", "file": "attachment:9" },
+            { "x": 1000, "y": 700, "w": 800, "h": 200, "kind": "text", "text": "Nápověda" },
+        ]);
+        let edits = edits(json!([
+            { "action": "edit", "slide": 2, "set": { "layout": layout } },
+            { "action": "edit", "slide": 3, "set": { "layout": layout } },
+        ]));
+        let done = resolve(&quiz(), &edits, &files, None, &[], 1);
+        let QuizChange::ReplaceSlide { slide } = &done.changes[0] else { panic!("{done:?}") };
+        let items = slide.layout.as_ref().expect("a question takes a free layout");
+        // The attachment is the draft's file; a picture of no file is left out.
+        assert_eq!(items.len(), 3);
+        assert!(matches!(&items[1].content, quiz_core::ItemContent::Picture { file } if file == "media/mapa.png"));
+        assert!(matches!(&items[2].content, quiz_core::ItemContent::Text { text, .. } if text == "Nápověda"));
+        let ended = done.changes.iter().find_map(|change| match change {
+            QuizChange::ReplaceSlide { slide } if slide.id == "end" => Some(slide),
+            _ => None,
+        });
+        assert!(ended.is_none_or(|slide| slide.layout.is_none()), "an end of round is laid out by its type: {done:?}");
+        // The guide tells the model how to write one.
+        assert!(format_guide().contains("\"layout\""));
     }
 
     #[test]

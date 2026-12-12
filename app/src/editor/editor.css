@@ -281,13 +281,15 @@
   border-top: 3px solid #e8a33d;
 }
 
+/* Wider than the window, it scrolls sideways (the mouse wheel too, Ribbon.tsx), its scroll bar under the groups. */
 .ribbon-body {
   display: flex;
   align-items: stretch;
-  height: 96px;
+  min-height: 96px;
   padding: 3px 4px 0;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: thin;
 }
 
 .ribbon-group {
@@ -586,6 +588,7 @@
 }
 
 .studio-center {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -829,14 +832,14 @@
   outline-offset: 8px;
 }
 
-/* The selected part (see elements.ts). */
-.design-area[data-selected="question"] [data-element="question"],
-.design-area[data-selected="title"] [data-element="title"],
-.design-area[data-selected="text"] [data-element="text"],
-.design-area[data-selected="picture"] [data-element="picture"] > *,
-.design-area[data-selected="video"] [data-element="video"] > *,
-.design-area[data-selected="sound"] [data-element="sound"],
-.design-area[data-selected="timer"] [data-element="timer"],
+/* The selected part (see elements.ts); a part that is placed freely shows its frame instead (.layout-frame), an answer both. */
+.design-area[data-selected="question"]:not([data-placing]) [data-element="question"],
+.design-area[data-selected="title"]:not([data-placing]) [data-element="title"],
+.design-area[data-selected="text"]:not([data-placing]) [data-element="text"],
+.design-area[data-selected="picture"]:not([data-placing]) [data-element="picture"] > *,
+.design-area[data-selected="video"]:not([data-placing]) [data-element="video"] > *,
+.design-area[data-selected="sound"]:not([data-placing]) [data-element="sound"],
+.design-area[data-selected="timer"]:not([data-placing]) [data-element="timer"],
 .design-area[data-selected="answer-0"] [data-element="answer-0"],
 .design-area[data-selected="answer-1"] [data-element="answer-1"],
 .design-area[data-selected="answer-2"] [data-element="answer-2"],
@@ -845,6 +848,99 @@
 .design-area[data-selected="answer-5"] [data-element="answer-5"] {
   outline: 6px dashed #fff;
   outline-offset: 8px;
+}
+
+/* A freely placed answers block carries the first answer's id (layout.ts, partElement): only its tiles are outlined, its frame shows the block. */
+.design-area .free-answers[data-element]:not([data-element="picture"]):not([data-element="video"]):hover,
+.design-area[data-selected] .free-answers[data-element] {
+  outline: none;
+}
+
+/* The frame of the object that is placed freely, its handles and the guides it meets (DesignArea.tsx). */
+.layout-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.layout-frame {
+  position: absolute;
+  outline: calc(2px / var(--stage-scale, 1)) solid #fff;
+  box-shadow: 0 0 0 calc(3px / var(--stage-scale, 1)) rgba(0, 0, 0, 0.45);
+}
+
+.layout-handle {
+  --hx: -50%;
+  --hy: -50%;
+
+  position: absolute;
+  width: calc(12px / var(--stage-scale, 1));
+  height: calc(12px / var(--stage-scale, 1));
+  translate: var(--hx) var(--hy);
+  border: calc(1.5px / var(--stage-scale, 1)) solid #1a1a1a;
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: auto;
+}
+
+/* At the stage's edge or past it (DesignArea.tsx SelectionFrame), a side's handles are drawn inside the stage, which clips. */
+.layout-handle.nw, .layout-handle.n, .layout-handle.ne { top: var(--past-top, 0px); }
+.layout-handle.w, .layout-handle.e { top: calc((var(--past-top, 0px) + 100% - var(--past-bottom, 0px)) / 2); }
+.layout-handle.sw, .layout-handle.s, .layout-handle.se { top: calc(100% - var(--past-bottom, 0px)); }
+.layout-handle.nw, .layout-handle.w, .layout-handle.sw { left: var(--past-left, 0px); }
+.layout-handle.n, .layout-handle.s { left: calc((var(--past-left, 0px) + 100% - var(--past-right, 0px)) / 2); }
+.layout-handle.ne, .layout-handle.e, .layout-handle.se { left: calc(100% - var(--past-right, 0px)); }
+.layout-frame.edge-left :is(.nw, .w, .sw) { --hx: 0%; }
+.layout-frame.edge-right :is(.ne, .e, .se) { --hx: -100%; }
+.layout-frame.edge-top :is(.nw, .n, .ne) { --hy: 0%; }
+.layout-frame.edge-bottom :is(.sw, .s, .se) { --hy: -100%; }
+.layout-frame.narrow :is(.n, .s),
+.layout-frame.short :is(.w, .e) { display: none; }
+.layout-handle.nw, .layout-handle.se { cursor: nwse-resize; }
+.layout-handle.ne, .layout-handle.sw { cursor: nesw-resize; }
+.layout-handle.n, .layout-handle.s { cursor: ns-resize; }
+.layout-handle.w, .layout-handle.e { cursor: ew-resize; }
+
+/* The band the buzz bar or the joker strip slides into (host/layout.ts footBand). */
+.layout-foot-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(14px / var(--stage-scale, 1));
+  font-weight: 600;
+  color: rgb(255 255 255 / 85%);
+  background: repeating-linear-gradient(-45deg, rgb(0 0 0 / 35%) 0 calc(8px / var(--stage-scale, 1)), rgb(0 0 0 / 20%) 0 calc(16px / var(--stage-scale, 1)));
+  border-top: calc(1px / var(--stage-scale, 1)) dashed rgb(255 255 255 / 70%);
+}
+
+.layout-guide {
+  position: absolute;
+  background: #ff3fa4;
+}
+
+.layout-guide.vertical {
+  top: 0;
+  bottom: 0;
+  width: calc(1px / var(--stage-scale, 1));
+}
+
+.layout-guide.horizontal {
+  left: 0;
+  right: 0;
+  height: calc(1px / var(--stage-scale, 1));
+}
+
+.design-area[data-movable] [data-element]:not([data-element="sound"]) {
+  cursor: move;
+}
+
+.design-area.dragging,
+.design-area.dragging * {
+  cursor: grabbing;
 }
 
 /* Top centre: the clock and scores take the corners. */
@@ -862,6 +958,17 @@
   border-radius: 40px;
   font-size: 30px;
   background: rgba(0, 0, 0, 0.6);
+}
+
+/* On a free layout the objects are over the sound's badge, so a click on one at the top picks the object; the
+   badge still takes a click where no object is (the free slide's empty stage lets clicks through). */
+.design-area .free-slide {
+  z-index: 4;
+  pointer-events: none;
+}
+
+.design-area .free-slide > * {
+  pointer-events: auto;
 }
 
 .design-area .sound-badge svg {
@@ -3740,4 +3847,39 @@
   cursor: pointer;
   margin-bottom: 8px;
   color: var(--muted);
+}
+
+/* A layout picture whose file does not load, named in its frame in the editor (host/FreeSlide.tsx). */
+.free-picture-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  font-size: 28px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: rgb(255 255 255 / 85%);
+  background: rgb(0 0 0 / 35%);
+  border: 3px dashed rgb(255 255 255 / 60%);
+}
+
+/* The canvas's warning that a text does not fit (DesignArea.tsx FitWarning): over the canvas's top, so the canvas keeps its size. */
+.fit-warning {
+  position: absolute;
+  top: 6px;
+  left: 16px;
+  right: 16px;
+  z-index: 20;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--canvas);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  pointer-events: none;
+}
+
+.fit-warning .notice {
+  margin: 2px 0;
 }

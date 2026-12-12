@@ -609,3 +609,44 @@ export function GearIcon(props: IconProps) {
     </LineIcon>
   );
 }
+
+/** A box with lines of text: a text box placed anywhere on a slide. */
+export function TextBoxIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <rect x="3" y="5" width="18" height="14" rx="1" strokeDasharray="3 2" />
+      <path d="M8 9h8M12 9v7" />
+    </LineIcon>
+  );
+}
+
+/** One square over another: brought to the front. */
+export function BringFrontIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <rect x="3" y="3" width="11" height="11" rx="1" strokeDasharray="2.5 2" />
+      <rect x="10" y="10" width="11" height="11" rx="1" fill="currentColor" fillOpacity="0.25" />
+    </LineIcon>
+  );
+}
+
+/** One square under another: sent to the back. */
+export function SendBackIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <rect x="3" y="3" width="11" height="11" rx="1" fill="currentColor" fillOpacity="0.25" />
+      <rect x="10" y="10" width="11" height="11" rx="1" strokeDasharray="2.5 2" />
+    </LineIcon>
+  );
+}
+
+/** A slide's parts back in their places: the automatic layout again. */
+export function ResetLayoutIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <rect x="3" y="5" width="18" height="14" rx="1" />
+      <path d="M7 9h10M9 15h6" />
+      <path d="M17 13.5l2 1.5-2 1.5" />
+    </LineIcon>
+  );
+}

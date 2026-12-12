@@ -99,7 +99,15 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
             </button>
           )}
         </nav>
-        <div className="ribbon-body" role="tabpanel">
+        <div
+          className="ribbon-body"
+          role="tabpanel"
+          // A ribbon wider than the window scrolls sideways with the mouse wheel too, as a mouse has no sideways wheel.
+          onWheel={(e) => {
+            const body = e.currentTarget;
+            if (e.deltaX === 0 && body.scrollWidth > body.clientWidth) body.scrollLeft += e.deltaY;
+          }}
+        >
           {shown === "home" && categoryView && (
             <>
               <Group title="groupCategories">
@@ -130,6 +138,9 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
               <Group title="groupArrange">
                 <Stack actions={[actions.moveUp, actions.moveDown]} />
               </Group>
+              <Group title="groupLayout">
+                <Stack actions={[actions.bringToFront, actions.sendToBack, actions.resetLayout]} />
+              </Group>
               <Group title="groupEditing">
                 <BigButton action={actions.edit} />
               </Group>
@@ -157,6 +168,9 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
                 <BigButton action={actions.insertVideo} />
                 <BigButton action={actions.insertSound} />
                 <BigButton action={actions.insertBackground} />
+              </Group>
+              <Group title="groupText">
+                <BigButton action={actions.insertTextBox} />
               </Group>
             </>
           )}

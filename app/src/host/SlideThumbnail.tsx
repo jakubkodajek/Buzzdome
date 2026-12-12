@@ -16,6 +16,8 @@ interface SlideThumbnailProps {
   context: SlideContext;
   /** The quiz shows the answer chart (`QuizSettings.answerChart`), so the answers keep room for it, as on the projector. */
   answerChart?: boolean;
+  /** The jokers the quiz gives each player (`QuizSettings.jokers`): a free question's answers keep clear of the joker strip, as in the editor. */
+  jokers?: number;
 }
 
 /**
@@ -30,8 +32,8 @@ export const SlideThumbnail = memo(function SlideThumbnail(props: SlideThumbnail
   );
 }, sameThumbnail);
 
-function ThumbnailStage({ className, slide, index, count, context, answerChart = false }: SlideThumbnailProps) {
-  const view = previewView(slide, index, count, "", { ...DEFAULT_QUIZ_SETTINGS, answerChart });
+function ThumbnailStage({ className, slide, index, count, context, answerChart = false, jokers = 0 }: SlideThumbnailProps) {
+  const view = previewView(slide, index, count, "", { ...DEFAULT_QUIZ_SETTINGS, answerChart, jokers });
   return (
     <Stage className={className} screen={screenOf(view)} slide={slide} mode="thumbnail">
       <SlideScreen view={view} context={context} clock={null} mode="thumbnail" />
@@ -46,7 +48,8 @@ function sameThumbnail(a: SlideThumbnailProps, b: SlideThumbnailProps): boolean 
     a.index === b.index &&
     a.count === b.count &&
     sameContext(a.context, b.context) &&
-    Boolean(a.answerChart) === Boolean(b.answerChart)
+    Boolean(a.answerChart) === Boolean(b.answerChart) &&
+    (a.jokers ?? 0) === (b.jokers ?? 0)
   );
 }
 

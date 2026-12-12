@@ -425,3 +425,30 @@ Template:
   The Questions switch now turns on the question with its answers.
 - Open: hear the fix on the Windows laptop with the projector's HDMI
   sound; the voice is not tied to the quiz's effects volume any more.
+
+## 2026-12-12 - free-slide-layout (QZ-15)
+- Done: a slide's parts, further pictures and text boxes placed freely,
+  as in a presentation program (Jakub agreed to all eight design
+  recommendations on 2026-12-12). Format: `Slide.layout` (quiz-core
+  `layout.rs`); a quiz is written as schema 6 only when a slide has a
+  layout, else 5, so older apps still open quizzes without one and the
+  shipped journal lines keep their version. Projector: `host/FreeSlide.tsx`
+  fits each box's text. Editor: drag, eight handles with smart guides
+  (`editor/snapping.ts`), arrows nudge, front/back, Reset layout, INSERT
+  text box, a second picture becomes a layout object (`useFreeLayout.tsx`,
+  pure changes in `layout-edits.ts`). AI panel and MCP `change_quiz` write
+  `layout` (`quiz_edits.rs` `layout_guide`).
+- Open: category sample slides cannot be placed (categories carry looks,
+  not layouts); the frame of a part measured on the canvas is its drawn
+  box, so the answers block can look slightly different once frozen.
+- Review fixes (BF253, BF254): the buzz bar and joker strip band at the
+  stage's foot (`footBand`, `answersClearOf` in `host/layout.ts`) keeps a
+  free question's answers above it on the projector, the editor shades it
+  and snaps to its top edge, the question's default frames end above y 910;
+  an explanation's question is selectable in its type's layout too.
+  Later review rounds (BF264-BF299): answers stored where drawn, selection
+  follows objects, measured answers keep their tiles, canvas menu, handles
+  at the stage's edge, type change keeps frames for the same role.
+- Merged with #99 (read-aloud feedback): an info slide's reading now says
+  its free layout's text boxes after its text, in layout order, empty ones
+  passed over (BF255, `infoLine`). Version 1.8.0 with this PR.

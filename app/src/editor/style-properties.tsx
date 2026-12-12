@@ -11,6 +11,7 @@ import type { ElementId } from "./elements";
 import type { SlideEditing } from "./properties";
 import type { PropertyRow } from "./property-rows";
 import { rowBuilders } from "./row-builders";
+import { changeTextBox } from "./layout-edits";
 import { setSlideFill, setTextStyle, setTimer, type StyledPart } from "./slides";
 
 /** The text whose look a part of the slide selected on the canvas sets; null for a picture, a sound or the slide. */
@@ -56,11 +57,21 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
   const { choiceRow, colorRow, flagRow, fontRow, gradientRow, numberRow } = rowBuilders(t);
   const style = slide.style;
 
-  const look = (part: StyledPart): PropertyRow[] => {
-    const own = style?.[part];
-    const theme = THEME_TEXT[drawnAs(slide, part)];
-    const id = (name: string) => `${part}.${name}`;
-    const set = (change: Partial<TextStyle>, field?: string) => update((s) => setTextStyle(s, part, change), field);
+  /**
+   * The rows of a text's look: `own` over the theme's look of the text as
+   * it is `drawn`; `change` sets it on the slide as it is when the change
+   * lands (from the style the text has then). Row ids begin with `prefix`.
+   */
+  const textLook = (
+    prefix: string,
+    own: TextStyle | undefined,
+    drawn: StyledText,
+    change: (change: (current: TextStyle | undefined) => Partial<TextStyle>, field?: string) => void,
+  ): PropertyRow[] => {
+    const theme = THEME_TEXT[drawn];
+    const answers = drawn === "answer";
+    const id = (name: string) => `${prefix}.${name}`;
+    const set = (values: Partial<TextStyle>, field?: string) => change(() => values, field);
     const aligns: [TextAlign | "theme", string][] = [
       ["theme", t("alignTheme")],
       ["left", t("alignLeft")],
@@ -97,14 +108,14 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
         { value: own?.shadowColor ?? null, initial: null, none: "themeColor", set: (color) => set({ shadowColor: color ?? undefined }, id("shadowColor")) },
         { rare: true },
       ),
-      gradientRow(id("fill"), "propGradient", part === "answers" ? "descAnswerGradient" : "descTextGradient", {
+      gradientRow(id("fill"), "propGradient", answers ? "descAnswerGradient" : "descTextGradient", {
         value: own?.fill ?? null,
-        change: (change, field) => update((s) => setTextStyle(s, part, { fill: change(s.style?.[part]?.fill ?? null) ?? undefined }), field),
+        change: (fill, field) => change((current) => ({ fill: fill(current?.fill ?? null) ?? undefined }), field),
       }),
       numberRow(
         id("transparency"),
         "propTransparency",
-        part === "answers" ? "descAnswerTransparency" : "descTextTransparency",
+        answers ? "descAnswerTransparency" : "descTextTransparency",
         {
           value: own?.transparency ?? 0,
           initial: 0,
@@ -118,6 +129,19 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
       ),
     ];
   };
+  /** The look of one of the slide's texts. */
+  const look = (part: StyledPart): PropertyRow[] =>
+    textLook(part, style?.[part], drawnAs(slide, part), (change, field) => update((s) => setTextStyle(s, part, change(s.style?.[part])), field));
+  /** The look of the text box at `item` of the slide's free layout, over the theme's look of a slide's text. */
+  const boxLook = (item: number): PropertyRow[] => {
+    const box = slide.layout?.[item];
+    return textLook(`item${item}`, box?.kind === "text" ? box.style : undefined, "text", (change, field) =>
+      update((s) => {
+        const now = s.layout?.[item];
+        return changeTextBox(s, item, { style: change(now?.kind === "text" ? now.style : undefined) });
+      }, field),
+    );
+  };
 
   return {
     fill: gradientRow("fill", "propGradient", "descSlideGradient", {
@@ -125,6 +149,7 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
       change: (change, field) => update((s) => setSlideFill(s, change(s.style?.fill ?? null)), field),
     }),
     look,
+    boxLook,
     timer: choiceRow("timer", "propTimer", "descTimer", {
       value: style?.timer ?? DEFAULT_TIMER,
       initial: DEFAULT_TIMER,

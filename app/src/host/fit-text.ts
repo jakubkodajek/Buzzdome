@@ -98,12 +98,13 @@ export function fitScreen(boxes: readonly FitPart[], screen: FitPart, keepWhole:
 }
 
 /**
- * Where a screen's fit is told whether its content still does not fit at
- * the floor: the editor's canvas warns the author (DesignArea.tsx). Not a
- * quiz check: it needs the layout only a drawn slide has, which quiz-core
- * cannot measure.
+ * Where a screen's fit is told what still does not fit at the floor: the
+ * editor element of the box of a free layout (its `data-element`), "slide"
+ * for a screen laid out by its type, null when all fits. The editor's
+ * canvas warns the author (DesignArea.tsx). Not a quiz check: it needs the
+ * layout only a drawn slide has, which quiz-core cannot measure.
  */
-export const FitReport = createContext<((overflows: boolean) => void) | null>(null);
+export const FitReport = createContext<((overflowing: string | null) => void) | null>(null);
 
 /**
  * How far past its box, as a share of its font size, a box's bare text may
@@ -352,7 +353,7 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
       );
       // A box that still does not fit at the floor: slide.css may end its text there (the welcome bars).
       for (const box of boxed) box.toggleAttribute("data-overflows", tallerThanBox(box));
-      report?.(overflows);
+      report?.(overflows ? "slide" : null);
     };
     fit();
     document.fonts?.addEventListener("loadingdone", fit);
@@ -366,7 +367,7 @@ export function useFitText(screen: RefObject<HTMLElement | null>, { boxes, apart
       document.fonts?.removeEventListener("loadingdone", fit);
       element.removeEventListener("load", loaded, true);
       element.removeEventListener("loadedmetadata", loaded, true);
-      report?.(false);
+      report?.(null);
     };
   }, [screen, boxes, apart, texts, media, content, report]);
 }

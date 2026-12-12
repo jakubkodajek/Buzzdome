@@ -16,6 +16,8 @@ import { podiumBlocks } from "./podium";
 import { chartShares, keepsChartRoom } from "./answer-chart";
 import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, registerCells, waitingBuzzers, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
+import { FreeSlide } from "./FreeSlide";
+import { answersClearOf, editorBand, footBand, partElement, placedObjects } from "./layout";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
 import "./slide.css";
@@ -114,18 +116,29 @@ function BillboardScreen({ view, slide, clock, mode, placeholder }: ScreenProps<
   const { t } = useApp();
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
-  useFitText(screen, { texts: ".slide-title, .slide-text", media: ".slide-media" }, JSON.stringify([slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId]));
+  const objects = placedObjects(slide);
+  const fit = [slide.title, slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, themeId];
+  useFitText(screen, { texts: ".slide-title, .slide-text", media: ".slide-media" }, JSON.stringify([...fit, objects !== null]));
+  // An empty title takes no room in the show, an empty text none outside the editor's canvas; there they show what belongs there.
+  const title = (slide.title || mode !== "show") && (
+    <h1 className="slide-title" data-element="title" style={styledText(slide, "title")}>
+      {placeholder(slide.title, t("titlePlaceholder"))}
+    </h1>
+  );
+  const text = (slide.text || mode === "preview") && (
+    <p className="slide-text" data-element="text" style={styledText(slide, "text")}>
+      {placeholder(slide.text, t("textPlaceholder"))}
+    </p>
+  );
+  const media = (className: string) => <SlideMedia slide={slide} className={className} mode={mode} live={{ view, clock }} />;
+  if (objects) {
+    return <FreeSlide className="center-slide" objects={objects} parts={{ title, media: media("free-media-body"), text }} partElement={(part) => partElement(slide, part)} mode={mode} fit={fit} />;
+  }
   return (
     <div ref={screen} className="center-slide">
-      <h1 className="slide-title" data-element="title" style={styledText(slide, "title")}>
-        {placeholder(slide.title, t("titlePlaceholder"))}
-      </h1>
-      <SlideMedia slide={slide} className="slide-media" mode={mode} live={{ view, clock }} />
-      {(slide.text || mode === "preview") && (
-        <p className="slide-text" data-element="text" style={styledText(slide, "text")}>
-          {placeholder(slide.text, t("textPlaceholder"))}
-        </p>
-      )}
+      {title}
+      {media("slide-media")}
+      {text}
     </div>
   );
 }
@@ -136,14 +149,26 @@ function ExplanationScreen({ view, slide, context, clock, mode, placeholder }: S
   const screen = useRef<HTMLDivElement>(null);
   const themeId = useTheme()?.id ?? null;
   const explains = context.explains;
-  useFitText(screen, { texts: ".explanation-text, .explained-question", media: ".explanation-media" }, JSON.stringify([slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId]));
+  const objects = placedObjects(slide);
+  const fit = [slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId];
+  useFitText(screen, { texts: ".explanation-text, .explained-question", media: ".explanation-media" }, JSON.stringify([...fit, objects !== null]));
+  const explained = explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing" data-element="explained">{t("noQuestionToExplain")}</p>;
+  const text = (
+    <p className="explanation-text" data-element="text" style={styledText(slide, "text")}>
+      {placeholder(slide.text, t("explanationPlaceholder"))}
+    </p>
+  );
+  const media = (className: string) => <SlideMedia slide={slide} className={className} mode={mode} live={{ view, clock }} />;
+  if (objects) {
+    return (
+      <FreeSlide className="explanation-screen" objects={objects} parts={{ explained, media: media("free-media-body"), text }} partElement={(part) => partElement(slide, part)} mode={mode} fit={fit} />
+    );
+  }
   return (
     <div ref={screen} className="explanation-screen">
-      {explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing">{t("noQuestionToExplain")}</p>}
-      <SlideMedia slide={slide} className="explanation-media" mode={mode} live={{ view, clock }} />
-      <p className="explanation-text" data-element="text" style={styledText(slide, "text")}>
-        {placeholder(slide.text, t("explanationPlaceholder"))}
-      </p>
+      {explained}
+      {media("explanation-media")}
+      {text}
     </div>
   );
 }
@@ -199,7 +224,7 @@ function ExplainedHeader({ explained, n }: { explained: QuestionSlide; n: number
   const { t } = useApp();
   const correct = rightAnswers(explained);
   return (
-    <header className="explained">
+    <header className="explained" data-element="explained">
       <span className="explained-number">{t("questionNumber", { n })}</span>
       <h2 className="explained-question">{explained.text}</h2>
       {correct.length > 0 && (
@@ -249,8 +274,15 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const chartRoom = keepsChartRoom(view, question, hidesAnswer);
   // The bar placed over the screen's foot (the buzz bar of a fastest-finger question from its first step on, so the text
   // does not jump when it slides in; else the joker strip while a team plays its joker): the fit keeps the text above it.
-  const barRoom = question.mode === "fastestFinger" ? "bar-room" : enabled.some((p) => p.joker.on) ? "joker-room" : null;
-  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom, barRoom]));
+  const jokerOn = enabled.some((p) => p.joker.on);
+  const barRoom = question.mode === "fastestFinger" ? "bar-room" : jokerOn ? "joker-room" : null;
+  // A free layout places the parts itself (FreeSlide), so this screen's own fit has nothing to fit then;
+  // its answers stay clear of the bar's band all the same, wherever the layout puts them. The editor's canvas
+  // keeps them clear of the band the editor shows (`editorBand`), so what it places is what it draws.
+  const laidOut = placedObjects(question);
+  const objects = laidOut && answersClearOf(laidOut, mode === "show" ? footBand(question, jokerOn) : editorBand(question, view.settings));
+  const fit = [question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom, barRoom];
+  useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([...fit, objects !== null]));
 
   let middle: ReactNode = null;
   if (view.results) {
@@ -277,57 +309,58 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const queued = queueStrip(turns);
   const queue = turns.length > 1 || (turns.length === 1 && !barPlayer);
 
-  return (
-    <div ref={screen} className={["question-screen", hasMedia ? "has-media" : "", barRoom ?? ""].filter(Boolean).join(" ")}>
-      <div className="info-panel">
-        <Timer
-          design={question.style?.timer}
-          seconds={step === "ready" ? question.timeLimitS || null : closed ? 0 : remaining === null ? null : Math.ceil(remaining / 1000)}
-          fraction={timeLeft(view.phase, clock)}
-          counting={clock?.running ?? false}
-          label={position ? `${position.n}/${position.total}` : ""}
-        />
-        <div className="info-middle">{middle}</div>
-        {question.mode === "everyone" && (
-          <div className="info-stat">
-            <PeopleIcon />
-            <span className="digits">{view.answeredCount}</span>
-          </div>
-        )}
+  const infoPanel = (
+    <div className="info-panel">
+      <Timer
+        design={question.style?.timer}
+        seconds={step === "ready" ? question.timeLimitS || null : closed ? 0 : remaining === null ? null : Math.ceil(remaining / 1000)}
+        fraction={timeLeft(view.phase, clock)}
+        counting={clock?.running ?? false}
+        label={position ? `${position.n}/${position.total}` : ""}
+      />
+      <div className="info-middle">{middle}</div>
+      {question.mode === "everyone" && (
         <div className="info-stat">
-          <TrophyIcon />
-          <span className="digits">{clock?.points ?? view.questionEnd?.points ?? question.points}</span>
-        </div>
-      </div>
-
-      <h1 className="question-text" data-element="question" style={styledText(question, "question")}>
-        {placeholder(question.text, t("questionPlaceholder"))}
-      </h1>
-      {hasMedia && <SlideMedia slide={question} className="question-media" mode={mode} live={{ view, clock }} files={files} />}
-
-      {question.answers.length > 0 && (
-        <div className={["answers", question.answers.length > MAX_EVERYONE_ANSWERS ? "answers-6" : "", chartRoom ? "chart-room" : ""].filter(Boolean).join(" ")}>
-          {question.answers.map((answer, i) => {
-            const share = view.answerShares[i] ?? null;
-            const isCorrect = share !== null;
-            return (
-              <div
-                key={i}
-                className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : "", look].join(" ")}
-                data-element={`answer-${i}`}
-                style={answerStyle}
-              >
-                <span className="letter">{ANSWER_LETTERS[i]}</span>
-                <span className="answer-text">{placeholder(answer, t("answerPlaceholder", { letter: ANSWER_LETTERS[i] }))}</span>
-                {closed && view.answerCounts && !hidesAnswer && <span className="answer-count">{view.answerCounts[i]}</span>}
-                {chart && <span className="answer-bar" style={{ "--share": `${chart[i] * 100}%` } as CSSProperties} />}
-                {(marksAnswer || !show) && isCorrect && <CorrectMark share={share} />}
-              </div>
-            );
-          })}
+          <PeopleIcon />
+          <span className="digits">{view.answeredCount}</span>
         </div>
       )}
-
+      <div className="info-stat">
+        <TrophyIcon />
+        <span className="digits">{clock?.points ?? view.questionEnd?.points ?? question.points}</span>
+      </div>
+    </div>
+  );
+  const questionText = (
+    <h1 className="question-text" data-element="question" style={styledText(question, "question")}>
+      {placeholder(question.text, t("questionPlaceholder"))}
+    </h1>
+  );
+  const media = (className: string) => hasMedia && <SlideMedia slide={question} className={className} mode={mode} live={{ view, clock }} files={files} />;
+  const answers = question.answers.length > 0 && (
+    <div className={["answers", question.answers.length > MAX_EVERYONE_ANSWERS ? "answers-6" : "", chartRoom ? "chart-room" : ""].filter(Boolean).join(" ")}>
+      {question.answers.map((answer, i) => {
+        const share = view.answerShares[i] ?? null;
+        const isCorrect = share !== null;
+        return (
+          <div
+            key={i}
+            className={["answer", `answer-${i}`, marksAnswer ? (isCorrect ? "is-correct" : "is-dim") : "", chart ? "has-chart" : "", look].join(" ")}
+            data-element={`answer-${i}`}
+            style={answerStyle}
+          >
+            <span className="letter">{ANSWER_LETTERS[i]}</span>
+            <span className="answer-text">{placeholder(answer, t("answerPlaceholder", { letter: ANSWER_LETTERS[i] }))}</span>
+            {closed && view.answerCounts && !hidesAnswer && <span className="answer-count">{view.answerCounts[i]}</span>}
+            {chart && <span className="answer-bar" style={{ "--share": `${chart[i] * 100}%` } as CSSProperties} />}
+            {(marksAnswer || !show) && isCorrect && <CorrectMark share={share} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+  const overlays = (
+    <>
       {queue && (
         <div className="buzz-bar buzz-queue">
           <ol className="buzz-turns">
@@ -360,6 +393,29 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
           <span className="joker-names">{jokers.map((p) => playerName(t, p)).join(", ")}</span>
         </div>
       )}
+    </>
+  );
+
+  if (objects) {
+    return (
+      <FreeSlide
+        className="question-screen"
+        objects={objects}
+        parts={{ timer: infoPanel, question: questionText, media: media("free-media-body"), answers }}
+        partElement={(part) => partElement(question, part)}
+        mode={mode}
+        fit={fit}
+        overlays={overlays}
+      />
+    );
+  }
+  return (
+    <div ref={screen} className={["question-screen", hasMedia ? "has-media" : "", barRoom ?? ""].filter(Boolean).join(" ")}>
+      {infoPanel}
+      {questionText}
+      {media("question-media")}
+      {answers}
+      {overlays}
     </div>
   );
 }

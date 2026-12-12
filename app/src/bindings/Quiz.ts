@@ -5,6 +5,11 @@ import type { QuizSounds } from "./QuizSounds";
 import type { Slide } from "./Slide";
 import type { Welcome } from "./Welcome";
 
+/**
+ * Written by its own `Serialize` (below), which writes the version the
+ * quiz needs (`Quiz::written_version`) and leaves out what these
+ * attributes say.
+ */
 export type Quiz = { schemaVersion: number, title: string, 
 /**
  * Id of the look the screens use (spec section 5.2); the app's default

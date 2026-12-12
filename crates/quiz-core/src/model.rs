@@ -1,7 +1,8 @@
-//! Quiz file model (schema version 5). This is the contract with quiz authors:
+//! Quiz file model (schema version 6). This is the contract with quiz authors:
 //! change it only with a schema version bump and a migration.
 
 use crate::category::{category_problems, Category};
+use crate::layout::{ItemContent, LayoutItem, MAX_LAYOUT_ITEMS};
 use crate::media::{
     check_reference, Background, MediaIssue, MediaKind, Playback, SoundClip, SoundStart, VideoClip, BACKGROUND_KINDS, MAX_GAIN_DB,
     MAX_INTRO_PAUSE_MS, MAX_REPLAY_DELAY_MS, MAX_VIDEO_SPEED, MIN_GAIN_DB, MIN_VIDEO_SPEED,
@@ -27,8 +28,14 @@ use ts_rs::TS;
 /// with its share of the points (`correct` becomes a list); later within 5,
 /// categories (builds before drop them when they save), and later still the
 /// quiz's settings (builds before play as with the defaults and drop them
-/// when they save). Older files read unchanged (`migrate`).
-pub const SCHEMA_VERSION: u32 = 5;
+/// when they save). 6: a slide may have a free layout (`Slide::layout`),
+/// which builds before would drop when they save, so they do not open it.
+/// Older files read unchanged (`migrate`).
+pub const SCHEMA_VERSION: u32 = 6;
+
+/// The version a quiz without a free layout is written with
+/// (`Quiz::written_version`): builds of version 5 read all of it.
+const NO_LAYOUT_SCHEMA_VERSION: u32 = 5;
 
 /// Most answers a question can show (A-F, as many as the reference app's
 /// keypads have). A fastest finger question is judged by the quizmaster, so
@@ -53,7 +60,10 @@ pub const MAX_TIME_LIMIT_S: u32 = 3_600;
 /// The share of a question's points a fully correct answer gives, in percent.
 pub const FULL_SHARE: u8 = 100;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, JsonSchema)]
+/// Written by its own `Serialize` (below), which writes the version the
+/// quiz needs (`Quiz::written_version`) and leaves out what these
+/// attributes say.
+#[derive(Debug, Clone, PartialEq, Deserialize, TS, JsonSchema)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct Quiz {
@@ -89,6 +99,30 @@ pub struct Quiz {
     #[schemars(with = "Welcome")]
     #[ts(as = "Option<Welcome>", optional)]
     pub welcome: Welcome,
+}
+
+impl Serialize for Quiz {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut quiz = serializer.serialize_struct("Quiz", 8)?;
+        quiz.serialize_field("schemaVersion", &self.written_version())?;
+        quiz.serialize_field("title", &self.title)?;
+        quiz.serialize_field("theme", &self.theme)?;
+        quiz.serialize_field("slides", &self.slides)?;
+        if !self.categories.is_empty() {
+            quiz.serialize_field("categories", &self.categories)?;
+        }
+        if !self.settings.is_default() {
+            quiz.serialize_field("settings", &self.settings)?;
+        }
+        if !self.sounds.is_default() {
+            quiz.serialize_field("sounds", &self.sounds)?;
+        }
+        if !self.welcome.is_default() {
+            quiz.serialize_field("welcome", &self.welcome)?;
+        }
+        quiz.end()
+    }
 }
 
 /// A `theme` that is not a theme id (see `is_theme_id`), a text or not,
@@ -140,6 +174,14 @@ pub struct Slide {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub category: Option<String>,
+    /// Where the slide's parts are drawn, and pictures and text boxes of
+    /// its own, back to front (`layout.rs`); none draws the slide as its
+    /// type lays it out. Only a slide whose type has parts
+    /// (`SlideType::parts`) has one.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::layout::lenient_items")]
+    #[schemars(with = "Option<Vec<LayoutItem>>", length(max = MAX_LAYOUT_ITEMS))]
+    #[ts(as = "Option<Vec<LayoutItem>>", optional)]
+    pub layout: Option<Vec<LayoutItem>>,
     #[serde(flatten)]
     pub content: SlideContent,
 }
@@ -156,6 +198,7 @@ impl Slide {
             background: None,
             style: SlideStyle::default(),
             category: None,
+            layout: None,
             content,
         }
     }
@@ -178,6 +221,9 @@ impl Slide {
             self.picture = None;
             self.video = None;
             dropped(Problem::MediaOnRanking);
+        }
+        if self.content.slide_type().parts().is_empty() && self.layout.take().is_some() {
+            dropped(Problem::LayoutOnRanking);
         }
         if plays.clock_and_reveal {
             return;
@@ -211,6 +257,10 @@ impl Slide {
             SlideContent::Explanation { text } => texts.push((TextField::Text, text.as_str())),
             SlideContent::EndOfRound { title } | SlideContent::Final { title } => texts.push((TextField::Title, title.as_str())),
         }
+        texts.extend(self.layout.iter().flatten().filter_map(|item| match &item.content {
+            ItemContent::Text { text, .. } => Some((TextField::Text, text.as_str())),
+            _ => None,
+        }));
         texts
     }
 
@@ -247,7 +297,16 @@ impl Slide {
         if let Some(background) = &self.background {
             media.push((background.file.as_str(), BACKGROUND_KINDS));
         }
+        media.extend(self.layout_pictures().map(|file| (file, IMAGE)));
         media
+    }
+
+    /// The files of the pictures the slide's free layout adds.
+    fn layout_pictures(&self) -> impl Iterator<Item = &str> {
+        self.layout.iter().flatten().filter_map(|item| match &item.content {
+            ItemContent::Picture { file } => Some(file.as_str()),
+            _ => None,
+        })
     }
 
     /// Points the media references in `renamed` (old reference to new one)
@@ -283,10 +342,17 @@ impl Slide {
         if self.background.as_ref().is_some_and(|background| background.file == file) {
             self.background = None;
         }
+        if let Some(items) = &mut self.layout {
+            items.retain(|item| !matches!(&item.content, ItemContent::Picture { file: own } if own == file));
+        }
     }
 
     /// The same media references as `media`, to change in place.
     fn media_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        let pictures = self.layout.iter_mut().flatten().filter_map(|item| match &mut item.content {
+            ItemContent::Picture { file } => Some(file),
+            _ => None,
+        });
         [
             self.picture.as_mut(),
             self.video.as_mut().map(|video| &mut video.file),
@@ -295,6 +361,7 @@ impl Slide {
         ]
         .into_iter()
         .flatten()
+        .chain(pictures)
     }
 }
 
@@ -613,6 +680,16 @@ pub enum Problem {
     EffectNotOnQuestion,
     #[error("an end of round or final slide shows the ranking, not a picture or a video")]
     MediaOnRanking,
+    /// An end of round or a final slide with a free layout: the app lays
+    /// out the ranking itself.
+    #[error("an end of round or final slide has no layout of its own")]
+    LayoutOnRanking,
+    #[error("a slide's layout has more than {max} objects")]
+    TooManyLayoutItems { max: usize },
+    /// Only in `ReadQuiz::dropped`: an object of the slide's free layout
+    /// that does not read (no frame, an unknown kind), left out.
+    #[error("an object of the slide's layout cannot be read")]
+    LayoutItemUnread,
     /// Only in `ReadQuiz::dropped`: a slide's style is always valid once read.
     /// `path` names the value as the file has it, such as `style.headline.color`.
     #[error("the style value {path} cannot be read")]
@@ -889,6 +966,17 @@ impl Quiz {
         }
     }
 
+    /// The schema version the quiz is written with: the oldest that reads
+    /// all of it, so a quiz without a free layout still opens in builds
+    /// from before layouts (`SCHEMA_VERSION` says what this build reads).
+    pub fn written_version(&self) -> u32 {
+        if self.slides.iter().any(|slide| slide.layout.is_some()) {
+            SCHEMA_VERSION
+        } else {
+            NO_LAYOUT_SCHEMA_VERSION
+        }
+    }
+
     /// Reads a quiz, leaving out what it cannot keep (see `ReadQuiz::dropped`).
     pub fn from_json(json: &str) -> Result<Quiz, QuizJsonError> {
         Ok(Quiz::read_json(json)?.quiz)
@@ -936,6 +1024,12 @@ impl Quiz {
             let mut found = |problem: Problem| dropped.push(ValidationError::on_slide(id.clone(), problem));
             for path in slide.style.left_out(written.get("style").unwrap_or(&Value::Null)) {
                 found(Problem::StyleUnread { path });
+            }
+            // An object that did not read, or a layout that is no list at all.
+            let written_layout = written.get("layout").filter(|layout| !layout.is_null());
+            let written_items = written_layout.map_or(0, |layout| layout.as_array().map_or(1, Vec::len));
+            if written_items > slide.layout.as_ref().map_or(0, Vec::len) {
+                found(Problem::LayoutItemUnread);
             }
             if written.get("sound").and_then(|sound| sound.get("gainDb")).is_some_and(|gain| !crate::media::gain_reads(gain)) {
                 found(Problem::SoundGainOutOfRange { min: MIN_GAIN_DB, max: MAX_GAIN_DB });
@@ -1059,6 +1153,14 @@ impl Quiz {
             let plays = slide.content.slide_type().plays();
             if !plays.picture_and_video && (slide.picture.is_some() || slide.video.is_some()) {
                 found(Problem::MediaOnRanking);
+            }
+            if let Some(items) = &slide.layout {
+                if slide.content.slide_type().parts().is_empty() {
+                    found(Problem::LayoutOnRanking);
+                }
+                if items.len() > MAX_LAYOUT_ITEMS {
+                    found(Problem::TooManyLayoutItems { max: MAX_LAYOUT_ITEMS });
+                }
             }
             let question = plays.clock_and_reveal;
             if let Some(sound) = &slide.sound {
@@ -1926,5 +2028,96 @@ mod tests {
         quiz.categories[0].background = Some(Background::new("media/a?.mp4"));
         quiz.rename_media(&[("media/a?.mp4".to_string(), "media/a_.mp4".to_string())].into_iter().collect());
         assert_eq!(quiz.media_files().into_iter().collect::<Vec<_>>(), ["media/a_.mp4"]);
+    }
+
+    /// A billboard with a free layout of these objects, as a file writes them.
+    fn laid_out(items: serde_json::Value) -> serde_json::Value {
+        json!({ "schemaVersion": 6, "title": "x", "slides": [{ "id": "b", "type": "billboard", "title": "T", "layout": items }] })
+    }
+
+    #[test]
+    fn a_quiz_is_written_as_version_5_until_a_slide_has_a_free_layout() {
+        let mut quiz = Quiz::new("x", vec![Slide::new("b", SlideContent::Billboard { title: "T".into(), text: String::new() })]);
+        assert_eq!(serde_json::to_value(&quiz).unwrap()["schemaVersion"], 5);
+        quiz.slides[0].layout = Some(vec![]);
+        assert_eq!(serde_json::to_value(&quiz).unwrap()["schemaVersion"], 6);
+        // Read back as it was written.
+        assert_eq!(Quiz::from_json(&serde_json::to_string(&quiz).unwrap()).unwrap(), quiz);
+    }
+
+    #[test]
+    fn a_free_layout_reads_with_its_parts_pictures_and_text_boxes() {
+        let read = Quiz::read_json(
+            &laid_out(json!([
+                { "kind": "part", "part": "title", "x": 100, "y": 50, "w": 800, "h": 200 },
+                { "kind": "picture", "file": "media/a.png", "x": 1000, "y": 50, "w": 800, "h": 600 },
+                { "kind": "text", "text": "Hi", "style": { "bold": true }, "x": 100, "y": 700, "w": 800, "h": 200 }
+            ]))
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(read.dropped, []);
+        let items = read.quiz.slides[0].layout.as_ref().unwrap();
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[1].content, ItemContent::Picture { file: "media/a.png".into() });
+        assert_eq!(read.quiz.validate(), Ok(()));
+    }
+
+    #[test]
+    fn an_object_of_a_layout_that_does_not_read_is_left_out_and_said() {
+        let read = Quiz::read_json(&laid_out(json!([{ "kind": "shape", "x": 0, "y": 0, "w": 100, "h": 100 }, { "kind": "text", "text": "kept", "x": 0, "y": 0, "w": 100, "h": 100 }])).to_string()).unwrap();
+        assert_eq!(read.quiz.slides[0].layout.as_ref().map(Vec::len), Some(1));
+        assert_eq!(read.dropped, [ValidationError::on_slide(String::from("b"), Problem::LayoutItemUnread)]);
+        // A layout that is no list is left out as a whole, and said.
+        let read = Quiz::read_json(&laid_out(json!({ "kind": "text" })).to_string()).unwrap();
+        assert_eq!(read.quiz.slides[0].layout, None);
+        assert_eq!(read.dropped, [ValidationError::on_slide(String::from("b"), Problem::LayoutItemUnread)]);
+    }
+
+    #[test]
+    fn a_ranking_reads_without_a_layout_and_refuses_one() {
+        let mut quiz = Quiz::new("x", vec![Slide::new("e", SlideContent::EndOfRound { title: String::new() })]);
+        quiz.slides[0].layout = Some(vec![]);
+        assert_eq!(problems_of(quiz.slides.clone()), [Problem::LayoutOnRanking]);
+        let read = Quiz::read_json(&serde_json::to_string(&quiz).unwrap()).unwrap();
+        assert_eq!(read.quiz.slides[0].layout, None);
+        assert_eq!(read.dropped, [ValidationError::on_slide(String::from("e"), Problem::LayoutOnRanking)]);
+    }
+
+    #[test]
+    fn a_layout_has_at_most_its_number_of_objects() {
+        let item = |_| LayoutItem { frame: crate::layout::Frame { x: 0, y: 0, w: 100, h: 100 }, content: ItemContent::Text { text: String::new(), style: Default::default() } };
+        let mut slide = Slide::new("b", SlideContent::Billboard { title: "T".into(), text: String::new() });
+        slide.layout = Some((0..MAX_LAYOUT_ITEMS).map(item).collect());
+        assert_eq!(problems_of(vec![slide.clone()]), []);
+        slide.layout.as_mut().unwrap().push(item(0));
+        assert_eq!(problems_of(vec![slide]), [Problem::TooManyLayoutItems { max: MAX_LAYOUT_ITEMS }]);
+    }
+
+    #[test]
+    fn a_layouts_pictures_are_media_checked_renamed_and_removed_with_the_slides() {
+        let mut quiz = Quiz::from_json(
+            &laid_out(json!([
+                { "kind": "picture", "file": "media/a?.png", "x": 0, "y": 0, "w": 100, "h": 100 },
+                { "kind": "picture", "file": "media/b.mp3", "x": 0, "y": 0, "w": 100, "h": 100 },
+                { "kind": "picture", "file": "../c.png", "x": 0, "y": 0, "w": 100, "h": 100 }
+            ]))
+            .to_string(),
+        )
+        .unwrap();
+        let problems = problems_of(quiz.slides.clone());
+        assert!(problems.iter().any(|p| matches!(p, Problem::Media { file, .. } if file == "media/b.mp3")), "{problems:?}");
+        quiz.rename_media(&[("media/a?.png".to_string(), "media/a_.png".to_string())].into_iter().collect());
+        quiz.slides[0].drop_unsafe_media();
+        quiz.slides[0].remove_media("media/b.mp3");
+        assert_eq!(quiz.media_files().into_iter().collect::<Vec<_>>(), ["media/a_.png"]);
+        assert_eq!(quiz.slides[0].layout.as_ref().map(Vec::len), Some(1));
+    }
+
+    #[test]
+    fn a_text_box_keeps_to_the_length_of_a_slides_text() {
+        let long = "x".repeat(crate::text_limits::MAX_SLIDE_TEXT_CHARS + 1);
+        let quiz = Quiz::from_json(&laid_out(json!([{ "kind": "text", "text": long, "x": 0, "y": 0, "w": 100, "h": 100 }])).to_string()).unwrap();
+        assert_eq!(problems_of(quiz.slides), [Problem::TextTooLong { text: TextField::Text, max: TextField::Text.max_chars() }]);
     }
 }
