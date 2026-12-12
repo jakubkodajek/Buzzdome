@@ -29,10 +29,12 @@ import type {
   Category,
   CorrectAnswer,
   Gradient,
+  LayoutItem,
   Quiz,
   QuestionSlide,
   Replay,
   Slide,
+  SlidePart,
   SlideStyle,
   SlideType,
   SoundClip,
@@ -148,11 +150,33 @@ export function convertSlide(slide: Slide, type: SlideType): Slide {
   const media = pictureAndVideo ? { picture: slide.picture, video } : { picture: null, video: null };
   const blank: Slide = { ...newSlide(type, id), notes, ...media, sound, background, category };
   const headed = setHeadline(blank, firstChars(slideTitle(slide), TEXT_LIMITS[headlineField(blank)]));
-  // A free layout keeps its pictures, text boxes and the parts the new type has, where they were.
-  const parts = new Set(partsOf(type).map((p) => p.part));
-  const layout = slide.layout?.filter((item) => item.kind !== "part" || parts.has(item.part));
+  const layout = slide.layout && convertedLayout(slide.layout, type);
   const converted = takesLayout(type) && layout ? { ...headed, layout } : headed;
   return withStyle(converted, { fill: slide.style?.fill, timer: slide.style?.timer, [headlinePart(type)]: slide.style?.[headlinePart(slide.type)] });
+}
+
+/** What a part of a slide is for, so a free layout keeps a part's frame for the new type's part that is for the same. */
+const PART_ROLE: Record<SlidePart, string> = { title: "heading", question: "heading", explained: "heading", text: "body", media: "media", timer: "timer", answers: "answers" };
+
+/**
+ * A free layout for a slide changed to `type`: its pictures and text boxes
+ * where they were; a part where the new type has one for the same
+ * (`PART_ROLE`: a billboard's title is a question's question), in its
+ * frame; and the new type's other parts in their default frames over the
+ * rest, so no picture or text box of the layout covers them.
+ */
+export function convertedLayout(layout: readonly LayoutItem[], type: SlideType): LayoutItem[] {
+  const parts = partsOf(type);
+  const placed = new Set<SlidePart>();
+  const kept = layout.flatMap((item): LayoutItem[] => {
+    if (item.kind !== "part") return [item];
+    const same = parts.find((p) => PART_ROLE[p.part] === PART_ROLE[item.part] && !placed.has(p.part));
+    if (!same) return [];
+    placed.add(same.part);
+    return [{ ...item, part: same.part }];
+  });
+  const added = parts.filter((p) => !placed.has(p.part)).map((p): LayoutItem => ({ ...p.frame, kind: "part", part: p.part }));
+  return [...kept, ...added];
 }
 
 /** The part whose look the slide's headline (`slideTitle`) has: an explanation's text is its headline. */

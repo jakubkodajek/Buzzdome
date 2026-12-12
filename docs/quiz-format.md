@@ -657,8 +657,10 @@ quiz exported and imported again is laid out by its slides' types. A slide has a
 object that does not read (an unknown `kind` or `part`, a missing field other than a text box's `text`) is
 left out when the file opens and listed under File › Info; `layout` on an
 `endOfRound` or `final` slide is dropped the same way. The editor's Reset
-layout removes `layout`, and a slide that changes type keeps its pictures,
-text boxes and the parts the new type has.
+layout removes `layout`. A slide that changes type keeps its pictures and
+text boxes, gives a part's frame to the new type's part that is for the
+same (a billboard's title is a question's question), and lists the new
+type's other parts over the rest in their default frames.
 
 ## Versioning
 

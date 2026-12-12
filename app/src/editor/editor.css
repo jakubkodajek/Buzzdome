@@ -281,13 +281,15 @@
   border-top: 3px solid #e8a33d;
 }
 
+/* Wider than the window, it scrolls sideways (the mouse wheel too, Ribbon.tsx), its scroll bar under the groups. */
 .ribbon-body {
   display: flex;
   align-items: stretch;
-  height: 96px;
+  min-height: 96px;
   padding: 3px 4px 0;
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: thin;
 }
 
 .ribbon-group {
@@ -586,6 +588,7 @@
 }
 
 .studio-center {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -868,22 +871,32 @@
 }
 
 .layout-handle {
+  --hx: -50%;
+  --hy: -50%;
+
   position: absolute;
   width: calc(12px / var(--stage-scale, 1));
   height: calc(12px / var(--stage-scale, 1));
-  translate: -50% -50%;
+  translate: var(--hx) var(--hy);
   border: calc(1.5px / var(--stage-scale, 1)) solid #1a1a1a;
   border-radius: 50%;
   background: #fff;
   pointer-events: auto;
 }
 
-.layout-handle.nw, .layout-handle.n, .layout-handle.ne { top: 0; }
-.layout-handle.w, .layout-handle.e { top: 50%; }
-.layout-handle.sw, .layout-handle.s, .layout-handle.se { top: 100%; }
-.layout-handle.nw, .layout-handle.w, .layout-handle.sw { left: 0; }
-.layout-handle.n, .layout-handle.s { left: 50%; }
-.layout-handle.ne, .layout-handle.e, .layout-handle.se { left: 100%; }
+/* At the stage's edge or past it (DesignArea.tsx SelectionFrame), a side's handles are drawn inside the stage, which clips. */
+.layout-handle.nw, .layout-handle.n, .layout-handle.ne { top: var(--past-top, 0px); }
+.layout-handle.w, .layout-handle.e { top: calc((var(--past-top, 0px) + 100% - var(--past-bottom, 0px)) / 2); }
+.layout-handle.sw, .layout-handle.s, .layout-handle.se { top: calc(100% - var(--past-bottom, 0px)); }
+.layout-handle.nw, .layout-handle.w, .layout-handle.sw { left: var(--past-left, 0px); }
+.layout-handle.n, .layout-handle.s { left: calc((var(--past-left, 0px) + 100% - var(--past-right, 0px)) / 2); }
+.layout-handle.ne, .layout-handle.e, .layout-handle.se { left: calc(100% - var(--past-right, 0px)); }
+.layout-frame.edge-left :is(.nw, .w, .sw) { --hx: 0%; }
+.layout-frame.edge-right :is(.ne, .e, .se) { --hx: -100%; }
+.layout-frame.edge-top :is(.nw, .n, .ne) { --hy: 0%; }
+.layout-frame.edge-bottom :is(.sw, .s, .se) { --hy: -100%; }
+.layout-frame.narrow :is(.n, .s),
+.layout-frame.short :is(.w, .e) { display: none; }
 .layout-handle.nw, .layout-handle.se { cursor: nwse-resize; }
 .layout-handle.ne, .layout-handle.sw { cursor: nesw-resize; }
 .layout-handle.n, .layout-handle.s { cursor: ns-resize; }
@@ -945,6 +958,17 @@
   border-radius: 40px;
   font-size: 30px;
   background: rgba(0, 0, 0, 0.6);
+}
+
+/* On a free layout the objects are over the sound's badge, so a click on one at the top picks the object; the
+   badge still takes a click where no object is (the free slide's empty stage lets clicks through). */
+.design-area .free-slide {
+  z-index: 4;
+  pointer-events: none;
+}
+
+.design-area .free-slide > * {
+  pointer-events: auto;
 }
 
 .design-area .sound-badge svg {
@@ -3840,4 +3864,22 @@
   color: rgb(255 255 255 / 85%);
   background: rgb(0 0 0 / 35%);
   border: 3px dashed rgb(255 255 255 / 60%);
+}
+
+/* The canvas's warning that a text does not fit (DesignArea.tsx FitWarning): over the canvas's top, so the canvas keeps its size. */
+.fit-warning {
+  position: absolute;
+  top: 6px;
+  left: 16px;
+  right: 16px;
+  z-index: 20;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--canvas);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  pointer-events: none;
+}
+
+.fit-warning .notice {
+  margin: 2px 0;
 }

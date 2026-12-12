@@ -99,7 +99,15 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
             </button>
           )}
         </nav>
-        <div className="ribbon-body" role="tabpanel">
+        <div
+          className="ribbon-body"
+          role="tabpanel"
+          // A ribbon wider than the window scrolls sideways with the mouse wheel too, as a mouse has no sideways wheel.
+          onWheel={(e) => {
+            const body = e.currentTarget;
+            if (e.deltaX === 0 && body.scrollWidth > body.clientWidth) body.scrollLeft += e.deltaY;
+          }}
+        >
           {shown === "home" && categoryView && (
             <>
               <Group title="groupCategories">

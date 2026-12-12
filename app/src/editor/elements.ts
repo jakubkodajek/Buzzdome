@@ -88,6 +88,6 @@ export function elementAt(target: EventTarget | null): ElementId {
   return element && isElementId(element) ? element : "slide";
 }
 
-function isElementId(value: string): value is ElementId {
+export function isElementId(value: string): value is ElementId {
   return ["slide", "question", "title", "text", "picture", "video", "sound", "timer", "explained"].includes(value) || /^(answer|item)-\d+$/.test(value);
 }

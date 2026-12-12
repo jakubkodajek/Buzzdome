@@ -78,7 +78,7 @@ export function FreeSlide(props: {
             return (
               <FitBox key={`item-${object.item}`} className="free-box free-text-box" element={`item-${object.item}`} frame={object.frame}>
                 <p className="slide-text free-text" style={textStyleCss(object.style, "text")}>
-                  {object.text || (mode === "show" ? "" : <span className="placeholder">{t("textBoxPlaceholder")}</span>)}
+                  {object.text || (mode !== "preview" ? "" : <span className="placeholder">{t("textBoxPlaceholder")}</span>)}
                 </p>
               </FitBox>
             );
@@ -174,14 +174,15 @@ function useFitFrames(screen: RefObject<HTMLElement | null>, content: string) {
     if (!element) return;
     const fit = () => {
       const boxes = [...element.querySelectorAll<HTMLElement>(".free-fit")];
-      let tooFull = false;
+      let tooFull: string | null = null;
       for (const box of boxes) {
         const scale = fitScale((tried) => {
           setScale(box, tried);
           return overflows(box);
         }, MIN_FIT);
         setScale(box, scale);
-        tooFull ||= overflows(box);
+        // Named by its element, so the editor says which box it is.
+        if (tooFull === null && overflows(box)) tooFull = box.parentElement?.dataset.element ?? "slide";
       }
       report?.(tooFull);
     };
@@ -189,7 +190,7 @@ function useFitFrames(screen: RefObject<HTMLElement | null>, content: string) {
     document.fonts?.addEventListener("loadingdone", fit);
     return () => {
       document.fonts?.removeEventListener("loadingdone", fit);
-      report?.(false);
+      report?.(null);
     };
   }, [screen, content, report]);
 }

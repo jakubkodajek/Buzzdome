@@ -128,8 +128,24 @@ export const NEW_TEXT_BOX: Frame = { x: (STAGE_WIDTH - 800) / 2, y: (STAGE_HEIGH
  */
 export function addObject(slide: Slide, object: { kind: "text"; text: string } | { kind: "picture"; file: string }, frame: Frame, drawn: DrawnParts): { slide: Slide; item: number } | null {
   if (!roomForObject(slide)) return null;
-  const layout = [...freeLayout(slide, drawn), layoutItem(frame, object)];
+  const before = freeLayout(slide, drawn);
+  const layout = [...before, layoutItem(freeSpot(before, frame), object)];
   return { slide: withLayout(slide, layout), item: layout.length - 1 };
+}
+
+/** How far each new object is set from one already at its place, so new objects do not hide one another. */
+const NEW_OBJECT_STEP = 40;
+
+/** `frame`, or set down and right by steps while an object of `layout` is at its place, as far as the stage goes. */
+export function freeSpot(layout: readonly LayoutItem[], frame: Frame): Frame {
+  const taken = (at: Frame) => layout.some((item) => item.x === at.x && item.y === at.y);
+  let spot = frame;
+  while (taken(spot)) {
+    const next = { ...spot, x: spot.x + NEW_OBJECT_STEP, y: spot.y + NEW_OBJECT_STEP };
+    if (next.x + next.w > STAGE_WIDTH || next.y + next.h > STAGE_HEIGHT) break;
+    spot = next;
+  }
+  return spot;
 }
 
 /**

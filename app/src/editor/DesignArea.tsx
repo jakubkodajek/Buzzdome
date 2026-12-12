@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useApp } from "../app-context";
-import { STAGE_WIDTH, TEXT_LIMITS } from "../bindings/Constants";
+import { STAGE_HEIGHT, STAGE_WIDTH, TEXT_LIMITS } from "../bindings/Constants";
 import { FitReport } from "../host/fit-text";
 import { previewView } from "../host/preview";
 import { SlideBoundary } from "../host/SlideBoundary";
@@ -12,7 +12,8 @@ import { NoticeBox } from "../notice";
 import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
-import { elementAt, type ElementId } from "./elements";
+import { answerIndex, elementAt, isElementId, type ElementId } from "./elements";
+import { selectionHeader } from "./PropertiesPanel";
 import { bandLimit, clampFrame, editorBand, heldAboveBand, placedObjects, takesLayout } from "../host/layout";
 import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
 import { measureParts, stageOf } from "./measure";
@@ -147,7 +148,7 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   };
 
   return (
-    <FitWarning>
+    <FitWarning slide={slide}>
       <div
         ref={area}
         className={drag?.now ? "design-area dragging" : "design-area"}
@@ -184,18 +185,28 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
 }
 
 /**
- * Above the canvas, a warning while the slide's text does not fit even
- * drawn as small as fit-text draws it (`FitReport`): the projector then
- * shows it overflowing. Not part of the slide, so neither the projector
- * nor the thumbnails show it. Not a quiz problem either: whether a text
- * fits takes the drawn slide's layout, which quiz-core cannot measure.
+ * Over the top of the canvas, a warning while the slide's text does not
+ * fit even drawn as small as fit-text draws it (`FitReport`): the
+ * projector then shows it overflowing. It names the box of a free layout
+ * that does not fit. Drawn over the canvas, so the canvas keeps its size
+ * when it comes and goes (even mid-drag). Not part of the slide, so
+ * neither the projector nor the thumbnails show it. Not a quiz problem
+ * either: whether a text fits takes the drawn slide's layout, which
+ * quiz-core cannot measure.
  */
-function FitWarning({ children }: { children: ReactNode }) {
+function FitWarning({ slide, children }: { slide?: Slide; children: ReactNode }) {
   const { t } = useApp();
-  const [tooFull, setTooFull] = useState(false);
+  const [tooFull, setTooFull] = useState<string | null>(null);
+  const element = tooFull !== null && isElementId(tooFull) ? tooFull : "slide";
+  const text =
+    tooFull === null ? null : slide && element !== "slide" ? t("boxTooFull", { box: answerIndex(element) !== null ? t("elementAnswers") : selectionHeader(t, slide, 1, element).title }) : t("slideTooFull");
   return (
     <>
-      {tooFull && <NoticeBox tone="warn" notice={{ text: t("slideTooFull") }} />}
+      {text && (
+        <div className="fit-warning">
+          <NoticeBox tone="warn" notice={{ text }} />
+        </div>
+      )}
       <FitReport value={setTooFull}>{children}</FitReport>
     </>
   );
@@ -217,16 +228,41 @@ function FootBand({ band, fastestFinger }: { band: Frame; fastestFinger: boolean
   );
 }
 
+/** Below this width (or height), in stage pixels, a selected frame shows no handles on those sides, only its corners. */
+const SMALL_FRAME = 120;
+
 /**
  * The selected object's frame on the stage, with a handle on each side and
  * corner to resize it, and the guides it came to while it moves.
  */
 function SelectionFrame({ frame, guides }: { frame: Frame; guides: Guides }) {
+  const { t } = useApp();
+  // Handles stay on the stage (which clips what is past its edges): at an edge or past it, drawn inside it.
+  const past = { left: Math.max(0, -frame.x), top: Math.max(0, -frame.y), right: Math.max(0, frame.x + frame.w - STAGE_WIDTH), bottom: Math.max(0, frame.y + frame.h - STAGE_HEIGHT) };
+  const edges = [
+    frame.x <= 0 && "edge-left",
+    frame.y <= 0 && "edge-top",
+    frame.x + frame.w >= STAGE_WIDTH && "edge-right",
+    frame.y + frame.h >= STAGE_HEIGHT && "edge-bottom",
+    // A small frame shows only its corners, which would cover it otherwise.
+    frame.w < SMALL_FRAME && "narrow",
+    frame.h < SMALL_FRAME && "short",
+  ].filter(Boolean);
+  const style = {
+    left: frame.x,
+    top: frame.y,
+    width: frame.w,
+    height: frame.h,
+    "--past-left": `${past.left}px`,
+    "--past-top": `${past.top}px`,
+    "--past-right": `${past.right}px`,
+    "--past-bottom": `${past.bottom}px`,
+  } as CSSProperties;
   return (
     <div className="layout-overlay">
-      <div className="layout-frame" style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}>
+      <div className={["layout-frame", ...edges].join(" ")} style={style}>
         {HANDLES.map((handle) => (
-          <span key={handle} className={`layout-handle ${handle}`} data-handle={handle} />
+          <span key={handle} className={`layout-handle ${handle}`} data-handle={handle} title={t("layoutHandleHint")} />
         ))}
       </div>
       {guides.x.map((x) => (

@@ -8,6 +8,7 @@ import {
   arrangeTarget,
   changeTextBox,
   followItem,
+  freeSpot,
   frameOfTarget,
   NEW_TEXT_BOX,
   pictureFrame,
@@ -102,10 +103,14 @@ describe("a slide's free layout", () => {
     expect(setEditedTexts(slide, slide, edited).layout?.[3]).toMatchObject({ text: "B" });
   });
 
-  it("keeps its own objects and the parts the new type has as the slide changes type, and none on a ranking", () => {
+  it("keeps its own objects and the parts for the same as the slide changes type, the new parts over them, and none on a ranking", () => {
     const { slide } = addObject(placeTarget(billboard, { part: "title" }, { x: 0, y: 0, w: 500, h: 100 }), { kind: "text", text: "A" }, NEW_TEXT_BOX, {})!;
     const asQuestion = convertSlide(slide, "question");
-    expect(asQuestion.layout?.map((item) => (item.kind === "part" ? item.part : item.kind))).toEqual(["media", "text"]);
+    // The title's frame is the question's; the billboard's text has none on a question; the clock and the answers come over the text box.
+    expect(asQuestion.layout?.map((item) => (item.kind === "part" ? item.part : item.kind))).toEqual(["question", "media", "text", "timer", "answers"]);
+    expect(frameOfTarget(asQuestion, { part: "question" })).toEqual({ x: 0, y: 0, w: 500, h: 100 });
+    // And back: the question is the title again, where it was.
+    expect(frameOfTarget(convertSlide(asQuestion, "billboard"), { part: "title" })).toEqual({ x: 0, y: 0, w: 500, h: 100 });
     expect(convertSlide(slide, "endOfRound")).not.toHaveProperty("layout");
   });
 });
@@ -170,5 +175,17 @@ describe("the selected object of a layout, as the layout changes", () => {
     expect(followItem([a, c], [a], 1)).toBeNull();
     // Another text box now at its place is not it.
     expect(followItem([a, c], [c], 0)).toBeNull();
+  });
+});
+
+describe("a new object", () => {
+  it("is set down and right of one already at its place, so it does not hide it", () => {
+    const first = addObject(billboard, { kind: "text", text: "" }, NEW_TEXT_BOX, {})!;
+    const second = addObject(first.slide, { kind: "text", text: "" }, NEW_TEXT_BOX, {})!;
+    const [a, b] = [first.slide.layout![first.item], second.slide.layout![second.item]];
+    expect([b.x - a.x, b.y - a.y]).toEqual([40, 40]);
+    // As far as the stage goes.
+    const corner = { x: 1900 - 200, y: 1060 - 100, w: 200, h: 100 };
+    expect(freeSpot([{ kind: "text", text: "", ...corner }], corner)).toEqual(corner);
   });
 });
