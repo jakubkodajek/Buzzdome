@@ -829,14 +829,14 @@
   outline-offset: 8px;
 }
 
-/* The selected part (see elements.ts). */
-.design-area[data-selected="question"] [data-element="question"],
-.design-area[data-selected="title"] [data-element="title"],
-.design-area[data-selected="text"] [data-element="text"],
-.design-area[data-selected="picture"] [data-element="picture"] > *,
-.design-area[data-selected="video"] [data-element="video"] > *,
-.design-area[data-selected="sound"] [data-element="sound"],
-.design-area[data-selected="timer"] [data-element="timer"],
+/* The selected part (see elements.ts); a part that is placed freely shows its frame instead (.layout-frame), an answer both. */
+.design-area[data-selected="question"]:not([data-placing]) [data-element="question"],
+.design-area[data-selected="title"]:not([data-placing]) [data-element="title"],
+.design-area[data-selected="text"]:not([data-placing]) [data-element="text"],
+.design-area[data-selected="picture"]:not([data-placing]) [data-element="picture"] > *,
+.design-area[data-selected="video"]:not([data-placing]) [data-element="video"] > *,
+.design-area[data-selected="sound"]:not([data-placing]) [data-element="sound"],
+.design-area[data-selected="timer"]:not([data-placing]) [data-element="timer"],
 .design-area[data-selected="answer-0"] [data-element="answer-0"],
 .design-area[data-selected="answer-1"] [data-element="answer-1"],
 .design-area[data-selected="answer-2"] [data-element="answer-2"],
@@ -845,6 +845,68 @@
 .design-area[data-selected="answer-5"] [data-element="answer-5"] {
   outline: 6px dashed #fff;
   outline-offset: 8px;
+}
+
+/* The frame of the object that is placed freely, its handles and the guides it meets (DesignArea.tsx). */
+.layout-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.layout-frame {
+  position: absolute;
+  outline: calc(2px / var(--stage-scale, 1)) solid #fff;
+  box-shadow: 0 0 0 calc(3px / var(--stage-scale, 1)) rgba(0, 0, 0, 0.45);
+}
+
+.layout-handle {
+  position: absolute;
+  width: calc(12px / var(--stage-scale, 1));
+  height: calc(12px / var(--stage-scale, 1));
+  translate: -50% -50%;
+  border: calc(1.5px / var(--stage-scale, 1)) solid #1a1a1a;
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: auto;
+}
+
+.layout-handle.nw, .layout-handle.n, .layout-handle.ne { top: 0; }
+.layout-handle.w, .layout-handle.e { top: 50%; }
+.layout-handle.sw, .layout-handle.s, .layout-handle.se { top: 100%; }
+.layout-handle.nw, .layout-handle.w, .layout-handle.sw { left: 0; }
+.layout-handle.n, .layout-handle.s { left: 50%; }
+.layout-handle.ne, .layout-handle.e, .layout-handle.se { left: 100%; }
+.layout-handle.nw, .layout-handle.se { cursor: nwse-resize; }
+.layout-handle.ne, .layout-handle.sw { cursor: nesw-resize; }
+.layout-handle.n, .layout-handle.s { cursor: ns-resize; }
+.layout-handle.w, .layout-handle.e { cursor: ew-resize; }
+
+.layout-guide {
+  position: absolute;
+  background: #ff3fa4;
+}
+
+.layout-guide.vertical {
+  top: 0;
+  bottom: 0;
+  width: calc(1px / var(--stage-scale, 1));
+}
+
+.layout-guide.horizontal {
+  left: 0;
+  right: 0;
+  height: calc(1px / var(--stage-scale, 1));
+}
+
+.design-area[data-movable] [data-element]:not([data-element="sound"]) {
+  cursor: move;
+}
+
+.design-area.dragging,
+.design-area.dragging * {
+  cursor: grabbing;
 }
 
 /* Top centre: the clock and scores take the corners. */

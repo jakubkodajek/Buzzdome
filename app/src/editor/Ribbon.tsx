@@ -130,6 +130,9 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
               <Group title="groupArrange">
                 <Stack actions={[actions.moveUp, actions.moveDown]} />
               </Group>
+              <Group title="groupLayout">
+                <Stack actions={[actions.bringToFront, actions.sendToBack, actions.resetLayout]} />
+              </Group>
               <Group title="groupEditing">
                 <BigButton action={actions.edit} />
               </Group>
@@ -157,6 +160,9 @@ export function Ribbon({ tab, onTab, actions, onGallery, slide, element, propert
                 <BigButton action={actions.insertVideo} />
                 <BigButton action={actions.insertSound} />
                 <BigButton action={actions.insertBackground} />
+              </Group>
+              <Group title="groupText">
+                <BigButton action={actions.insertTextBox} />
               </Group>
             </>
           )}

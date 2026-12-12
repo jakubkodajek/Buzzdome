@@ -72,7 +72,7 @@ export function Stage({ className, screen, slide, mode, onHold, playingBackgroun
           )}
         </div>
       )}
-      <div className={bleed ? "stage bled" : "stage"} style={{ ...look, width: STAGE_W, height: STAGE_H, transform: `translate(-50%, -50%) scale(${scale})` }}>
+      <div className={bleed ? "stage bled" : "stage"} style={{ ...look, width: STAGE_W, height: STAGE_H, transform: `translate(-50%, -50%) scale(${scale})`, ["--stage-scale" as string]: scale || 1 }}>
         {!bleed && background}
         {children}
       </div>

@@ -11,7 +11,7 @@ import {
 import { ANSWER_LETTERS } from "../answers";
 import { useApp } from "../app-context";
 import type { StringKey, Translate } from "../i18n";
-import { BracesIcon, CrossIcon, GamepadIcon, MoreIcon, PaletteIcon, PictureIcon, QuestionIcon, SlideIcon, SoundIcon, StarIcon, TextIcon, TimerIcon, VideoIcon } from "../icons";
+import { BracesIcon, CrossIcon, GamepadIcon, MoreIcon, PaletteIcon, PictureIcon, QuestionIcon, SlideIcon, SoundIcon, StarIcon, TextBoxIcon, TextIcon, TimerIcon, VideoIcon } from "../icons";
 import { readPreference, writePreference } from "../preferences";
 import { SLIDE_TYPE_LABEL, slideTitle } from "../quiz";
 import { DEFAULT_TIMER, TIMER_LABEL } from "../timers";
@@ -22,7 +22,7 @@ import { createStore, useStore, type Store } from "../store";
 import type { Action } from "./actions";
 import { categoryName } from "./categories";
 import { ContextMenu, Fold, MixedContext } from "./controls";
-import { answerIndex, type ElementId } from "./elements";
+import { answerIndex, itemIndex, type ElementId } from "./elements";
 import { withRows, type Page, type PageId, type Section } from "./property-pages";
 import {
   alphabetical,
@@ -437,6 +437,10 @@ export function selectionHeader(t: Translate, slide: Slide, count: number, eleme
   if (answer !== null && slide.type === "question") {
     return { icon: <QuestionIcon />, title: t("elementAnswer", { letter: ANSWER_LETTERS[answer] }), subtitle: slide.answers[answer] ?? "" };
   }
+  const item = itemIndex(element);
+  const object = item !== null ? slide.layout?.[item] : undefined;
+  if (object?.kind === "text") return { icon: <TextBoxIcon />, title: t("textBox"), subtitle: object.text };
+  if (object?.kind === "picture") return { icon: <PictureIcon />, title: t("mediaPicture"), subtitle: mediaFileName(object.file) };
   switch (element) {
     case "question":
     case "title":

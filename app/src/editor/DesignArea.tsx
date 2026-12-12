@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useApp } from "../app-context";
 import { TEXT_LIMITS } from "../bindings/Constants";
 import { FitReport } from "../host/fit-text";
@@ -13,6 +13,11 @@ import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
 import { elementAt, type ElementId } from "./elements";
+import { placedObjects, takesLayout } from "../host/layout";
+import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
+import { measureParts, stageOf } from "./measure";
+import { HANDLES, moveFrame, NO_GUIDES, resizeFrame, type Guides, type Handle } from "./snapping";
+import type { Frame } from "../types";
 
 interface DesignAreaProps {
   quiz: Quiz;
@@ -26,19 +31,120 @@ interface DesignAreaProps {
   onSelect: (element: ElementId) => void;
   onEdit: (element: ElementId) => void;
   onMenu: (event: MouseEvent, element: ElementId) => void;
+  /**
+   * Changes the slide as one undo step: an object moved or resized on the
+   * canvas. Without it (a category's sample slide) objects stay where they are.
+   */
+  onPlace?: (change: (slide: Slide) => Slide) => void;
+}
+
+/** How far, in screen pixels, the pointer moves before a press on an object drags it, and how near a guide draws it there. */
+const DRAG_START_PX = 4;
+const SNAP_PX = 8;
+
+/** An object being moved or resized with the pointer. */
+interface Drag {
+  target: LayoutTarget;
+  /** A side or corner being dragged; none while the object moves. */
+  handle: Handle | null;
+  start: Frame;
+  /** Where the press was, in screen pixels, and how large the stage is drawn. */
+  from: { x: number; y: number };
+  scale: number;
+  /** Where the parts were drawn as the drag began (a slide laid out by its type). */
+  drawn: DrawnParts;
+  /** The other objects' frames, for the guides. */
+  others: Frame[];
+  /** The frame and guides now; null until the pointer has moved far enough. */
+  now: { frame: Frame; guides: Guides } | null;
 }
 
 /**
  * The selected slide as the audience will see it. A click selects the part
  * under the pointer, a double click edits it.
  */
-export function DesignArea({ quiz, index, slide, context, element, playingBackground, onSelect, onEdit, onMenu }: DesignAreaProps) {
+export function DesignArea({ quiz, index, slide, context, element, playingBackground, onSelect, onEdit, onMenu, onPlace }: DesignAreaProps) {
+  const area = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // The click that ends a drag selects nothing more.
+  const dragged = useRef(false);
+  // Where the parts of a slide laid out by its type are drawn, for the frame of the one selected.
+  const [drawn, setDrawn] = useState<DrawnParts>({});
+  useLayoutEffect(() => {
+    const measured = measureParts(area.current);
+    setDrawn((before) => (JSON.stringify(before) === JSON.stringify(measured) ? before : measured));
+  }, [slide, element]);
+  const target = onPlace ? targetOf(slide, element) : null;
+  const moved = drag?.now ? placeTarget(slide, drag.target, drag.now.frame, drag.drawn) : slide;
+  const frame = drag?.now ? drag.now.frame : target ? frameOfTarget(slide, target, drawn) : null;
+
+  /** Begins to move `on` (or resize it by `handle`) from a press at `event`. */
+  const begin = (event: PointerEvent, on: LayoutTarget, handle: Handle | null) => {
+    const found = stageOf(area.current);
+    if (!found) return;
+    const measured = slide.layout ? {} : measureParts(area.current);
+    const start = frameOfTarget(slide, on, measured);
+    if (!start) return;
+    const objects = placedObjects({ ...slide, layout: freeLayout(slide, measured) } as Slide) ?? [];
+    const others = objects.filter((object) => ("part" in on ? !(object.kind === "part" && object.part === on.part) : object.item !== on.item)).map((object) => object.frame);
+    setDrag({ target: on, handle, start, from: { x: event.clientX, y: event.clientY }, scale: found.scale, drawn: measured, others, now: null });
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    const handle = event.target instanceof Element ? (event.target.closest<HTMLElement>("[data-handle]")?.dataset.handle as Handle | undefined) : undefined;
+    if (handle && target) {
+      event.preventDefault();
+      begin(event, target, handle);
+      return;
+    }
+    const pressed = elementAt(event.target);
+    const on = onPlace ? targetOf(slide, pressed) : null;
+    if (!on) return;
+    onSelect(pressed);
+    begin(event, on, null);
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (!drag) return;
+    const dx = event.clientX - drag.from.x;
+    const dy = event.clientY - drag.from.y;
+    if (!drag.now) {
+      if (Math.hypot(dx, dy) < DRAG_START_PX) return;
+      // Held only once it drags, so a plain click still lands on what it pressed.
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    // Alt places it freely, without the guides; Shift keeps a resized object's shape.
+    const reach = event.altKey ? null : SNAP_PX / drag.scale;
+    const now = drag.handle
+      ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey, drag.others, reach)
+      : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
+    setDrag({ ...drag, now });
+  };
+  const onPointerUp = () => {
+    if (!drag) return;
+    const { now, target: placed, drawn: measured } = drag;
+    setDrag(null);
+    dragged.current = now !== null;
+    if (now) onPlace?.((s) => placeTarget(s, placed, now.frame, measured));
+  };
+
   return (
     <FitWarning>
       <div
-        className="design-area"
+        ref={area}
+        className={drag?.now ? "design-area dragging" : "design-area"}
         data-selected={element}
-        onClick={(e) => onSelect(elementAt(e.target))}
+        data-placing={frame ? "" : undefined}
+        data-movable={onPlace && takesLayout(slide.type) ? "" : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => setDrag(null)}
+        onDragStart={(e) => e.preventDefault()}
+        onClick={(e) => {
+          const handled = dragged.current || (e.target instanceof Element && e.target.closest(".layout-overlay"));
+          dragged.current = false;
+          if (!handled) onSelect(elementAt(e.target));
+        }}
         onDoubleClick={(e) => onEdit(elementAt(e.target))}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -48,7 +154,9 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
         }}
       >
         <SlideBoundary className="design-stage" slide={slide}>
-          <DesignStage quiz={quiz} index={index} slide={slide} context={context} playingBackground={playingBackground} />
+          <DesignStage quiz={quiz} index={index} slide={moved} context={context} playingBackground={playingBackground}>
+            {frame && <SelectionFrame frame={frame} guides={drag?.now?.guides ?? NO_GUIDES} />}
+          </DesignStage>
         </SlideBoundary>
       </div>
     </FitWarning>
@@ -73,8 +181,30 @@ function FitWarning({ children }: { children: ReactNode }) {
   );
 }
 
-/** The slide drawn in the design area, with its sound's name. */
-function DesignStage({ quiz, index, slide, context, playingBackground }: Pick<DesignAreaProps, "quiz" | "index" | "slide" | "context" | "playingBackground">) {
+/**
+ * The selected object's frame on the stage, with a handle on each side and
+ * corner to resize it, and the guides it came to while it moves.
+ */
+function SelectionFrame({ frame, guides }: { frame: Frame; guides: Guides }) {
+  return (
+    <div className="layout-overlay">
+      <div className="layout-frame" style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}>
+        {HANDLES.map((handle) => (
+          <span key={handle} className={`layout-handle ${handle}`} data-handle={handle} />
+        ))}
+      </div>
+      {guides.x.map((x) => (
+        <span key={`x${x}`} className="layout-guide vertical" style={{ left: x }} />
+      ))}
+      {guides.y.map((y) => (
+        <span key={`y${y}`} className="layout-guide horizontal" style={{ top: y }} />
+      ))}
+    </div>
+  );
+}
+
+/** The slide drawn in the design area, with its sound's name and what the editor draws over it (`children`). */
+function DesignStage({ quiz, index, slide, context, playingBackground, children }: Pick<DesignAreaProps, "quiz" | "index" | "slide" | "context" | "playingBackground"> & { children?: ReactNode }) {
   const { t } = useApp();
   const view = previewView(slide, index, quiz.slides.length, quiz.title, settingsOf(quiz));
   return (
@@ -86,6 +216,7 @@ function DesignStage({ quiz, index, slide, context, playingBackground }: Pick<De
           <span>{mediaFileName(slide.sound.file)}</span>
         </div>
       )}
+      {children}
     </Stage>
   );
 }

@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { MIN_FRAME_SIDE, STAGE_WIDTH } from "../bindings/Constants";
+import { moveFrame, nudgeFrame, resizeFrame } from "./snapping";
+
+const box = { x: 100, y: 100, w: 400, h: 200 };
+
+describe("moving an object", () => {
+  it("goes where the pointer took it without the guides", () => {
+    expect(moveFrame(box, 13.4, -7.6, [], null)).toEqual({ frame: { x: 113, y: 92, w: 400, h: 200 }, guides: { x: [], y: [] } });
+  });
+
+  it("comes to the stage's middle when its middle is near it, and shows the guide", () => {
+    // Its middle would be at 961: the stage's is 960.
+    const moved = moveFrame(box, STAGE_WIDTH / 2 - 300 + 1, 0, [], 8);
+    expect(moved.frame.x + moved.frame.w / 2).toBe(STAGE_WIDTH / 2);
+    expect(moved.guides.x).toContain(STAGE_WIDTH / 2);
+  });
+
+  it("comes to another object's edge, and not from beyond its reach", () => {
+    const other = { x: 700, y: 600, w: 300, h: 100 };
+    // The left edge 6 px right of the other's: it comes to it.
+    expect(moveFrame(box, 606, 0, [other], 8).frame.x).toBe(700);
+    // 20 px away: it stays where it was taken.
+    expect(moveFrame(box, 620, 0, [other], 8).frame.x).toBe(720);
+  });
+});
+
+describe("resizing an object", () => {
+  it("keeps the side across from the handle", () => {
+    expect(resizeFrame(box, "w", -50, 30, false, [], null).frame).toEqual({ x: 50, y: 100, w: 450, h: 200 });
+    expect(resizeFrame(box, "se", 20, 40, false, [], null).frame).toEqual({ x: 100, y: 100, w: 420, h: 240 });
+  });
+
+  it("is never smaller than the least side", () => {
+    const small = resizeFrame(box, "nw", 1000, 1000, false, [], null).frame;
+    expect([small.w, small.h]).toEqual([MIN_FRAME_SIDE, MIN_FRAME_SIDE]);
+    expect([small.x + small.w, small.y + small.h]).toEqual([500, 300]);
+  });
+
+  it("keeps its shape with Shift, from a corner by the larger change and from a side round its middle", () => {
+    const corner = resizeFrame(box, "se", 200, 10, true, [], 8).frame;
+    expect(corner).toEqual({ x: 100, y: 100, w: 600, h: 300 });
+    const side = resizeFrame(box, "e", 100, 0, true, [], 8).frame;
+    expect(side).toEqual({ x: 100, y: 75, w: 500, h: 250 });
+  });
+
+  it("brings the edge it moves to a guide", () => {
+    const resized = resizeFrame(box, "e", 296, 0, false, [{ x: 800, y: 0, w: 100, h: 100 }], 8);
+    expect(resized.frame.x + resized.frame.w).toBe(800);
+    expect(resized.guides.x).toEqual([800]);
+  });
+});
+
+describe("nudging an object", () => {
+  it("moves it by the arrow's step", () => {
+    expect(nudgeFrame(box, -10, 1)).toEqual({ x: 90, y: 101, w: 400, h: 200 });
+  });
+});

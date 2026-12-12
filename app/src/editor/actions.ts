@@ -46,6 +46,9 @@ export type SlideMediaActionId =
   | "toggleBackground"
   | "removeBackground";
 
+/** What is done with the free layout of a slide (`useFreeLayout`). */
+export type FreeLayoutActionId = "insertTextBox" | "bringToFront" | "sendToBack" | "resetLayout" | "removeObject";
+
 export type ActionId =
   | "file"
   | "newQuiz"
@@ -61,6 +64,7 @@ export type ActionId =
   | "newSlide"
   | "addQuestion"
   | SlideMediaActionId
+  | FreeLayoutActionId
   | "graphical"
   | "table"
   | "categories"

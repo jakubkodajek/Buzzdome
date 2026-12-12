@@ -10,6 +10,7 @@ import { plays } from "../quiz";
 import type { Slide } from "../types";
 import type { Action, SlideMediaActionId } from "./actions";
 import { isMediaElement, type ElementId, type MediaElement } from "./elements";
+import { roomForObject } from "./layout-edits";
 import { setBackground, setPicture, setSound, setVideo } from "./slides";
 import type { QuizEditor } from "./useQuizEditor";
 import type { SlideList } from "./useSlideList";
@@ -32,7 +33,11 @@ export interface SlideMedia {
   actions: Record<SlideMediaActionId, Action>;
 }
 
-export function useSlideMedia(editor: QuizEditor, list: SlideList, sound: SoundTools): SlideMedia {
+/**
+ * `addPicture` puts a further picture on a slide that shows one already
+ * (or a video), anywhere on it (`useFreeLayout`).
+ */
+export function useSlideMedia(editor: QuizEditor, list: SlideList, sound: SoundTools, addPicture: (id: string, file: string) => void): SlideMedia {
   const { t } = useApp();
   const [playingBackgroundOf, setPlayingBackgroundOf] = useState<string | null>(null);
   const { slides, slide, selected, selectedSlides, element, update, setSelection } = list;
@@ -52,9 +57,14 @@ export function useSlideMedia(editor: QuizEditor, list: SlideList, sound: SoundT
   const takers = (part: MediaElement) => selectedSlides.filter((s) => part === "sound" || plays(s.type).pictureAndVideo).map((s) => s.id);
   /** Asks for `part` and puts it on every selected slide that can have it, as a background goes on all. */
   const insert = (part: MediaElement) => pick(takers(part), MEDIA[part].kinds, MEDIA[part].set, part);
+  // One slide that shows a picture or video already takes another picture as an object of its own, placed anywhere.
+  const [only] = selectedSlides.length === 1 ? selectedSlides : [];
+  const further = only && (only.picture || only.video) && roomForObject(only) ? only : null;
+  const insertPicture = () =>
+    further ? void editor.pickMedia(MEDIA.picture.kinds).then((file) => file && addPicture(further.id, file)) : insert("picture");
 
   const actions: Record<SlideMediaActionId, Action> = {
-    insertPicture: { label: t("mediaPicture"), icon: <PictureIcon />, disabled: takers("picture").length === 0, run: () => insert("picture") },
+    insertPicture: { label: t("mediaPicture"), icon: <PictureIcon />, disabled: takers("picture").length === 0, run: insertPicture },
     insertVideo: { label: t("mediaVideo"), icon: <VideoIcon />, disabled: takers("video").length === 0, run: () => insert("video") },
     insertSound: { label: t("mediaSound"), icon: <SoundIcon />, disabled: takers("sound").length === 0, run: () => insert("sound") },
     insertBackground: {

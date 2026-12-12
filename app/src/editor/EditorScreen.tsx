@@ -40,12 +40,13 @@ import { DesignArea, NotesBox, ScreenArea } from "./DesignArea";
 import { EditSlideDialog } from "./EditSlideDialog";
 import { useClosedWhenGone } from "./window-gone";
 import { isUnsaved, needsInfo, type OpenQuiz } from "./editor-state";
-import { isMediaElement, type ElementId } from "./elements";
+import { isMediaElement, itemIndex, type ElementId } from "./elements";
 import { fieldsMerge } from "./history";
 import { makeAsked } from "./ai-changes";
 import { LayoutGallery } from "./LayoutGallery";
 import { NewQuizDialog, QuizStartDialog } from "./QuizStartDialog";
 import { DEFAULT_LAYOUT, slideFromLayout, type SlideLayout } from "./layouts";
+import { setLayoutPicture } from "./layout-edits";
 import { menuItems, type MenuContext, type MenuTarget } from "./menus";
 import { AiPanel, useAiMaking } from "./AiPanel";
 import { categoryHeader, PropertiesPanel, selectionHeader } from "./PropertiesPanel";
@@ -62,6 +63,7 @@ import { Thumbnails } from "./Thumbnails";
 import { useCategories } from "./useCategories";
 import { draftStore, useDraftState, useQuizEditor, type QuizEditor } from "./useQuizEditor";
 import { useSheetActions } from "./useSheetActions";
+import { useFreeLayout } from "./useFreeLayout";
 import { useSlideList } from "./useSlideList";
 import { useSlideMedia } from "./useSlideMedia";
 import { useSoundTools } from "./useSoundTools";
@@ -120,6 +122,8 @@ const SLIDE_COMMANDS: ActionId[] = [
   "insertVideo",
   "insertSound",
   "insertBackground",
+  "insertTextBox",
+  "resetLayout",
   "saveAsCategory",
   "testRunHere",
 ];
@@ -213,7 +217,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const showFixed = (item: FixedItem) => list.setSelection(selectFixed(list.selection, slides, item));
   const categories = useCategories(editor, quiz);
   const sound = useSoundTools(open, editor.edit);
-  const media = useSlideMedia(editor, list, sound);
+  const freeLayout = useFreeLayout(list, open?.mediaRoot ?? null);
+  const media = useSlideMedia(editor, list, sound, freeLayout.addPicture);
   const contexts = useMemo(() => (quiz ? slideContexts(quiz) : []), [quiz]);
   const several = selected.length > 1;
   const dialogSlide = dialog ? slides.find((s) => s.id === dialog.id) : undefined;
@@ -266,7 +271,10 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     });
   const openEdit = (part: ElementId) => {
     if (!slide) return;
+    const item = itemIndex(part);
     if (isMediaElement(part)) media.choosePart(slide.id, part);
+    // A picture of the layout's own takes another file where it is.
+    else if (item !== null && slide.layout?.[item]?.kind === "picture") media.choose([slide.id], ["image"], (s, file) => setLayoutPicture(s, item, file));
     else setDialog({ id: slide.id, focus: part });
   };
   // The quiz and place as they are once a spreadsheet is read, after its
@@ -351,6 +359,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     newSlide: { label: t("newSlide"), icon: <SlideAddIcon />, disabled: !quiz, run: () => setGallery(GALLERY_AT) },
     addQuestion: { label: t("addQuestion"), icon: <AddIcon />, keys: ["Ctrl+M"], disabled: !quiz, run: () => insertLayout(DEFAULT_LAYOUT) },
     ...media.actions,
+    ...freeLayout.actions,
     graphical: { label: t("viewGraphical"), icon: <SlideIcon />, checked: view === "graphical", run: () => setView("graphical") },
     table: { label: t("viewTable"), icon: <TableIcon />, checked: view === "table", run: () => setView("table") },
     categories: { label: t("viewCategories"), icon: <CategoryIcon />, checked: view === "categories", run: () => setView("categories") },
@@ -425,7 +434,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const all =
     view === "categories"
       ? [...CATEGORY_VIEW_KEYS.map((id) => actions[id]), ...Object.values(categories.actions), escape, menuKey]
-      : [...Object.values(actions), escape, menuKey];
+      : // The arrows move a selected object before they go through the slides.
+        [...freeLayout.keys, ...Object.values(actions), escape, menuKey];
   // Dialogs and menus take the keys; the FILE page only the ones that work anywhere.
   useActionKeys(asking || dialogShown || menu || gallery || sound.windowOpen || sheet.windowOpen ? [] : backstageShown ? all.filter((a) => a.inFields) : all);
 
@@ -478,7 +488,14 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const mediaShown = isMediaElement(ribbonElement);
   // HOME's font group sets the look of the selected text, the slides' headline when the slides themselves are selected: a look every one of them draws.
   const fontPart = view === "categories" ? null : sharedLookPart(selectedSlides, ribbonElement);
-  const font = slide && style && fontPart ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) } : null;
+  // A text box has its own look.
+  const box = view === "categories" || selected.length !== 1 ? null : itemIndex(ribbonElement);
+  const font =
+    slide && style && box !== null && slide.layout?.[box]?.kind === "text"
+      ? { title: "sectionTextLook" as const, rows: fontRows(style.boxLook(box)) }
+      : slide && style && fontPart
+        ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) }
+        : null;
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);
@@ -613,6 +630,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
                               onSelect={list.selectPart}
                               onEdit={openEdit}
                               onMenu={(e, part) => openMenu(e, { kind: "canvas", element: part })}
+                              onPlace={(change) => list.update([slide.id], change)}
                             />
                           </ThemeContext>
                         ) : (

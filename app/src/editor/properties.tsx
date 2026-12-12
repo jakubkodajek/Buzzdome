@@ -21,6 +21,7 @@ import { isVideo, type MediaKind } from "../media";
 import { isCorrect, plays, shareOf, SLIDE_TYPE_LABEL, type SlideContext } from "../quiz";
 import type { Category, QuestionSlide, Replay, Slide, SlideType, SoundClip, SoundStart, Span, TitledSlide, VideoClip, VideoEffect } from "../types";
 import { categoryName } from "./categories";
+import { changeTextBox, removeObject, setLayoutPicture } from "./layout-edits";
 import { AnswerToggles } from "./controls";
 import type { PropertyRow } from "./property-rows";
 import { rowBuilders } from "./row-builders";
@@ -350,6 +351,18 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
       ),
 
     picture: mediaRow("picture", "propPicture", "descPicture", slide.picture, ["image"], setPicture),
+    /** The text of the text box at `item` of the slide's free layout. */
+    boxText: (item: number, text: string) =>
+      row(
+        `item${item}.text`,
+        "textBox",
+        "descTextBox",
+        limitedText("textBox", "text", text, (typed) => update((s) => changeTextBox(s, item, { text: typed }), `item${item}`), { placeholder: t("textBoxPlaceholder") }),
+        { wide: true },
+      ),
+    /** The picture at `item` of the slide's free layout; removing it takes it off the slide. */
+    layoutPicture: (item: number, file: string) =>
+      mediaRow(`item${item}.picture`, "propPicture", "descLayoutPicture", file, ["image"], (s, picked) => (picked ? setLayoutPicture(s, item, picked) : removeObject(s, item))),
     video: mediaRow("video", "propVideo", "descVideo", slide.video?.file ?? null, ["video"], setVideo),
     /** Options of the slide's video; none without one. */
     videoOptions: video

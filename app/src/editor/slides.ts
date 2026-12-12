@@ -21,6 +21,7 @@ import {
   NEW_VIDEO_INTRO_PAUSE_MS,
   TEXT_LIMITS,
 } from "../bindings/Constants";
+import { partsOf, takesLayout } from "../host/layout";
 import { hasTitle, isCorrect, plays, slideTitle } from "../quiz";
 import type {
   AnswerMode,
@@ -41,6 +42,7 @@ import type {
   TimerDesign,
   VideoClip,
 } from "../types";
+import { changeTextBox } from "./layout-edits";
 
 /** Answers a new everyone-answers question starts with: one per buzzer button. */
 const DEFAULT_ANSWERS = MAX_EVERYONE_ANSWERS;
@@ -116,6 +118,11 @@ export function setEditedTexts(slide: Slide, opened: Slide, edited: Slide): Slid
   if (next.type === "question" && edited.type === "question" && opened.type === "question") {
     if (edited.answers !== opened.answers || edited.correct !== opened.correct) next = { ...next, answers: edited.answers, correct: edited.correct };
   }
+  // The text boxes typed into, where they still are.
+  edited.layout?.forEach((item, i) => {
+    const before = opened.layout?.[i];
+    if (item.kind === "text" && before?.kind === "text" && item.text !== before.text) next = changeTextBox(next, i, { text: item.text });
+  });
   return next;
 }
 
@@ -126,7 +133,8 @@ export function setEditedTexts(slide: Slide, opened: Slide, edited: Slide): Slid
  * replay parts of the sound and video; without a clock, a video effect,
  * and a sound waiting for the clock plays when the slide opens; on a
  * ranking, the picture and video. The headline is cut to the most the
- * new type's field takes (`TEXT_LIMITS`). The fill behind the slide and the clock's
+ * new type's field takes (`TEXT_LIMITS`). A free layout keeps its own
+ * objects and the parts the new type has (none on a ranking). The fill behind the slide and the clock's
  * design stay, and the headline keeps its look (`headlinePart`); the texts
  * that start anew start with the theme's look.
  */
@@ -139,7 +147,11 @@ export function convertSlide(slide: Slide, type: SlideType): Slide {
   const video = slide.video && !clockAndReveal ? { ...slide.video, replay: null, effect: null } : slide.video;
   const media = pictureAndVideo ? { picture: slide.picture, video } : { picture: null, video: null };
   const blank: Slide = { ...newSlide(type, id), notes, ...media, sound, background, category };
-  const converted = setHeadline(blank, firstChars(slideTitle(slide), TEXT_LIMITS[headlineField(blank)]));
+  const headed = setHeadline(blank, firstChars(slideTitle(slide), TEXT_LIMITS[headlineField(blank)]));
+  // A free layout keeps its pictures, text boxes and the parts the new type has, where they were.
+  const parts = new Set(partsOf(type).map((p) => p.part));
+  const layout = slide.layout?.filter((item) => item.kind !== "part" || parts.has(item.part));
+  const converted = takesLayout(type) && layout ? { ...headed, layout } : headed;
   return withStyle(converted, { fill: slide.style?.fill, timer: slide.style?.timer, [headlinePart(type)]: slide.style?.[headlinePart(slide.type)] });
 }
 

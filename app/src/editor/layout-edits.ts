@@ -1,0 +1,156 @@
+// Changes to a slide's free layout (quiz-core layout.rs), pure so they are
+// tested without a screen: placing a part or an object, adding pictures
+// and text boxes, bringing one to the front, and going back to the
+// slide's own layout.
+
+import { MAX_LAYOUT_ITEMS, STAGE_HEIGHT, STAGE_WIDTH } from "../bindings/Constants";
+import { clampFrame, frameOf, layoutItem, partsOf, placedObjects, takesLayout } from "../host/layout";
+import type { Frame, LayoutItem, Slide, SlidePart, TextStyle } from "../types";
+import { itemIndex, partOfElement, type ElementId } from "./elements";
+
+/** An object a free layout places: a part of the slide, or one of the layout's own by its place in it. */
+export type LayoutTarget = { part: SlidePart } | { item: number };
+
+/** Where the parts of a slide are drawn now, as measured on the canvas; a part not measured takes its default frame. */
+export type DrawnParts = Partial<Record<SlidePart, Frame>>;
+
+/** The object the selected element is moved as on the canvas; null for one that cannot be (the slide, its sound, a ranking's title). */
+export function targetOf(slide: Slide, element: ElementId): LayoutTarget | null {
+  if (!takesLayout(slide.type)) return null;
+  const item = itemIndex(element);
+  if (item !== null) return slide.layout?.[item] && slide.layout[item].kind !== "part" ? { item } : null;
+  const part = partOfElement(element);
+  return part !== null && partsOf(slide.type).some((p) => p.part === part) ? { part } : null;
+}
+
+/** The frame an object is drawn in now: in the slide's free layout, else as `drawn` measured it (its default frame when not). */
+export function frameOfTarget(slide: Slide, target: LayoutTarget, drawn: DrawnParts = {}): Frame | null {
+  const placed = placedObjects(slide);
+  if (placed === null) return "part" in target ? (drawn[target.part] ?? partsOf(slide.type).find((p) => p.part === target.part)?.frame ?? null) : null;
+  const found = placed.find((object) => ("part" in target ? object.kind === "part" && object.part === target.part : object.item === target.item));
+  return found ? found.frame : null;
+}
+
+/**
+ * The slide's free layout, made from where its parts are drawn now when it
+ * has none yet: each of its type's parts in its frame (`drawn`, else its
+ * default), in the order the type draws them. A layout made so looks as
+ * the slide did, so the first move of a part moves only that part.
+ */
+export function freeLayout(slide: Slide, drawn: DrawnParts): LayoutItem[] {
+  if (slide.layout) return slide.layout;
+  return partsOf(slide.type).map(({ part, frame }) => layoutItem(drawn[part] ?? frame, { kind: "part", part }));
+}
+
+/** The slide with this free layout, or with none (drawn as its type lays it out). */
+export function withLayout(slide: Slide, layout: LayoutItem[] | null): Slide {
+  if (layout !== null) return { ...slide, layout };
+  const own = { ...slide };
+  delete own.layout;
+  return own;
+}
+
+/**
+ * Puts `target` in `frame` (kept on the stage, `clampFrame`). A slide
+ * without a free layout gets one first (`freeLayout`); a part the layout
+ * leaves out is added behind the rest, where it was drawn.
+ */
+export function placeTarget(slide: Slide, target: LayoutTarget, frame: Frame, drawn: DrawnParts = {}): Slide {
+  if (!takesLayout(slide.type)) return slide;
+  const layout = [...freeLayout(slide, drawn)];
+  const at = indexOf(layout, target);
+  const placed = { ...clampFrame(frame) };
+  if (at === null) {
+    if (!("part" in target)) return slide;
+    return withLayout(slide, [layoutItem(placed, { kind: "part", part: target.part }), ...layout]);
+  }
+  layout[at] = { ...layout[at], ...placed };
+  return withLayout(slide, layout);
+}
+
+/** Where `target` is in `layout`: a part at its first place; null when it is not there. */
+function indexOf(layout: LayoutItem[], target: LayoutTarget): number | null {
+  if ("item" in target) return target.item < layout.length ? target.item : null;
+  const at = layout.findIndex((item) => item.kind === "part" && item.part === target.part);
+  return at >= 0 ? at : null;
+}
+
+/** Where an object of `target` is after `arrange` moved it to the front or the back. */
+export type Arrange = "front" | "back";
+
+/**
+ * Draws `target` over every other object (`front`) or under them (`back`);
+ * the slide as it was when it is there already. Returns the slide and the
+ * place the target is at now, so the selection follows an object of the
+ * layout's own.
+ */
+export function arrangeTarget(slide: Slide, target: LayoutTarget, arrange: Arrange, drawn: DrawnParts = {}): { slide: Slide; item: number } | null {
+  if (!takesLayout(slide.type)) return null;
+  let layout = [...freeLayout(slide, drawn)];
+  let at = indexOf(layout, target);
+  if (at === null) {
+    // A part the layout leaves out is drawn behind the rest: list it there first.
+    if (!("part" in target)) return null;
+    const frame = frameOfTarget(slide, target, drawn);
+    if (!frame) return null;
+    layout = [layoutItem(frame, { kind: "part", part: target.part }), ...layout];
+    at = 0;
+  }
+  const [moved] = layout.splice(at, 1);
+  const to = arrange === "front" ? layout.length : 0;
+  layout.splice(to, 0, moved);
+  return { slide: withLayout(slide, layout), item: to };
+}
+
+/** Whether another object can be added to the slide's free layout (`MAX_LAYOUT_ITEMS`). */
+export function roomForObject(slide: Slide): boolean {
+  return takesLayout(slide.type) && (slide.layout?.length ?? partsOf(slide.type).length) < MAX_LAYOUT_ITEMS;
+}
+
+/** A new text box's frame: in the middle of the stage. */
+export const NEW_TEXT_BOX: Frame = { x: (STAGE_WIDTH - 800) / 2, y: (STAGE_HEIGHT - 200) / 2, w: 800, h: 200 };
+
+/**
+ * Adds a text box or a picture over the rest of the slide's free layout
+ * (made first when the slide has none) and says its place, so it is
+ * selected; null when the slide cannot take another.
+ */
+export function addObject(slide: Slide, object: { kind: "text"; text: string } | { kind: "picture"; file: string }, frame: Frame, drawn: DrawnParts): { slide: Slide; item: number } | null {
+  if (!roomForObject(slide)) return null;
+  const layout = [...freeLayout(slide, drawn), layoutItem(frame, object)];
+  return { slide: withLayout(slide, layout), item: layout.length - 1 };
+}
+
+/**
+ * The frame a picture of `width` by `height` pixels is added in: its own
+ * shape, at most half the stage wide and two thirds of it high, in the
+ * middle of the stage.
+ */
+export function pictureFrame(width: number, height: number): Frame {
+  const scale = width > 0 && height > 0 ? Math.min(1, (STAGE_WIDTH / 2) / width, ((STAGE_HEIGHT * 2) / 3) / height) : 0;
+  const w = scale > 0 ? width * scale : STAGE_WIDTH / 2;
+  const h = scale > 0 ? height * scale : STAGE_HEIGHT / 2;
+  return clampFrame({ x: (STAGE_WIDTH - w) / 2, y: (STAGE_HEIGHT - h) / 2, w, h });
+}
+
+/** Takes the layout's own object at `item` off the slide. */
+export function removeObject(slide: Slide, item: number): Slide {
+  if (!slide.layout?.[item] || slide.layout[item].kind === "part") return slide;
+  return withLayout(slide, slide.layout.filter((_, i) => i !== item));
+}
+
+/** Shows the picture `file` in the picture at `item` of the slide's free layout, where it was. */
+export function setLayoutPicture(slide: Slide, item: number, file: string): Slide {
+  const picture = slide.layout?.[item];
+  if (!slide.layout || picture?.kind !== "picture") return slide;
+  return withLayout(slide, slide.layout.map((other, i) => (i === item ? { ...frameOf(picture), kind: "picture", file } : other)));
+}
+
+/** Changes the text box at `item` (its text, or its style over the theme's look of a slide's text). */
+export function changeTextBox(slide: Slide, item: number, change: { text?: string; style?: Partial<TextStyle> }): Slide {
+  const box = slide.layout?.[item];
+  if (!slide.layout || box?.kind !== "text") return slide;
+  const style = change.style ? { ...box.style, ...change.style } : box.style;
+  const changed: LayoutItem = { ...frameOf(box), kind: "text", text: change.text ?? box.text, ...(style && Object.values(style).some((v) => v !== undefined) ? { style } : {}) };
+  return withLayout(slide, slide.layout.map((other, i) => (i === item ? changed : other)));
+}

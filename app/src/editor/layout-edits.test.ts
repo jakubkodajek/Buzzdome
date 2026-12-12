@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { MAX_LAYOUT_ITEMS } from "../bindings/Constants";
+import { placedObjects } from "../host/layout";
+import type { QuestionSlide, Slide } from "../types";
+import { hasElement } from "./elements";
+import {
+  addObject,
+  arrangeTarget,
+  changeTextBox,
+  frameOfTarget,
+  NEW_TEXT_BOX,
+  pictureFrame,
+  placeTarget,
+  removeObject,
+  roomForObject,
+  setLayoutPicture,
+  targetOf,
+  withLayout,
+} from "./layout-edits";
+import { convertSlide, newSlide, setEditedTexts, setPicture } from "./slides";
+
+const question = setPicture(newSlide("question", "q"), "media/a.jpg") as QuestionSlide;
+const billboard = newSlide("billboard", "b");
+/** Where the canvas drew the question's parts. */
+const drawn = { question: { x: 70, y: 190, w: 1780, h: 120 }, answers: { x: 110, y: 700, w: 1700, h: 320 } };
+
+describe("a slide's free layout", () => {
+  it("is made from where the parts are drawn as one moves, so the rest stays where it was", () => {
+    const moved = placeTarget(question, { part: "media" }, { x: 1200, y: 300, w: 600, h: 400 }, drawn);
+    const objects = placedObjects(moved) ?? [];
+    expect(objects.map((o) => (o.kind === "part" ? o.part : o.kind))).toEqual(["timer", "question", "media", "answers"]);
+    expect(frameOfTarget(moved, { part: "media" })).toEqual({ x: 1200, y: 300, w: 600, h: 400 });
+    expect(frameOfTarget(moved, { part: "question" })).toEqual(drawn.question);
+  });
+
+  it("keeps a moved object on the stage", () => {
+    const moved = placeTarget(question, { part: "media" }, { x: -5000, y: 9000, w: 600, h: 400 }, drawn);
+    const frame = frameOfTarget(moved, { part: "media" });
+    expect(frame).toEqual({ x: 24 - 600, y: 1080 - 24, w: 600, h: 400 });
+  });
+
+  it("takes a text box and a picture over the rest, each selected by its place", () => {
+    const boxed = addObject(question, { kind: "text", text: "" }, NEW_TEXT_BOX, drawn);
+    expect(boxed?.item).toBe(4);
+    const pictured = addObject(boxed!.slide, { kind: "picture", file: "media/b.png" }, pictureFrame(1000, 500), drawn);
+    expect(pictured?.item).toBe(5);
+    expect(hasElement(pictured!.slide, "item-4")).toBe(true);
+    expect(hasElement(pictured!.slide, "item-0")).toBe(false);
+    expect(targetOf(pictured!.slide, "item-5")).toEqual({ item: 5 });
+    expect(targetOf(pictured!.slide, "answer-2")).toEqual({ part: "answers" });
+    expect(targetOf(pictured!.slide, "sound")).toBeNull();
+  });
+
+  it("gives a picture its own shape, at most half the stage wide", () => {
+    expect(pictureFrame(1000, 500)).toEqual({ x: 480, y: 300, w: 960, h: 480 });
+    expect(pictureFrame(200, 100)).toEqual({ x: 860, y: 490, w: 200, h: 100 });
+  });
+
+  it("has room for no more than its number of objects", () => {
+    let slide: Slide = billboard;
+    for (let i = 0; roomForObject(slide); i++) slide = addObject(slide, { kind: "text", text: `${i}` }, NEW_TEXT_BOX, {})!.slide;
+    expect(slide.layout).toHaveLength(MAX_LAYOUT_ITEMS);
+    expect(addObject(slide, { kind: "text", text: "" }, NEW_TEXT_BOX, {})).toBeNull();
+    expect(roomForObject(newSlide("final", "f"))).toBe(false);
+  });
+
+  it("brings an object to the front and sends it to the back", () => {
+    const { slide } = addObject(question, { kind: "text", text: "Tip" }, NEW_TEXT_BOX, drawn)!;
+    const back = arrangeTarget(slide, { item: 4 }, "back", drawn);
+    expect(back?.item).toBe(0);
+    expect(back!.slide.layout?.[0]).toMatchObject({ kind: "text", text: "Tip" });
+    const front = arrangeTarget(back!.slide, { part: "timer" }, "front", drawn);
+    expect(front!.slide.layout?.[front!.slide.layout.length - 1]).toMatchObject({ kind: "part", part: "timer" });
+  });
+
+  it("changes, swaps and removes the objects of its own, and goes back to the type's layout", () => {
+    const { slide } = addObject(question, { kind: "picture", file: "media/b.png" }, pictureFrame(0, 0), drawn)!;
+    const swapped = setLayoutPicture(slide, 4, "media/c.png");
+    expect(swapped.layout?.[4]).toMatchObject({ kind: "picture", file: "media/c.png" });
+    expect(removeObject(swapped, 4).layout).toHaveLength(4);
+    // A part is no object of the layout's own: it stays.
+    expect(removeObject(swapped, 0)).toBe(swapped);
+    expect(withLayout(swapped, null)).not.toHaveProperty("layout");
+  });
+
+  it("keeps a text box's look apart from its text, and an empty look not at all", () => {
+    const { slide } = addObject(billboard, { kind: "text", text: "A" }, NEW_TEXT_BOX, {})!;
+    const styled = changeTextBox(slide, 3, { style: { color: "#ff0000" } });
+    expect(styled.layout?.[3]).toMatchObject({ text: "A", style: { color: "#ff0000" } });
+    const plain = changeTextBox(styled, 3, { style: { color: undefined } });
+    expect(plain.layout?.[3]).not.toHaveProperty("style");
+    expect(changeTextBox(plain, 3, { text: "B" }).layout?.[3]).toMatchObject({ kind: "text", text: "B" });
+  });
+
+  it("takes text typed in the Edit dialog into its text boxes", () => {
+    const { slide } = addObject(billboard, { kind: "text", text: "A" }, NEW_TEXT_BOX, {})!;
+    const edited = changeTextBox(slide, 3, { text: "B" });
+    expect(setEditedTexts(slide, slide, edited).layout?.[3]).toMatchObject({ text: "B" });
+  });
+
+  it("keeps its own objects and the parts the new type has as the slide changes type, and none on a ranking", () => {
+    const { slide } = addObject(placeTarget(billboard, { part: "title" }, { x: 0, y: 0, w: 500, h: 100 }), { kind: "text", text: "A" }, NEW_TEXT_BOX, {})!;
+    const asQuestion = convertSlide(slide, "question");
+    expect(asQuestion.layout?.map((item) => (item.kind === "part" ? item.part : item.kind))).toEqual(["media", "text"]);
+    expect(convertSlide(slide, "endOfRound")).not.toHaveProperty("layout");
+  });
+});
