@@ -124,9 +124,14 @@ fn bounded(words: String) -> String {
     }
 }
 
-/// `words` ending as a sentence ends, so the voice falls at the end.
+/// `words` ending as a sentence ends, so the voice falls at the end: a
+/// comma or dash left at the end is dropped, and an end inside closing
+/// quotes or brackets counts ("Řekl „Ahoj!“").
 fn sentence(mut words: String) -> String {
-    if !words.ends_with(['.', '!', '?', '…', ':', ';']) {
+    let kept = words.trim_end_matches([',', '-', '–', '—', ' ']).len();
+    words.truncate(kept);
+    let inside = words.trim_end_matches(['"', '“', '”', '\'', '’', ')', ']', '»', '«']);
+    if !inside.ends_with(['.', '!', '?', '…', ':', ';']) {
         words.push('.');
     }
     words
@@ -155,7 +160,11 @@ impl Line {
     /// title, then the question and each answer's letter and the answer,
     /// or which of the answers was right (`correct`).
     pub fn parts(&self) -> Vec<Part> {
-        let spoken = |text: &str| bounded(speech::spoken(&cleaned(text), self.language));
+        // A text with nothing to say ("-", "?") is passed over as an empty one.
+        let spoken = |text: &str| {
+            let said = bounded(speech::spoken(&cleaned(text), self.language));
+            if said.chars().any(char::is_alphanumeric) { said } else { String::new() }
+        };
         let mut parts = Vec::new();
         let title = spoken(&self.title);
         if !title.is_empty() {
@@ -278,6 +287,14 @@ mod tests {
     #[test]
     fn a_line_is_said_as_spoken_words() {
         assert_eq!(line("Kdy skončila 2. světová válka?", &["1945", "1918"]).words(), "Kdy skončila druhá světová válka? Á. tisíc devět set čtyřicet pět. Bé. tisíc devět set osmnáct.");
+    }
+
+    #[test]
+    fn a_part_ends_as_a_sentence_and_one_with_nothing_to_say_is_passed_over() {
+        assert_eq!(words(&line("Hlavní město Francie –", &["Paříž,", "-", "Lyon"]).parts()), ["Hlavní město Francie.", "Á.", "Paříž.", "Cé.", "Lyon."]);
+        assert_eq!(words(&line("Kdo napsal „Babičku“", &[]).parts()), ["Kdo napsal „Babičku“."]);
+        assert_eq!(words(&line("Řekl „Ahoj!“", &[]).parts()), ["Řekl „Ahoj!“"]);
+        assert!(line("?", &["–", "…"]).is_empty());
     }
 
     #[test]
