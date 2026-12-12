@@ -54,17 +54,27 @@ impl VoiceError {
     }
 }
 
-/// What to say, and how: one clip, a question and its answers.
+/// What to say, and how: one clip, a question and its answers, which of
+/// them was right, or an info slide's title and text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, rename = "VoiceLine")]
 #[serde(rename_all = "camelCase")]
 pub struct Line {
-    /// The question's words (`quiz_core::Question::read_as`, or its text).
+    /// A heading said first, as a sentence of its own: a section slide's title.
+    #[serde(default)]
+    pub title: String,
+    /// The question's words (`quiz_core::Question::read_as`, or its text),
+    /// or an info slide's text.
     pub question: String,
     /// The answers read after it, each after its letter by its place: an
     /// empty one is passed over and keeps its letter.
     #[serde(default)]
     pub answers: Vec<String>,
+    /// The answers are a question's right ones, each at its place and the
+    /// others empty: the line says which answer was right ("the right
+    /// answer is B: Paris", `speech::right_answer`) in place of the question.
+    #[serde(default)]
+    pub correct: bool,
     pub language: QuizLanguage,
     /// The model's voice, from 0.
     pub voice: u8,
@@ -91,6 +101,10 @@ pub struct Part {
 const PAUSE_AFTER_QUESTION_MS: u32 = 600;
 const PAUSE_AFTER_LETTER_MS: u32 = 150;
 const PAUSE_AFTER_ANSWER_MS: u32 = 450;
+/// The silence after a title, and after the words that say which answer
+/// was right [no source - tuned by ear like the pauses above].
+const PAUSE_AFTER_TITLE_MS: u32 = 500;
+const PAUSE_AFTER_RIGHT_MS: u32 = 250;
 
 /// `text` on one line, with no control characters, at most `MAX_TEXT_CHARS`.
 fn cleaned(text: &str) -> String {
@@ -128,6 +142,7 @@ impl Line {
             answers.pop();
         }
         Line {
+            title: cleaned(&self.title),
             question: cleaned(&self.question),
             answers,
             voice: self.voice.min(quiz_core::MAX_VOICE),
@@ -137,22 +152,47 @@ impl Line {
     }
 
     /// What is said, piece by piece, as it is said (`speech::spoken`): the
-    /// question, then each answer's letter and the answer.
+    /// title, then the question and each answer's letter and the answer,
+    /// or which of the answers was right (`correct`).
     pub fn parts(&self) -> Vec<Part> {
         let spoken = |text: &str| bounded(speech::spoken(&cleaned(text), self.language));
         let mut parts = Vec::new();
-        let question = spoken(&self.question);
-        if !question.is_empty() {
-            parts.push(Part { words: sentence(question), pause_ms: PAUSE_AFTER_QUESTION_MS });
+        let title = spoken(&self.title);
+        if !title.is_empty() {
+            parts.push(Part { words: sentence(title), pause_ms: PAUSE_AFTER_TITLE_MS });
         }
-        for (i, answer) in self.answers.iter().enumerate() {
-            let answer = spoken(answer);
-            let letter = speech::letter(i, self.language);
-            if answer.is_empty() || letter.is_empty() {
-                continue;
+        // Each answer said, with its place: an empty one and one past the letters are passed over.
+        let answers: Vec<(usize, String)> = self
+            .answers
+            .iter()
+            .enumerate()
+            .map(|(i, answer)| (i, spoken(answer)))
+            .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
+            .collect();
+        let lettered = |parts: &mut Vec<Part>, answers: &[(usize, String)]| {
+            for (i, answer) in answers {
+                parts.push(Part { words: sentence(speech::letter(*i, self.language).into()), pause_ms: PAUSE_AFTER_LETTER_MS });
+                parts.push(Part { words: sentence(answer.clone()), pause_ms: PAUSE_AFTER_ANSWER_MS });
             }
-            parts.push(Part { words: sentence(letter.into()), pause_ms: PAUSE_AFTER_LETTER_MS });
-            parts.push(Part { words: sentence(answer), pause_ms: PAUSE_AFTER_ANSWER_MS });
+        };
+        if self.correct {
+            match answers.as_slice() {
+                [] => {}
+                [(i, answer)] => {
+                    parts.push(Part { words: sentence(speech::right_answer(*i, self.language)), pause_ms: PAUSE_AFTER_RIGHT_MS });
+                    parts.push(Part { words: sentence(answer.clone()), pause_ms: 0 });
+                }
+                several => {
+                    parts.push(Part { words: speech::right_answers(self.language).into(), pause_ms: PAUSE_AFTER_RIGHT_MS });
+                    lettered(&mut parts, several);
+                }
+            }
+        } else {
+            let question = spoken(&self.question);
+            if !question.is_empty() {
+                parts.push(Part { words: sentence(question), pause_ms: PAUSE_AFTER_QUESTION_MS });
+            }
+            lettered(&mut parts, &answers);
         }
         if let Some(last) = parts.last_mut() {
             last.pause_ms = 0;
@@ -188,7 +228,7 @@ mod tests {
     use super::*;
 
     fn line(question: &str, answers: &[&str]) -> Line {
-        Line { question: question.into(), answers: answers.iter().map(|a| (*a).into()).collect(), language: QuizLanguage::Cs, voice: 0, speed: 100 }
+        Line { title: String::new(), question: question.into(), answers: answers.iter().map(|a| (*a).into()).collect(), correct: false, language: QuizLanguage::Cs, voice: 0, speed: 100 }
     }
 
     fn words(parts: &[Part]) -> Vec<&str> {
@@ -212,6 +252,27 @@ mod tests {
         assert_eq!(words(&line("Kdo?", &[]).parts()), ["Kdo?"]);
         assert_eq!(words(&Line { language: QuizLanguage::En, ..line("Who", &["Me"]) }.parts()), ["Who.", "A.", "Me."]);
         assert!(line(" \n ", &["", " "]).is_empty());
+    }
+
+    #[test]
+    fn a_right_answer_is_said_by_its_letter_and_words() {
+        let right = |answers: &[&str], language| Line { correct: true, language, ..line("Kde?", answers) };
+        let one = right(&["", "Praha", ""], QuizLanguage::Cs).parts();
+        assert_eq!(words(&one), ["Správná odpověď je za Bé.", "Praha."], "the question is not said again");
+        assert_eq!(one.iter().map(|part| part.pause_ms).collect::<Vec<_>>(), [PAUSE_AFTER_RIGHT_MS, 0]);
+        assert_eq!(words(&right(&["Praha", "", "Brno"], QuizLanguage::Cs).parts()), ["Správné odpovědi jsou:", "Á.", "Praha.", "Cé.", "Brno."]);
+        assert_eq!(words(&right(&["", "Paris"], QuizLanguage::En).parts()), ["The right answer is B.", "Paris."]);
+        assert_eq!(words(&right(&["Paris", "Rome"], QuizLanguage::En).parts()), ["The right answers are:", "A.", "Paris.", "B.", "Rome."]);
+        assert!(right(&["", " "], QuizLanguage::Cs).is_empty(), "nothing right to say");
+        assert_ne!(right(&["", "Praha"], QuizLanguage::Cs).clip_name(), line("Kde?", &["", "Praha"]).clip_name());
+    }
+
+    #[test]
+    fn a_title_is_said_first_as_a_sentence_of_its_own() {
+        let info = Line { title: "Kolo 2".into(), ..line("Zeměpis\na dějepis", &[]) };
+        assert_eq!(words(&info.parts()), ["Kolo dva.", "Zeměpis a dějepis."]);
+        assert_eq!(info.parts()[0].pause_ms, PAUSE_AFTER_TITLE_MS);
+        assert_eq!(words(&Line { title: "Přestávka".into(), ..line("", &[]) }.parts()), ["Přestávka."]);
     }
 
     #[test]
