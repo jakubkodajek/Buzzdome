@@ -1,6 +1,6 @@
 import { useApp, useRun } from "../app-context";
 import { READ_ALOUD_CHOICES, READ_ALOUD_LABEL, useVoiceGain, useVoiceModel, useVoicePreview, useVoiceSample, voiceLine, voiceName, VOICE_SPEEDS, VOICES } from "../audio/read-aloud";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { BackIcon, CheckIcon, PlayIcon, StopIcon } from "../icons";
 import { keyHint, KEYS } from "../keyboard";
 import { problemText } from "../messages";
@@ -9,10 +9,11 @@ import type { StringKey } from "../i18n";
 import type { MediaKind } from "../media";
 import { LANGUAGE_LABEL, questionCount, settingsOf, soundsOf } from "../quiz";
 import { RecentFileList } from "../recent-files";
-import type { AllAnswered, Quiz, QuizLanguage, QuizSettings, QuizSounds, ReadAloud, SoundChoice, SoundSlot, ValidationError } from "../types";
+import type { AllAnswered, Pronunciation, Quiz, QuizLanguage, QuizSettings, QuizSounds, ReadAloud, SoundChoice, SoundSlot, ValidationError } from "../types";
 import { actionButton, tooltip, type Action, type Actions } from "./actions";
 import { AiPage } from "./AiPage";
 import { NumberBox, Select, Switch } from "./controls";
+import { PronunciationSettings } from "./PronunciationSettings";
 import type { OpenQuiz } from "./editor-state";
 import { exampleSheet, sheetTypes } from "./sheet";
 import { SoundsSettings } from "./SoundsSettings";
@@ -41,6 +42,8 @@ interface BackstageProps {
   onSounds: (sounds: QuizSounds) => void;
   /** Puts `choice` into `slot` of the quiz's sounds as they are then. */
   onSoundChoice: (slot: SoundSlot, choice: SoundChoice) => void;
+  /** The quiz's pronunciation list as it is to be. */
+  onPronunciations: (pronunciations: Pronunciation[]) => void;
   /** Lets the quizmaster pick a media file of `kinds`, added to the quiz's media; null when none is picked. */
   onPickMedia: (kinds: MediaKind[]) => Promise<string | null>;
   /** Shows a slide (by id) in the editor. */
@@ -187,7 +190,7 @@ const ALL_ANSWERED_LABEL: Record<AllAnswered, StringKey> = {
 };
 
 /** How the show runs, for the whole quiz (spec QZ-11); each question has its own time, points and answers. */
-function SettingsPage({ open, onSettings, onSounds, onSoundChoice, onPickMedia, onShowWelcome }: BackstageProps & { open: OpenQuiz }) {
+function SettingsPage({ open, onSettings, onSounds, onSoundChoice, onPronunciations, onPickMedia, onShowWelcome }: BackstageProps & { open: OpenQuiz }) {
   const { t } = useApp();
   const quiz = open.history.present;
   const settings = settingsOf(quiz);
@@ -261,7 +264,7 @@ function SettingsPage({ open, onSettings, onSounds, onSoundChoice, onPickMedia, 
         onChange={(show) => set({ hideBuzzPoints: !show })}
       />
       <SettingSwitch label={t("answerChart")} hint={t("answerChartHint")} checked={settings.answerChart} onChange={(answerChart) => set({ answerChart })} />
-      <ReadAloudSettings quiz={quiz} settings={settings} set={set} />
+      <ReadAloudSettings quiz={quiz} settings={settings} set={set} onPronunciations={onPronunciations} />
       <WelcomeSettings onShowWelcome={onShowWelcome} />
       <SoundsSettings sounds={soundsOf(quiz)} onSounds={onSounds} onChoice={onSoundChoice} onPickFile={() => onPickMedia(["audio"])} />
     </>
@@ -269,7 +272,17 @@ function SettingsPage({ open, onSettings, onSounds, onSoundChoice, onPickMedia, 
 }
 
 /** Reading questions aloud (spec SN-10): what is read, in which language, by which voice. */
-function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: QuizSettings; set: (change: Partial<QuizSettings>) => void }) {
+function ReadAloudSettings({
+  quiz,
+  settings,
+  set,
+  onPronunciations,
+}: {
+  quiz: Quiz;
+  settings: QuizSettings;
+  set: (change: Partial<QuizSettings>) => void;
+  onPronunciations: (pronunciations: Pronunciation[]) => void;
+}) {
   const { t } = useApp();
   const run = useRun();
   const model = useVoiceModel();
@@ -281,9 +294,12 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
   const languages = QUIZ_LANGUAGES.map((value): [QuizLanguage, string] => [value, t(LANGUAGE_LABEL[value])]);
   const voices = VOICES.map((value): [number, string] => [value, voiceName(t, value)]);
   const speeds = VOICE_SPEEDS.map((value): [number, string] => [value, t("percent", { n: value })]);
-  const trying = preview.playing || sample.playing;
-  const { preparing } = preview;
+  // The row of the pronunciation list whose try plays, if one does: the voice's own try is another.
+  const [tried, setTried] = useState<number | null>(null);
+  const trying = (preview.playing && tried === null) || sample.playing;
+  const preparing = preview.preparing && tried === null;
   const tryVoice = () => {
+    setTried(null);
     if (trying) {
       preview.stop();
       return sample.stop();
@@ -291,7 +307,7 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
     if (!model?.installed) return sample.play(settings.language, settings.voice);
     // The first question, as the show reads it; read in full even while reading is off.
     const what = settings.readAloud === "off" ? "questionAndAnswers" : settings.readAloud;
-    const line = quiz.slides.map((slide) => voiceLine(slide, settings, what)).find((found) => found !== null);
+    const line = quiz.slides.map((slide) => voiceLine(slide, settings, what, quiz.pronunciations ?? [])).find((found) => found !== null);
     if (!line) return sample.play(settings.language, settings.voice);
     // The clip renders for a few seconds before it plays (or is stopped): that wait is shown (`preparing`).
     run(preview.play(line, gain));
@@ -346,6 +362,16 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
         <Select label={t("voiceSpeed")} value={settings.voiceSpeed} options={speeds} onChange={(voiceSpeed) => set({ voiceSpeed })} />
       </div>
       <p className="backstage-hint">{t("voiceSpeedHint")}</p>
+      <PronunciationSettings
+        quiz={quiz}
+        settings={settings}
+        onChange={onPronunciations}
+        preview={preview}
+        gain={gain}
+        canTry={model?.installed ?? false}
+        tried={tried}
+        onTried={setTried}
+      />
     </>
   );
 }

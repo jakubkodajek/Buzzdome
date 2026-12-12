@@ -812,6 +812,13 @@ const editorQuiz: Quiz = {
       style: { headline: { color: "#ffd54a", bold: true }, answers: { fill: { from: "#3a1c71", to: "#d76d77", kind: "horizontal" } } },
     },
   ],
+  // The pronunciation list in the quiz settings: words found in the quiz, and one that is not (a typo shows as found nowhere).
+  pronunciations: [
+    { word: "Sněžka", sayAs: "Sněška" },
+    { word: "Vltava", sayAs: "Vltava" },
+    { word: "Ostrava", sayAs: "Ostrava" },
+    { word: "Connery", sayAs: "Koneri" },
+  ],
 };
 
 /** What the backend's check finds in the editor's quiz, as `quizChecks` asks. */

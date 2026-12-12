@@ -17,8 +17,9 @@ import { rightAnswers, settingsOf } from "../quiz";
 import { createStore, useStore } from "../store";
 import { ANSWER_LETTERS } from "../answers";
 import { translator, type StringKey, type Translate } from "../i18n";
-import type { AppError, GameView, Quiz, QuizLanguage, QuizSettings, ReadAloud, ReadPart, Slide, VoiceLine, VoiceModel } from "../types";
+import type { AppError, GameView, Pronunciation, Quiz, QuizLanguage, QuizSettings, ReadAloud, ReadPart, Slide, VoiceLine, VoiceModel } from "../types";
 import { ClipPlayer, playerLevel } from "./clip-player";
+import { pronounce } from "./pronunciation";
 import { audioContext } from "./context";
 import { playBundled } from "./show-audio";
 
@@ -58,9 +59,16 @@ function lineOf(settings: QuizSettings): VoiceLine {
   return { title: "", question: "", answers: [], correct: false, language: settings.language, voice: settings.voice, speed: settings.voiceSpeed };
 }
 
-/** `line` when it says anything at all, else null: a text with no letter or digit ("-", "?") says nothing (`voice::Line::is_empty`). */
-function said(line: VoiceLine): VoiceLine | null {
-  return [line.title, line.question, ...line.answers].some((text) => /[\p{L}\p{N}]/u.test(text)) ? line : null;
+/**
+ * `line` as the voice says it, every text of it said as the quiz's
+ * pronunciation list says (`pronounce`), when it says anything at all,
+ * else null: a text with no letter or digit ("-", "?") says nothing
+ * (`voice::Line::is_empty`). Every line the voice reads is made here.
+ */
+function said(line: VoiceLine, dictionary: readonly Pronunciation[]): VoiceLine | null {
+  const say = (text: string) => pronounce(text, dictionary);
+  const spoken = dictionary.length === 0 ? line : { ...line, title: say(line.title), question: say(line.question), answers: line.answers.map(say) };
+  return [spoken.title, spoken.question, ...spoken.answers].some((text) => /[\p{L}\p{N}]/u.test(text)) ? spoken : null;
 }
 
 /**
@@ -79,12 +87,17 @@ function asSentence(text: string): string {
  * the answers. The app says it in words, each answer after its letter
  * (`voice::Line::parts`). Null for nothing.
  */
-export function voiceLine(slide: Slide | null | undefined, settings: QuizSettings, what: ReadAloud = settings.readAloud): VoiceLine | null {
+export function voiceLine(
+  slide: Slide | null | undefined,
+  settings: QuizSettings,
+  what: ReadAloud = settings.readAloud,
+  dictionary: readonly Pronunciation[] = [],
+): VoiceLine | null {
   if (slide?.type !== "question" || what === "off") return null;
   const readAs = slide.readAs?.trim() ?? "";
   const question = readAs !== "" ? readAs : slide.text.trim();
   const answers = what === "questionAndAnswers" ? slide.answers.map((answer) => answer.trim()) : [];
-  return said({ ...lineOf(settings), question, answers });
+  return said({ ...lineOf(settings), question, answers }, dictionary);
 }
 
 /**
@@ -93,13 +106,13 @@ export function voiceLine(slide: Slide | null | undefined, settings: QuizSetting
  * the points, or, when none does, every one that gives some. Null for a
  * question with no answers to choose from, or none marked right.
  */
-export function answerLine(slide: Slide | null | undefined, settings: QuizSettings): VoiceLine | null {
+export function answerLine(slide: Slide | null | undefined, settings: QuizSettings, dictionary: readonly Pronunciation[] = []): VoiceLine | null {
   if (slide?.type !== "question") return null;
   const right = rightAnswers(slide);
   const full = right.filter((answer) => answer.share === FULL_SHARE);
   const told = new Set((full.length > 0 ? full : right).map((answer) => answer.answer));
   const answers = slide.answers.map((answer, i) => (told.has(i) ? answer.trim() : ""));
-  return said({ ...lineOf(settings), answers, correct: true });
+  return said({ ...lineOf(settings), answers, correct: true }, dictionary);
 }
 
 /**
@@ -107,7 +120,7 @@ export function answerLine(slide: Slide | null | undefined, settings: QuizSettin
  * says them, each followed by the text boxes of the slide's free layout in
  * its order (back to front), an empty one passed over. Null for any other slide.
  */
-export function infoLine(slide: Slide | null | undefined, settings: QuizSettings): VoiceLine | null {
+export function infoLine(slide: Slide | null | undefined, settings: QuizSettings, dictionary: readonly Pronunciation[] = []): VoiceLine | null {
   if (slide?.type !== "billboard" && slide?.type !== "explanation") return null;
   // The text boxes as they are read on the slide: top to bottom, then left to right.
   const boxes = (slide.layout ?? [])
@@ -115,8 +128,8 @@ export function infoLine(slide: Slide | null | undefined, settings: QuizSettings
     .sort((a, b) => a.y - b.y || a.x - b.x)
     .map((item) => item.text);
   const text = sentences([slide.text, ...boxes]);
-  if (slide.type === "billboard") return said({ ...lineOf(settings), title: slide.title.trim(), question: text });
-  return said({ ...lineOf(settings), question: text });
+  if (slide.type === "billboard") return said({ ...lineOf(settings), title: slide.title.trim(), question: text }, dictionary);
+  return said({ ...lineOf(settings), question: text }, dictionary);
 }
 
 /**
@@ -147,25 +160,27 @@ export interface ShowReading {
  */
 export function showReading(view: GameView): ShowReading | null {
   const { phase, slide, settings } = view;
+  const dictionary = view.pronunciations ?? [];
   const reading = (kind: ReadingKind, line: VoiceLine | null): ShowReading | null => line && { kind, line };
   if (phase.phase === "question") {
-    if (phase.step === "ready" || phase.step === "running") return reading("question", voiceLine(slide, settings, view.readAloud));
-    if (phase.step === "revealed" && view.readCorrectAnswer) return reading("answer", answerLine(slide, settings));
+    if (phase.step === "ready" || phase.step === "running") return reading("question", voiceLine(slide, settings, view.readAloud, dictionary));
+    if (phase.step === "revealed" && view.readCorrectAnswer) return reading("answer", answerLine(slide, settings, dictionary));
     return null;
   }
-  if ((phase.phase === "billboard" || phase.phase === "explanation") && view.readInfoSlides) return reading("info", infoLine(slide, settings));
+  if ((phase.phase === "billboard" || phase.phase === "explanation") && view.readInfoSlides) return reading("info", infoLine(slide, settings, dictionary));
   return null;
 }
 
 /** Every line the show reads out of `quiz` as `view`'s switches say, each once, in slide order. */
 export function showLines(quiz: Quiz, view: Pick<GameView, "readAloud" | "readCorrectAnswer" | "readInfoSlides">): VoiceLine[] {
   const settings = settingsOf(quiz);
+  const dictionary = quiz.pronunciations ?? [];
   const seen = new Set<string>();
   return quiz.slides.flatMap((slide) => {
     const lines = [
-      voiceLine(slide, settings, view.readAloud),
-      view.readCorrectAnswer ? answerLine(slide, settings) : null,
-      view.readInfoSlides ? infoLine(slide, settings) : null,
+      voiceLine(slide, settings, view.readAloud, dictionary),
+      view.readCorrectAnswer ? answerLine(slide, settings, dictionary) : null,
+      view.readInfoSlides ? infoLine(slide, settings, dictionary) : null,
     ];
     return lines.filter((line): line is VoiceLine => {
       const key = line && JSON.stringify([line.title, line.question, line.answers, line.correct]);
@@ -173,6 +188,20 @@ export function showLines(quiz: Quiz, view: Pick<GameView, "readAloud" | "readCo
       seen.add(key);
       return true;
     });
+  });
+}
+
+/**
+ * Every text of `quiz` the voice can read, as written (before its
+ * pronunciation list): each question as read (its "read as" text or its
+ * text) with its answers, and each section and explanation slide's title,
+ * text and text boxes. What the pronunciation list is looked up in.
+ */
+export function readTexts(quiz: Quiz): string[] {
+  const settings = settingsOf(quiz);
+  return quiz.slides.flatMap((slide) => {
+    const line = voiceLine(slide, settings, "questionAndAnswers") ?? infoLine(slide, settings);
+    return line ? [line.title, line.question, ...line.answers] : [];
   });
 }
 

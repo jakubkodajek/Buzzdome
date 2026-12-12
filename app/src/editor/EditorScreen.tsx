@@ -556,6 +556,9 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               onSettings={(settings) => quiz && editor.edit({ type: "setSettings", settings }, fieldsMerge("settings", settingsOf(quiz), settings))}
               onSounds={(sounds) => quiz && editor.edit({ type: "setSounds", sounds }, fieldsMerge("sounds", soundsOf(quiz), sounds))}
               onSoundChoice={(slot, choice) => editor.edit({ type: "setSoundChoice", slot, choice }, `sounds.slots.${slot}`)}
+              onPronunciations={(pronunciations) =>
+                quiz && editor.edit({ type: "setPronunciations", pronunciations }, fieldsMerge("pronunciations", quiz.pronunciations ?? [], pronunciations))
+              }
               onPickMedia={(kinds) => editor.pickMedia(kinds)}
               onShowSlide={(id) => {
                 list.setSelection(selectIds([id], 0));

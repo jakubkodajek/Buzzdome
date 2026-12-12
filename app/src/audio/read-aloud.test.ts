@@ -11,6 +11,7 @@ import {
   momentOf,
   pickSystemVoice,
   READ_ALOUD_CHOICES,
+  readTexts,
   readingSwitchedOn,
   readingTapped,
   sampleUrl,
@@ -229,6 +230,33 @@ describe("showLines", () => {
     ]);
     expect(voiceLine(question("  ", []), settings)).toBeNull();
     expect(voiceLine(null, settings)).toBeNull();
+  });
+});
+
+describe("the pronunciation list", () => {
+  const dictionary = [{ word: "Connery", sayAs: "Koneri" }, { word: "Bond", sayAs: "Bont" }];
+  const film = withRight(question("Kdo hrál Bonda po Connerym?", ["Connery", "Moore"]), [[0, 100]]);
+
+  it("applies to every line the voice reads: questions, read-as texts, answers, right answers and info slides", () => {
+    expect(voiceLine(film, settings, "questionAndAnswers", dictionary)?.answers).toEqual(["Koneri", "Moore"]);
+    expect(voiceLine({ ...film, readAs: "Kdo je Connery?" } as Slide, settings, "question", dictionary)?.question).toBe("Kdo je Koneri?");
+    expect(answerLine(film, settings, dictionary)?.answers).toEqual(["Koneri", ""]);
+    expect(infoLine(billboard("Bond", "Sean Connery"), settings, dictionary)).toEqual({ ...said, title: "Bont", question: "Sean Koneri" });
+    const view = { slide: film, settings, readAloud: "question", readCorrectAnswer: true, readInfoSlides: true, pronunciations: dictionary };
+    expect(showReading({ ...view, phase: { phase: "question", step: "ready" } } as unknown as GameView)?.line.question).toBe("Kdo hrál Bonda po Connerym?");
+    expect(showReading({ ...view, phase: { phase: "question", step: "revealed", winner: null } } as unknown as GameView)?.line.answers).toEqual(["Koneri", ""]);
+    expect(lineText(answerLine(film, settings, dictionary)!)).toBe("Správná odpověď je za Á. Koneri.");
+  });
+
+  it("is what the show's clips are prepared with", () => {
+    const quiz = { slides: [film], settings, pronunciations: dictionary } as unknown as Quiz;
+    const switches = { readAloud: "questionAndAnswers", readCorrectAnswer: false, readInfoSlides: false } as const;
+    expect(showLines(quiz, switches)[0].answers).toEqual(["Koneri", "Moore"]);
+  });
+
+  it("is looked up in every text the voice can read, as written", () => {
+    const quiz = { slides: [{ ...film, readAs: "Kdo?" }, billboard("Kolo", "Bond"), explanation("Proto.")], settings, pronunciations: dictionary } as unknown as Quiz;
+    expect(readTexts(quiz)).toEqual(["", "Kdo?", "Connery", "Moore", "Kolo", "Bond", "", "Proto."]);
   });
 });
 

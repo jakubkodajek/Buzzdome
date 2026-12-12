@@ -3090,6 +3090,54 @@
   color: var(--muted);
 }
 
+/* The quiz's pronunciation list: word, how to say it, then its try, removal and how often the quiz has it. */
+.pronunciation-rows {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) minmax(150px, auto);
+  align-items: center;
+  gap: 6px 10px;
+  max-width: 640px;
+  margin: 8px 0 14px;
+}
+
+.pronunciation-head,
+.pronunciation-row {
+  display: contents;
+}
+
+.pronunciation-head span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pronunciation-head span:last-child {
+  grid-column: span 2;
+}
+
+.pronunciation-row input {
+  min-width: 0;
+  font-size: 14px;
+}
+
+.pronunciation-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pronunciation-count {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* A word the quiz does not have (yet): often a typo, or a form of the word the quiz does not use. */
+.pronunciation-count.none {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .sound-rows {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(200px, 260px) auto;
