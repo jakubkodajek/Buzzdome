@@ -135,8 +135,19 @@ describe("infoLine", () => {
     expect(infoLine(laidOut, settings)).toEqual({ ...said, question: "Vlevo. Vpravo. Dole" });
   });
 
+  it("goes on over a line broken by hand in the middle of a sentence", () => {
+    expect(infoLine(explanation("Hlavní město\nčeské republiky"), settings)?.question).toBe("Hlavní město české republiky");
+    expect(infoLine(explanation("Nejdelší řeka\nprotéká Prahou\n- Vltava"), settings)?.question).toBe("Nejdelší řeka protéká Prahou. - Vltava");
+  });
+
   it("says nothing for a text with no letter or digit", () => {
     expect(infoLine(explanation(" – "), settings)).toBeNull();
+  });
+
+  it("says a right answer that is only a sign the voice says in words", () => {
+    const signs = withRight(question("Znak?", ["%", "§"]), [[0, 100]]);
+    expect(answerLine(signs, settings)?.answers).toEqual(["%", ""]);
+    expect(answerLine(withRight(question("Znak?", ["?", "§"]), [[0, 100]]), settings)).toBeNull();
   });
 });
 

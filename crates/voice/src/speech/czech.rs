@@ -27,6 +27,52 @@ const ORDINAL_HUNDREDS: [&str; 10] = ["", "stý", "dvoustý", "třístý", "čty
 
 /// `n` in words. Its gender is that of what it counts, which only one and
 /// two show ("jeden kilometr", "dvě koruny"); none counts ("jedna, dva").
+/// Masculine nouns after "dva" with a plural in "-y" or "-e", which the
+/// rule of thumb in `one_or_two` takes for feminine.
+const MASCULINE_PLURALS: &[&str] = &[
+    "roky", "body", "dny", "týdny", "měsíce", "góly", "týmy", "zápasy", "kusy", "metry", "litry", "kilometry", "centimetry", "milimetry", "tituly", "kroky", "koše",
+    "míče", "koně", "stupně", "sety", "ročníky", "díly", "filmy", "národy", "státy", "jazyky", "světy", "pokusy", "hlasy", "domy", "vlaky", "obrazy", "zuby",
+];
+
+/// Words after a number that are not what it counts ("10 / 2 a 8").
+const NOT_COUNTED: &[&str] = &[
+    "nebo", "ale", "pro", "při", "před", "jako", "jsou", "byl", "byla", "bylo", "byli", "jen", "než", "krát", "plus", "minus", "děleno", "nad", "pod",
+    "mezi", "který", "která", "které", "což", "tak", "také", "pak", "už", "ještě", "proti", "podle",
+];
+
+/// Masculine living nouns in "-a" after "jeden" ("1 syna" is "jednoho
+/// syna"), which the rule of thumb takes for feminine.
+const MASCULINE_LIVING: &[&str] = &["syna", "bratra", "otce", "psa", "kluka", "muže", "hráče", "krále", "vítěze", "koně", "ptáka", "vnuka", "strýce", "dědečka", "tatínka"];
+
+/// "1" or "2" before the noun `word` they count, agreeing with it by a
+/// rule of thumb on its ending: "jeden rok", "jedna hodina", "jednu
+/// sekundu", "jedno oko", "jednoho syna", "dva roky", "dvě hodiny",
+/// "dvě kola". None for another number or no telling ending.
+pub(crate) fn one_or_two(n: u64, word: &str) -> Option<&'static str> {
+    let word = word.to_lowercase();
+    if word.chars().count() < 3 || NOT_COUNTED.contains(&word.as_str()) {
+        return None;
+    }
+    let last = word.chars().last()?;
+    match n {
+        1 if MASCULINE_LIVING.contains(&word.as_str()) => Some("jednoho"),
+        1 => Some(match last {
+            'a' => "jedna",
+            'u' => "jednu",
+            'o' | 'e' | 'ě' | 'í' => "jedno",
+            c if c.is_alphabetic() && !"áéiyýóúů".contains(c) => "jeden",
+            _ => return None,
+        }),
+        2 if MASCULINE_PLURALS.contains(&word.as_str()) => Some("dva"),
+        2 => Some(match last {
+            'y' | 'e' | 'ě' | 'a' | 'í' => "dvě",
+            'i' => "dva",
+            _ => return None,
+        }),
+        _ => None,
+    }
+}
+
 pub(crate) fn cardinal(n: u64, gender: Option<Gender>) -> String {
     match (n, gender) {
         (0, _) => UNITS[0].into(),
@@ -83,6 +129,10 @@ pub(crate) fn ending(gender: Gender) -> &'static str {
 /// `n`th in words, 1 to 999, in `form`; none for others, which are read
 /// as numbers.
 pub(crate) fn ordinal(n: u64, form: Form) -> Option<String> {
+    if n == 1000 {
+        // "1000. výročí"
+        return Some(inflected("tisící", form));
+    }
     if !(1..1000).contains(&n) {
         return None;
     }
@@ -202,7 +252,7 @@ pub(crate) fn letter_name(letter: char) -> Option<&'static str> {
         ('A', "á"), ('Á', "dlouhé á"), ('B', "bé"), ('C', "cé"), ('Č', "čé"), ('D', "dé"), ('Ď', "ďé"), ('E', "é"), ('É', "dlouhé é"), ('Ě', "ije"),
         ('F', "ef"), ('G', "gé"), ('H', "há"), ('I', "í"), ('Í', "dlouhé í"), ('J', "jé"), ('K', "ká"), ('L', "el"), ('M', "em"), ('N', "en"),
         ('Ň', "eň"), ('O', "ó"), ('Ó', "dlouhé ó"), ('P', "pé"), ('Q', "kvé"), ('R', "er"), ('Ř', "eř"), ('S', "es"), ('Š', "eš"), ('T', "té"),
-        ('Ť', "ťé"), ('U', "ú"), ('Ú', "dlouhé ú"), ('Ů', "ú s kroužkem"), ('V', "vé"), ('W', "dvojité vé"), ('X', "iks"), ('Y', "ypsilon"),
+        ('Ť', "ťé"), ('U', "ú"), ('Ú', "dlouhé ú"), ('Ů', "ú s kroužkem"), ('V', "vé"), ('W', "vé"), ('X', "iks"), ('Y', "ypsilon"),
         ('Ý', "dlouhé ypsilon"), ('Z', "zet"), ('Ž', "žet"),
     ];
     NAMES.iter().find(|(c, _)| *c == letter).map(|(_, name)| *name)
@@ -249,7 +299,8 @@ mod tests {
         assert_eq!(ordinal(3, Form::Locative(Gender::Feminine)).unwrap(), "třetí");
         assert_eq!(ordinal(21, Form::Nominative(Gender::Masculine)).unwrap(), "dvacátý první");
         assert_eq!(ordinal(100, Form::Nominative(Gender::Masculine)).unwrap(), "stý");
-        assert_eq!(ordinal(1000, Form::DATE), None);
+        assert_eq!(ordinal(1000, Form::Nominative(Gender::Neuter)).unwrap(), "tisící", "1000. výročí");
+        assert_eq!(ordinal(1001, Form::DATE), None);
     }
 
     #[test]

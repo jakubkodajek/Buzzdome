@@ -49,6 +49,8 @@ impl Form {
 /// Czech prepositions that the words after them follow in the locative,
 /// and in the genitive (the common ones only).
 const CZECH_LOCATIVE: &[&str] = &["v", "ve", "na", "o", "po", "při"];
+/// Prepositions before an ordinal in the instrumental ("s druhým místem").
+const CZECH_INSTRUMENTAL: &[&str] = &["s", "se", "před", "za", "nad", "pod", "mezi"];
 const CZECH_GENITIVE: &[&str] = &["do", "od", "ode", "z", "ze", "u", "během", "kolem", "podle", "bez", "místo", "okolo", "vedle", "uprostřed"];
 
 /// Czech nouns after which an ordinal is in the genitive too: "v druhé
@@ -56,8 +58,14 @@ const CZECH_GENITIVE: &[&str] = &["do", "od", "ode", "z", "ze", "u", "během", "
 /// století".
 const CZECH_GENITIVE_NOUNS: &[&str] = &[
     "polovina", "poloviny", "polovině", "polovinu", "polovinou", "konec", "konce", "konci", "koncem", "začátek", "začátku", "začátkem", "počátek",
-    "počátku", "počátkem", "přelom", "přelomu", "přelomem", "průběhu",
+    "počátku", "počátkem", "přelom", "přelomu", "přelomem", "průběhu", "let", "letech", "léta", "lety", "letům", "umělec", "umělce", "umělci", "vítěz",
+    "vítěze", "vítězem", "vítězi", "autor", "autora", "autorem", "autorovi", "účastník", "účastníka", "hrdina", "hrdinu", "rekord", "dějiny", "dějinách",
+    "dějin", "historie", "historii", "události", "osobnost", "osobnosti",
 ];
+
+/// A month in the genitive, after a day: "1. máje" is "prvního máje".
+const CZECH_MONTHS_GENITIVE: &[&str] =
+    &["ledna", "února", "března", "dubna", "května", "máje", "června", "července", "srpna", "září", "října", "listopadu", "prosince"];
 
 /// Czech nouns that end as a feminine one does in the locative or
 /// genitive, but are not: "ve druhém kole", "do třetího dne".
@@ -78,13 +86,17 @@ const CZECH_QUEENS: &[&str] = &[
 
 /// Czech words after which a Roman numeral is a number: "Epizoda IV" is
 /// "epizoda čtyři".
-const CZECH_COUNTED: &[&str] = &["Epizoda", "Díl", "Část", "Kapitola", "Řada", "Série", "Kolo", "Ročník", "Apollo", "Rocky", "Fantasy"];
+const CZECH_COUNTED: &[&str] = &["Epizoda", "Díl", "Část", "Kapitola", "Řada", "Série", "Kolo", "Ročník", "Apollo", "Rocky", "Fantasy", "Impossible"];
 
 /// Club prefixes after an ordinal: "1. FC" is "první FC".
 const CZECH_CLUBS: &[&str] = &["FC", "FK", "SK", "SC", "AC", "BK", "HC", "TJ", "MFK", "SFC"];
 
 /// Capital words that are spelled out though they have a vowel.
-const CZECH_SPELLED: &[&str] = &["DNA", "RNA", "ODS", "HIV"];
+const CZECH_SPELLED: &[&str] = &["DNA", "RNA", "ODS", "HIV", "USA", "OSN", "EU"];
+
+/// Abbreviations with a vowel that text in capitals keeps in capitals
+/// (besides those spelled and those with no vowel).
+const KEPT_IN_CAPITALS: &[&str] = &["NSDAP", "FBI", "CIA", "NATO", "UNESCO", "UEFA", "FIFA", "NASA"];
 
 /// How many of a unit there are, which picks its word: one, two to four
 /// (Czech has a form of its own for them), more, or a decimal.
@@ -175,6 +187,7 @@ const UNITS: &[Unit] = &[
     unit("W", M, ["watt", "watty", "wattů", "wattu"], ["watt", "watts"]),
     unit("V", M, ["volt", "volty", "voltů", "voltu"], ["volt", "volts"]),
     unit("ft", F, ["stopa", "stopy", "stop", "stopy"], ["foot", "feet"]),
+    unit("in.", M, ["palec", "palce", "palců", "palce"], ["inch", "inches"]),
     unit("lbs", F, ["libra", "libry", "liber", "libry"], ["pound", "pounds"]),
     unit("lb", F, ["libra", "libry", "liber", "libry"], ["pound", "pounds"]),
     unit("oz", F, ["unce", "unce", "uncí", "unce"], ["ounce", "ounces"]),
@@ -193,8 +206,8 @@ const UNITS: &[Unit] = &[
     currency("£", F, ["libra", "libry", "liber", "libry"], ["pound", "pounds"]),
 ];
 
-/// Units that are also words ("s" is "with"): one only when no word in
-/// small letters comes after it.
+/// Units that are also words ("s" is "with"): one only when no word comes
+/// after it ("za 5 s." but "v roce 1989 s Václavem").
 const AMBIGUOUS_UNITS: &[&str] = &["s", "V", "ha", "mi"];
 
 /// Units that count other units: "5 mil. Kč".
@@ -232,8 +245,11 @@ enum Kind {
     Plain,
     /// Said inside a sentence ("např.", "e.g."): its dot never ends one.
     Inner,
-    /// Only before a number ("r. 1945" is "roku").
+    /// Only before a number ("r. 1945" is "roku", "obr. 3" is "obrázek").
     BeforeNumber,
+    /// "nám.": only after "na" or a name in "-é" ("Václavské nám."), or
+    /// first before a name ("Nám. Míru"): "patří nám." is a word.
+    Square,
     /// Only after a name ("Brueghel st." is "starší"); its dot ends a
     /// sentence as a plain one's does.
     AfterName,
@@ -245,6 +261,9 @@ enum Kind {
     Saint,
     /// A title before a name, never the end of a sentence.
     Title,
+    /// "St." after a name and before no other ("Main St."), which before a
+    /// name is "Saint".
+    Street,
 }
 
 const fn abbr(short: &'static str, long: &'static str) -> Abbreviation {
@@ -283,13 +302,13 @@ const CZECH_ABBREVIATIONS: &[Abbreviation] = &[
     inner("č. p.", "číslo popisné"),
     inner("č.", "číslo"),
     inner("str.", "strana"),
-    inner("obr.", "obrázek"),
+    Abbreviation { short: "obr.", long: "obrázek", kind: Kind::BeforeNumber },
     abbr("stol.", "století"),
     Abbreviation { short: "r.", long: "roku", kind: Kind::BeforeNumber },
     abbr("m n. m.", "metrů nad mořem"),
     inner("hl. m.", "hlavní město"),
     inner("ul.", "ulice"),
-    inner("nám.", "náměstí"),
+    Abbreviation { short: "nám.", long: "náměstí", kind: Kind::Square },
     inner("vs.", "versus"),
     Abbreviation { short: "st.", long: "starší", kind: Kind::AfterName },
     Abbreviation { short: "ml.", long: "mladší", kind: Kind::AfterName },
@@ -319,6 +338,7 @@ const ENGLISH_ABBREVIATIONS: &[Abbreviation] = &[
     title("Dr.", "Doctor"),
     title("Prof.", "Professor"),
     title("Mt.", "Mount"),
+    Abbreviation { short: "St.", long: "Street", kind: Kind::Street },
     title("St.", "Saint"),
 ];
 
@@ -406,6 +426,10 @@ fn ordinal_form(before: Option<&str>, after: &str) -> Form {
         "lety" => return Form::PluralInstrumental,
         _ => {}
     }
+    if CZECH_MONTHS_GENITIVE.contains(&after.as_str()) {
+        // "Na 1. máje"
+        return Form::Genitive(Gender::Masculine);
+    }
     if ends(&["ou"]) {
         // "před druhou světovou válkou", "za druhou světovou válku"
         return Form::Instrumental(Gender::Feminine);
@@ -415,6 +439,10 @@ fn ordinal_form(before: Option<&str>, after: &str) -> Form {
         if ends(&["ech", "ách"]) {
             return Form::PluralGenitive;
         }
+        // "na 3. pokus": a noun ending in a consonant is no locative, but the accusative.
+        if after.ends_with(|c: char| c.is_alphabetic() && !"aáeéěiíoóuůyý".contains(c)) && !not_feminine {
+            return Form::Nominative(gender_before(&after));
+        }
         // "ve druhém kole", "ve čtrnáctém století", "po druhé světové válce"
         return Form::Locative(if not_feminine || ends(&["ém", "u", "í"]) || !ends(&["é", "e", "ě", "i"]) { Gender::Masculine } else { Gender::Feminine });
     }
@@ -422,8 +450,8 @@ fn ordinal_form(before: Option<&str>, after: &str) -> Form {
         // "do druhého kola", "od devatenáctého století", "do druhé světové války"
         return Form::Genitive(if !not_feminine && ends(&["é", "y", "e", "ě", "i"]) && !ends(&["ého"]) { Gender::Feminine } else { Gender::Masculine });
     }
-    if ends(&["em", "ým"]) {
-        // "druhým místem"
+    if ends(&["em", "ým"]) && is(CZECH_INSTRUMENTAL) {
+        // "s druhým místem", but "2. tým tabulky" and "1. dojem"
         return Form::Instrumental(Gender::Masculine);
     }
     Form::Nominative(gender_before(&after))
@@ -477,10 +505,19 @@ fn is_czech_vowel(c: char) -> bool {
     "AÁEÉĚIÍOÓUÚŮYÝ".contains(c)
 }
 
+/// Whether a word in capitals reads as an abbreviation even in text all in
+/// capitals: one spelled or kept, or of two to five letters with no vowel
+/// ("SSSR", "HTTPS").
+fn is_abbreviation(word: &str) -> bool {
+    let letters = word.chars().count();
+    CZECH_SPELLED.contains(&word) || KEPT_IN_CAPITALS.contains(&word) || ((2..=5).contains(&letters) && !word.chars().any(is_czech_vowel))
+}
+
 /// `text` in small letters when it is written all in capitals (more than
 /// two words, or a word of five letters or more), each sentence then
 /// starting with a capital: the voice reads such words letter by letter.
-/// Roman numerals before a dot or at the end, and the English "I", stay.
+/// Roman numerals before a dot or at the end, abbreviations
+/// (`is_abbreviation`) and the English "I" stay.
 fn unshouted(text: &str, language: QuizLanguage) -> String {
     let words: Vec<&str> = text.split(|c: char| !c.is_alphabetic()).filter(|word| word.chars().count() >= 2).collect();
     let shouting = !text.chars().any(char::is_lowercase) && (words.len() >= 3 || words.iter().any(|word| word.chars().count() >= 5));
@@ -504,7 +541,7 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
         let word: String = chars[i..].iter().take_while(|c| c.is_alphabetic()).collect();
         let end = i + word.chars().count();
         let numeral = roman_value(&word).is_some() && chars.get(end).is_none_or(|c| *c == '.');
-        let small = if numeral || (language == QuizLanguage::En && word == "I") { word.clone() } else { word.to_lowercase() };
+        let small = if numeral || is_abbreviation(&word) || (language == QuizLanguage::En && word == "I") { word.clone() } else { word.to_lowercase() };
         out.push_str(&if starts_sentence { capitalized(&small) } else { small });
         starts_sentence = false;
         i = end;
@@ -555,10 +592,19 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
                 let word_after = next_word(rest).unwrap_or_default();
                 let after_a_word = out.trim_end().ends_with(char::is_alphabetic);
                 let previous: String = out.trim_end().chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
-                let number_after = rest.iter().find(|c| !is_space(**c)).is_some_and(char::is_ascii_digit);
+                // "obr. 3" and "obr. č. 3"
+                let number_after = rest.iter().find(|c| !is_space(**c)).is_some_and(char::is_ascii_digit) || word_after == "č";
                 match abbreviation.kind {
                     Kind::BeforeNumber if !number_after => continue,
+                    Kind::Square
+                        if !(previous.to_lowercase() == "na"
+                            || (previous.starts_with(char::is_uppercase) && (previous.ends_with('é') || previous.ends_with("ém")))
+                            || (previous.is_empty() && word_after.starts_with(char::is_uppercase))) =>
+                    {
+                        continue
+                    }
                     Kind::AfterName if !is_name(&previous) => continue,
+                    Kind::Street if !is_name(&previous) || word_after.starts_with(char::is_uppercase) => continue,
                     Kind::Gendered => long.push_str(czech::ending(gender_before(&word_after))),
                     // "2. sv. válka" is "druhá světová válka".
                     Kind::Saint if word_after.starts_with("válk") || word_after.starts_with("válc") => {
@@ -573,7 +619,9 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
                     long = capitalized(&long);
                 }
                 out.push_str(&long);
-                let ends_sentence = matches!(abbreviation.kind, Kind::Plain | Kind::AfterName);
+                // "Václavské nám. Kdo" ends one, "na nám. Míru" does not.
+                let named = previous.ends_with('é') || previous.ends_with("ém");
+                let ends_sentence = matches!(abbreviation.kind, Kind::Plain | Kind::AfterName | Kind::Street) || (abbreviation.kind == Kind::Square && named);
                 if ends_sentence && abbreviation.short.ends_with('.') && sentence_ends(rest) {
                     out.push('.');
                 }
@@ -685,6 +733,9 @@ impl Reader {
         if let Some(next) = self.sign(i) {
             return next;
         }
+        if let Some(next) = self.asked_unit(i) {
+            return next;
+        }
         if c.is_uppercase() && self.starts_word(i) && self.is_czech() {
             if let Some(next) = self.spelled(i) {
                 return next;
@@ -700,6 +751,17 @@ impl Reader {
         }
         self.out.push(c);
         i + 1
+    }
+
+    /// A Czech unit with no number after "kolik" ("Kolik km měří rovník?"):
+    /// its word for many. Where it ends.
+    fn asked_unit(&mut self, i: usize) -> Option<usize> {
+        if !self.is_czech() || !self.starts_word(i) || self.word_before(i)?.to_lowercase() != "kolik" {
+            return None;
+        }
+        let (unit, end) = self.unit_at(i)?;
+        self.out.push_str(self.unit_words(unit, Count::Many));
+        Some(self.after_unit(unit.symbol, end))
     }
 
     /// A sign said as a word, or left out, at `i`: "§", "#1", "®", or a
@@ -724,6 +786,24 @@ impl Reader {
                     self.out.push(' ');
                 }
                 return Some(i + 1);
+            }
+            // "10³", "x²": a power after what it raises.
+            '²' | '³' => {
+                let power = match (c, czech) {
+                    ('²', true) => "na druhou",
+                    ('³', true) => "na třetí",
+                    ('²', false) => "squared",
+                    _ => "cubed",
+                };
+                if !self.out.ends_with(' ') && !self.out.is_empty() {
+                    self.out.push(' ');
+                }
+                self.out.push_str(power);
+                return Some(i + 1);
+            }
+            '√' => {
+                self.out.push_str(if czech { "odmocnina z " } else { "the square root of " });
+                return Some(i + 1 + usize::from(self.at(i + 1) == Some(' ')));
             }
             '#' if self.at(i + 1).is_some_and(|c| c.is_ascii_digit()) => {
                 self.out.push_str(if czech { "číslo " } else { "number " });
@@ -797,7 +877,10 @@ impl Reader {
         if !(2..=5).contains(&word.chars().count()) || !word.chars().all(char::is_uppercase) || beside(self.at(end)) || (i > 0 && beside(self.at(i - 1))) {
             return None;
         }
-        if !CZECH_SPELLED.contains(&word.as_str()) && (word.chars().any(is_czech_vowel) || roman_value(&word).is_some()) {
+        // A Roman numeral stays one, but "CD", "XL" or "DC" (`roman`) is spelled.
+        let ordinal = self.at(end) == Some('.') && next_word(&self.chars[end + 1..]).is_some_and(|word| word.starts_with(char::is_lowercase));
+        let numeral = roman_value(&word).is_some() && (ordinal || !word.contains(['L', 'C', 'D', 'M']));
+        if !CZECH_SPELLED.contains(&word.as_str()) && (word.chars().any(is_czech_vowel) || numeral) {
             return None;
         }
         let letters: Vec<char> = word.chars().collect();
@@ -823,7 +906,7 @@ impl Reader {
     /// dot before one or two digits ("3.14").
     fn parse_number(&self, i: usize) -> (Number, usize) {
         let (mut whole, mut end) = self.digits(i);
-        let group = if self.is_czech() { [' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() } else { [','].as_slice() };
+        let group = if self.is_czech() { [' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() } else { [',', ' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() };
         if whole.len() <= 3 {
             while self.at(end).is_some_and(|c| group.contains(&c)) {
                 let (next, next_end) = self.digits(end + 1);
@@ -844,7 +927,9 @@ impl Reader {
                     groups.push_str(&next);
                     at = next_end;
                 }
-                if groups.len() >= 6 && self.at(at).is_none_or(|c| !c.is_ascii_digit()) {
+                // "1.300.000", and "10.000" or "1.300 obyvatel" with one group: a decimal has a comma.
+                let one_group = groups.len() == 3;
+                if (groups.len() >= 6 || one_group) && self.at(at).is_none_or(|c| !c.is_ascii_digit()) {
                     whole.push_str(&groups);
                     end = at;
                 }
@@ -853,7 +938,7 @@ impl Reader {
         let fraction = |at: usize| self.at(at).is_some_and(|c| c.is_ascii_digit()).then(|| self.digits(at));
         let point = match (self.language, self.at(end)) {
             (QuizLanguage::Cs, Some(',')) | (QuizLanguage::En, Some('.')) => fraction(end + 1),
-            (QuizLanguage::Cs, Some('.')) => fraction(end + 1).filter(|(digits, after)| digits.len() <= 2 && !(self.at(*after) == Some('.') && self.at(self.past_space(after + 1)).is_some_and(|c| c.is_ascii_digit()))),
+            (QuizLanguage::Cs, Some('.')) => fraction(end + 1).filter(|(digits, after)| digits.len() != 3 && !(self.at(*after) == Some('.') && self.at(self.past_space(after + 1)).is_some_and(|c| c.is_ascii_digit()))),
             _ => None,
         };
         if let Some((fraction, fraction_end)) = point {
@@ -893,8 +978,8 @@ impl Reader {
             let end = start + unit.symbol.chars().count();
             let written = self.chars.get(start..end)?.iter().copied().eq(unit.symbol.chars());
             let alone = !unit.symbol.ends_with(char::is_alphabetic) || self.at(end).is_none_or(|c| !c.is_alphanumeric());
-            // "3 s převahou" is not three seconds.
-            let a_word = AMBIGUOUS_UNITS.contains(&unit.symbol) && next_word(&self.chars[end..]).is_some_and(|word| word.starts_with(char::is_lowercase));
+            // "3 s převahou" and "1989 s Václavem" are not seconds.
+            let a_word = AMBIGUOUS_UNITS.contains(&unit.symbol) && next_word(&self.chars[end..]).is_some();
             (written && alone && !a_word).then_some((unit, end))
         })
     }
@@ -968,6 +1053,11 @@ impl Reader {
         }
         let words = match (&number, self.language) {
             (Number::Whole(n), QuizLanguage::En) if end - i == 4 => english::year(*n).unwrap_or_else(|| english::cardinal(*n)),
+            // "1 rok", "2 hodiny": the noun after it sets its gender.
+            (Number::Whole(n @ (1 | 2)), QuizLanguage::Cs) => next_word(&self.chars[end..])
+                .filter(|word| word.starts_with(char::is_lowercase))
+                .and_then(|word| czech::one_or_two(*n, &word))
+                .map_or_else(|| self.cardinal(&number, None), str::to_owned),
             _ => self.cardinal(&number, None),
         };
         self.out.push_str(&words);
@@ -1067,11 +1157,12 @@ impl Reader {
     }
 
     /// After a number `left` ending at `end`: a dash to another number.
-    /// "1914–1918" is a range, read with "až" or "to"; "10 - 3" (a spaced
-    /// minus sign, a spaced dash to a smaller number, or a spaced hyphen
-    /// but in "1939 - 1945" and "10 - 20 minut") is a subtraction; "3–2",
-    /// tight and to a smaller number as long, is a score and stays. Where
-    /// to go on.
+    /// "1914–1918" is a range, read with "až" or "to", and so is one down
+    /// from a number of 100 or more ("264–146 př. n. l.", "356 – 323");
+    /// between numbers under 100 (or before "="), "10 - 3" (a spaced minus
+    /// sign, a spaced dash to a smaller number, or a spaced hyphen but in
+    /// "10 - 20 minut") is a subtraction, and "3–2", tight and to a smaller
+    /// number as long, is a score and stays. Where to go on.
     fn range(&mut self, end: usize, left: Option<u64>) -> usize {
         let dash = self.past_space(end);
         let spaced_before = dash != end;
@@ -1088,16 +1179,20 @@ impl Reader {
         let word_after: String = self.chars[self.past_space(right_end)..].iter().take_while(|c| c.is_alphabetic()).collect();
         let counted = word_after.chars().count() >= 2 && !["nebo", "and", "or"].contains(&word_after.as_str());
         let ranged = |left: u64| right.parse::<u64>().is_ok_and(|right| right > left) && (left >= 100 || counted);
-        if spaced && (mark == '−' || (mark == '-' && left.is_some_and(|left| !ranged(left)))) {
+        let era = ["př", "před", "BC", "BCE"].contains(&word_after.as_str());
+        let equation = self.at(self.past_space(right_end)) == Some('=');
+        let small = left.is_some_and(|left| left < 100) && right.parse::<u64>().is_ok_and(|right| right < 100);
+        let sum = !era && (small || equation);
+        if spaced && (mark == '−' || (mark == '-' && sum && left.is_some_and(|left| !ranged(left)))) {
             self.out.push_str(" minus ");
             return to;
         }
         if let (Some(left), Ok(right_value)) = (left, right.parse::<u64>()) {
-            if right_value < left && spaced {
+            if right_value < left && spaced && sum {
                 self.out.push_str(" minus ");
                 return to;
             }
-            if right_value < left && !spaced_before && right.len() == left.to_string().len() {
+            if right_value < left && !spaced_before && right.len() == left.to_string().len() && small && !era {
                 return end;
             }
         }
@@ -1295,6 +1390,9 @@ impl Reader {
             return None;
         }
         let n = roman_value(&numeral)?;
+        // "CD", "XL", "DC", "MIX": with L, C, D or M it is an abbreviation,
+        // but as an ordinal before a word ("XL. ročník") or counted.
+        let large = numeral.contains(['L', 'C', 'D', 'M']);
         let before = self.word_before(i);
         let after_name = before.as_deref().is_some_and(is_name);
         let single = numeral.len() == 1;
@@ -1305,8 +1403,16 @@ impl Reader {
                 let word_after = next_word(rest);
                 let small_after = word_after.as_deref().filter(|word| word.starts_with(char::is_lowercase));
                 // A ruler, but not "Evropa XX. století".
-                let ruler = after_name && (!single || dotted) && small_after.is_none_or(|word| !["století", "tisíciletí"].contains(&word));
-                if before.as_deref().is_some_and(|word| CZECH_COUNTED.contains(&word)) && !(dotted && small_after.is_some()) {
+                let preposition = before.as_deref().is_some_and(|word| {
+                    let word = word.to_lowercase();
+                    [CZECH_LOCATIVE, CZECH_GENITIVE, CZECH_INSTRUMENTAL].iter().any(|list| list.contains(&word.as_str()))
+                });
+                let ruler = after_name && !preposition && !large && (!single || dotted) && small_after.is_none_or(|word| !["století", "tisíciletí"].contains(&word));
+                let counted = before.as_deref().is_some_and(|word| CZECH_COUNTED.contains(&word));
+                if large && !counted && !(dotted && small_after.is_some()) {
+                    return None;
+                }
+                if counted && !(dotted && small_after.is_some()) {
                     self.out.push_str(&czech::cardinal(n, None));
                     if dotted && sentence_ends(rest) {
                         self.out.push('.');
@@ -1332,7 +1438,7 @@ impl Reader {
                 let counted = before.as_deref().is_some_and(|word| ENGLISH_COUNTED.contains(&word));
                 let regnal = before.as_deref().is_some_and(|word| ENGLISH_RULERS.contains(&word));
                 let particle = next_word(&self.chars[end..]).is_some_and(|word| ENGLISH_PARTICLES.contains(&word.as_str()));
-                if (single && "CDLM".contains(numeral.as_str())) || particle {
+                if (single && "CDLM".contains(numeral.as_str())) || particle || (large && !counted) {
                     return None;
                 }
                 if counted {
@@ -1617,6 +1723,78 @@ mod tests {
         assert_eq!(cs("Coca-Cola® je"), "Coca-Cola je");
         assert_eq!(cs("Kolik % lidí?"), "Kolik procent lidí?");
         assert_eq!(en("10 / 2 and #1"), "ten divided by two and number one");
+    }
+
+    #[test]
+    fn a_dash_down_from_a_large_number_is_a_range_not_a_sum() {
+        assert_eq!(cs("V letech 264–146 př. n. l."), "V letech dvě stě šedesát čtyři až sto čtyřicet šest před naším letopočtem.");
+        assert_eq!(cs("Vládl 356 – 323 př. n. l."), "Vládl tři sta padesát šest až tři sta dvacet tři před naším letopočtem.");
+        assert_eq!(cs("Kolik je 500 - 200 = ?"), "Kolik je pět set minus dvě stě rovná se ?");
+        assert_eq!(cs("Zápas skončil 3–2."), "Zápas skončil tři–dva.");
+        assert_eq!(cs("Kolik je 10 - 3?"), "Kolik je deset minus tři?");
+    }
+
+    #[test]
+    fn short_words_that_are_also_units_or_abbreviations_stay_words() {
+        assert_eq!(cs("v roce 1989 s Václavem Havlem"), "v roce tisíc devět set osmdesát devět s Václavem Havlem");
+        assert_eq!(cs("Za 5 s."), "Za pět sekund.");
+        assert_eq!(cs("2. tým tabulky a 1. dojem"), "druhý tým tabulky a první dojem");
+        assert_eq!(cs("s 3. místem"), "s třetím místem");
+        assert_eq!(cs("To patří nám. Kdo to byl?"), "To patří nám. Kdo to byl?");
+        assert_eq!(cs("Žil tam obr. Kdo to byl?"), "Žil tam obr. Kdo to byl?");
+        assert_eq!(cs("Viz obr. 3 na Václavské nám."), "Viz obrázek tři na Václavské náměstí.");
+        assert_eq!(cs("Viz obr. č. 3"), "Viz obrázek číslo tři");
+        assert_eq!(cs("Bydlí na nám. Míru"), "Bydlí na náměstí Míru");
+    }
+
+    #[test]
+    fn one_and_two_agree_with_what_they_count() {
+        assert_eq!(cs("1 rok, 2 hodiny, 1 sekundu, 1 bod, 1 syna, 1 oko, 2 ženy, 1 týden"), "jeden rok, dvě hodiny, jednu sekundu, jeden bod, jednoho syna, jedno oko, dvě ženy, jeden týden");
+        assert_eq!(cs("Stojí 1 Kč a 2 Kč."), "Stojí jedna koruna a dvě koruny.");
+        assert_eq!(cs("2 roky a 2 kola"), "dva roky a dvě kola");
+        assert_eq!(cs("10 / 2 a 1 nebo 2"), "deset děleno dva a jedna nebo dva");
+    }
+
+    #[test]
+    fn an_ordinal_after_a_noun_is_in_the_genitive() {
+        assert_eq!(cs("V 60. letech 20. století"), "V šedesátých letech dvacátého století");
+        assert_eq!(cs("Umělec 19. století"), "Umělec devatenáctého století");
+        assert_eq!(cs("Od 60. let 20. století"), "Od šedesátých let dvacátého století");
+        assert_eq!(cs("Vítěz 1. ročníku a autor 9. symfonie"), "Vítěz prvního ročníku a autor deváté symfonie");
+        assert_eq!(cs("Na 3. pokus a na 1. máje"), "Na třetí pokus a na prvního máje");
+        assert_eq!(cs("Během I. světové války"), "Během první světové války");
+        assert_eq!(cs("1000. výročí"), "tisící výročí");
+    }
+
+    #[test]
+    fn units_numbers_and_signs_without_a_number_before_them() {
+        assert_eq!(cs("Kolik km měří rovník? Kolik Kč stojí pivo?"), "Kolik kilometrů měří rovník? Kolik korun stojí pivo?");
+        assert_eq!(cs("Stojí 10.000 Kč a 1.500 Kč, má 1.300 obyvatel"), "Stojí deset tisíc korun a tisíc pět set korun, má tisíc tři sta obyvatel");
+        assert_eq!(cs("10³ a x² a √16"), "deset na třetí a x na druhou a odmocnina z šestnáct");
+        assert_eq!(en("1 000 000 people, 5 in. on Main St."), "one million people, five inches on Main Street.");
+        assert_eq!(en("St. Helens"), "Saint Helens");
+    }
+
+    #[test]
+    fn abbreviations_are_not_roman_numerals() {
+        assert_eq!(cs("Vydal CD a DVD."), "Vydal cé dé a dé vé dé.");
+        assert_eq!(cs("Nové CD kapely"), "Nové cé dé kapely");
+        assert_eq!(cs("Tričko XL"), "Tričko iks el");
+        assert_eq!(cs("Washington DC"), "Washington dé cé");
+        assert_eq!(cs("Mission: Impossible III"), "Mission: Impossible tři");
+        assert_eq!(cs("Značka BMW a WC"), "Značka bé em vé a vé cé");
+        assert_eq!(cs("XL. ročník"), "čtyřicátý ročník");
+        assert_eq!(cs("Karel IV. a Ludvík XIV."), "Karel čtvrtý a Ludvík čtrnáctý.");
+        assert_eq!(en("Mix CD and size XL"), "Mix CD and size XL");
+        assert_eq!(en("Sony MD player and Henry VIII"), "Sony MD player and Henry the eighth");
+    }
+
+    #[test]
+    fn abbreviations_stay_in_capitals_in_text_in_capitals() {
+        assert_eq!(cs("KDO ZALOŽIL NSDAP?"), "Kdo založil NSDAP?");
+        assert_eq!(cs("KDO ZALOŽIL USA?"), "Kdo založil ú es á?");
+        assert_eq!(cs("USA, SSSR A NDR"), "ú es á, es es es er a en dé er");
+        assert_eq!(en("WHAT DOES HTTPS MEAN?"), "What does HTTPS mean?");
     }
 
     #[test]

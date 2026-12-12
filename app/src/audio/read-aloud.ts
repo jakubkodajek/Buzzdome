@@ -62,13 +62,14 @@ function lineOf(settings: QuizSettings): VoiceLine {
 /**
  * `line` as the voice says it, every text of it said as the quiz's
  * pronunciation list says (`pronounce`), when it says anything at all,
- * else null: a text with no letter or digit ("-", "?") says nothing
- * (`voice::Line::is_empty`). Every line the voice reads is made here.
+ * else null: a text with no letter, digit or sign the voice says in words
+ * ("-", "?", but not "%", "§" or "½") says nothing, as the app's voice
+ * passes it over (`voice::Line::parts`). Every line the voice reads is made here.
  */
 function said(line: VoiceLine, dictionary: readonly Pronunciation[]): VoiceLine | null {
   const say = (text: string) => pronounce(text, dictionary);
   const spoken = dictionary.length === 0 ? line : { ...line, title: say(line.title), question: say(line.question), answers: line.answers.map(say) };
-  return [spoken.title, spoken.question, ...spoken.answers].some((text) => /[\p{L}\p{N}]/u.test(text)) ? spoken : null;
+  return [spoken.title, spoken.question, ...spoken.answers].some((text) => /[\p{L}\p{N}%§½⅓¼¾]/u.test(text)) ? spoken : null;
 }
 
 /**
@@ -133,13 +134,24 @@ export function infoLine(slide: Slide | null | undefined, settings: QuizSettings
 }
 
 /**
- * `texts` said one after another, each of their lines as a sentence of its
- * own (the voice cleans a line break to a space, so a heading on a line
- * would run into the next): the empty ones passed over, each but the last
- * ending as a sentence ends, so the voice falls between them.
+ * `texts` said one after another, the empty ones passed over, each but the
+ * last ending as a sentence ends, so the voice falls between them. Inside
+ * a text, a line ends as a sentence when the next one starts with a
+ * capital, a digit or a bullet (a heading on a line of its own would run into the
+ * next, as the voice cleans a line break to a space); a sentence broken
+ * by hand in its middle goes on.
  */
 function sentences(texts: readonly string[]): string {
-  const said = texts.flatMap((text) => text.split(/\r?\n/)).map((text) => text.trim()).filter((text) => text !== "");
+  const said = texts
+    .map((text) =>
+      text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line !== "")
+        .map((line, i, lines) => (i < lines.length - 1 && /^[\p{Lu}\p{N}•·*\-–—]/u.test(lines[i + 1]) ? asSentence(line) : line))
+        .join(" "),
+    )
+    .filter((text) => text !== "");
   return said.map((text, i) => (i < said.length - 1 ? asSentence(text) : text)).join(" ");
 }
 

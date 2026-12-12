@@ -106,6 +106,21 @@ const PAUSE_AFTER_ANSWER_MS: u32 = 450;
 const PAUSE_AFTER_TITLE_MS: u32 = 500;
 const PAUSE_AFTER_RIGHT_MS: u32 = 250;
 
+/// `answer`, the `index`th, without its letter written before it ("A) Praha",
+/// "B. Brno", "C: Ostrava"), which the voice says by itself.
+fn without_letter(answer: &str, index: usize) -> &str {
+    let trimmed = answer.trim_start();
+    let letter = u8::try_from(index).ok().filter(|i| *i < 26).map(|i| char::from(b'A' + i));
+    let mut chars = trimmed.chars();
+    match (letter, chars.next(), chars.next(), chars.next()) {
+        (Some(letter), Some(first), Some(')' | '.' | ':'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace() => {
+            let rest = trimmed[first.len_utf8() + 1..].trim_start();
+            if rest.is_empty() { answer } else { rest }
+        }
+        _ => answer,
+    }
+}
+
 /// `text` on one line, with no control characters, at most `MAX_TEXT_CHARS`.
 fn cleaned(text: &str) -> String {
     let cleaned: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(MAX_TEXT_CHARS).collect();
@@ -175,7 +190,7 @@ impl Line {
             .answers
             .iter()
             .enumerate()
-            .map(|(i, answer)| (i, spoken(answer)))
+            .map(|(i, answer)| (i, spoken(without_letter(answer, i))))
             .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
             .collect();
         let lettered = |parts: &mut Vec<Part>, answers: &[(usize, String)]| {
@@ -261,6 +276,12 @@ mod tests {
         assert_eq!(words(&line("Kdo?", &[]).parts()), ["Kdo?"]);
         assert_eq!(words(&Line { language: QuizLanguage::En, ..line("Who", &["Me"]) }.parts()), ["Who.", "A.", "Me."]);
         assert!(line(" \n ", &["", " "]).is_empty());
+    }
+
+    #[test]
+    fn an_answer_does_not_say_its_letter_twice() {
+        assert_eq!(words(&line("Kde?", &["A) Praha", "b. Brno", "C: Ostrava", "D)"]).parts()), ["Kde?", "Á.", "Praha.", "Bé.", "Brno.", "Cé.", "Ostrava.", "Dé.", "D)."]);
+        assert_eq!(words(&line("Kde?", &["B) Praha"]).parts()), ["Kde?", "Á.", "B) Praha."], "another letter is the answer's own");
     }
 
     #[test]
