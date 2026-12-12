@@ -3,9 +3,9 @@
 // it in the quiz's voice and what the quiz has of it, and an empty row at
 // the end where typing (or pasting a list) adds words.
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp, useRun } from "../app-context";
-import { keyOf, knownForms, occurrences, pastedEntries } from "../audio/pronunciation";
+import { atLimit, keyOf, knownForms, occurrences, pastedList } from "../audio/pronunciation";
 import { readTexts } from "../audio/read-aloud";
 import { MAX_PRONUNCIATIONS, TEXT_LIMITS } from "../bindings/Constants";
 import { PlayIcon, StopIcon, TrashIcon } from "../icons";
@@ -55,17 +55,19 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   // Only the slides and settings: typing in the list leaves the texts (and the forms found in them) as they were.
   const { slides } = quiz;
   const texts = useMemo(() => readTexts(slides, settings), [slides, settings]);
-  const counts = useMemo(() => occurrences(texts, list), [texts, list]);
+  // What the quiz has of each word follows the list a moment later, so a key typed is drawn first.
+  const settled = useDeferredValue(list);
+  const counts = useMemo(() => occurrences(texts, settled), [texts, settled]);
   const forms = (word: string) => knownForms(texts, word);
   // Where each word's first row is: a row whose word is above is not used.
   const firstRow = useMemo(() => {
     const first = new Map<string, number>();
-    list.forEach((entry, index) => {
+    settled.forEach((entry, index) => {
       const key = same(entry.word);
       if (!first.has(key)) first.set(key, index);
     });
     return first;
-  }, [list]);
+  }, [settled]);
   const section = useRef<HTMLElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState("");
@@ -149,11 +151,12 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
     if (entry && entry.word.trim() === "" && entry.sayAs.trim() === "") removeAt(index);
   };
   const paste = (index: number, text: string): boolean => {
-    const entries = pastedEntries(text);
-    if (!entries) return false;
-    // Lines with no word before the tab, "=" or ";" are passed over: say how many.
-    const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "").length;
-    if (lines > entries.length) caution(t("pronunciationsLinesSkipped", { n: lines - entries.length }));
+    const pasted = pastedList(text, TEXT_LIMITS.pronunciation);
+    if (!pasted) return false;
+    const { entries, skipped, cut } = pasted;
+    // Lines with no word before the tab, "=" or ";" are passed over, and longer words cut: say so.
+    if (skipped > 0) caution(t("pronunciationsLinesSkipped", { n: skipped }));
+    if (cut > 0) caution(t("pronunciationsCut", { n: cut, max: TEXT_LIMITS.pronunciation }));
     if (entries.length === 0) return true;
     // The row pasted into takes the first, when it is empty; the rest go at the end, where the focus follows them.
     const empty = index < list.length && list[index].word.trim() === "" && list[index].sayAs.trim() === "";
@@ -182,10 +185,10 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   const state = (entry: Pronunciation, index: number): { text: string; warn: boolean; none?: boolean } | null => {
     if (entry.word.trim() === "") return entry.sayAs.trim() === "" ? null : { text: t("pronunciationNoWord"), warn: true };
     const first = firstRow.get(same(entry.word)) ?? index;
-    if (first < index) return { text: t("pronunciationTwice", { word: list[first].word.trim() }), warn: true };
+    if (first < index) return { text: t("pronunciationTwice", { word: settled[first].word.trim() }), warn: true };
+    // A field at its limit takes no more of what is typed.
+    if (atLimit(entry, TEXT_LIMITS.pronunciation)) return { text: t("pronunciationAtLimit", { max: TEXT_LIMITS.pronunciation }), warn: true };
     if (entry.sayAs.trim() === "") return { text: t("pronunciationNoSayAs"), warn: true };
-    // A field at its limit took no more of what was typed or pasted.
-    if (Math.max(entry.word.length, entry.sayAs.length) >= TEXT_LIMITS.pronunciation) return { text: t("pronunciationAtLimit", { max: TEXT_LIMITS.pronunciation }), warn: true };
     if (loose(entry.sayAs) === loose(entry.word)) return { text: t("pronunciationSameAsWord"), warn: true };
     const count = counts[index] ?? 0;
     // Forms of the word the entry does not find, each needing a row of its own, unless one is there.
@@ -244,7 +247,7 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
         {rows.map(({ entry, index }) => {
           const blank = index >= list.length;
           const playing = preview.playing && tried === index;
-          const shownState = blank ? null : state(entry, index);
+          const shownState = blank ? null : state(settled[index] ?? entry, index);
           return (
             <PronunciationRow
               key={blank ? rowKeys.next : rowKeys.of[index]}

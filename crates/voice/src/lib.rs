@@ -220,11 +220,13 @@ impl Line {
         // "A. modrá;;B. zelená;;C. žlutá": every answer typed with its own letter
         // and a dot; the letters go, as the voice says them.
         let typed: Vec<(usize, &String)> = self.answers.iter().enumerate().filter(|(_, answer)| !answer.trim().is_empty()).collect();
-        // Before a name or an initial ("A. Lincoln;;B. Franklin", "A. C. Milan;;B.
-        // B. King") the letters may be initials too: kept.
+        // Letters that run A, B, C… in order are the answers' own, even before a
+        // capital ("A. Praha;;B. Brno", "A. Lincoln;;B. Franklin" says "Á. Lincoln",
+        // as the initial would). Before another initial ("A. C. Milan;;B. B. King")
+        // they may be initials too: kept.
         let named = |rest: &str| {
             let mut chars = rest.chars();
-            chars.next().is_some_and(char::is_uppercase) && chars.next().is_some_and(|c| c.is_lowercase() || c == '.')
+            chars.next().is_some_and(char::is_uppercase) && chars.next() == Some('.')
         };
         let lettered_list = typed.len() >= 2 && typed.iter().all(|(i, answer)| has_own_letter(answer, *i) && !named(own_letter_dropped(answer)));
         let answers: Vec<(usize, String)> = self

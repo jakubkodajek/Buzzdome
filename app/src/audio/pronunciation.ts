@@ -140,7 +140,12 @@ export function pronounce(text: string, dictionary: readonly Pronunciation[]): s
  * so the quizmaster sees a word is found before writing how to say it.
  */
 export function occurrences(texts: readonly string[], dictionary: readonly Pronunciation[]): number[] {
-  const counted = dictionary.map((entry) => (entry.word.trim() === "" ? entry : { ...entry, sayAs: entry.sayAs.trim() || entry.word }));
+  // Only the words the texts may have go into the pattern: with a list of 200, most are found nowhere,
+  // and one long pattern tried at every place of every text is what makes typing in the list slow.
+  const may = mayHave(texts);
+  const counted = dictionary.map((entry) =>
+    entry.word.trim() === "" || !may(entry.word) ? { word: "", sayAs: "" } : { ...entry, sayAs: entry.sayAs.trim() || entry.word },
+  );
   const matcher = matcherOf(counted);
   const counts = dictionary.map(() => 0);
   if (!matcher) return counts;
@@ -148,6 +153,33 @@ export function occurrences(texts: readonly string[], dictionary: readonly Pronu
     for (const match of text.normalize("NFC").matchAll(matcher.pattern)) counts[entryOf(matcher, match.slice(1))]++;
   }
   return counts;
+}
+
+/** The texts run together, in small letters and in capitals, without spaces, each apostrophe alike. */
+const loosely = new WeakMap<readonly string[], { lower: string; upper: string }>();
+
+/**
+ * Whether `texts` may have `word` anywhere: false only when no form of it
+ * the pattern could find is there (in either case, any spaces, any
+ * apostrophe), so leaving such a word out of the pattern changes no count.
+ */
+function mayHave(texts: readonly string[]): (word: string) => boolean {
+  let all = loosely.get(texts);
+  if (!all) {
+    const joined = squeezed(texts.join("\u0000"));
+    all = { lower: joined.toLowerCase(), upper: joined.toUpperCase() };
+    loosely.set(texts, all);
+  }
+  const { lower, upper } = all;
+  return (word) => {
+    const one = squeezed(word);
+    return lower.includes(one.toLowerCase()) || upper.includes(one.toUpperCase());
+  };
+}
+
+/** `text` composed (NFC), without white space, each apostrophe as "'". */
+function squeezed(text: string): string {
+  return text.normalize("NFC").replace(/[\s\u0085\uFEFF]+/gu, "").replace(ANY_APOSTROPHE, "'");
 }
 
 /** Endings of Czech cases, longest first, after a word's stem. */
@@ -212,4 +244,27 @@ export function pastedEntries(text: string): Pronunciation[] | null {
     const sayAs = (parts ? parts[2] : "").trim();
     return word === "" ? [] : [{ word, sayAs }];
   });
+}
+
+/**
+ * A pasted list (`pastedEntries`) as the list takes it: each word and way
+ * to say it cut at `longest` characters, with how many lines had no word
+ * (`skipped`) and how many entries were cut (`cut`). Null as for
+ * `pastedEntries`.
+ */
+export function pastedList(text: string, longest: number): { entries: Pronunciation[]; skipped: number; cut: number } | null {
+  const entries = pastedEntries(text);
+  if (!entries) return null;
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "").length;
+  const cut = entries.filter((entry) => entry.word.length > longest || entry.sayAs.length > longest).length;
+  return {
+    entries: entries.map((entry) => ({ word: entry.word.slice(0, longest), sayAs: entry.sayAs.slice(0, longest) })),
+    skipped: lines - entries.length,
+    cut,
+  };
+}
+
+/** Whether a field of `entry` is at `longest` characters, so more typed there was not taken. */
+export function atLimit(entry: Pronunciation, longest: number): boolean {
+  return entry.word.length >= longest || entry.sayAs.length >= longest;
 }

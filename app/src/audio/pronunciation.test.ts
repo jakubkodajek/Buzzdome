@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pronunciation } from "../types";
-import { keyOf, occurrences, otherForms, pastedEntries, pronounce } from "./pronunciation";
+import { atLimit, keyOf, occurrences, otherForms, pastedEntries, pastedList, pronounce } from "./pronunciation";
 
 const entry = (word: string, sayAs: string): Pronunciation => ({ word, sayAs });
 
@@ -47,6 +47,14 @@ describe("pronounce", () => {
 });
 
 describe("occurrences", () => {
+  it("finds a word written with other spaces, apostrophes, accents composed or case, among many found nowhere", () => {
+    const missing = Array.from({ length: 150 }, (_, i) => entry(`Slovo${i}`, "x"));
+    const dictionary = [...missing, entry("Sean Connery", "Šón"), entry("O'Neill", "Ounýl"), entry("Dvořák", "Dvoržák"), entry("NATO", "nato")];
+    const texts = ["SEAN   CONNERY a Sean\tConnery", "O’Neill", "Dvor\u030Cák", "NATO, nato"];
+    expect(occurrences(texts, dictionary).slice(150)).toEqual([2, 1, 1, 1]);
+    expect(occurrences(texts, dictionary).slice(0, 150).every((n) => n === 0)).toBe(true);
+  });
+
   it("counts each entry where pronounce finds it, the longest at a place", () => {
     const dictionary = [entry("Connery", "Koneri"), entry("Sean Connery", ""), entry("Conery", "Koneri")];
     expect(occurrences(["Sean Connery hrál Bonda.", "Connery, connery", "Conneryho"], dictionary)).toEqual([2, 1, 0]);
@@ -94,6 +102,24 @@ describe("pastedEntries", () => {
   it("leaves a single word to be typed", () => {
     expect(pastedEntries("Sean Connery")).toBeNull();
     expect(pastedEntries("a-b")).toBeNull();
+  });
+});
+
+describe("pastedList", () => {
+  it("cuts long words to the field's limit and counts lines with no word", () => {
+    const long = "x".repeat(90);
+    expect(pastedList(`Connery\tKoneri\n\tnic\n${long}\tdlouhé\n = jen čtení`, 80)).toEqual({
+      entries: [entry("Connery", "Koneri"), entry("x".repeat(80), "dlouhé")],
+      skipped: 2,
+      cut: 1,
+    });
+    expect(pastedList("Sean Connery", 80)).toBeNull();
+  });
+
+  it("tells a field at its limit", () => {
+    expect(atLimit(entry("x".repeat(80), ""), 80)).toBe(true);
+    expect(atLimit(entry("Connery", "x".repeat(80)), 80)).toBe(true);
+    expect(atLimit(entry("x".repeat(79), "Koneri"), 80)).toBe(false);
   });
 });
 

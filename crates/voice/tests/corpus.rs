@@ -306,6 +306,43 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Bylo tam 10 tis. lidí.", "Bylo tam deset tisíc lidí."),
     (Cs, "Kvíz začíná v 18.00 a končí ve 21.30.", "Kvíz začíná v osmnáct hodin a končí ve dvacet jedna třicet."),
     (Cs, "Srdce udeří asi 100 000krát za den.", "Srdce udeří asi sto tisíckrát za den."),
+    // Round six (BF466-BF476): capitals as main reads them when unsure, "pol.".
+    (Cs, "ZBÝVAJÍ 3. POSLEDNÍ KOLO ZAČÍNÁ.", "Zbývají tři. Poslední kolo začíná."),
+    (Cs, "KOLO 2. OTÁZKA 5.", "Kolo dva. Otázka pět."),
+    (Cs, "OTÁZKA 3. KOLO 2.", "Otázka tři. Kolo dva."),
+    (Cs, "SKONČIL 3. NEJLEPŠÍ BYL NOR.", "Skončil tři. Nejlepší byl nor."),
+    (Cs, "ZAČALA 2. SVĚTOVÁ VÁLKA", "Začala druhá světová válka"),
+    (Cs, "KTERÝ TELEFON JE IPHONE 5 S?", "Který telefon je iphone pět S?"),
+    (En, "WHICH PHONE IS THE 5 S?", "Which phone is the five S?"),
+    (En, "THE RECORD IS 9.58 S.", "The record is nine point five eight seconds."),
+    (Cs, "REKORD JE 9,58 S.", "Rekord je devět celých padesát osm sekundy."),
+    (Cs, "NAPĚTÍ 230 V A PROUD 16 A.", "Napětí dvě stě třicet V a proud šestnáct A."),
+    (En, "TELL US THE CAPITAL OF PERU.", "Tell us the capital of peru."),
+    (En, "He is Bob Jr. Then he left.", "He is Bob Junior. Then he left."),
+    (Cs, "V 1. pol. 15. století vypukly husitské války.", "V první polovině patnáctého století vypukly husitské války."),
+    (Cs, "Do 2. pol. 19. století.", "Do druhé poloviny devatenáctého století."),
+    (Cs, "Kolik je 1. pol. zápasu?", "Kolik je první pol. zápasu?"),
+    // Round six addendum (BF481-BF490): sums, slashes, hours, karats, capitals.
+    (Cs, "Strana 3 - 5, odstavec 2 - 4.", "Strana tři - pět, odstavec dva - čtyři."),
+    (Cs, "Kolik je 5 - 3?", "Kolik je pět minus tři?"),
+    (Cs, "Řada 1 - 2 - 3 - 4.", "Řada jedna - dva - tři - čtyři."),
+    (Cs, "Otázka 3/4: Kdo napsal Máj?", "Otázka tři/čtyři: Kdo napsal Máj?"),
+    (Cs, "Píseň je ve 3/4 taktu.", "Píseň je ve tři/čtyři taktu."),
+    (Cs, "Vydržel 2:00 pod vodou.", "Vydržel dva nula nula pod vodou."),
+    (Cs, "Vlak jede v 10:00.", "Vlak jede v deset hodin."),
+    (En, "Is 24k gold purer than 14k gold?", "Is twenty-four karat gold purer than fourteen karat gold?"),
+    (Cs, "Prsten ze 14k zlata.", "Prsten ze čtrnáct karátů zlata."),
+    (Cs, "TJ. CELKEM 5 BODŮ.", "To jest celkem pět bodů."),
+    (Cs, "ROKU 44 PŘ. N. L. ZEMŘEL CAESAR.", "Roku čtyřicet čtyři před naším letopočtem zemřel caesar."),
+    (En, "He said no. 3 days later he left.", "He said no. three days later he left."),
+    (En, "The 49ers, the 76ers and the 99ers.", "The forty-niners, the seventy-sixers and the ninety-niners."),
+    (Cs, "Kostel sv. Trojice.", "Kostel svaté Trojice."),
+    (En, "Open Mon–Fri 9–5, Sat 10–2, closed Sun.", "Open Mon–Fri nine to five, Sat ten to two, closed Sun."),
+    (Cs, "1 kWh = 3,6 MJ. Kolik je 5 kWh?", "jedna kWh rovná se tři celé šest em jé. Kolik je pět kWh?"),
+    (En, "The app costs $5.05, £10.01 or €0.05.", "The app costs five point zero five dollars, ten point zero one pounds or zero point zero five euros."),
+    (Cs, "Zaplatil 5,00 Kč a 3,50 Kč.", "Zaplatil pět korun a tři koruny padesát."),
+    (Cs, "OTÁZKA Č. 5: KDO JE IT EXPERT?", "Otázka číslo pět: kdo je IT expert?"),
+    (Cs, "KDO BY TO BYL? NO PŘECE ON.", "Kdo by to byl? No přece on."),
 ];
 
 /// Answers and the letters written before them (BF368).
@@ -316,6 +353,10 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     ("Co?", &["A. 5", "B: 10"], &["Co?", "Á.", "pět.", "Bé.", "deset."]),
     // Each answer starts with its own letter: the letter goes (BF453).
     ("Jaká barva?", &["A. modrá", "B. zelená", "C. červená"], &["Jaká barva?", "Á.", "modrá.", "Bé.", "zelená.", "Cé.", "červená."]),
+    // Letters that run in order go before a capital too (BF470); before another initial they stay.
+    ("Jaká barva?", &["A. modrá", "B. Zelená", "C. červená"], &["Jaká barva?", "Á.", "modrá.", "Bé.", "Zelená.", "Cé.", "červená."]),
+    ("Kde?", &["A. Praha", "B. Brno"], &["Kde?", "Á.", "Praha.", "Bé.", "Brno."]),
+    ("Co?", &["A. E. coli", "B. Bacillus"], &["Co?", "Á.", "A. E. coli.", "Bé.", "B. Bacillus."]),
 ];
 
 #[test]
