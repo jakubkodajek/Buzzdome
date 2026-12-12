@@ -127,7 +127,7 @@ describe("launchCheck", () => {
     expect(item("sound", { sound: "played" })).toMatchObject({ state: "todo", fixes: ["soundHeard", "playSound"] });
     expect(item("sound", { muted: "player" })).toMatchObject({ state: "warn", fixes: ["mediaTab"] });
     expect(item("sound", { muted: "quiz" })).toMatchObject({ state: "warn", fixes: [] });
-    expect(item("sound", { muted: "level" })).toMatchObject({ state: "warn", text: "The effects are muted with the Effects slider at the bottom left." });
+    expect(item("sound", { muted: "level" })).toMatchObject({ state: "warn", text: "The effects are muted in Volume › Effects at the bottom left.", fixes: ["effectsLevelBack"] });
   });
 
   it("warns below a gigabyte free, calls below 100 MB a problem, and leaves the disk out when the system does not say", () => {
@@ -149,7 +149,7 @@ describe("launchCheck", () => {
 
   it("warns that a reading will not be heard while the voice's level is at zero", () => {
     const view = { ...ready.view, readAloud: "question" } as const;
-    expect(item("voice", { view, voice: { ...ready.voice, preparing: { state: "ready", total: 4 }, level: 0 } })).toMatchObject({ state: "warn", fixes: ["readAloudOff"] });
+    expect(item("voice", { view, voice: { ...ready.voice, preparing: { state: "ready", total: 4 }, level: 0 } })).toMatchObject({ state: "warn", fixes: ["voiceLevelBack", "readAloudOff"] });
     expect(item("voice", { voice: { ...ready.voice, level: 0 } })?.state).toBe("ok");
   });
 

@@ -300,7 +300,8 @@
 }
 
 /* The show's sound at the foot of the command panel: the reading switches
-   in one row, then a slider for each level, tall enough for a finger. */
+   in one row, then for each level its name and value over a slider as
+   wide as the panel, all large enough for a finger. */
 .sound-controls {
   display: flex;
   flex-direction: column;
@@ -309,20 +310,33 @@
   border-bottom: 1px solid var(--panel-hover);
 }
 
+.director .sound-controls .command.compact .command-label {
+  font-size: 11px;
+}
+
+/* A reading switch that is on: a light pill that stands out from the panel
+   (WCAG 1.4.11), with dark text on it. */
+.director .sound-controls .command[aria-pressed="true"],
+.director .sound-controls .command[aria-pressed="true"]:hover {
+  background: #8cc4ff;
+  box-shadow: none;
+  color: #10233a;
+}
+
 .sound-level {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
+  display: flex;
+  flex-direction: column;
   padding: 0 12px;
   color: #f2f2f2;
   font-size: 13px;
 }
 
-/* The level's name mutes it: a plain word until it is muted. */
+/* The level's name and value: a tap mutes it, a second brings it back. */
 .director .sound-level-name {
-  min-height: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 28px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -337,22 +351,20 @@
 }
 
 .director .sound-level-name[aria-pressed="true"] {
-  color: var(--muted);
+  color: #a0a0a0;
   text-decoration: line-through;
 }
 
 .sound-level input {
   width: 100%;
   min-width: 0;
-  height: 36px;
+  height: 32px;
   margin: 0;
   accent-color: var(--accent);
 }
 
 .sound-level-value {
-  min-width: 4.5ch;
   font-variant-numeric: tabular-nums;
-  text-align: right;
   white-space: nowrap;
 }
 

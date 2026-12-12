@@ -74,7 +74,7 @@ struct PlayerSettings {
     /// Percent, 0 to `MAX_PLAYER_VOLUME`.
     #[serde(default = "full_volume")]
     volume: u8,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient_levels")]
     levels: SoundLevels,
 }
 
@@ -100,12 +100,28 @@ impl PlayerSettings {
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct SoundLevels {
-    #[serde(default = "full_volume")]
+    #[serde(default = "full_volume", deserialize_with = "lenient_level")]
     pub voice: u8,
-    #[serde(default = "full_volume")]
+    #[serde(default = "full_volume", deserialize_with = "lenient_level")]
     pub effects: u8,
-    #[serde(default = "full_volume")]
+    #[serde(default = "full_volume", deserialize_with = "lenient_level")]
     pub music: u8,
+}
+
+/// The levels as written, each read on its own (`lenient_level`); levels
+/// that are no object at all are full, and the volume beside them stays.
+fn lenient_levels<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<SoundLevels, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
+}
+
+/// A level as written, rounded and held to 0 to `MAX_PLAYER_VOLUME`; what
+/// is no number (null, a word) is full, so that one bad level loses
+/// neither the others nor the player's volume.
+fn lenient_level<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let level = value.as_f64().filter(|level| level.is_finite());
+    Ok(level.map_or(full_volume(), |level| level.round().clamp(0.0, f64::from(MAX_PLAYER_VOLUME)) as u8))
 }
 
 impl Default for SoundLevels {
@@ -577,6 +593,21 @@ mod tests {
         // A file from before the levels plays them full; one past full plays at full.
         std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": {"effects": 255}}"#).unwrap();
         assert_eq!(MediaState::open(root.clone()).library.lock().unwrap().settings.levels, SoundLevels::default());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_level_written_wrong_loses_neither_the_others_nor_the_volume() {
+        let root = std::env::temp_dir().join(format!("media-levels-lenient-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": {"voice": -5, "effects": 400, "music": 33.6}}"#).unwrap();
+        let read = MediaState::open(root.clone()).library.lock().unwrap().settings;
+        assert_eq!(read, PlayerSettings { volume: 40, levels: SoundLevels { voice: 0, effects: MAX_PLAYER_VOLUME, music: 34 } });
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": {"voice": null, "effects": "loud", "music": 20}}"#).unwrap();
+        let read = MediaState::open(root.clone()).library.lock().unwrap().settings;
+        assert_eq!(read, PlayerSettings { volume: 40, levels: SoundLevels { voice: MAX_PLAYER_VOLUME, effects: MAX_PLAYER_VOLUME, music: 20 } });
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": null}"#).unwrap();
+        assert_eq!(library_volume(&root), 40, "levels that are no object leave the volume");
         std::fs::remove_dir_all(&root).unwrap();
     }
 

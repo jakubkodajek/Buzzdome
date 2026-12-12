@@ -15,6 +15,7 @@ import {
   sampleUrl,
   showLines,
   showReading,
+  soundsAtAnswer,
   soundsItself,
   VOICE_SPEEDS,
   VOICES,
@@ -154,6 +155,11 @@ describe("momentOf", () => {
 });
 
 describe("lineText", () => {
+  it("says a right answer with its letter, as the app's voice does", () => {
+    expect(lineText({ ...said, answers: ["", "Praha"], correct: true })).toBe("Správná odpověď je za B. Praha.");
+    expect(lineText({ ...said, answers: ["Brno", "", "Praha"], correct: true })).toBe("Správné odpovědi jsou: A: Brno. C: Praha.");
+  });
+
   it("joins the title, the question and the answers a system voice reads instead", () => {
     expect(lineText({ ...said, title: "Kolo 2", question: "Kde?", answers: ["Brno", "", "Praha"] })).toBe("Kolo 2. Kde? Brno. Praha.");
   });
@@ -239,6 +245,26 @@ describe("soundsItself", () => {
     expect(soundsItself(slide({ video: video(true) }))).toBe(true);
     expect(soundsItself(slide({ video: video(false) }))).toBe(false);
     expect(soundsItself(slide({ video: video(true, true) }))).toBe(false);
+  });
+});
+
+describe("soundsAtAnswer", () => {
+  const replay = { part: { fromMs: 0, toMs: null }, delayMs: 0 };
+  const sound = (change: object = {}) => ({ file: "a.mp3", start: "onSlide", repeat: false, volume: 80, replay: null, ...change }) as unknown as NonNullable<Slide["sound"]>;
+  const video = (change: object = {}) => ({ file: "v.mp4", autoplay: true, muted: false, volume: 80, repeat: false, replay: null, ...change }) as unknown as NonNullable<Slide["video"]>;
+  const slide = (change: Partial<Slide>) => ({ ...question("Co hraje?", []), ...change }) as Slide;
+
+  it("reads a music round's answer once its song has ended", () => {
+    expect(soundsAtAnswer(slide({ sound: sound() }), false)).toBe(false);
+    expect(soundsAtAnswer(slide({ video: video() }), false)).toBe(false);
+  });
+
+  it("leaves it to be read when asked while the slide still sounds", () => {
+    expect(soundsAtAnswer(slide({ sound: sound() }), true)).toBe(true);
+    expect(soundsAtAnswer(slide({ sound: sound({ replay }) }), false)).toBe(true);
+    expect(soundsAtAnswer(slide({ video: video({ replay }) }), false)).toBe(true);
+    expect(soundsAtAnswer(slide({ video: video({ repeat: true }) }), false)).toBe(true);
+    expect(soundsAtAnswer(slide({ video: video({ replay, muted: true }) }), false)).toBe(false);
   });
 });
 

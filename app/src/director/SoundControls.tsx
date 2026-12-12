@@ -3,7 +3,7 @@
 // answers, the right answer once shown, info slides), and the levels of
 // the voice, the effects and the music on this computer.
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { api } from "../api";
 import { useApp, useRun } from "../app-context";
 import { useReadPartSwitch, type ReadAloudSwitch } from "../audio/read-aloud";
@@ -12,8 +12,9 @@ import { useSoundLevels } from "../hooks";
 import type { StringKey } from "../i18n";
 import { CheckIcon, QuestionIcon, SoundIcon, TextIcon } from "../icons";
 import { readPreference, writePreference } from "../preferences";
-import type { GameView, ReadAloud, SoundChannel } from "../types";
+import type { GameView, ReadAloud, SoundChannel, SoundLevels } from "../types";
 import { CommandButton } from "./CommandButton";
+import { levelMemory } from "./sound-levels";
 
 /** How far one step of a level slider moves it, in percent. */
 const LEVEL_STEP = 5;
@@ -45,6 +46,9 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
   const { t } = useApp();
   const answer = useReadPartSwitch(view, "correctAnswer");
   const info = useReadPartSwitch(view, "infoSlides");
+  const levels = useSoundLevels();
+  // A muted level shows on the Volume button too, as the sliders may be folded away.
+  const muted = LEVELS.filter(([channel]) => levels[channel] === 0).map(([, name]) => t(name));
   const [levelsOpen, setLevelsOpen] = useState(levelsOpenAtFirst);
   const toggleLevels = () => {
     writePreference(LEVELS_OPEN_KEY, String(!levelsOpen));
@@ -63,9 +67,17 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
         />
         {answer && <CommandButton compact icon={<CheckIcon />} label={t("readSwitchAnswer")} title={t("readSwitchAnswerHint")} pressed={answer.on} onClick={answer.toggle} />}
         {info && <CommandButton compact icon={<TextIcon />} label={t("readSwitchInfo")} title={t("readSwitchInfoHint")} pressed={info.on} onClick={info.toggle} />}
-        <CommandButton compact icon={<SoundIcon />} label={t("soundLevels")} title={t("soundLevelsHint")} expanded={levelsOpen} onClick={toggleLevels} />
+        <CommandButton
+          compact
+          icon={<SoundIcon />}
+          label={t("soundLevels")}
+          title={muted.length > 0 ? `${t("soundLevelsHint")} · ${t("soundLevelsMuted", { names: muted.join(", ") })}` : t("soundLevelsHint")}
+          tone={muted.length > 0 ? "bad" : undefined}
+          expanded={levelsOpen}
+          onClick={toggleLevels}
+        />
       </div>
-      {levelsOpen && <SoundLevelSliders />}
+      {levelsOpen && <SoundLevelSliders levels={levels} />}
     </div>
   );
 }
@@ -75,29 +87,29 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
  * acts at once; a tap on a level's name mutes it, and a second one brings
  * back the level it had.
  */
-function SoundLevelSliders() {
+function SoundLevelSliders({ levels }: { levels: SoundLevels }) {
   const { t } = useApp();
   const run = useRun();
-  const levels = useSoundLevels();
-  // The level each muted channel had, to bring back.
-  const before = useRef<Partial<Record<SoundChannel, number>>>({});
-  const set = (channel: SoundChannel, level: number) => run(api.soundSetLevel(channel, level));
-  const mute = (channel: SoundChannel) => {
-    const level = levels[channel];
-    if (level > 0) before.current[channel] = level;
-    set(channel, level > 0 ? 0 : (before.current[channel] ?? MAX_PLAYER_VOLUME));
+  const set = (channel: SoundChannel, level: number) => {
+    // Every level heard is noted, the one it had too (set before this window opened), so that muting comes back to it.
+    levelMemory.note(channel, levels[channel]);
+    levelMemory.note(channel, level);
+    run(api.soundSetLevel(channel, level));
   };
+  const mute = (channel: SoundChannel) => set(channel, levels[channel] > 0 ? 0 : levelMemory.back(channel));
   return (
     <>
       {LEVELS.map(([channel, name, hint]) => (
         <div key={channel} className="sound-level" title={t(hint)}>
+          {/* The name and the level over the slider's whole width: a tap mutes it or brings it back. */}
           <button
             className="sound-level-name"
             aria-pressed={levels[channel] === 0}
             aria-label={t(levels[channel] === 0 ? "soundLevelUnmute" : "soundLevelMute", { name: t(name) })}
             onClick={() => mute(channel)}
           >
-            {t(name)}
+            <span>{t(name)}</span>
+            <span className="sound-level-value">{t("percent", { n: levels[channel] })}</span>
           </button>
           <input
             type="range"
@@ -108,7 +120,6 @@ function SoundLevelSliders() {
             aria-label={t(hint)}
             onChange={(e) => set(channel, Number(e.target.value))}
           />
-          <span className="sound-level-value">{t("percent", { n: levels[channel] })}</span>
         </div>
       ))}
     </>

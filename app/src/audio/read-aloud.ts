@@ -15,7 +15,8 @@ import { useLatest, usePlayerVolume, useSoundLevels } from "../hooks";
 import { fileUrl } from "../media";
 import { rightAnswers, settingsOf } from "../quiz";
 import { createStore, useStore } from "../store";
-import type { StringKey, Translate } from "../i18n";
+import { ANSWER_LETTERS } from "../answers";
+import { translator, type StringKey, type Translate } from "../i18n";
 import type { AppError, GameView, Quiz, QuizLanguage, QuizSettings, ReadAloud, ReadPart, Slide, VoiceLine, VoiceModel } from "../types";
 import { ClipPlayer, playerLevel } from "./clip-player";
 import { audioContext } from "./context";
@@ -330,9 +331,20 @@ async function say(line: VoiceLine, gain: number, system: SpeechSynthesisVoice |
   };
 }
 
-/** The texts of `line` in the order the voice says them, for a system voice without the app's words. */
+/**
+ * The texts of `line` in the order the voice says them, for a system voice
+ * without the app's words: a right answer with what it is and its letter,
+ * as the app's voice says it (`voice::Line::parts`).
+ */
 export function lineText(line: VoiceLine): string {
-  const texts = [line.title, line.question, ...line.answers].map((text) => text.trim()).filter((text) => text !== "");
+  const answers = line.answers.flatMap((text, i) => (text.trim() === "" ? [] : [{ letter: ANSWER_LETTERS[i], text: text.trim() }]));
+  const t = translator(line.language);
+  const said = !line.correct
+    ? [line.title, line.question, ...answers.map((answer) => answer.text)]
+    : answers.length === 1
+      ? [t("voiceRightAnswer", { letter: answers[0].letter }), answers[0].text]
+      : [t("voiceRightAnswers"), ...answers.map((answer) => `${answer.letter}: ${answer.text}`)];
+  const texts = said.map((text) => text.trim()).filter((text) => text !== "");
   // Each a sentence of its own, so that the voice pauses between them.
   return texts.map((text) => (/[.!?…:]$/.test(text) ? text : `${text}.`)).join(" ");
 }
@@ -465,6 +477,20 @@ export function momentOf(view: GameView | null): ReadingKind | null {
 }
 
 /**
+ * Whether `slide` sounds itself once its answer is shown, so that its right
+ * answer is read only when asked: a replay part of its sound or of a heard
+ * video, a heard video that repeats until the slide ends, or its sound
+ * still playing (`soundPlays`, which only the Director's player knows). A
+ * music round's slide whose song has ended has its answer read as usual.
+ */
+export function soundsAtAnswer(slide: Slide, soundPlays: boolean): boolean {
+  const sound = slide.sound;
+  const video = slide.video;
+  const heardVideo = video !== null && video.autoplay && !video.muted && video.volume > 0;
+  return soundPlays || (sound !== null && sound.volume > 0 && sound.replay !== null) || (heardVideo && (video.replay !== null || video.repeat));
+}
+
+/**
  * Reads out what the show reads (`showReading`) as it comes on: a question
  * as it is asked, its right answer once shown, and a section or
  * explanation slide, as loud as the quizmaster's voice level
@@ -474,7 +500,8 @@ export function momentOf(view: GameView | null): ReadingKind | null {
  * as `controls.readingDone` does: the quiz itself loads after a resumed
  * show's first view.
  */
-export function useReadAloud(view: GameView | null): ReadAloudControl {
+export function useReadAloud(view: GameView | null, slideSoundPlays = false): ReadAloudControl {
+  // `slideSoundPlays`: the slide's own sound plays now (the Director's `useSlideSound`).
   const reading = view ? showReading(view) : null;
   const system = useSystemVoice(view?.settings.language ?? DEFAULT_QUIZ_SETTINGS.language);
   const gain = useVoiceGain();
@@ -486,11 +513,12 @@ export function useReadAloud(view: GameView | null): ReadAloudControl {
   };
   const stop = useCallback(() => speaker.stopIf("show"), []);
 
-  // Each moment is read once as it comes, unless its slide sounds itself.
+  // Each moment is read once as it comes, unless its slide sounds itself then.
   const slideIndex = view?.slideIndex ?? null;
   const asked = view?.askings ?? null;
   const moment = momentOf(view);
-  const auto = view?.slide != null && !soundsItself(view.slide);
+  const slide = view?.slide ?? null;
+  const auto = slide !== null && !(moment === "answer" ? soundsAtAnswer(slide, slideSoundPlays) : soundsItself(slide));
   const arrived = useLatest(() => auto && read());
   // The slide whose question was read out (or had nothing to read) as it came on.
   const readFor = useRef<number | null>(null);

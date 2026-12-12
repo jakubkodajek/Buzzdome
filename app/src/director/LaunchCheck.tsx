@@ -12,6 +12,7 @@ import { readingSwitchedOn, usePreparing, useSystemVoice, type ReadAloudSwitch }
 import type { GameView, Quiz } from "../types";
 import { launchCheck, projectorScreen, type CheckFix, type CheckItem, type CheckPart, type CheckState, type Muted, type SoundTry } from "./launch-check";
 import type { ProjectorSettings } from "./SettingsTab";
+import { levelMemory } from "./sound-levels";
 
 /** The Director's tabs a fix opens. */
 export type FixTab = "receiver" | "teams" | "media";
@@ -74,6 +75,8 @@ const FIX_LABEL: Record<CheckFix, StringKey | { tab: StringKey }> = {
   soundHeard: "launchSoundHeardButton",
   readAloudOn: "launchReadAloudOn",
   readAloudOff: "launchReadAloudOff",
+  voiceLevelBack: "launchVoiceLevelBack",
+  effectsLevelBack: "launchEffectsLevelBack",
 };
 
 function fixLabel(t: Translate, action: CheckFix): string {
@@ -141,6 +144,11 @@ function LaunchCheckPanel(props: LaunchCheckProps & { check: LaunchItems; open: 
         return reading.set(readingSwitchedOn(reading.quiz));
       case "readAloudOff":
         return reading.set("off");
+      // The level the channel was last heard at here, as a tap on its name in Volume brings back.
+      case "voiceLevelBack":
+        return run(api.soundSetLevel("voice", levelMemory.back("voice")));
+      case "effectsLevelBack":
+        return run(api.soundSetLevel("effects", levelMemory.back("effects")));
     }
   };
 

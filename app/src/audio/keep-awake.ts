@@ -37,16 +37,17 @@ function noise(context: BaseAudioContext, seconds: number): AudioBuffer {
 
 /** Keeps the output awake until the returned function is called; holders share one noise. */
 export function keepOutputAwake(): () => void {
-  holders++;
-  if (holders === 1) {
+  // The noise starts before this holder counts, so that a failure to start it leaves no holder behind.
+  if (playing === null) {
     const context = audioContext();
-    const level = new GainNode(context, { gain: 10 ** (AWAKE_NOISE_DBFS / 20) });
-    level.connect(context.destination);
     const source = new AudioBufferSourceNode(context, { buffer: noise(context, NOISE_S), loop: true });
+    const level = new GainNode(context, { gain: 10 ** (AWAKE_NOISE_DBFS / 20) });
     source.connect(level);
+    level.connect(context.destination);
     source.start();
     playing = { source, level };
   }
+  holders++;
   let released = false;
   return () => {
     if (released) return;

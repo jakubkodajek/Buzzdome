@@ -1174,7 +1174,11 @@ packages users will install are read the same way.
   The music level also takes a slide's own sound and video and the media
   player with its sound board (`mediaLevel`, Jakub's choice of
   2026-12-12), so the three sliders cover everything the show plays.
-  A tap on a level's name mutes it and a second tap brings it back. The
+  A tap on a level's name mutes it and a second tap brings it back to
+  the level it was last heard at (`director/sound-levels.ts`), as the
+  check before a show does when it says a level is muted; the Volume
+  button turns red while a level is at zero. A level written wrong in the
+  file is read on its own (`lenient_level`). The
   sliders fold away under the Volume button beside the reading switches;
   each computer keeps whether they show, folded at first on a window
   under 800 px high, where a running question's commands need the room. Studio
@@ -1415,9 +1419,14 @@ its text, and the answers); `crates/voice` decides how it is said
   section and explanation slides as they come on are switched the same way
   (`settings.readCorrectAnswer`, `readInfoSlides`; `SetReading { part, on }`,
   `Game::reads`, `GameView.readCorrectAnswer`, `readInfoSlides`); what is
-  read at each moment is `showReading`. The right answer starts 700 ms
+  read at each moment is `showReading`. A reading is started only as its
+  moment comes: switching Answer or Info on while an answer or an info
+  slide is already shown reads nothing until the next one (the read
+  button reads it now). The right answer starts 700 ms
   after the reveal (`ANSWER_AFTER_REVEAL_MS`), so that the reveal's cue is
-  heard first; a step the show takes by itself after the reveal
+  heard first, unless the slide still sounds then (`soundsAtAnswer`: its
+  sound still plays, a replay part, or a heard video that repeats), when it
+  is read only when asked; a step the show takes by itself after the reveal
   (`nextAfterReveal`) still ends the reading when it comes. The system
   voice, without the app's words, reads the line's title, question and
   answers (`lineText`). The three switches and the levels

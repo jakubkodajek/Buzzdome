@@ -184,7 +184,7 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
   const player = useMediaPlayer();
   // And the questions read out, with each one's clip rendered beforehand.
   usePrepareVoice(quiz, view);
-  const voice = useReadAloud(view);
+  const voice = useReadAloud(view, sound.playing);
   // The output kept sounding while a show runs, so that a reading or an effect is heard from its start.
   useKeepOutputAwake(view !== null);
   // The quizmaster's switch of reading out, for this show only.

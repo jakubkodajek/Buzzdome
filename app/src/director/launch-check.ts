@@ -21,7 +21,7 @@ export type CheckPart = "receiver" | "buzzers" | "projector" | "sound" | "voice"
 export type CheckState = "ok" | "warn" | "problem" | "todo";
 
 /** What the check offers to put a part right. */
-export type CheckFix = "receiverTab" | "teamsTab" | "mediaTab" | "openProjector" | "placeProjector" | "playSound" | "soundHeard" | "readAloudOn" | "readAloudOff";
+export type CheckFix = "receiverTab" | "teamsTab" | "mediaTab" | "openProjector" | "placeProjector" | "playSound" | "soundHeard" | "readAloudOn" | "readAloudOff" | "voiceLevelBack" | "effectsLevelBack";
 
 export interface CheckItem {
   part: CheckPart;
@@ -133,7 +133,7 @@ function projectorCheck(t: Translate, place: ProjectorWindow | null | undefined)
 function soundCheck(t: Translate, muted: Muted, sound: SoundTry): CheckItem {
   if (muted === "player") return { part: "sound", state: "warn", text: t("launchSoundPlayerMuted"), fixes: ["mediaTab"] };
   if (muted === "quiz") return { part: "sound", state: "warn", text: t("launchSoundQuizMuted"), fixes: [] };
-  if (muted === "level") return { part: "sound", state: "warn", text: t("launchSoundLevelMuted"), fixes: [] };
+  if (muted === "level") return { part: "sound", state: "warn", text: t("launchSoundLevelMuted"), fixes: ["effectsLevelBack"] };
   switch (sound) {
     case "notPlayed":
       return { part: "sound", state: "todo", text: t("launchSoundTry"), fixes: ["playSound"] };
@@ -154,7 +154,7 @@ function voiceCheck(t: Translate, view: Pick<GameView, "readAloud" | "readCorrec
   const questions = view.readAloud !== "off";
   if (!questions && !view.readCorrectAnswer && !view.readInfoSlides) return { part: "voice", state: "ok", text: t("launchVoiceOff"), fixes: ["readAloudOn"] };
   const fixes: CheckFix[] = [questions ? "readAloudOff" : "readAloudOn"];
-  if (level === 0) return { part: "voice", state: "warn", text: t("launchVoiceMuted"), fixes };
+  if (level === 0) return { part: "voice", state: "warn", text: t("launchVoiceMuted"), fixes: ["voiceLevelBack", ...fixes] };
   switch (preparing.state) {
     case "off":
       // Switched on a moment ago: its clips are about to be looked at.

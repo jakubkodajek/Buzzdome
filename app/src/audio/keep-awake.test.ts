@@ -13,8 +13,7 @@ vi.mock("./context", () => ({
 
 const started: { stopped: boolean }[] = [];
 
-beforeEach(() => {
-  started.length = 0;
+function beforeEachStubs() {
   vi.stubGlobal(
     "GainNode",
     class {
@@ -35,6 +34,11 @@ beforeEach(() => {
       }
     },
   );
+}
+
+beforeEach(() => {
+  started.length = 0;
+  beforeEachStubs();
 });
 
 afterEach(() => {
@@ -54,5 +58,24 @@ describe("keepOutputAwake", () => {
     expect(started[0].stopped).toBe(true);
     keepOutputAwake()();
     expect(started).toHaveLength(2);
+  });
+
+  it("counts no holder when the noise cannot start, so that the next one tries again", async () => {
+    const { keepOutputAwake } = await import("./keep-awake");
+    vi.stubGlobal(
+      "AudioBufferSourceNode",
+      class {
+        constructor() {
+          throw new Error("no audio");
+        }
+      },
+    );
+    expect(() => keepOutputAwake()).toThrow("no audio");
+    vi.unstubAllGlobals();
+    beforeEachStubs();
+    const release = keepOutputAwake();
+    expect(started).toHaveLength(1);
+    release();
+    expect(started[0].stopped).toBe(true);
   });
 });
