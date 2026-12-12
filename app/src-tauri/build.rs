@@ -48,6 +48,8 @@ const COMMANDS: &[&str] = &[
     "media_ended",
     "media_volume",
     "media_set_volume",
+    "sound_levels",
+    "sound_set_level",
     "app_icon",
     "set_app_icon",
     "editor_load",

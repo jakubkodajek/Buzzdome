@@ -21,6 +21,15 @@ export function playerLevel(volume: number): number {
   return volume / MAX_PLAYER_VOLUME;
 }
 
+/**
+ * What a slide's own sound or video and the media player play at: the
+ * player's volume times the quizmaster's music level (percent each), as
+ * Jakub decided, so the Music slider takes all of the show's media.
+ */
+export function mediaLevel(volume: number, music: number): number {
+  return playerLevel(volume) * playerLevel(music);
+}
+
 /** Whether `ms` lies in `span`; its end is not. */
 export function inSpan(span: Span, ms: number): boolean {
   return ms >= span.fromMs && (span.toMs === null || ms < span.toMs);

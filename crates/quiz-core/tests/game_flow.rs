@@ -4,7 +4,7 @@ use quiz_core::{
 };
 use quiz_core::game::FINAL_LAST_STEP;
 use quiz_core::view::{AnswerResults, AutoStepView, BuzzState, BuzzView};
-use quiz_core::{AllAnswered, AutoStep, QuizSettings, ReadAloud, SoundSlot};
+use quiz_core::{AllAnswered, AutoStep, QuizSettings, ReadAloud, ReadPart, SoundSlot};
 
 /// A question; a fastest-finger one is answered aloud, so the big button
 /// buzzes in (`a_fastest_finger_question_with_answers_a_to_d_buzzes_with_them`).
@@ -3236,6 +3236,35 @@ fn the_quizmasters_reading_switch_outlives_a_taken_quiz() {
     assert_eq!(show.game.read_aloud(), ReadAloud::QuestionAndAnswers, "the switch stands");
     assert_eq!(show.game.view(1_000).settings.read_aloud, ReadAloud::Off, "the taken quiz's own setting");
     assert_eq!(Game::replay(quiz, &show.journal, RULES_VERSION), show.game);
+}
+
+#[test]
+fn the_quizmaster_switches_reading_the_right_answer_and_info_slides_for_the_show_alone() {
+    let slides = vec![question("q1", AnswerMode::Everyone), question("q2", AnswerMode::Everyone)];
+    let mut quiz = Quiz::new("Test", slides);
+    quiz.settings.read_info_slides = true;
+    let mut show = Show { game: Game::new(quiz.clone()), journal: Vec::new() };
+    let reads = |game: &Game| (game.reads(ReadPart::CorrectAnswer), game.reads(ReadPart::InfoSlides));
+    assert_eq!(reads(&show.game), (false, true), "as the quiz says");
+
+    assert_eq!(show.run(0, Command::SetReading { part: ReadPart::CorrectAnswer, on: true }).unwrap(), []);
+    assert_eq!(show.run(1, Command::SetReading { part: ReadPart::InfoSlides, on: false }).unwrap(), []);
+    assert_eq!(reads(&show.game), (true, false));
+    let view = show.game.view(1);
+    assert_eq!((view.read_correct_answer, view.read_info_slides), (true, false));
+    assert_eq!((view.settings.read_correct_answer, view.settings.read_info_slides), (false, true), "the quiz's settings stay as they are");
+    assert_eq!(view.read_aloud, ReadAloud::Off, "reading questions is a switch of its own");
+
+    // A quiz taken during the show keeps the switches, and they are journaled.
+    let mut edited = quiz.clone();
+    edited.settings.read_correct_answer = false;
+    edited.settings.read_info_slides = true;
+    show.run(2, Command::TakeQuiz { quiz: Box::new(edited) }).unwrap();
+    assert_eq!(reads(&show.game), (true, false), "the switches stand");
+    assert_eq!(Game::replay(quiz.clone(), &show.journal, RULES_VERSION), show.game);
+
+    // A new show of the quiz reads as the quiz says again.
+    assert_eq!(reads(&Game::new(quiz)), (false, true));
 }
 
 /// A show whose question waits for its reading, as the quiz says

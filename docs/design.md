@@ -147,6 +147,7 @@ draws slides without a show.
 | `teams-changed` | string list | the prepared team names changed, or a show started or ended |
 | `media-library`, `sound-board` | `MediaLibrary`, `SoundBoard` | the media player's library or pads changed |
 | `media-playing`, `media-volume` | `MediaNow`, number | the media player started, paused or stopped (with the show clock's time then); its volume changed |
+| `sound-levels` | `SoundLevels` | the quizmaster's level of the voice, the effects or the music changed |
 | `app-icon` | `IconColor` | the windows' icon took another colour |
 
 - **Clock.** Every command and press is stamped by one show clock
@@ -1165,6 +1166,24 @@ packages users will install are read the same way.
   thread) only changes the volume and tells it; the first step since the
   file was written writes it a quarter second later, with whatever volume
   the drag has come to by then, and the steps meanwhile write nothing.
+  Under it the voice, the show's effects and its music each have a level
+  of the quizmaster's (`SoundLevels`, 0 to 100 percent, full by default),
+  set from the Director's command panel during a show (`sound_set_level`)
+  and kept in the same file the same way; the effects and the music play
+  at the quiz's own volume times their level, the voice at its level.
+  The music level also takes a slide's own sound and video and the media
+  player with its sound board (`mediaLevel`, Jakub's choice of
+  2026-12-12), so the three sliders cover everything the show plays.
+  A tap on a level's name mutes it and a second tap brings it back to
+  the level it was last heard at (`director/sound-levels.ts`), as the
+  check before a show does when it says a level is muted; the Volume
+  button turns red while a level is at zero. A level written wrong in the
+  file is read on its own (`lenient_level`). The
+  sliders fold away under the Volume button beside the reading switches;
+  each computer keeps whether they show, folded at first on a window
+  under 800 px high, where a running question's commands need the room. Studio
+  has no such sliders, so its tries of the quiz's sounds and of the voice
+  play without the levels, at the player's volume only.
 
 ### 1.7 AI assistants
 
@@ -1306,7 +1325,12 @@ its text, and the answers); `crates/voice` decides how it is said
   each one is cut (`audio.rs`; about 0.35 s before and 0.6 s after a short
   one), each is brought to the same loudness, and they are joined with
   pauses of 600 ms after the question, 150 ms after a letter and 450 ms
-  after an answer. The engine takes 12 denoising steps (the model's own
+  after an answer. The right answer, once shown (`settings.readCorrectAnswer`),
+  is a line of its own (`Line::correct`): "Správná odpověď je za Bé"
+  / "The right answer is B" (`speech::right_answer`), 250 ms, then the
+  answer; several right answers are said after "Správné odpovědi jsou:"
+  each with its letter. An info slide's title (`Line::title`) is a
+  sentence of its own, 500 ms before its text. The engine takes 12 denoising steps (the model's own
   default for its best quality; sherpa-onnx's example takes 8) and the
   quiz's speed, 80 to 120 percent.
 
@@ -1353,8 +1377,9 @@ its text, and the answers); `crates/voice` decides how it is said
   old one is never played for it; the file is written beside its name and
   renamed. The app's asset scope (one for every window) includes the folder.
 - **Show.** Once a show with reading on is loaded, the Director renders
-  the clip of each question not kept yet, one after another
-  (`usePrepareVoice`; the check before a show shows how far), pausing
+  the clip of each line it will read not kept yet (`showLines`: the
+  questions, their right answers and the info slides, as switched), one
+  after another (`usePrepareVoice`; the check before a show shows how far), pausing
   while a question is asked (`ready` or `running`) so as not to take CPU
   from it. A clip that fails is left to the system voice and the rest are
   still rendered; the check says how many failed. As the check shows only
@@ -1362,7 +1387,8 @@ its text, and the answers); `crates/voice` decides how it is said
   voices in Settings while no show runs. When a
   question comes on screen (`ready`), `useReadAloud` asks for its kept
   clip only (`voice_clip` with `render: false`, a file check) and plays
-  it like the slide's sound, at the effects' volume times the player's;
+  it through the window's audio context at the voice's level times the
+  player's volume (`useVoiceGain`, `SoundLevels.voice`);
   without one, the system voice of the quiz's language reads it (Web
   Speech API, a voice on the computer before one that needs the
   internet). The music ducks while it reads. A buzz, the question's end or
@@ -1380,13 +1406,45 @@ its text, and the answers); `crates/voice` decides how it is said
   same moment; one for another slide, or once the clock runs, is ignored.
   Next starts the clock sooner, and a restarted question waits for Next.
   The quiz's `readAloud` only says how a show starts: the quizmaster
-  switches reading for the running show (the Reading aloud button at the
+  switches reading for the running show (the Questions switch at the
   foot of the command panel, the check before a show, Settings › Voices for
-  reading aloud), which journals `SetReadAloud { readAloud }` so a resumed
+  reading aloud; a tap on the Questions switch reads the question with its
+  answers, from off or from the question alone, and the next tap nothing,
+  `readingTapped`), which journals `SetReadAloud { readAloud }` so a resumed
   show reads as it did. `GameView.readAloud` is what the show reads
   (`Game::read_aloud`), and `waits_for_reading` goes by it; switched off
   while a question waits for its reading, the question's clock starts.
   The quiz file is not changed, and the next show starts as the quiz says.
+  Reading the right answer once it is shown (`revealed`) and reading
+  section and explanation slides as they come on are switched the same way
+  (`settings.readCorrectAnswer`, `readInfoSlides`; `SetReading { part, on }`,
+  `Game::reads`, `GameView.readCorrectAnswer`, `readInfoSlides`); what is
+  read at each moment is `showReading`. A reading is started only as its
+  moment comes: switching Answer or Info on while an answer or an info
+  slide is already shown reads nothing until the next one (the read
+  button reads it now). The right answer starts 700 ms
+  after the reveal (`ANSWER_AFTER_REVEAL_MS`), so that the reveal's cue is
+  heard first, unless the slide still sounds then (`soundsAtAnswer`: its
+  sound still plays, a replay part, or a heard video that repeats), when it
+  is read only when asked; a step the show takes by itself after the reveal
+  (`nextAfterReveal`) still ends the reading when it comes. The system
+  voice, without the app's words, reads the line's title, question and
+  answers (`lineText`). The three switches and the levels
+  of the voice, the effects and the music sit at the foot of the command
+  panel (`director/SoundControls.tsx`), large enough for a touch screen.
+- **Start of a reading.** After a while of silence the start of a
+  reading could be lost (a colleague's test, 2026-12-12: the first one or
+  two words of most questions, but not when questions came one after
+  another). A clip played as its own media element, and an output that
+  went quiet is handed back and goes to sleep: Chromium suspends the
+  sound device of an audio context that renders only silence
+  (`SilentSinkSuspender`), and HDMI, USB and Bluetooth outputs and
+  power-saving sound chips drop the first part of a sound while they wake
+  (driver reports, e.g. Intel's community forum, "HDMI audio suppresses
+  first two seconds"). Now the clip plays through the window's one audio
+  context, as the show's sounds do, and while a show runs the Director
+  keeps that context sounding with noise at -84 dBFS, far below hearing
+  (`audio/keep-awake.ts`), so the output is awake when the voice starts.
 - **Listening.** `crates/voice` knows a second model, the one that writes
   down speech for Studio's AI panel (`model::LISTENER`: Whisper large-v3
   turbo, int8, packed for sherpa-onnx, 564 MB; `listen.rs`). It is

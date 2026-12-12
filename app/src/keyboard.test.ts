@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NO_CONTROLS, previewView } from "./host/preview";
 import { translator } from "./i18n";
 import { KEY_BUZZERS, PROJECTOR_COMMANDS } from "./bindings/ProjectorCommands";
-import { commandForAction, commandForKey, commandForRemote, ESC_AGAIN_MS, isFieldTarget, isHeldButtonPress, isPlainKey, isProjectorCloseKey, isTypingTarget, keyboardHelp, keyCombo, keyHint, KEYS, pointerFocusToDrop, projectorKeyActs, showKey } from "./keyboard";
+import { commandForAction, commandForKey, commandForRemote, ESC_AGAIN_MS, isFieldTarget, isHeldButtonPress, isPlainKey, isProjectorCloseKey, isTypingTarget, keyboardHelp, keyCombo, keyHint, KEYS, keyMovesSlider, pointerFocusToDrop, projectorKeyActs, showKey } from "./keyboard";
 import type { Controls, GameView, Phase } from "./types";
 
 const slide = { id: "q1", type: "billboard", title: "Round 1", text: "", notes: "", picture: null, video: null, sound: null, background: null } as const;
@@ -241,6 +241,20 @@ describe("isTypingTarget", () => {
     expect(isFieldTarget(target("SELECT"))).toBe(true);
     expect(isFieldTarget(target("TEXTAREA"))).toBe(true);
     expect(isFieldTarget(target("BUTTON"))).toBe(false);
+  });
+});
+
+describe("keyMovesSlider", () => {
+  const slider = { tagName: "INPUT", type: "range" } as unknown as EventTarget;
+
+  it("leaves the arrows to a slider the quizmaster tabbed into", () => {
+    expect(keyMovesSlider({ key: "ArrowLeft", target: slider })).toBe(true);
+    expect(keyMovesSlider({ key: "ArrowRight", target: slider })).toBe(true);
+  });
+
+  it("keeps a clicker's Page keys and every other control's arrows for the show", () => {
+    expect(keyMovesSlider({ key: "PageDown", target: slider })).toBe(false);
+    expect(keyMovesSlider({ key: "ArrowRight", target: { tagName: "BUTTON" } as unknown as EventTarget })).toBe(false);
   });
 });
 

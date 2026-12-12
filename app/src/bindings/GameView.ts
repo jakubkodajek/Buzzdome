@@ -104,6 +104,16 @@ settings: QuizSettings,
  */
 readAloud: ReadAloud, 
 /**
+ * Whether the Director says which answer was right once it is shown
+ * (`Game::reads`, `ReadPart::CorrectAnswer`).
+ */
+readCorrectAnswer: boolean, 
+/**
+ * Whether the Director reads section and explanation slides out
+ * (`Game::reads`, `ReadPart::InfoSlides`).
+ */
+readInfoSlides: boolean, 
+/**
  * The music the show's moment takes (`Game::music`).
  */
 music: SoundSlot | null, 

@@ -5,7 +5,9 @@
 //! deletes the copy. What plays is no show state, so it is not journaled
 //! (`quiz_core::MediaPlayer`); the windows hear of it by events. The
 //! player's volume, kept with the library, is the level everything the
-//! show plays sounds at, set while it plays.
+//! show plays sounds at, set while it plays; the voice, the show's effects
+//! and its music each have a level of their own under it (`SoundLevels`),
+//! which the quizmaster sets in the Director during a show.
 //!
 //! Lock order: `MediaState::imports`, then `MediaState::library`, and
 //! `MediaState::player_file` before `MediaState::library`. Files are copied
@@ -72,11 +74,82 @@ struct PlayerSettings {
     /// Percent, 0 to `MAX_PLAYER_VOLUME`.
     #[serde(default = "full_volume")]
     volume: u8,
+    #[serde(default, deserialize_with = "lenient_levels")]
+    levels: SoundLevels,
 }
 
 impl Default for PlayerSettings {
     fn default() -> Self {
-        PlayerSettings { volume: full_volume() }
+        PlayerSettings { volume: full_volume(), levels: SoundLevels::default() }
+    }
+}
+
+impl PlayerSettings {
+    /// The settings with each volume at most `MAX_PLAYER_VOLUME` (a file edited by hand).
+    fn bounded(self) -> PlayerSettings {
+        let bound = |volume: u8| volume.min(MAX_PLAYER_VOLUME);
+        let SoundLevels { voice, effects, music } = self.levels;
+        PlayerSettings { volume: bound(self.volume), levels: SoundLevels { voice: bound(voice), effects: bound(effects), music: bound(music) } }
+    }
+}
+
+/// How loud the voice that reads out, the show's effects and its music
+/// play, each in percent of the player's volume, 0 to `MAX_PLAYER_VOLUME`:
+/// the quizmaster's per computer, over what the quiz's own sound settings say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundLevels {
+    #[serde(default = "full_volume", deserialize_with = "lenient_level")]
+    pub voice: u8,
+    #[serde(default = "full_volume", deserialize_with = "lenient_level")]
+    pub effects: u8,
+    #[serde(default = "full_volume", deserialize_with = "lenient_level")]
+    pub music: u8,
+}
+
+/// The levels as written, each read on its own (`lenient_level`); levels
+/// that are no object (a list too, which serde would read by position) are
+/// full, and the volume beside them stays.
+fn lenient_levels<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<SoundLevels, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(if value.is_object() { serde_json::from_value(value).unwrap_or_default() } else { SoundLevels::default() })
+}
+
+/// A level as written, rounded and held to 0 to `MAX_PLAYER_VOLUME`; what
+/// is no number (null, a word) is full, so that one bad level loses
+/// neither the others nor the player's volume. A file that is no JSON at
+/// all (a number past what JSON reads, as 1e309) is still lost whole, as
+/// any settings file is (`AppFile`).
+fn lenient_level<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    let level = value.as_f64().filter(|level| level.is_finite());
+    Ok(level.map_or(full_volume(), |level| level.round().clamp(0.0, f64::from(MAX_PLAYER_VOLUME)) as u8))
+}
+
+impl Default for SoundLevels {
+    fn default() -> Self {
+        SoundLevels { voice: full_volume(), effects: full_volume(), music: full_volume() }
+    }
+}
+
+/// What a level of `SoundLevels` is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum SoundChannel {
+    Voice,
+    Effects,
+    Music,
+}
+
+impl SoundLevels {
+    fn level_mut(&mut self, channel: SoundChannel) -> &mut u8 {
+        match channel {
+            SoundChannel::Voice => &mut self.voice,
+            SoundChannel::Effects => &mut self.effects,
+            SoundChannel::Music => &mut self.music,
+        }
     }
 }
 
@@ -119,7 +192,7 @@ impl MediaState {
         }
         let settings_error = board_file.lost().or(player_file.lost()).cloned();
         let board = board.normalized(&files);
-        let settings = PlayerSettings { volume: settings.volume.min(MAX_PLAYER_VOLUME) };
+        let settings = settings.bounded();
         let library = Mutex::new(Library { files, board, player: MediaPlayer::default(), settings });
         MediaState {
             root,
@@ -171,9 +244,21 @@ impl MediaState {
     /// order they were set. True when it was kept before, so this change is
     /// the one to keep it again; the changes after it, till then, are kept with it.
     fn set_volume(&self, volume: u8, tell: impl FnOnce(u8)) -> bool {
+        self.change_settings(|settings| settings.volume = volume, |settings| tell(settings.volume))
+    }
+
+    /// Sets the level of `channel` as `set_volume` sets the player's volume.
+    fn set_level(&self, channel: SoundChannel, level: u8, tell: impl FnOnce(SoundLevels)) -> bool {
+        self.change_settings(|settings| *settings.levels.level_mut(channel) = level, |settings| tell(settings.levels))
+    }
+
+    /// Changes the player's settings with `change`, bounded, and `tell`s
+    /// them holding the lock; true when this change is the one to keep them.
+    fn change_settings(&self, change: impl FnOnce(&mut PlayerSettings), tell: impl FnOnce(&PlayerSettings)) -> bool {
         let mut library = self.library.lock().unwrap();
-        library.settings.volume = volume.min(MAX_PLAYER_VOLUME);
-        tell(library.settings.volume);
+        change(&mut library.settings);
+        library.settings = library.settings.bounded();
+        tell(&library.settings);
         !self.volume_changed.swap(true, Ordering::SeqCst)
     }
 
@@ -402,6 +487,30 @@ pub async fn media_set_volume(app: AppHandle, state: State<'_, MediaState>, volu
     if !state.set_volume(volume, told) {
         return Ok(());
     }
+    keep_volumes(app).await
+}
+
+/// How loud the voice, the show's effects and its music play.
+#[tauri::command]
+pub fn sound_levels(state: State<MediaState>) -> SoundLevels {
+    state.library.lock().unwrap().settings.levels
+}
+
+/// Sets the level of `channel`, at most `MAX_PLAYER_VOLUME` percent, as
+/// `media_set_volume` sets the player's volume.
+#[tauri::command]
+pub async fn sound_set_level(app: AppHandle, state: State<'_, MediaState>, channel: SoundChannel, level: u8) -> CmdResult<()> {
+    let told = |levels| {
+        let _ = app.emit("sound-levels", levels);
+    };
+    if !state.set_level(channel, level, told) {
+        return Ok(());
+    }
+    keep_volumes(app).await
+}
+
+/// Keeps the volumes a moment after a change, off the main thread, with the changes that come meanwhile.
+async fn keep_volumes(app: AppHandle) -> CmdResult<()> {
     tauri::async_runtime::spawn_blocking(move || {
         thread::sleep(KEEP_VOLUME_AFTER);
         app.state::<MediaState>().keep_volume()
@@ -468,6 +577,43 @@ mod tests {
         state.library.lock().unwrap().board.click = quiz_core::PadClick::Pause;
         state.keep_board().unwrap();
         assert_eq!(MediaState::open(root.clone()).library.lock().unwrap().board.click, quiz_core::PadClick::Pause);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_levels_of_voice_effects_and_music_are_kept_with_the_volume() {
+        let root = std::env::temp_dir().join(format!("media-levels-{}", std::process::id()));
+        let state = MediaState::open(root.clone());
+        assert_eq!(state.library.lock().unwrap().settings.levels, SoundLevels::default(), "all full at first");
+        let mut told = None;
+        assert!(state.set_level(SoundChannel::Voice, 60, |levels| told = Some(levels)));
+        assert_eq!(told, Some(SoundLevels { voice: 60, ..SoundLevels::default() }));
+        assert!(!state.set_level(SoundChannel::Music, 250, |_| ()), "kept with the change before");
+        state.set_volume(70, |_| ());
+        state.keep_volume().unwrap();
+        let kept = MediaState::open(root.clone()).library.lock().unwrap().settings;
+        assert_eq!(kept, PlayerSettings { volume: 70, levels: SoundLevels { voice: 60, effects: MAX_PLAYER_VOLUME, music: MAX_PLAYER_VOLUME } });
+        // A file from before the levels plays them full; one past full plays at full.
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": {"effects": 255}}"#).unwrap();
+        assert_eq!(MediaState::open(root.clone()).library.lock().unwrap().settings.levels, SoundLevels::default());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_level_written_wrong_loses_neither_the_others_nor_the_volume() {
+        let root = std::env::temp_dir().join(format!("media-levels-lenient-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": {"voice": -5, "effects": 400, "music": 33.6}}"#).unwrap();
+        let read = MediaState::open(root.clone()).library.lock().unwrap().settings;
+        assert_eq!(read, PlayerSettings { volume: 40, levels: SoundLevels { voice: 0, effects: MAX_PLAYER_VOLUME, music: 34 } });
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": {"voice": null, "effects": "loud", "music": 20}}"#).unwrap();
+        let read = MediaState::open(root.clone()).library.lock().unwrap().settings;
+        assert_eq!(read, PlayerSettings { volume: 40, levels: SoundLevels { voice: MAX_PLAYER_VOLUME, effects: MAX_PLAYER_VOLUME, music: 20 } });
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": null}"#).unwrap();
+        assert_eq!(library_volume(&root), 40, "levels that are no object leave the volume");
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": [1, 2, 3]}"#).unwrap();
+        let read = MediaState::open(root.clone()).library.lock().unwrap().settings;
+        assert_eq!(read, PlayerSettings { volume: 40, levels: SoundLevels::default() }, "a list is not read by position");
         std::fs::remove_dir_all(&root).unwrap();
     }
 

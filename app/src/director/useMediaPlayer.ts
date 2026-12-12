@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { api } from "../api";
 import { useRun } from "../app-context";
-import { ClipPlayer, playerLevel, WHOLE_FILE } from "../audio/clip-player";
-import { useLatest, useMediaLibrary, useNowPlaying, usePlayerVolume, useSoundBoard } from "../hooks";
+import { ClipPlayer, WHOLE_FILE } from "../audio/clip-player";
+import { useLatest, useMediaLibrary, useNowPlaying, useMediaLevel, useSoundBoard } from "../hooks";
 import { mediaUrl } from "../media";
 import { msToEnd, overAtCheck, positionAt, showClockNow, STALLED_SOUND_MS } from "../media-player";
 import type { HeardMedia } from "../media-player";
@@ -40,7 +40,7 @@ export function useMediaPlayer(): MediaPlayer {
   const board = useSoundBoard();
   const heard = useNowPlaying();
   const now = heard?.now ?? null;
-  const level = playerLevel(usePlayerVolume());
+  const level = useMediaLevel();
   const durations = useMediaDurations(library);
   const root = library?.root ?? null;
   const urlOf = useCallback((reference: string) => (root ? mediaUrl(root, reference) : null), [root]);

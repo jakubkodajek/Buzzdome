@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type BackendEvents } from "./api";
+import { mediaLevel } from "./audio/clip-player";
 import { MAX_PLAYER_VOLUME } from "./bindings/Constants";
 import { heardNow, type HeardMedia } from "./media-player";
 import { thrownText } from "./messages";
@@ -21,6 +22,7 @@ import type {
   SettingsLost,
   ShowResults,
   SoundBoard,
+  SoundLevels,
 } from "./types";
 
 /** A ref that always holds the latest `value`, for callbacks that outlive a render. */
@@ -291,6 +293,18 @@ export function useAppIcon(): IconColor | null {
 export function usePlayerVolume(): number {
   return usePushedValue("media-volume", api.mediaVolume) ?? MAX_PLAYER_VOLUME;
 }
+
+/** How loud the voice, the show's effects and its music play, in percent of the player's volume; full until loaded. */
+export function useSoundLevels(): SoundLevels {
+  return usePushedValue("sound-levels", api.soundLevels) ?? FULL_LEVELS;
+}
+
+/** What a slide's own sound or video and the media player play at (`mediaLevel`). */
+export function useMediaLevel(): number {
+  return mediaLevel(usePlayerVolume(), useSoundLevels().music);
+}
+
+const FULL_LEVELS: SoundLevels = { voice: MAX_PLAYER_VOLUME, effects: MAX_PLAYER_VOLUME, music: MAX_PLAYER_VOLUME };
 
 /** The clock of the current question: from the game state, then from ticks. */
 export function useClock(view: GameView | null): ClockView | null {

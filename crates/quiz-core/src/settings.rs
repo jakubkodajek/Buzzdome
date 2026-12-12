@@ -146,6 +146,18 @@ pub struct QuizSettings {
     #[schemars(with = "u8", range(min = MIN_VOICE_SPEED, max = MAX_VOICE_SPEED))]
     #[ts(as = "u8")]
     pub voice_speed: u8,
+    /// Once a question's answer is shown, the Director says which answer
+    /// was right, by its letter and words.
+    #[serde(with = "crate::style::lenient_or_default")]
+    #[schemars(with = "bool")]
+    #[ts(as = "bool")]
+    pub read_correct_answer: bool,
+    /// The Director reads out each section and explanation slide as it
+    /// comes on screen: its title and text.
+    #[serde(with = "crate::style::lenient_or_default")]
+    #[schemars(with = "bool")]
+    #[ts(as = "bool")]
+    pub read_info_slides: bool,
 }
 
 impl Default for QuizSettings {
@@ -169,6 +181,8 @@ impl Default for QuizSettings {
             voice: 0,
             clock_after_reading: false,
             voice_speed: DEFAULT_VOICE_SPEED,
+            read_correct_answer: false,
+            read_info_slides: false,
         }
     }
 }
@@ -262,6 +276,19 @@ pub enum ReadAloud {
     Question,
     /// The question's text, then each answer with its letter.
     QuestionAndAnswers,
+}
+
+/// What the Director reads out besides the questions, each switched on
+/// or off on its own (`Command::SetReading`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, JsonSchema)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum ReadPart {
+    /// Which answer was right, once a question's answer is shown
+    /// (`QuizSettings::read_correct_answer`).
+    CorrectAnswer,
+    /// Section and explanation slides (`QuizSettings::read_info_slides`).
+    InfoSlides,
 }
 
 /// A step the show takes by itself: once everyone answered (`AllAnswered`),
@@ -416,11 +443,13 @@ mod tests {
             voice: 4,
             clock_after_reading: true,
             voice_speed: 110,
+            read_correct_answer: true,
+            read_info_slides: true,
         };
         let json = serde_json::to_string(&settings).unwrap();
         assert_eq!(
             json,
-            r#"{"startOnNext":true,"allAnswered":"nextSlide","allAnsweredDelayS":7,"nextAfterReveal":true,"nextAfterRevealDelayS":30,"runClockOut":true,"hideAnswer":true,"changeAnswer":true,"oneBuzz":true,"noAnswerPenalty":true,"hideBuzzPoints":true,"answerChart":true,"jokers":2,"language":"en","readAloud":"questionAndAnswers","voice":4,"clockAfterReading":true,"voiceSpeed":110}"#
+            r#"{"startOnNext":true,"allAnswered":"nextSlide","allAnsweredDelayS":7,"nextAfterReveal":true,"nextAfterRevealDelayS":30,"runClockOut":true,"hideAnswer":true,"changeAnswer":true,"oneBuzz":true,"noAnswerPenalty":true,"hideBuzzPoints":true,"answerChart":true,"jokers":2,"language":"en","readAloud":"questionAndAnswers","voice":4,"clockAfterReading":true,"voiceSpeed":110,"readCorrectAnswer":true,"readInfoSlides":true}"#
         );
         assert_eq!(read(&json), settings);
     }

@@ -95,4 +95,14 @@ clockAfterReading: boolean,
  * How fast the voice reads, in percent of its own pace, from
  * `MIN_VOICE_SPEED` to `MAX_VOICE_SPEED`.
  */
-voiceSpeed: number, };
+voiceSpeed: number, 
+/**
+ * Once a question's answer is shown, the Director says which answer
+ * was right, by its letter and words.
+ */
+readCorrectAnswer: boolean, 
+/**
+ * The Director reads out each section and explanation slide as it
+ * comes on screen: its title and text.
+ */
+readInfoSlides: boolean, };

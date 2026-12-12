@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DEFAULT_QUIZ_SOUNDS, EFFECT_SLOTS, LAST_SECONDS_MS, MUSIC_SLOTS, SOUND_SLOTS } from "../bindings/Constants";
-import { useBackendEvent, useClock, usePlayerVolume } from "../hooks";
+import { useBackendEvent, useClock, usePlayerVolume, useSoundLevels } from "../hooks";
 import { useMediaUrl } from "../media";
 import { heardAtNow, msSinceHeard } from "../media-player";
 import { soundsOf } from "../quiz";
@@ -27,10 +27,11 @@ function useSlotSources(sounds: QuizSounds): SlotSources {
 
 /**
  * Audio to play the quiz's `sounds` with while mounted, at their volumes
- * times the player's volume. It is made by the first effect, so the
- * effects after it find it.
+ * times the player's volume and, `withLevels`, the quizmaster's level of
+ * the effects or the music (`useSoundLevels`). It is made by the first
+ * effect, so the effects after it find it.
  */
-function useShowAudio(sounds: QuizSounds): RefObject<ShowAudio | null> {
+function useShowAudio(sounds: QuizSounds, withLevels = true): RefObject<ShowAudio | null> {
   const audio = useRef<ShowAudio | null>(null);
   useEffect(() => {
     const made = new ShowAudio();
@@ -41,8 +42,10 @@ function useShowAudio(sounds: QuizSounds): RefObject<ShowAudio | null> {
     };
   }, []);
   const level = playerLevel(usePlayerVolume());
-  const { effectsVolume, musicVolume } = sounds;
-  useEffect(() => audio.current?.setVolumes(linearGain(effectsVolume, 0) * level, linearGain(musicVolume, 0) * level), [effectsVolume, musicVolume, level]);
+  const levels = useSoundLevels();
+  const effects = linearGain(sounds.effectsVolume, 0) * (withLevels ? playerLevel(levels.effects) : 1) * level;
+  const music = linearGain(sounds.musicVolume, 0) * (withLevels ? playerLevel(levels.music) : 1) * level;
+  useEffect(() => audio.current?.setVolumes(effects, music), [effects, music]);
   return audio;
 }
 
@@ -126,10 +129,14 @@ export interface SoundPreview {
   stop: () => void;
 }
 
-/** Tries out the sound each moment takes by the quiz's `sounds`, as loud as the show plays it. */
-export function useSoundPreview(sounds: QuizSounds): SoundPreview {
+/**
+ * Tries out the sound each moment takes by the quiz's `sounds`, as loud as
+ * the show plays it; `withLevels` false leaves out the quizmaster's levels,
+ * as Studio does, which has no sliders for them.
+ */
+export function useSoundPreview(sounds: QuizSounds, withLevels = true): SoundPreview {
   const fileUrl = useMediaUrl();
-  const audio = useShowAudio(sounds);
+  const audio = useShowAudio(sounds, withLevels);
   const [playing, setPlaying] = useState<SoundSlot | null>(null);
   const effect = useRef<Playing | null>(null);
 

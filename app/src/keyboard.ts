@@ -119,6 +119,19 @@ export function pointerFocusToDrop(target: EventTarget | null): HTMLElement | nu
   return (element?.closest?.('[role="radio"]') as HTMLElement | null | undefined) ?? null;
 }
 
+/** The keys a slider moves by, but for Page Up and Page Down, which a clicker sends to step the show. */
+const SLIDER_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+
+/**
+ * True for a key that moves a focused slider: one the quizmaster tabbed
+ * into keeps its arrows (a slider picked with the pointer lets go of
+ * focus, `pointerFocusToDrop`), so a level is set by the keys too.
+ */
+export function keyMovesSlider(event: Pick<KeyboardEvent, "key" | "target">): boolean {
+  const element = event.target as KeyTarget | null;
+  return element?.tagName === "INPUT" && element.type === "range" && SLIDER_KEYS.includes(event.key);
+}
+
 /** Whether the app runs on macOS, where Cmd does what Ctrl does elsewhere. */
 const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 
@@ -176,7 +189,7 @@ export function useShortcuts(view: GameView | null, onToggleProjector?: () => vo
       if (isHeldButtonPress(event)) event.preventDefault();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (!isPlainKey(event)) return;
+      if (!isPlainKey(event) || keyMovesSlider(event)) return;
       if (event.key.toLowerCase() === KEYS.projector && onToggleProjector) {
         event.preventDefault();
         if (!event.repeat) onToggleProjector();

@@ -4,7 +4,7 @@ import { useApp, useRun } from "../app-context";
 import { defaultChoice } from "../audio/library";
 import { useSoundPreview } from "../audio/show-sounds";
 import { DEFAULT_QUIZ_SETTINGS, DEFAULT_QUIZ_SOUNDS } from "../bindings/Constants";
-import { useBackendEvent, usePlayerVolume, useProjectorWindow, useReceiverInfo, useShowDiskSpace } from "../hooks";
+import { useBackendEvent, usePlayerVolume, useProjectorWindow, useReceiverInfo, useShowDiskSpace, useSoundLevels } from "../hooks";
 import type { StringKey, Translate } from "../i18n";
 import { CheckIcon, CrossIcon, QuestionIcon, WarningIcon } from "../icons";
 import { LANGUAGE_LABEL, settingsOf, soundsOf } from "../quiz";
@@ -12,6 +12,7 @@ import { readingSwitchedOn, usePreparing, useSystemVoice, type ReadAloudSwitch }
 import type { GameView, Quiz } from "../types";
 import { launchCheck, projectorScreen, type CheckFix, type CheckItem, type CheckPart, type CheckState, type Muted, type SoundTry } from "./launch-check";
 import type { ProjectorSettings } from "./SettingsTab";
+import { levelMemory } from "./sound-levels";
 
 /** The Director's tabs a fix opens. */
 export type FixTab = "receiver" | "teams" | "media";
@@ -74,6 +75,8 @@ const FIX_LABEL: Record<CheckFix, StringKey | { tab: StringKey }> = {
   soundHeard: "launchSoundHeardButton",
   readAloudOn: "launchReadAloudOn",
   readAloudOff: "launchReadAloudOff",
+  voiceLevelBack: "launchVoiceLevelBack",
+  effectsLevelBack: "launchEffectsLevelBack",
 };
 
 function fixLabel(t: Translate, action: CheckFix): string {
@@ -98,13 +101,14 @@ function useLaunchItems(view: GameView, quiz: Quiz | null): LaunchItems {
   // The test sound plays as loud as the show's effects.
   const preview = useSoundPreview(sounds);
   const playerVolume = usePlayerVolume();
-  const muted: Muted = playerVolume === 0 ? "player" : sounds.effectsVolume === 0 ? "quiz" : null;
+  const levels = useSoundLevels();
+  const muted: Muted = playerVolume === 0 ? "player" : sounds.effectsVolume === 0 ? "quiz" : levels.effects === 0 ? "level" : null;
   const [sound, setSound] = useState<SoundTry>("notPlayed");
 
   const preparing = usePreparing();
   const language = quiz ? settingsOf(quiz).language : DEFAULT_QUIZ_SETTINGS.language;
   const systemVoice = useSystemVoice(language);
-  const voice = { preparing, systemVoice: systemVoice && systemVoice.name, language: t(LANGUAGE_LABEL[language]) };
+  const voice = { preparing, systemVoice: systemVoice && systemVoice.name, language: t(LANGUAGE_LABEL[language]), level: levels.voice };
   const items = launchCheck(t, lang, { receiver, view, projector: projectorWindow, muted, sound, freeDiskBytes, voice });
   // The app's own sound, so a quiz whose sound for the moment is missing still tests the speakers.
   return { items, setSound, playTestSound: () => preview.play("correct", defaultChoice("correct")) };
@@ -140,6 +144,11 @@ function LaunchCheckPanel(props: LaunchCheckProps & { check: LaunchItems; open: 
         return reading.set(readingSwitchedOn(reading.quiz));
       case "readAloudOff":
         return reading.set("off");
+      // The level the channel was last heard at here, as a tap on its name in Volume brings back.
+      case "voiceLevelBack":
+        return run(api.soundSetLevel("voice", levelMemory.back("voice")));
+      case "effectsLevelBack":
+        return run(api.soundSetLevel("effects", levelMemory.back("effects")));
     }
   };
 

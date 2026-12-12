@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { inSpan, linearGain, PartPlayer, sameSpan, WHOLE_FILE } from "./clip-player";
+import { inSpan, linearGain, mediaLevel, PartPlayer, sameSpan, WHOLE_FILE } from "./clip-player";
 
 /** Just enough of a media element for a part player: a position, play, pause and events. */
 class FakeMedia extends EventTarget {
@@ -109,5 +109,13 @@ describe("part player", () => {
     player.play({ fromMs: 50_000, toMs: null });
     media.playTo(60);
     expect([player.playing, player.finished]).toEqual([false, true]);
+  });
+});
+
+describe("mediaLevel", () => {
+  it("plays the slides' media and the player at the player's volume times the music level", () => {
+    expect(mediaLevel(100, 100)).toBe(1);
+    expect(mediaLevel(50, 50)).toBe(0.25);
+    expect(mediaLevel(80, 0)).toBe(0);
   });
 });
