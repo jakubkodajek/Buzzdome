@@ -22,6 +22,7 @@ import type {
   GameView,
   HostProblem,
   IconColor,
+  LayoutItem,
   LightColours,
   LightsSetup,
   MediaLibrary,
@@ -232,6 +233,23 @@ const WELCOME: Welcome = { on: true, heading: "Páteční kvíz", logo: "media/l
 /** A welcome heading and footer as long as the quiz format allows, in Czech with its diacritics. */
 const LONG_HEADING = "Vánoční hospodský kvíz Sdružení přátel Říčan a okolí, ročník 2026 – velké finále roku".slice(0, TEXT_LIMITS.welcomeHeading);
 const LONG_FOOTER = "Vstupné dobrovolné, výtěžek jde na opravu kostela sv. Petra a Pavla; týmy po čtyřech, začínáme přesně ve 20:00, občerstvení u baru".slice(0, TEXT_LIMITS.welcomeFooter);
+
+/** A billboard laid out freely: its picture at the left, the title and text beside it, a picture and a text box of its own. */
+const FREE_BILLBOARD: LayoutItem[] = [
+  { kind: "part", part: "media", x: 60, y: 140, w: 860, h: 800 },
+  { kind: "part", part: "title", x: 980, y: 140, w: 880, h: 260 },
+  { kind: "part", part: "text", x: 980, y: 420, w: 880, h: 200 },
+  { kind: "picture", file: "media/landscape.svg", x: 1380, y: 660, w: 480, h: 300 },
+  { kind: "text", text: "Kolo 1 ze 4", style: { bold: true, align: "left" }, x: 980, y: 700, w: 380, h: 120 },
+];
+
+/** A question laid out freely: a smaller clock bar, the question and answers at the left, the picture at the right. */
+const FREE_QUESTION: LayoutItem[] = [
+  { kind: "part", part: "timer", x: 0, y: 0, w: 1920, h: 120 },
+  { kind: "part", part: "question", x: 60, y: 160, w: 1080, h: 260 },
+  { kind: "part", part: "answers", x: 40, y: 440, w: 1120, h: 600 },
+  { kind: "part", part: "media", x: 1200, y: 180, w: 680, h: 840 },
+];
 
 /** A picture behind a slide, with the options a new background gets. */
 const BACKGROUND: Background = { file: "media/landscape.svg", repeat: true, muted: true, sync: false };
@@ -703,6 +721,14 @@ const SCENES: Record<string, GameView | null> = {
   // A question's picture that is an empty file (AD-34): the question lays out as without one, and the Director is told.
   brokenPicture: view({ slide: { ...quiz.slides[1], picture: "media/zero.png" } }, "startQuestion"),
   styledBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...setBodyText(quiz.slides[0], "Zeměpis a historie"), style: STYLE } }, "nextSlide"),
+  // A free layout: the picture to the left, the title and text beside it, a second picture and a text box of its own.
+  freeBillboard: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...setBodyText(quiz.slides[0], "Zeměpis a historie"), picture: "media/landscape.svg", layout: FREE_BILLBOARD } }, "nextSlide"),
+  // A question laid out freely: the picture on the right, the answers under the question at the left, a smaller clock bar.
+  freeQuestion: view({ slide: { ...quiz.slides[1], picture: "media/landscape.svg", layout: FREE_QUESTION } }, "startQuestion"),
+  // Its reveal: the answers and their chart in their frame.
+  freeQuestionRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], picture: "media/landscape.svg", layout: FREE_QUESTION } }, "nextSlide"),
+  // A text box too small for its text: drawn smaller, down to the floor.
+  freeSmallBox: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], layout: [{ kind: "text", text: words(400), x: 700, y: 400, w: 500, h: 200 }] } }, "nextSlide"),
 };
 
 /**

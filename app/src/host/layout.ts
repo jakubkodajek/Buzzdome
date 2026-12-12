@@ -1,0 +1,87 @@
+// A slide's free layout as the stage draws it (quiz-core layout.rs): its
+// parts in their frames and its own pictures and text boxes, back to
+// front. A slide without one is drawn as its type lays it out.
+
+import { MIN_FRAME_SIDE, SLIDE_PARTS, STAGE_HEIGHT, STAGE_WIDTH } from "../bindings/Constants";
+import type { Frame, ItemContent, LayoutItem, Slide, SlidePart, SlideType, TextStyle } from "../types";
+
+/** An object of a free layout as it is drawn; `item` is its place in `Slide.layout`, null for a part the layout leaves out. */
+export type PlacedObject =
+  | { kind: "part"; part: SlidePart; frame: Frame; item: number | null }
+  | { kind: "picture"; file: string; frame: Frame; item: number }
+  | { kind: "text"; text: string; style: TextStyle | undefined; frame: Frame; item: number };
+
+/** The parts a slide of `type` draws, each with where a free layout that leaves it out draws it (`SlideType::parts`). */
+export function partsOf(type: SlideType): readonly { part: SlidePart; frame: Frame }[] {
+  return SLIDE_PARTS[type];
+}
+
+/** Whether a slide of `type` can have a free layout: a ranking cannot. */
+export function takesLayout(type: SlideType): boolean {
+  return partsOf(type).length > 0;
+}
+
+/** The frame of an object of a layout. */
+export function frameOf({ x, y, w, h }: Frame): Frame {
+  return { x, y, w, h };
+}
+
+/**
+ * What a slide's free layout draws, back to front; null for a slide
+ * without one. As quiz-core reads it: a part its type does not draw, or
+ * listed again, is not drawn; a part the layout leaves out is drawn
+ * behind the rest in its default frame.
+ */
+export function placedObjects(slide: Slide): PlacedObject[] | null {
+  if (!slide.layout || !takesLayout(slide.type)) return null;
+  const parts = partsOf(slide.type);
+  const drawn = new Set<SlidePart>();
+  const listed = slide.layout.flatMap((item, i): PlacedObject[] => {
+    const frame = frameOf(item);
+    switch (item.kind) {
+      case "part":
+        if (drawn.has(item.part) || !parts.some((p) => p.part === item.part)) return [];
+        drawn.add(item.part);
+        return [{ kind: "part", part: item.part, frame, item: i }];
+      case "picture":
+        return [{ kind: "picture", file: item.file, frame, item: i }];
+      case "text":
+        return [{ kind: "text", text: item.text, style: item.style, frame, item: i }];
+    }
+  });
+  const missing = parts.filter((p) => !drawn.has(p.part)).map((p): PlacedObject => ({ kind: "part", part: p.part, frame: p.frame, item: null }));
+  return [...missing, ...listed];
+}
+
+/**
+ * `frame` with each value rounded and within its range, as quiz-core reads
+ * a frame (`Frame::clamped`): at least `MIN_FRAME_SIDE` wide and high, at
+ * most the stage, and that much of it on the stage.
+ */
+export function clampFrame({ x, y, w, h }: Frame): Frame {
+  const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, Math.round(value)));
+  const width = clamp(w, MIN_FRAME_SIDE, STAGE_WIDTH);
+  const height = clamp(h, MIN_FRAME_SIDE, STAGE_HEIGHT);
+  return { x: clamp(x, MIN_FRAME_SIDE - width, STAGE_WIDTH - MIN_FRAME_SIDE), y: clamp(y, MIN_FRAME_SIDE - height, STAGE_HEIGHT - MIN_FRAME_SIDE), w: width, h: height };
+}
+
+/** A layout item of `frame` and what it is. */
+export function layoutItem(frame: Frame, content: ItemContent): LayoutItem {
+  return { ...clampFrame(frame), ...content };
+}
+
+/**
+ * The part of a slide the editor selects for `part` (its `data-element`):
+ * the picture or the video for its media, the first answer for its
+ * answers.
+ */
+export function partElement(slide: Slide, part: SlidePart): string {
+  switch (part) {
+    case "media":
+      return slide.video ? "video" : "picture";
+    case "answers":
+      return "answer-0";
+    default:
+      return part;
+  }
+}

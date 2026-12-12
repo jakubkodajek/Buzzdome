@@ -1378,3 +1378,103 @@
 .fitting [data-break-words] .answer-text {
   overflow-wrap: anywhere;
 }
+
+/* Free layout (FreeSlide.tsx): each part and object of the slide in its
+   frame, in stage pixels, back to front. A box that fits its content
+   (.free-fit) lays it out larger and scales it down into the frame
+   (fit-text's floor at the least), so a text is drawn smaller rather
+   than leaving its frame; the clock's bar is scaled to its frame's
+   height; a picture or a video is drawn whole within its frame. */
+.free-slide {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  gap: 0;
+}
+
+.free-box {
+  position: absolute;
+}
+
+.free-fit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transform-origin: 0 0;
+}
+
+.free-fit > * {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.free-fit > .slide-title,
+.free-fit > .slide-text,
+.free-fit > .question-text,
+.free-fit > .explanation-text {
+  margin: 0;
+}
+
+/* A text box keeps to its frame's left unless its style aligns it. */
+.free-fit > .free-text {
+  text-align: var(--style-align, left);
+  opacity: 1;
+}
+
+/* The answers fill their frame, the rows sharing its height. */
+.free-fit > .answers {
+  flex: 1 1 auto;
+  grid-auto-rows: minmax(0, 1fr);
+  align-content: stretch;
+  padding: 18px 18px 0;
+}
+
+.free-fit > .answers > .answer {
+  min-height: 0;
+}
+
+.free-scaled {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.free-scaled > .info-panel {
+  height: 100%;
+  margin: 0;
+}
+
+.free-media > .free-media-body {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.free-media-body img,
+.free-media-body video,
+.free-picture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.free-media-body img,
+.free-media-body video {
+  border-radius: calc(18px * var(--theme-roundness));
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.free-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
