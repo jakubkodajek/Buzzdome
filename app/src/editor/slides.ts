@@ -12,6 +12,7 @@ import {
   MAX_EVERYONE_ANSWERS,
   MAX_GAIN_DB,
   MAX_INTRO_PAUSE_MS,
+  MAX_LAYOUT_ITEMS,
   MAX_POINTS,
   MAX_REPLAY_DELAY_MS,
   MAX_TIME_LIMIT_S,
@@ -163,7 +164,8 @@ const PART_ROLE: Record<SlidePart, string> = { title: "heading", question: "head
  * where they were; a part where the new type has one for the same
  * (`PART_ROLE`: a billboard's title is a question's question), in its
  * frame; and the new type's other parts in their default frames over the
- * rest, so no picture or text box of the layout covers them.
+ * rest, so no picture or text box of the layout covers them, while the
+ * layout has room for them.
  */
 export function convertedLayout(layout: readonly LayoutItem[], type: SlideType): LayoutItem[] {
   const parts = partsOf(type);
@@ -175,7 +177,11 @@ export function convertedLayout(layout: readonly LayoutItem[], type: SlideType):
     placed.add(same.part);
     return [{ ...item, part: same.part }];
   });
-  const added = parts.filter((p) => !placed.has(p.part)).map((p): LayoutItem => ({ ...p.frame, kind: "part", part: p.part }));
+  // As many as the layout has room for (`MAX_LAYOUT_ITEMS`); a part left out is drawn behind the rest in its default frame.
+  const added = parts
+    .filter((p) => !placed.has(p.part))
+    .slice(0, Math.max(0, MAX_LAYOUT_ITEMS - kept.length))
+    .map((p): LayoutItem => ({ ...p.frame, kind: "part", part: p.part }));
   return [...kept, ...added];
 }
 

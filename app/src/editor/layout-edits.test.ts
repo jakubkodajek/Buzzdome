@@ -178,6 +178,16 @@ describe("the selected object of a layout, as the layout changes", () => {
   });
 });
 
+describe("a full layout changing type", () => {
+  it("lists the new type's parts only while there is room, so it stays within the most a layout has", () => {
+    const full: Slide = { ...billboard, layout: Array.from({ length: MAX_LAYOUT_ITEMS }, (_, i): LayoutItem => ({ kind: "text", text: `${i}`, x: 0, y: 0, w: 100, h: 100 })) };
+    const asQuestion = convertSlide(full, "question");
+    expect(asQuestion.layout).toHaveLength(MAX_LAYOUT_ITEMS);
+    // The parts it does not list are drawn behind the rest, in their default frames.
+    expect(placedObjects(asQuestion)?.filter((o) => o.kind === "part").map((o) => (o.kind === "part" ? o.part : ""))).toEqual(["timer", "question", "media", "answers"]);
+  });
+});
+
 describe("a new object", () => {
   it("is set down and right of one already at its place, so it does not hide it", () => {
     const first = addObject(billboard, { kind: "text", text: "" }, NEW_TEXT_BOX, {})!;
