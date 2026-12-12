@@ -114,12 +114,16 @@ describe("pastedList", () => {
       cut: 1,
     });
     expect(pastedList("Sean Connery", 80)).toBeNull();
+    // Cut by characters, never inside an emoji.
+    const emoji = "😀".repeat(81);
+    expect(pastedList(`${emoji}\tx\ny\tz`, 80)?.entries[0].word).toBe("😀".repeat(80));
   });
 
   it("tells a field at its limit", () => {
     expect(atLimit(entry("x".repeat(80), ""), 80)).toBe(true);
     expect(atLimit(entry("Connery", "x".repeat(80)), 80)).toBe(true);
     expect(atLimit(entry("x".repeat(79), "Koneri"), 80)).toBe(false);
+    expect(atLimit(entry("😀".repeat(79), "Koneri"), 80)).toBe(false);
   });
 });
 

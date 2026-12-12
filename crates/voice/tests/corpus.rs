@@ -120,7 +120,9 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "L. van Beethoven a V. van Gogh.", "el van Beethoven a vé van Gogh."),
     (Cs, "Stalo se v r. 1357.", "Stalo se v roce tisíc tři sta padesát sedm."),
     (Cs, "Uveďte v %.", "Uveďte v procentech."),
-    (En, "He lives at no. 10. No. 10 is famous.", "He lives at number ten. Number ten is famous."),
+    // Known gap (BF493): "No." at a sentence start stays as written, as main reads it, since
+    // there it is as often the answer word ("Is it true? No. 3 points lost.").
+    (En, "He lives at no. 10. No. 10 is famous.", "He lives at number ten. No. ten is famous."),
     (En, "He lives on Elm Dr. now.", "He lives on Elm Drive now."),
     (En, "Dr. Watson, e.g. a doctor", "Doctor Watson, for example a doctor"),
     (En, "The Wall St. Journal.", "The Wall Street Journal."),

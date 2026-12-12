@@ -248,7 +248,7 @@ export function pastedEntries(text: string): Pronunciation[] | null {
 
 /**
  * A pasted list (`pastedEntries`) as the list takes it: each word and way
- * to say it cut at `longest` characters, with how many lines had no word
+ * to say it cut at `longest` characters (code points, as Rust counts), with how many lines had no word
  * (`skipped`) and how many entries were cut (`cut`). Null as for
  * `pastedEntries`.
  */
@@ -256,9 +256,9 @@ export function pastedList(text: string, longest: number): { entries: Pronunciat
   const entries = pastedEntries(text);
   if (!entries) return null;
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "").length;
-  const cut = entries.filter((entry) => entry.word.length > longest || entry.sayAs.length > longest).length;
+  const cut = entries.filter((entry) => charCount(entry.word) > longest || charCount(entry.sayAs) > longest).length;
   return {
-    entries: entries.map((entry) => ({ word: entry.word.slice(0, longest), sayAs: entry.sayAs.slice(0, longest) })),
+    entries: entries.map((entry) => ({ word: firstChars(entry.word, longest), sayAs: firstChars(entry.sayAs, longest) })),
     skipped: lines - entries.length,
     cut,
   };
@@ -266,5 +266,15 @@ export function pastedList(text: string, longest: number): { entries: Pronunciat
 
 /** Whether a field of `entry` is at `longest` characters, so more typed there was not taken. */
 export function atLimit(entry: Pronunciation, longest: number): boolean {
-  return entry.word.length >= longest || entry.sayAs.length >= longest;
+  return charCount(entry.word) >= longest || charCount(entry.sayAs) >= longest;
+}
+
+/** Characters (code points) of `text`, as Rust's limits count them (`TextLimit::too_long`). */
+function charCount(text: string): number {
+  return [...text].length;
+}
+
+/** The first `n` characters (code points) of `text`, never half an emoji. */
+function firstChars(text: string, n: number): string {
+  return [...text].slice(0, n).join("");
 }

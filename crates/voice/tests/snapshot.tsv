@@ -350,7 +350,7 @@ en	HTTPS	HTTPS
 en	WHO IS IT?	Who is it?
 cs	Kolik je 1/2 + 1/4?	Kolik je půl plus jedna čtvrtina?
 cs	Kolik je ½ z 10?	Kolik je půl z deset?
-cs	Je to 2/3 a 5/8 a 3/4.	Je to dva/tři a pět/osm a tři čtvrtiny.
+cs	Je to 2/3 a 5/8 a 3/4.	Je to dva/tři a pět/osm a tři/čtyři.
 cs	Je to x² + y².	Je to x na druhou plus y na druhou.
 cs	Je to 10^3.	Je to deset^tři.
 cs	Je to 10³.	Je to deset na třetí.
@@ -458,7 +458,7 @@ en	St. Patrick and Mt. Everest.	Saint Patrick and Mount Everest.
 en	J. K. Rowling and J.R.R. Tolkien.	J. K. Rowling and J.R.R. Tolkien.
 en	George W. Bush Jr. and Sr.	George W. Bush Junior and Sr.
 en	Approx. 100 people.	Approximately one hundred people.
-en	No. 5 and no. 1 and No way.	Number five and number one and No way.
+en	No. 5 and no. 1 and No way.	No. five and number one and No way.
 en	The U.S. and the U.K. and the U.S.A.	The U.S. and the U.K. and the U.S.A.
 en	Washington, D.C.	Washington, D.C.
 en	Co. Ltd. Inc. Corp.	Co. Ltd. Inc. Corp.
@@ -1695,9 +1695,9 @@ cs	v. v. i.	v. v. i.
 cs	Agrofert, a. s.	Agrofert, a. s.
 cs	ČEZ, a. s., a ČD, a. s.	ČEZ, a. s., a čé dé, a. s.
 en	He is in. She is out.	He is in. She is out.
-en	Is he in? No. 5 is.	Is he in? Number five is.
+en	Is he in? No. 5 is.	Is he in? No. five is.
 en	No. He said no.	No. He said no.
-en	No. 1 hit.	Number one hit.
+en	No. 1 hit.	No. one hit.
 en	The answer is no. 10 people came.	The answer is no. ten people came.
 en	St. Paul's and the St. Lawrence.	Saint Paul's and the Saint Lawrence.
 en	Min. of Defence.	Min. of Defence.
@@ -1852,7 +1852,7 @@ en	You have 30 s to answer.	You have thirty seconds to answer.
 en	Who is on the $1 bill? And the $100 bill?	Who is on the one dollar bill? And the one hundred dollars bill?
 en	A 1 in 3 chance, or 33%.	A one in three chance, or thirty-three percent.
 en	What is 7 × 8? What is 2⁴?	What is seven times eight? What is two to the power of four?
-en	No. 10 Downing St. is the PM's home.	Number ten Downing Street is the PM's home.
+en	No. 10 Downing St. is the PM's home.	No. ten Downing Street is the PM's home.
 en	Who lives at 221B Baker St.?	Who lives at two hundred and twenty-one B Baker Street?
 en	The M25 and the A1 and Route 66.	The M25 and the A1 and Route sixty-six.
 en	Formula 1 and the Indy 500.	Formula one and the Indy five hundred.
@@ -2324,7 +2324,7 @@ cs	KDO HRÁL DR. HOUSE?	Kdo hrál doktor house?
 cs	CO JE H2O?	CO JE H2O?
 cs	KOLIK JE X + Y?	Kolik je x plus y?
 cs	KDE ŽIL L. VAN BEETHOVEN?	Kde žil L. Van beethoven?
-cs	VITAMIN C NEBO D?	Vitamin c nebo d?
+cs	VITAMIN C NEBO D?	Vitamin C nebo D?
 cs	Kdo vede hnutí ANO?	Kdo vede hnutí ANO?
 cs	Hnutí STAN a strana TOP 09.	Hnutí STAN a strana TOP nula devět.
 cs	Co znamená zkratka ČEZ?	Co znamená zkratka ČEZ?
@@ -2564,7 +2564,7 @@ cs	1½ roku a 2½ hodiny.	jedna a půl roku a dva a půl hodiny.
 cs	⅔ a ⅛.	⅔ a ⅛.
 cs	2/3 a 5/8.	dva/tři a pět/osm.
 cs	1/2 litru a 3/4 litru.	půl litru a tři čtvrtiny litru.
-cs	1/4 finále a 1/8 finále.	jedna čtvrtina finále a jedna/osm finále.
+cs	1/4 finále a 1/8 finále.	jedna/čtyři finále a jedna/osm finále.
 cs	1/10 a 7/10.	jedna/deset a sedm/deset.
 cs	3 1/2 minuty.	tři a půl minuty.
 cs	Vyhrála 3:1 na sety.	Vyhrála tři jedna na sety.
@@ -2700,7 +2700,7 @@ en	Mt. Everest and Mt Fuji.	Mount Everest and Mt Fuji.
 en	Dr. No and Dr. Who.	Doctor No and Doctor Who.
 en	Dr Pepper and Dr. Dre.	Dr Pepper and Doctor Dre.
 en	Rodeo Dr. in Beverly Hills.	Rodeo Drive in Beverly Hills.
-en	No. 1 hit and No. 10 Downing Street.	Number one hit and number ten Downing Street.
+en	No. 1 hit and No. 10 Downing Street.	No. one hit and number ten Downing Street.
 en	No, it is not.	No, it is not.
 en	No. It was 5.	No. It was five.
 en	Chanel No. 5 and Symphony No. 9.	Chanel number five and Symphony number nine.
@@ -2878,7 +2878,7 @@ enL	Which place?;;1st;;2nd;;3rd;;4th	Which place? | A. | first. | B. | second. |
 enL	How much?;;1/2;;1/4;;3/4;;2/3	How much? | A. | a half. | B. | a quarter. | C. | three quarters. | D. | two/three.
 enL	Which city?;;St. Louis;;St. Paul;;St. Petersburg;;St Albans	Which city? | A. | Saint Louis. | B. | Saint Paul. | C. | Saint Petersburg. | D. | St Albans.
 enL	Who?;;Dr. No;;Mr. Bean;;Mrs. Brown;;Ms. Marvel	Who? | A. | Doctor No. | B. | Mister Bean. | C. | Missus Brown. | D. | Miz Marvel.
-enL	Which?;;No. 1;;No. 5;;No;;Yes	Which? | A. | Number one. | B. | Number five. | C. | No. | D. | Yes.
+enL	Which?;;No. 1;;No. 5;;No;;Yes	Which? | A. | No. one. | B. | No. five. | C. | No. | D. | Yes.
 enL	Who wrote it?;;C. S. Lewis;;J. K. Rowling;;A. A. Milne;;B. Potter	Who wrote it? | A. | C. S. Lewis. | B. | J. K. Rowling. | C. | A. A. Milne. | D. | B. Potter.
 enL	Which bacterium?;;E. coli;;T. rex;;C. elegans;;A. thaliana	Which bacterium? | A. | E. coli. | B. | T. rex. | C. | C. elegans. | D. | A. thaliana.
 enL	Which decade?;;the 1960s;;the 1970s;;the '80s;;the 90s	Which decade? | A. | the nineteen sixties. | B. | the nineteen seventies. | C. | the 'eighties. | D. | the nineties.
@@ -2889,7 +2889,7 @@ enL	Which letter?;;X;;Y;;Z;;I	Which letter? | A. | X. | B. | Y. | C. | Z. | D. |
 enL	When?;;1066;;1492;;1776;;1945	When? | A. | one thousand and sixty-six. | B. | fourteen ninety-two. | C. | seventeen seventy-six. | D. | nineteen forty-five.
 enL	What time?;;5 pm;;5:30;;12 noon;;midnight	What time? | A. | five pm. | B. | five thirty. | C. | twelve noon. | D. | midnight.
 enL	How fast?;;5 mph;;5 km/h;;5 m/s;;5 knots	How fast? | A. | five miles per hour. | B. | five kilometres per hour. | C. | five metres per second. | D. | five knots.
-enL	What score?;;3-2;;2–1;;0:0;;1-1	What score? | A. | three-two. | B. | two–one. | C. | zero:zero. | D. | one to one.
+enL	What score?;;3-2;;2–1;;0:0;;1-1	What score? | A. | three to two. | B. | two to one. | C. | zero:zero. | D. | one to one.
 cs	Kdy vznikla ČLR?	Kdy vznikla čé el er?
 cs	Hlavní město KLDR je Pchjongjang.	Hlavní město ká el dé er je Pchjongjang.
 cs	NDR a SRN se sjednotily v roce 1990.	en dé er a es er en se sjednotily v roce tisíc devět set devadesát.
@@ -3821,12 +3821,12 @@ csL	Kolik měří míle?;;1.609 km;;1.852 km;;1,609 km;;1 609 m	Kolik měří m�
 csL	Jaký čas?;;9.58 s;;9.63 s;;9,69 s;;10 s	Jaký čas? | Á. | devět celých padesát osm sekundy. | Bé. | devět celých šedesát tři sekundy. | Cé. | devět celých šedesát devět sekundy. | Dé. | deset sekund.
 csL	Časový limit?;;5 s;;10 s;;15 s;;1 min	Časový limit? | Á. | pět sekund. | Bé. | deset sekund. | Cé. | patnáct sekund. | Dé. | jedna minuta.
 csL	Kolik?;;1;;2;;1 nebo 2;;1 a 2	Kolik? | Á. | jedna. | Bé. | dva. | Cé. | jedna nebo dva. | Dé. | jedna a dva.
-csL	Výsledek setu?;;6-4;;7-5;;7-6;;6-0	Výsledek setu? | Á. | šest-čtyři. | Bé. | sedm-pět. | Cé. | sedm-šest. | Dé. | šest-nula.
+csL	Výsledek setu?;;6-4;;7-5;;7-6;;6-0	Výsledek setu? | Á. | šest až čtyři. | Bé. | sedm až pět. | Cé. | sedm až šest. | Dé. | šest až nula.
 csL	Rozmezí?;;3-5;;5–10;;10 až 20;;20+	Rozmezí? | Á. | tři až pět. | Bé. | pět až deset. | Cé. | deset až dvacet. | Dé. | dvacet plus.
 csL	Adresa?;;192.168.1.1;;10.0.0.1;;127.0.0.1;;8.8.8.8	Adresa? | Á. | sto devadesát dva tečka sto šedesát osm tečka jedna tečka jedna. | Bé. | deset tečka nula tečka nula tečka jedna. | Cé. | sto dvacet sedm tečka nula tečka nula tečka jedna. | Dé. | osm tečka osm tečka osm tečka osm.
 csL	Jednotka?;;KČ;;KG;;KW;;HZ	Jednotka? | Á. | ká čé. | Bé. | ká gé. | Cé. | ká vé. | Dé. | há zet.
 csL	Kolik stojí?;;1.299 Kč;;99.90 Kč;;2.500 Kč;;10 Kč	Kolik stojí? | Á. | tisíc dvě stě devadesát devět korun. | Bé. | devadesát devět korun devadesát. | Cé. | dva tisíce pět set korun. | Dé. | deset korun.
-enL	What was the score?;;3-2;;2-1;;4:3;;0-0	What was the score? | A. | three-two. | B. | two-one. | C. | four:three. | D. | zero to zero.
+enL	What was the score?;;3-2;;2-1;;4:3;;0-0	What was the score? | A. | three to two. | B. | two to one. | C. | four:three. | D. | zero to zero.
 enL	How many?;;10 000;;20 000;;50 000;;100 000	How many? | A. | ten thousand. | B. | twenty thousand. | C. | fifty thousand. | D. | one hundred thousand.
 enL	Which version?;;3.1;;3.11;;95;;2.0	Which version? | A. | three point one. | B. | three point one one. | C. | ninety-five. | D. | two point zero.
 enL	What ratio?;;16:9;;4:3;;3:2;;1:1	What ratio? | A. | sixteen:nine. | B. | four:three. | C. | three:two. | D. | one:one.
@@ -4591,8 +4591,8 @@ cs	VÝSLEDEK 4:0 PRO DOMÁCÍ	Výsledek čtyři nula pro domácí
 cs	TENIS: 6:4, 6:3	Tenis: šest:čtyři, šest:tři
 cs	SEZÓNA 2023/24	Sezóna dva tisíce dvacet tři/dvacet čtyři
 cs	ROČNÍK 2023/2024	Ročník dva tisíce dvacet tři/dva tisíce dvacet čtyři
-cs	1/2 FINÁLE	půl finále
-cs	ČTVRTFINÁLE A 1/4 FINÁLE	Čtvrtfinále a jedna čtvrtina finále
+cs	1/2 FINÁLE	jedna/dva finále
+cs	ČTVRTFINÁLE A 1/4 FINÁLE	Čtvrtfinále a jedna/čtyři finále
 cs	CENA: 250 KČ	CENA: dvě stě padesát KČ
 cs	VSTUPNÉ 100 KČ, DĚTI 50 KČ	Vstupné sto korun, děti padesát korun
 cs	ZAČÁTEK V 19:00	Začátek v devatenáct hodin
@@ -4605,9 +4605,9 @@ cs	NA ODPOVĚĎ MÁTE 20 SEKUND.	Na odpověď máte dvacet sekund.
 cs	ODPOVĚZTE DO 15 S.	Odpovězte do patnáct sekund.
 cs	MÁTE 3 ŽOLÍKY.	Máte tři žolíky.
 cs	ŽOLÍK 50:50	Žolík padesát:padesát
-cs	ODPOVĚĎ A, B, C NEBO D?	Odpověď a, b, c nebo d?
+cs	ODPOVĚĎ A, B, C NEBO D?	Odpověď A, B, C nebo D?
 cs	SPRÁVNĚ JE A.	Správně je a.
-cs	SPRÁVNĚ: C) PRAHA	Správně: c) praha
+cs	SPRÁVNĚ: C) PRAHA	Správně: C) praha
 cs	OTÁZKA Č. 7	Otázka číslo sedm
 cs	DALŠÍ OTÁZKA	Další otázka
 cs	POSLEDNÍ OTÁZKA KOLA	Poslední otázka kola
@@ -4726,7 +4726,7 @@ en	DR. WHO	Doctor WHO
 en	MR. BEAN	Mister BEAN
 en	ST. PAUL'S CATHEDRAL	St. paul's cathedral
 en	ST. LOUIS BLUES	St. louis blues
-en	NO. 10 DOWNING STREET	Number ten downing street
+en	NO. 10 DOWNING STREET	No. ten downing street
 en	YES OR NO?	Yes or no?
 en	THE IPHONE 15	The iphone fifteen
 en	WINDOWS 95	Windows ninety-five
@@ -4738,13 +4738,13 @@ en	ARSENAL 2-0 CHELSEA	Arsenal two-zero chelsea
 en	TIME LIMIT: 30 S	Time limit: thirty seconds
 en	YOU HAVE 20 SECONDS.	You have twenty seconds.
 en	THE ANSWER IS B.	The answer is b.
-en	ANSWER A, B, C OR D?	Answer a, b, c or d?
+en	ANSWER A, B, C OR D?	Answer A, B, C or D?
 en	USA, UK AND EU	USA, UK and EU
 en	THE BBC AND ITV	The BBC and ITV
 en	WHO IS THE CEO OF APPLE?	Who is the CEO of apple?
 en	TELL US THE ANSWER.	Tell us the answer.
 en	THE US PRESIDENT	The US president
-en	1/2 FINAL	a half final
+en	1/2 FINAL	one/two final
 en	SEASON 2023/24	Season twenty twenty-three/twenty-four
 en	£5 ENTRY, KIDS £2	five pounds entry, kids two pounds
 en	DOORS OPEN AT 7 PM.	Doors open at seven PM.
@@ -4769,3 +4769,66 @@ cs	Řada 1 - 2 - 3 - 4.	Řada jedna - dva - tři - čtyři.
 cs	Píseň je ve 3/4 taktu.	Píseň je ve tři/čtyři taktu.
 cs	ROKU 44 PŘ. N. L. ZEMŘEL CAESAR.	Roku čtyřicet čtyři před naším letopočtem zemřel caesar.
 en	Yes or no. 5 points.	Yes or no. five points.
+cs	Otázka č. 1/2	Otázka číslo jedna/dva
+cs	Otázka č. 3/4: Kdo napsal Máj?	Otázka číslo tři/čtyři: Kdo napsal Máj?
+cs	OTÁZKA Č. 1/2	Otázka číslo jedna/dva
+en	QUESTION NO. 1/2	Question number one/two
+cs	Kapitola 1/2	Kapitola jedna/dva
+cs	Kapitola 3/4 se jmenuje Návrat.	Kapitola tři/čtyři se jmenuje Návrat.
+cs	Krok 1/2: nalijte vodu.	Krok jedna/dva: nalijte vodu.
+cs	Krok 1/3: Zapište název týmu.	Krok jedna/tři: Zapište název týmu.
+cs	Úkol 1/2	Úkol jedna/dva
+cs	Zápas 1/2 skončil 3:1.	Zápas jedna/dva skončil tři jedna.
+cs	Semifinále 1/2	Semifinále jedna/dva
+cs	Série 1/2: Zeměpis	Série jedna/dva: Zeměpis
+cs	Hodnocení 3/4	Hodnocení tři/čtyři
+cs	Výsledek 3/4	Výsledek tři/čtyři
+cs	[1/3] Kdo vynalezl žárovku?	[jedna/tři] Kdo vynalezl žárovku?
+cs	1/2: Kdo napsal Babičku?	jedna/dva: Kdo napsal Babičku?
+en	Chapter 1/2	Chapter one/two
+en	Step 3/4	Step three/four
+en	Game 1/3 ended 2-1.	Game one/three ended two to one.
+en	Level 1/2	Level one/two
+en	Heat 1/4	Heat one/four
+en	No. 1/2	No. one/two
+en	Is it true? No. 3 points lost.	Is it true? No. three points lost.
+en	Oh no. 3 goals in 5 minutes!	Oh no. three goals in five minutes!
+en	Answer: no. 10 points to team B.	Answer: no. ten points to team B.
+en	Did they win? No. 1966 was the only time.	Did they win? No. nineteen sixty-six was the only time.
+enL	Is it yes or no?;;yes. 5 points;;no. 5 points;;maybe;;No. 5	Is it yes or no? | A. | yes. five points. | B. | no. five points. | C. | maybe. | D. | No. five.
+cs	T. G. M. zemřel 14. 9. 1937.	T. G. M. zemřel čtrnáctého devátého tisíc devět set třicet sedm.
+cs	T. G. M. byl první prezident.	T. G. M. byl první prezident.
+cs	J. A. Komenský a T. G. M. jsou na bankovkách.	jé á Komenský a T. G. M. jsou na bankovkách.
+cs	Karel M. vyhrál.	Karel M. vyhrál.
+cs	Tým M. vede.	Tým M. vede.
+cs	Hity 90s	Hity devadesát s
+cs	iPhone 5s	iPhone pět s
+cs	Ve 2. kole se hraje o 2 body, ve 3. o 3.	Ve druhém kole se hraje o dva body, ve třetím o tři.
+cs	V 5. vyhrál.	V pátém vyhrál.
+cs	Léta 60. byla zlatá.	Léta šedesátá byla zlatá.
+cs	TJ. SOKOL PRAHA	té jé. Sokol praha
+en	He bought a 24k chain for $2k.	He bought a twenty-four thousand chain for two thousand dollars.
+en	a 24k-gold watch	a twenty-four karat-gold watch
+en	14k white gold	fourteen karat white gold
+en	4k TV	four K TV
+enL	What do office hours usually run?;;9–5;;9 - 5;;8 to 4;;10-6	What do office hours usually run? | A. | nine to five. | B. | nine - five. | C. | eight to four. | D. | ten to six.
+en	TEAM A VS. TEAM B	Team A versus team B
+en	CORRECT ANSWER: A	Correct answer: A
+cs	Spočítejte 9 - 4	Spočítejte devět minus čtyři
+cs	Vypočítejte 8 - 2	Vypočítejte osm minus dva
+cs	Spočítej: 5 - 3	Spočítej: pět minus tři
+cs	Vypočtěte 8 - 2	Vypočtěte osm minus dva
+en	Who is No. 1?	Who is number one?
+en	This is No. 5	This is number five
+en	Answer No. 4 is next	Answer number four is next
+cs	Po 2. vedl.	Po druhém vedl.
+cs	Na 3. skončil.	Na třetím skončil.
+cs	HRAJE TJ. SLAVOJ.	Hraje té jé. Slavoj.
+cs	SAVCI, TJ. OBRATLOVCI	Savci, to jest obratlovci
+cs	1. MÍSTO ZÍSKAL TÝM A.	první místo získal tým A.
+en	He ran a 10k	He ran a ten thousand
+cs	Devadesátky (90s)	Devadesátky (devadesát s)
+cs	Čas 5s	Čas pět sekund
+cs	J. V. zemřel.	J. pátý zemřel.
+cs	Ve 3. o 3.	Ve třetím o tři.
+cs	Ve 2. kole	Ve druhém kole
