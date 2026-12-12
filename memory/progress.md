@@ -407,3 +407,19 @@ Template:
   AI is not flagged (judged by hand); whole-number percent cells (100 %
   as 1) get no import note; registration with very many buzzers above
   100 is not layout-checked.
+
+## 2026-12-12 - free-slide-layout (QZ-15)
+- Done: a slide's parts, further pictures and text boxes placed freely,
+  as in a presentation program (Jakub agreed to all eight design
+  recommendations on 2026-12-12). Format: `Slide.layout` (quiz-core
+  `layout.rs`); a quiz is written as schema 6 only when a slide has a
+  layout, else 5, so older apps still open quizzes without one and the
+  shipped journal lines keep their version. Projector: `host/FreeSlide.tsx`
+  fits each box's text. Editor: drag, eight handles with smart guides
+  (`editor/snapping.ts`), arrows nudge, front/back, Reset layout, INSERT
+  text box, a second picture becomes a layout object (`useFreeLayout.tsx`,
+  pure changes in `layout-edits.ts`). AI panel and MCP `change_quiz` write
+  `layout` (`quiz_edits.rs` `layout_guide`).
+- Open: category sample slides cannot be placed (categories carry looks,
+  not layouts); the frame of a part measured on the canvas is its drawn
+  box, so the answers block can look slightly different once frozen.

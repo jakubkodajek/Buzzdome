@@ -142,7 +142,9 @@ UI conventions (keep one way of doing each thing):
   value is written twice. Built-in themes are
   packages in `app/src-tauri/themes/<id>/` (`theme.json` and files).
 - Editor: a slide changes only through the pure functions in
-  `editor/slides.ts`; editor commands are `Action`s in the one record built in
+  `editor/slides.ts` (its free layout, where its parts, pictures and text
+  boxes are placed, in `editor/layout-edits.ts`, drawn by
+  `host/FreeSlide.tsx`); editor commands are `Action`s in the one record built in
   `editor/EditorScreen.tsx` (ribbon, menus and keys read it); slide fields are
   rows from `editor/properties.tsx` and, for a slide's look,
   `editor/style-properties.tsx` (panel, ribbon and table view share them),

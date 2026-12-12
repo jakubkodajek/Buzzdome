@@ -1,4 +1,4 @@
-# Quiz file format (version 5)
+# Quiz file format (version 6)
 
 A quiz travels as one file with the extension `.quiz`. It is a ZIP archive:
 
@@ -122,7 +122,7 @@ app.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schemaVersion` | number | `5`. Version 1 to 4 files open with the same meaning (see Versioning); a file with a higher version is refused with a message. |
+| `schemaVersion` | number | `6` when a slide has a free [`layout`](#free-layout), else `5`, so a quiz without one still opens in apps from before version 6. Version 1 to 5 files open with the same meaning (see Versioning); a file with a higher version is refused with a message. |
 | `title` | text | Shown on the welcome screen and in the Director. |
 | `theme` | text or `null` | Id of the look of the screens (`builtin.classic`, `builtin.studio`, `builtin.night`, `builtin.showtime`, `builtin.neon`, `builtin.daylight`, `builtin.aurora`, `builtin.sunset`, `builtin.chalkboard`, `builtin.gala`, `builtin.bakchus`, `builtin.bakchus-contours`, later installed themes, such as those an AI assistant made with `save_theme`, spec 5.2). Missing, `null` or not installed: the default look, so a quiz never fails to open or play over it. A value that is not a theme id (dot-separated parts of lower-case letters, digits, `-` and `_`, at least two parts, at most 100 bytes) reads as missing. |
 | `slides` | list | The show in order. |
@@ -203,6 +203,7 @@ shorten. The JSON Schema gives each as `maxLength`.
 | `background.sync` | yes/no | `false` | Video only: pauses while a player answers, while the clock is paused and once the question is over. |
 | `style` | object | none | Colours, gradients and fonts over the theme's; see [Slide style](#slide-style). |
 | `category` | text | none | Id of the category whose look the slide took on (see [Categories](#categories)). An id no category of the quiz has is dropped when the file opens, and listed under File › Info. |
+| `layout` | list | none | Where the slide's parts, pictures and text boxes are drawn; see [Free layout](#free-layout). Without it, the slide is laid out by its type. |
 
 A **span** is `{ "fromMs": number, "toMs": number or null }`, milliseconds
 from the start of the file; `toMs: null` runs to the end of the file, so the
@@ -614,6 +615,41 @@ editor lists it to shorten before the quiz is saved.
   autoplay by default, so a video with sound on the projector starts by
   itself. To verify on each OS with the installers.
 
+### Free layout
+
+A `billboard`, `question` or `explanation` slide may place what it shows
+anywhere on the 1920 x 1080 stage, as on a presentation slide. `layout`
+lists the objects drawn, each over those before it:
+
+```json
+"layout": [
+  { "x": 0, "y": 0, "w": 1920, "h": 160, "kind": "part", "part": "timer" },
+  { "x": 960, "y": 200, "w": 860, "h": 420, "kind": "part", "part": "question" },
+  { "x": 100, "y": 200, "w": 800, "h": 450, "kind": "part", "part": "media" },
+  { "x": 110, "y": 730, "w": 1700, "h": 300, "kind": "part", "part": "answers" },
+  { "x": 100, "y": 660, "w": 800, "h": 60, "kind": "picture", "file": "media/logo.png" },
+  { "x": 960, "y": 640, "w": 860, "h": 70, "kind": "text", "text": "Hint: it is on a river", "style": { "italic": true } }
+]
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `x`, `y` | number | The object's top left corner, in stage pixels from the stage's top left. At least 24 pixels of the object stay on the stage. |
+| `w`, `h` | number | Its width and height, 24 to the stage's. A value out of range is brought into it when the file opens; fractions are rounded. |
+| `kind` | `part`, `picture`, `text` | What it is. |
+| `part` | text | `part` only: one of the slide's own parts, whose content stays in the slide's fields. A question has `timer` (the bar with the clock and points), `question`, `media` (its `picture` or `video`) and `answers` (all of them as one block); a billboard `title`, `media` and `text`; an explanation `explained` (the question it explains, with its right answers), `media` and `text`. A part the list leaves out is drawn where the slide's type puts it, under the rest; one listed twice, or one of another type, is not drawn. |
+| `file` | media path | `picture` only: a picture of the formats `picture` takes, drawn whole within the frame. |
+| `text` | text | `text` only: at most as long as a slide's text; empty shows nothing on the projector. |
+| `style` | text style | `text` only, optional: its look over the theme's look of a slide's text. |
+
+Texts that do not fit their frame are drawn smaller until they do, down to
+the floor of other texts (spec QZ-13). A slide has at most 40 objects. An
+object that does not read (an unknown `kind` or `part`, a missing field) is
+left out when the file opens and listed under File › Info; `layout` on an
+`endOfRound` or `final` slide is dropped the same way. The editor's Reset
+layout removes `layout`, and a slide that changes type keeps its pictures,
+text boxes and the parts the new type has.
+
 ## Versioning
 
 | Version | Change |
@@ -623,6 +659,7 @@ editor lists it to shorten before the quiz is saved.
 | 3 | `background` becomes an object with video options; sounds get `part`, `gainDb` and `replay`. Version 1 and 2 files read as version 3 unchanged. Later within version 3, a `fastestFinger` question may have up to 6 answers instead of 4; earlier builds list such a question as a problem. |
 | 4 | Adds `final` slides. Version 1 to 3 files read as version 4 unchanged. Later within version 4, videos get `introPauseMs`, `volume`, `speed`, `part`, `effect` and `replay`; a video without them plays as before. Later still, slides get `style`; builds before it show the theme's look and drop the style when they save. |
 | 5 | A question's `correct` becomes a list of right answers, each with a `share` of the points. A version 1 to 4 question with `correct: n` reads as `[{ "answer": n, "share": 100 }]`, and one without as `[]`. Later within version 5, the quiz gets `categories` and slides `category`; builds before it drop them when they save, and the slides keep the look they took on. Later still, a slide's `style` gets `timer`; builds before it draw a ring and drop it when they save. Later still, the quiz gets `settings`; builds before it play as with the defaults and drop them when they save. Later still, `settings` gets `nextAfterReveal`, `nextAfterRevealDelayS`, `runClockOut`, `changeAnswer`, `oneBuzz`, `noAnswerPenalty`, `hideAnswer`, `hideBuzzPoints` and `jokers`; builds before it play as with the defaults and drop them when they save. Later still, the quiz gets `sounds`; builds before it play their own sounds and drop it when they save. Later still, `settings` gets `answerChart`; builds before it show the counts only and drop it when they save. Later still, the quiz gets `welcome`; builds before it open on the registration and drop it when they save. Later still, `settings` gets `startOnNext`; builds before it always wait for Next and drop it when they save. Later still, `settings` gets `language`, `readAloud`, `voice` and `clockAfterReading`; builds before it read nothing out and drop them when they save. Later still, `settings` gets `voiceSpeed` and a question `readAs`; builds before it read at the voice's own pace and the question as written, and drop them when they save. Later still, texts have [longest lengths](#text-lengths); a longer text in a file written before plays, and the editor lists it to shorten before saving. |
+| 6 | Slides may have a free [`layout`](#free-layout). Only a quiz that has one is written as version 6, so apps from before it refuse it rather than show its slides without the pictures and texts placed on them; a quiz without one is still written as version 5. Version 1 to 5 files read as version 6 unchanged. |
 
 Fields may be added within a version as long as older files keep their
 meaning; readers ignore fields they do not know. Anything else (a new slide
