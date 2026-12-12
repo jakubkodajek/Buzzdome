@@ -8,8 +8,7 @@ import type { Slide, SlidePart } from "../types";
 /**
  * A part of a slide, an answer by its place, or an object of the slide's
  * free layout by its place there (`item-<place>`, a picture or a text
- * box); "explained" is an explanation's question, selectable in a free
- * layout only.
+ * box); "explained" is an explanation's question.
  */
 export type ElementId = "slide" | "question" | "title" | "text" | "picture" | "video" | "sound" | "timer" | "explained" | `answer-${number}` | `item-${number}`;
 
@@ -76,7 +75,7 @@ export function hasElement(slide: Slide, element: ElementId): boolean {
     case "sound":
       return slide.sound !== null;
     case "explained":
-      return slide.type === "explanation" && slide.layout !== undefined;
+      return slide.type === "explanation";
     default:
       return false;
   }

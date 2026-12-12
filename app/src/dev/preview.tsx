@@ -32,6 +32,7 @@ import type {
   Pad,
   PlayerCommand,
   PlayerView,
+  QuestionSlide,
   Quiz,
   SheetImport,
   ShowResults,
@@ -727,6 +728,16 @@ const SCENES: Record<string, GameView | null> = {
   freeQuestion: view({ slide: { ...quiz.slides[1], picture: "media/landscape.svg", layout: FREE_QUESTION } }, "startQuestion"),
   // Its reveal: the answers and their chart in their frame.
   freeQuestionRevealed: view({ phase: { phase: "question", step: "revealed", winner: null }, slide: { ...quiz.slides[1], picture: "media/landscape.svg", layout: FREE_QUESTION } }, "nextSlide"),
+  // A free fastest-finger question whose answers were placed down to the stage's foot: lifted clear of the buzz bar.
+  freeBuzzed: view({
+    phase: { phase: "question", step: "buzzed", buzzer: 3, button: "big", clock: { limitMs: 30000, elapsedBeforeMs: 4300, runningSinceMs: null, pressesFromMs: 0 } },
+    slideIndex: 1,
+    slide: { ...(quiz.slides[1] as QuestionSlide), mode: "fastestFinger", layout: [{ kind: "part", part: "answers", x: 110, y: 760, w: 1700, h: 320 }] },
+    clock: { limitMs: 30000, remainingMs: 25700, elapsedMs: 4300, running: false, points: 129 },
+    buzzed: 3,
+    buzzes: [{ buzzer: 3, button: "big", state: "answering" }],
+    controls: { ...NO_CONTROLS, judge: true, restartQuestion: true },
+  }),
   // A text box too small for its text: drawn smaller, down to the floor.
   freeSmallBox: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], layout: [{ kind: "text", text: words(400), x: 700, y: 400, w: 500, h: 200 }] } }, "nextSlide"),
 };

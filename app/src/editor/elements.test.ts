@@ -27,5 +27,8 @@ describe("the parts of a slide", () => {
     expect(hasElement(billboard, "text")).toBe(true);
     expect(hasElement(question, "picture")).toBe(false);
     expect(hasElement(setPicture(question, "media/a.jpg"), "picture")).toBe(true);
+    // An explanation's question can be picked whether the slide is laid out by its type or freely.
+    expect(hasElement(newSlide("explanation", "e"), "explained")).toBe(true);
+    expect(hasElement(question, "explained")).toBe(false);
   });
 });

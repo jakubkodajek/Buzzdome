@@ -889,6 +889,21 @@
 .layout-handle.n, .layout-handle.s { cursor: ns-resize; }
 .layout-handle.w, .layout-handle.e { cursor: ew-resize; }
 
+/* The band the buzz bar or the joker strip slides into (host/layout.ts footBand). */
+.layout-foot-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(14px / var(--stage-scale, 1));
+  font-weight: 600;
+  color: rgb(255 255 255 / 85%);
+  background: repeating-linear-gradient(-45deg, rgb(0 0 0 / 35%) 0 calc(8px / var(--stage-scale, 1)), rgb(0 0 0 / 20%) 0 calc(16px / var(--stage-scale, 1)));
+  border-top: calc(1px / var(--stage-scale, 1)) dashed rgb(255 255 255 / 70%);
+}
+
 .layout-guide {
   position: absolute;
   background: #ff3fa4;

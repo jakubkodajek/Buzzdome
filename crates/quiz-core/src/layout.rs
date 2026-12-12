@@ -119,9 +119,11 @@ impl SlideType {
             (SlideType::Explanation, Media) => frame(560, 500, 800, 300),
             (SlideType::Explanation, Text) => frame(140, 830, 1640, 190),
             (SlideType::Question, Timer) => frame(0, 0, 1920, 160),
-            (SlideType::Question, Question) => frame(70, 190, 1780, 190),
-            (SlideType::Question, Media) => frame(560, 400, 800, 300),
-            (SlideType::Question, Answers) => frame(110, 730, 1700, 300),
+            // All above y 910: the buzz bar (150 px) and the joker strip (96 px) slide in over the
+            // stage's foot, with 20 px kept clear above them (slide.css, host/layout.ts).
+            (SlideType::Question, Question) => frame(70, 180, 1780, 170),
+            (SlideType::Question, Media) => frame(560, 365, 800, 260),
+            (SlideType::Question, Answers) => frame(110, 640, 1700, 270),
             _ => None,
         }
     }

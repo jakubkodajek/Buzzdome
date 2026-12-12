@@ -85,3 +85,42 @@ export function partElement(slide: Slide, part: SlidePart): string {
       return part;
   }
 }
+
+/** How high the buzz bar of a fastest-finger question is (`.buzz-bar` in slide.css). */
+export const BUZZ_BAR_HEIGHT = 150;
+/** How high the joker strip is (`.joker-strip` in slide.css). */
+export const JOKER_STRIP_HEIGHT = 96;
+/** The room kept between a bar at the stage's foot and the answers above it (`.bar-room`, `.joker-room` in slide.css). */
+export const FOOT_GAP = 20;
+
+/**
+ * The band at the stage's foot that a bar slides into on a question:
+ * the buzz bar of a fastest-finger question, else the joker strip when
+ * `jokers` (a joker is on, or in the editor, the quiz gives jokers).
+ * Null for a slide no bar comes over.
+ */
+export function footBand(slide: Slide, jokers: boolean): Frame | null {
+  if (slide.type !== "question") return null;
+  const height = slide.mode === "fastestFinger" ? BUZZ_BAR_HEIGHT : jokers ? JOKER_STRIP_HEIGHT : null;
+  return height === null ? null : { x: 0, y: STAGE_HEIGHT - height, w: STAGE_WIDTH, h: height };
+}
+
+/**
+ * `frame` kept clear of `band` and the gap above it: cut at the gap when
+ * it keeps most of its height there, else lifted (and cut only where the
+ * stage's top stops it).
+ */
+export function clearOfBand(frame: Frame, band: Frame | null): Frame {
+  if (!band) return frame;
+  const limit = band.y - FOOT_GAP;
+  if (frame.y + frame.h <= limit) return frame;
+  if (limit - frame.y >= frame.h / 2) return { ...frame, h: limit - frame.y };
+  const y = Math.max(0, limit - frame.h);
+  return { ...frame, y, h: limit - y };
+}
+
+/** `objects` with a question's answers kept clear of `band` (`clearOfBand`), so the bar never covers them. */
+export function answersClearOf(objects: PlacedObject[], band: Frame | null): PlacedObject[] {
+  if (!band) return objects;
+  return objects.map((object) => (object.kind === "part" && object.part === "answers" ? { ...object, frame: clearOfBand(object.frame, band) } : object));
+}

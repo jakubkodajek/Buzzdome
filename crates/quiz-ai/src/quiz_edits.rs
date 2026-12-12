@@ -98,8 +98,9 @@ fn layout_guide() -> String {
          {{\"x\":..,\"y\":..,\"w\":..,\"h\":..}} in stage pixels from the top left, with one of {{\"kind\":\"part\",\"part\": a part of the \
          slide}}, {{\"kind\":\"picture\",\"file\": file}} or {{\"kind\":\"text\",\"text\":\"...\",\"style\": as style.text}}. The parts \
          ({parts}; media is the slide's picture or video, explained the question an explanation explains) keep their texts in \
-         the slide's fields; a part left out is drawn where the slide's type puts it, under the rest. A text shrinks to fit its \
-         box. \"layout\" is written whole; null lays the slide out by its type again."
+         the slide's fields; a part left out is drawn in a fixed default frame for the slide's type, under the rest. On a \
+         question keep the answers above y 910: the buzz bar and the joker strip slide in over the stage's foot, and the \
+         answers are lifted clear of them. A text shrinks to fit its box. \"layout\" is written whole; null lays the slide out by its type again."
     )
 }
 

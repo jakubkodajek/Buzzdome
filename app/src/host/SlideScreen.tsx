@@ -17,7 +17,7 @@ import { chartShares, keepsChartRoom } from "./answer-chart";
 import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, registerCells, waitingBuzzers, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { FreeSlide } from "./FreeSlide";
-import { partElement, placedObjects } from "./layout";
+import { answersClearOf, footBand, partElement, placedObjects } from "./layout";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
 import "./slide.css";
@@ -152,7 +152,7 @@ function ExplanationScreen({ view, slide, context, clock, mode, placeholder }: S
   const objects = placedObjects(slide);
   const fit = [slide.text, slide.style ?? null, slide.picture, slide.video?.file ?? null, explains?.question ?? null, themeId];
   useFitText(screen, { texts: ".explanation-text, .explained-question", media: ".explanation-media" }, JSON.stringify([...fit, objects !== null]));
-  const explained = explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing">{t("noQuestionToExplain")}</p>;
+  const explained = explains ? <ExplainedHeader explained={explains.question} n={explains.position.n} /> : mode !== "show" && <p className="explained-missing" data-element="explained">{t("noQuestionToExplain")}</p>;
   const text = (
     <p className="explanation-text" data-element="text" style={styledText(slide, "text")}>
       {placeholder(slide.text, t("explanationPlaceholder"))}
@@ -224,7 +224,7 @@ function ExplainedHeader({ explained, n }: { explained: QuestionSlide; n: number
   const { t } = useApp();
   const correct = rightAnswers(explained);
   return (
-    <header className="explained">
+    <header className="explained" data-element="explained">
       <span className="explained-number">{t("questionNumber", { n })}</span>
       <h2 className="explained-question">{explained.text}</h2>
       {correct.length > 0 && (
@@ -274,9 +274,12 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const chartRoom = keepsChartRoom(view, question, hidesAnswer);
   // The bar placed over the screen's foot (the buzz bar of a fastest-finger question from its first step on, so the text
   // does not jump when it slides in; else the joker strip while a team plays its joker): the fit keeps the text above it.
-  const barRoom = question.mode === "fastestFinger" ? "bar-room" : enabled.some((p) => p.joker.on) ? "joker-room" : null;
-  // A free layout places the parts itself (FreeSlide), so this screen's own fit has nothing to fit then.
-  const objects = placedObjects(question);
+  const jokerOn = enabled.some((p) => p.joker.on);
+  const barRoom = question.mode === "fastestFinger" ? "bar-room" : jokerOn ? "joker-room" : null;
+  // A free layout places the parts itself (FreeSlide), so this screen's own fit has nothing to fit then;
+  // its answers stay clear of the bar's band all the same, wherever the layout puts them.
+  const laidOut = placedObjects(question);
+  const objects = laidOut && answersClearOf(laidOut, footBand(question, jokerOn));
   const fit = [question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom, barRoom];
   useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([...fit, objects !== null]));
 

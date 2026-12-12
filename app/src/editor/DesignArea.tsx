@@ -13,7 +13,7 @@ import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
 import { elementAt, type ElementId } from "./elements";
-import { clampFrame, placedObjects, takesLayout } from "../host/layout";
+import { clampFrame, footBand, placedObjects, takesLayout } from "../host/layout";
 import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
 import { measureParts, stageOf } from "./measure";
 import { HANDLES, moveFrame, NO_GUIDES, resizeFrame, type Guides, type Handle } from "./snapping";
@@ -77,6 +77,8 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   const target = onPlace ? targetOf(slide, element) : null;
   const moved = drag?.now ? placeTarget(slide, drag.target, drag.now.frame, drag.drawn) : slide;
   const frame = drag?.now ? drag.now.frame : target ? frameOfTarget(slide, target, drawn) : null;
+  // Where the buzz bar or the joker strip comes over a question: shown on a free layout, whose answers the projector keeps above it.
+  const band = footBand(slide, settingsOf(quiz).jokers > 0);
 
   /** Begins to move `on` (or resize it by `handle`) from a press at `event`. */
   const begin = (event: PointerEvent, on: LayoutTarget, handle: Handle | null) => {
@@ -89,6 +91,8 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     // A slide without a picture or video draws no media part: no guide comes to it.
     const drawnObjects = objects.filter((object) => !(object.kind === "part" && object.part === "media" && !slide.picture && !slide.video));
     const others = drawnObjects.filter((object) => ("part" in on ? !(object.kind === "part" && object.part === on.part) : object.item !== on.item)).map((object) => object.frame);
+    // The band's top edge is a guide too.
+    if (band) others.push(band);
     setDrag({ target: on, handle, start, from: { x: event.clientX, y: event.clientY }, scale: found.scale, drawn: measured, others, now: null });
   };
   const onPointerDown = (event: PointerEvent) => {
@@ -160,6 +164,7 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
       >
         <SlideBoundary className="design-stage" slide={slide}>
           <DesignStage quiz={quiz} index={index} slide={moved} context={context} playingBackground={playingBackground}>
+            {band && moved.layout && <FootBand band={band} fastestFinger={slide.type === "question" && slide.mode === "fastestFinger"} />}
             {frame && <SelectionFrame frame={frame} guides={drag?.now?.guides ?? NO_GUIDES} />}
           </DesignStage>
         </SlideBoundary>
@@ -183,6 +188,22 @@ function FitWarning({ children }: { children: ReactNode }) {
       {tooFull && <NoticeBox tone="warn" notice={{ text: t("slideTooFull") }} />}
       <FitReport value={setTooFull}>{children}</FitReport>
     </>
+  );
+}
+
+/**
+ * The band at the stage's foot that the buzz bar or the joker strip slides
+ * into during the show, shaded and named; the projector keeps a free
+ * layout's answers above it.
+ */
+function FootBand({ band, fastestFinger }: { band: Frame; fastestFinger: boolean }) {
+  const { t } = useApp();
+  return (
+    <div className="layout-overlay">
+      <div className="layout-foot-band" style={{ top: band.y, height: band.h }}>
+        {t(fastestFinger ? "footBandBuzz" : "footBandJoker")}
+      </div>
+    </div>
   );
 }
 

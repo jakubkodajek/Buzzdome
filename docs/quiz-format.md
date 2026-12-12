@@ -626,7 +626,7 @@ lists the objects drawn, each over those before it:
   { "x": 0, "y": 0, "w": 1920, "h": 160, "kind": "part", "part": "timer" },
   { "x": 960, "y": 200, "w": 860, "h": 420, "kind": "part", "part": "question" },
   { "x": 100, "y": 200, "w": 800, "h": 450, "kind": "part", "part": "media" },
-  { "x": 110, "y": 730, "w": 1700, "h": 300, "kind": "part", "part": "answers" },
+  { "x": 110, "y": 730, "w": 1700, "h": 180, "kind": "part", "part": "answers" },
   { "x": 100, "y": 660, "w": 800, "h": 60, "kind": "picture", "file": "media/logo.png" },
   { "x": 960, "y": 640, "w": 860, "h": 70, "kind": "text", "text": "Hint: it is on a river", "style": { "italic": true } }
 ]
@@ -637,13 +637,18 @@ lists the objects drawn, each over those before it:
 | `x`, `y` | number | The object's top left corner, in stage pixels from the stage's top left. At least 24 pixels of the object stay on the stage. |
 | `w`, `h` | number | Its width and height, 24 to the stage's. A value out of range is brought into it when the file opens; fractions are rounded. |
 | `kind` | `part`, `picture`, `text` | What it is. |
-| `part` | text | `part` only: one of the slide's own parts, whose content stays in the slide's fields. A question has `timer` (the bar with the clock and points), `question`, `media` (its `picture` or `video`) and `answers` (all of them as one block); a billboard `title`, `media` and `text`; an explanation `explained` (the question it explains, with its right answers), `media` and `text`. A part the list leaves out is drawn where the slide's type puts it, under the rest; one listed twice, or one of another type, is not drawn. |
+| `part` | text | `part` only: one of the slide's own parts, whose content stays in the slide's fields. A question has `timer` (the bar with the clock and points), `question`, `media` (its `picture` or `video`) and `answers` (all of them as one block); a billboard `title`, `media` and `text`; an explanation `explained` (the question it explains, with its right answers), `media` and `text`. A part the list leaves out is drawn in a fixed default frame for the slide's type (on a question all above y 910), under the rest; one listed twice, or one of another type, is not drawn. |
 | `file` | media path | `picture` only: a picture of the formats `picture` takes, drawn whole within the frame. |
 | `text` | text | `text` only: at most as long as a slide's text; empty shows nothing on the projector. |
 | `style` | text style | `text` only, optional: its look over the theme's look of a slide's text. |
 
 Texts that do not fit their frame are drawn smaller until they do, down to
-the floor of other texts (spec QZ-13). A slide has at most 40 objects. An
+the floor of other texts (spec QZ-13). On a question the buzz bar of a
+fastest-finger question (150 pixels high) and the joker strip (96 pixels)
+slide in over the stage's foot: the answers are drawn clear of them, 20
+pixels above, cut to fit there or lifted when that would leave less than
+half of them. The editor shades that band and offers its top edge as a
+guide. A slide has at most 40 objects. An
 object that does not read (an unknown `kind` or `part`, a missing field) is
 left out when the file opens and listed under File › Info; `layout` on an
 `endOfRound` or `final` slide is dropped the same way. The editor's Reset
