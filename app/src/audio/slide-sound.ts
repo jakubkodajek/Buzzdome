@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLatest, usePlayerVolume } from "../hooks";
+import { useLatest, useMediaLevel } from "../hooks";
 import { useMediaUrl } from "../media";
 import type { GameView, Span } from "../types";
-import { ClipPlayer, linearGain, playerLevel } from "./clip-player";
+import { ClipPlayer, linearGain } from "./clip-player";
 import { useReplay } from "./replay";
 
 export interface SlideSound {
@@ -32,7 +32,7 @@ export function useSlideSound(view: GameView | null): SlideSound {
   const repeat = sound?.repeat ?? false;
   const gain = sound ? linearGain(sound.volume, sound.gainDb) : 1;
   const [fromMs, toMs] = [sound?.part.fromMs ?? 0, sound?.part.toMs ?? null];
-  const level = playerLevel(usePlayerVolume());
+  const level = useMediaLevel();
   const latestLevel = useLatest(level);
   const player = useRef<ClipPlayer | null>(null);
   const [playing, setPlaying] = useState(false);

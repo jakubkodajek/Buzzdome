@@ -1171,6 +1171,9 @@ packages users will install are read the same way.
   set from the Director's command panel during a show (`sound_set_level`)
   and kept in the same file the same way; the effects and the music play
   at the quiz's own volume times their level, the voice at its level.
+  The music level also takes a slide's own sound and video and the media
+  player with its sound board (`mediaLevel`, Jakub's choice of
+  2026-12-12), so the three sliders cover everything the show plays.
   A tap on a level's name mutes it and a second tap brings it back. The
   sliders fold away under the Volume button beside the reading switches;
   each computer keeps whether they show, folded at first on a window

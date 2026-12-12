@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type BackendEvents } from "./api";
+import { mediaLevel } from "./audio/clip-player";
 import { MAX_PLAYER_VOLUME } from "./bindings/Constants";
 import { heardNow, type HeardMedia } from "./media-player";
 import { thrownText } from "./messages";
@@ -296,6 +297,11 @@ export function usePlayerVolume(): number {
 /** How loud the voice, the show's effects and its music play, in percent of the player's volume; full until loaded. */
 export function useSoundLevels(): SoundLevels {
   return usePushedValue("sound-levels", api.soundLevels) ?? FULL_LEVELS;
+}
+
+/** What a slide's own sound or video and the media player play at (`mediaLevel`). */
+export function useMediaLevel(): number {
+  return mediaLevel(usePlayerVolume(), useSoundLevels().music);
 }
 
 const FULL_LEVELS: SoundLevels = { voice: MAX_PLAYER_VOLUME, effects: MAX_PLAYER_VOLUME, music: MAX_PLAYER_VOLUME };

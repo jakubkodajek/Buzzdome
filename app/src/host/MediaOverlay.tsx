@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import { api } from "../api";
 import { useApp, useRun } from "../app-context";
-import { PartPlayer, playerLevel, WHOLE_FILE } from "../audio/clip-player";
+import { PartPlayer, WHOLE_FILE } from "../audio/clip-player";
 import { positionAt, showClockNow, type HeardMedia } from "../media-player";
-import { useLatest, useMediaLibrary, useNowPlaying, usePlayerVolume } from "../hooks";
+import { useLatest, useMediaLibrary, useNowPlaying, useMediaLevel } from "../hooks";
 import { mediaFileName, mediaUrl } from "../media";
 import type { NowPlaying } from "../types";
 
@@ -41,7 +41,7 @@ function OverlayVideo({ url, now, heard, onEnd }: { url: string; now: NowPlaying
   const latest = useLatest(heard);
   const latestEnd = useLatest(onEnd);
   const { id, positionMs, sinceMs } = now;
-  const level = playerLevel(usePlayerVolume());
+  const level = useMediaLevel();
 
   useEffect(() => {
     if (element.current) element.current.volume = level;

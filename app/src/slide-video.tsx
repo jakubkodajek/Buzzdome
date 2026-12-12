@@ -6,9 +6,9 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { timeLeft } from "./answer-time";
-import { PartPlayer, playerLevel } from "./audio/clip-player";
+import { PartPlayer } from "./audio/clip-player";
 import { useReplay } from "./audio/replay";
-import { useLatest, usePlayerVolume } from "./hooks";
+import { useLatest, useMediaLevel } from "./hooks";
 import { heardAtNow, msSinceHeard } from "./media-player";
 import type { ClockView, GameView, VideoClip, VideoEffect } from "./types";
 import { blurRadius, mosaicColumns } from "./video-effect";
@@ -43,7 +43,7 @@ function useSlideVideo(element: RefObject<HTMLVideoElement | null>, url: string,
   const replaying = useRef(false);
   const latest = useLatest({ clip, onHold: view.onHold });
   const { speed, volume, muted } = clip;
-  const level = playerLevel(usePlayerVolume());
+  const level = useMediaLevel();
 
   useEffect(() => {
     if (element.current) setPlayback(element.current, { speed, volume: volume * level, muted });
