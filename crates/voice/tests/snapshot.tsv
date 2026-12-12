@@ -6430,13 +6430,13 @@ cs	Hraje se do 15.00 bodů.	Hraje se do patnáct celých nula nula bodů.
 cs	Do 10.00 sekund musíte odpovědět.	Do deset celých nula nula sekund musíte odpovědět.
 cs	Ve 3.00 metrech nad zemí visí koš.	Ve tři celé nula nula metrech nad zemí visí koš.
 cs	Limit je do 0.50 promile.	Limit je do nula celých padesát promile.
-cs	Tlak do 2.00 barů.	Tlak do dvě celé nula nula barů.
-cs	Úhlopříčka do 15.00 palců.	Úhlopříčka do patnáct celých nula nula palců.
+cs	Tlak do 2.00 barů.	Tlak do dva.nula nula barů.
+cs	Úhlopříčka do 15.00 palců.	Úhlopříčka do patnáct.nula nula palců.
 cs	Napětí do 12.00 voltů.	Napětí do dvanáct celých nula nula voltů.
 cs	Nosnost do 3.00 tun.	Nosnost do tři celé nula nula tun.
 cs	Cena od 2.00 liber.	Cena od dvě celé nula nula liber.
 cs	Kurz do 25.00 dolarů.	Kurz do dvacet pět celých nula nula dolarů.
-cs	Vyhrál o 2.00 b.	Vyhrál o dvě celé nula nula b.
+cs	Vyhrál o 2.00 b.	Vyhrál o dva.nula nula b.
 cs	Ceny od 5.00 eura.	Ceny od pět celých nula nula eura.
 cs	Ve 4.00 eurech je zahrnuto DPH.	Ve čtyři celé nula nula eurech je zahrnuto dé pé há.
 cs	Kurz začíná v 18.00.	Kurz začíná v osmnáct hodin.
@@ -7401,8 +7401,8 @@ cs	Balík do 10.00 kilogramů.	Balík do deset celých nula nula kilogramů.
 cs	Balík do 10.00 kg.	Balík do deset celých nula nula kilogramu.
 cs	Zavazadlo od 5.00 kg výše.	Zavazadlo od pět celých nula nula kilogramu výše.
 cs	Hladina do 1.00 promile.	Hladina do jedna celá nula nula promile.
-cs	Tlak od 2.00 barů.	Tlak od dvě celé nula nula barů.
-cs	Úhlopříčka do 12.00 palců.	Úhlopříčka do dvanáct celých nula nula palců.
+cs	Tlak od 2.00 barů.	Tlak od dva.nula nula barů.
+cs	Úhlopříčka do 12.00 palců.	Úhlopříčka do dvanáct.nula nula palců.
 cs	Napětí kolem 12.00 voltů.	Napětí kolem dvanáct celých nula nula voltů.
 cs	Objem od 2.00 litrů.	Objem od dvě celé nula nula litrů.
 cs	Otvor do 6.00 mm.	Otvor do šest celých nula nula milimetru.
@@ -7613,7 +7613,7 @@ cs	Výhra do 15.00 bodů se počítá dvojnásobně.	Výhra do patnáct celých 
 cs	Cena do 20.00 korun.	Cena do dvacet celých nula nula korun.
 cs	Skóre do 11.00 bodů.	Skóre do jedenáct celých nula nula bodů.
 cs	Body do 15.00 bodů se nesčítají.	Body do patnáct celých nula nula bodů se nesčítají.
-cs	Sleva do 15.00 b.	Sleva do patnáct celých nula nula b.
+cs	Sleva do 15.00 b.	Sleva do patnáct.nula nula b.
 cs	Kolem 100.00 korun stojí lístek.	Kolem sto celých nula nula korun stojí lístek.
 cs	Od 0.00 stupňů mrzne.	Od nula celých nula nula stupňů mrzne.
 cs	Do 5.00 metrů je voda mělká.	Do pět celých nula nula metrů je voda mělká.
@@ -7734,3 +7734,830 @@ csL	Kolik stupňů bylo v 18.00?;;12.50;;15.00	Kolik stupňů bylo v osmnáct.nu
 csL	Kolik hodin trval let?;;2.30;;3.15	Kolik hodin trval let? | Á. | dva.třicet. | Bé. | tři.patnáct.
 csL	Jak dlouho trval let?;;2:30;;3:15	Jak dlouho trval let? | Á. | dva třicet. | Bé. | tři patnáct.
 csL	V kolik hodin a minut?;;20.15;;20.45	V kolik hodin a minut? | Á. | dvacet patnáct. | Bé. | dvacet čtyřicet pět.
+cs	Vítejte na kvízu! Sál se otevírá v 17.30, hrajeme od 18.00.	Vítejte na kvízu! Sál se otevírá v sedmnáct třicet, hrajeme od osmnácti hodin.
+cs	Dnešní program: 18.00 prezence, 18.20 pravidla, 18.30 první kolo.	Dnešní program: osmnáct nula nula prezence, osmnáct dvacet pravidla, osmnáct třicet první kolo.
+cs	Přestávka potrvá do 20.00, občerstvení najdete u baru.	Přestávka potrvá do dvacet.nula nula, občerstvení najdete u baru.
+cs	Druhé kolo startuje ve 20.15, buďte prosím včas na místech.	Druhé kolo startuje ve dvacet patnáct, buďte prosím včas na místech.
+cs	Vyhlášení výsledků proběhne kolem 22.00.	Vyhlášení výsledků proběhne kolem dvacet dva.nula nula.
+cs	Bar je otevřen do 23.00, kuchyně jen do 21.30.	Bar je otevřen do dvaceti tří hodin, kuchyně jen do dvacet jedna třicet.
+cs	Kvíz končí nejpozději ve 22.30.	Kvíz končí nejpozději ve dvacet dva třicet.
+cs	Přihlášky týmů přijímáme do 12.00 v den konání.	Přihlášky týmů přijímáme do dvanáct.nula nula v den konání.
+cs	Sraz organizátorů v 16.00 před sálem.	Sraz organizátorů v šestnáct hodin před sálem.
+cs	Stoly budou připraveny od 17.00.	Stoly budou připraveny od sedmnáct.nula nula.
+cs	Od 19.00 do 19.15 je technická přestávka.	Od devatenácti hodin do devatenáct patnáct je technická přestávka.
+cs	Po 21.00 už nové týmy neregistrujeme.	Po dvacet jedna.nula nula už nové týmy neregistrujeme.
+cs	Rezervace stolu platí do 18.45.	Rezervace stolu platí do osmnáct čtyřicet pět.
+cs	Maximální velikost týmu je 6 hráčů, startovné 100 Kč na osobu.	Maximální velikost týmu je šest hráčů, startovné sto korun na osobu.
+cs	Za správnou odpověď získáte 10 bodů, za špatnou ztrácíte 5 bodů.	Za správnou odpověď získáte deset bodů, za špatnou ztrácíte pět bodů.
+cs	Každé kolo má 8 otázek, na každou máte 30 sekund.	Každé kolo má osm otázek, na každou máte třicet sekund.
+cs	V bonusovém kole se body násobí 2x.	V bonusovém kole se body násobí dva x.
+cs	Vítěz kola získává 0.5 bodu navíc.	Vítěz kola získává nula celých pět bodu navíc.
+cs	Při shodě rozhoduje rozstřel: nejbližší tip vyhrává.	Při shodě rozhoduje rozstřel: nejbližší tip vyhrává.
+cs	Pravidla: 1. Nepoužívejte telefony. 2. Nenapovídejte jiným týmům. 3. Bavte se.	Pravidla: jedna. Nepoužívejte telefony. dva. Nenapovídejte jiným týmům. tři. Bavte se.
+cs	Celkem se dnes hraje 5 kol po 10 otázkách.	Celkem se dnes hraje pět kol po deset otázkách.
+cs	Startovné: 80 Kč/os., studenti 50 Kč.	Startovné: osmdesát korun/os., studenti padesát korun.
+cs	Hlavní cena: poukaz v hodnotě 1500 Kč.	Hlavní cena: poukaz v hodnotě tisíc pět set korun.
+cs	Druhá cena je láhev vína 0,75 l.	Druhá cena je láhev vína nula celých sedmdesát pět litru.
+cs	Třetí místo: sada piv 6 x 0,5 l.	Třetí místo: sada piv šest krát nula celých pět litru.
+cs	Příští kvíz se koná 14. 1. 2027 v 19.00.	Příští kvíz se koná čtrnáctého prvního dva tisíce dvacet sedm v devatenáct hodin.
+cs	Další termín: čtvrtek 28.1. od 18.30.	Další termín: čtvrtek dvacátého osmého prvního od osmnáct třicet.
+cs	Kvíz se koná každé druhé úterý v 19.30 v restauraci U Lípy.	Kvíz se koná každé druhé úterý v devatenáct třicet v restauraci U Lípy.
+cs	Rezervace na tel. 603 123 456 nebo e-mailem.	Rezervace na tel. šest set tři milionů sto dvacet tři tisíc čtyři sta padesát šest nebo e-mailem.
+cs	Kapacita sálu je 120 míst.	Kapacita sálu je sto dvacet míst.
+cs	Loni se zúčastnilo 24 týmů, letos jich je 31.	Loni se zúčastnilo dvacet čtyři týmů, letos jich je třicet jedna.
+cs	Průměrný výsledek minulého kvízu byl 42,5 bodu.	Průměrný výsledek minulého kvízu byl čtyřicet dva celých pět bodu.
+cs	Rekord kvízu drží tým Sovy se 78 body z 80.	Rekord kvízu drží tým Sovy se sedmdesát osm body z osmdesát.
+cs	Tým na 1. místě vede o 3,5 bodu.	Tým na prvním místě vede o tři celé pět bodu.
+cs	Stav po 3. kole: Lišky 27, Vlci 25,5, Medvědi 24.	Stav po třetím kole: Lišky dvacet sedm, Vlci dvacet pět celých pět, Medvědi dvacet čtyři.
+cs	Vlak do Brna odjíždí v 6.45 z 3. nástupiště.	Vlak do Brna odjíždí v šest čtyřicet pět z třetí nástupiště.
+cs	Autobus č. 135 jede v 7.12 a v 7.42.	Autobus číslo sto třicet pět jede v sedm dvanáct a v sedm čtyřicet dva.
+cs	Spoj z Prahy přijede ve 14.05, zpoždění 10 minut.	Spoj z Prahy přijede ve čtrnáct nula pět, zpoždění deset minut.
+cs	Rychlík R 681 odjíždí v 15.00 z hlavního nádraží.	Rychlík R šest set osmdesát jedna odjíždí v patnáct.nula nula z hlavního nádraží.
+cs	Poslední metro jede v 0.10.	Poslední metro jede v nula deset.
+cs	Noční tramvaj č. 91 jezdí od 0.30 do 4.30.	Noční tramvaj číslo devadesát jedna jezdí od nula třicet do čtyři třicet.
+cs	Let OK 652 do Paříže má odlet v 10.25 a přílet ve 12.10.	Let OK šest set padesát dva do Paříže má odlet v deset dvacet pět a přílet ve dvanáctého desátého.
+cs	Trajekt vyplouvá v 8.00 a plavba trvá 2.5 hodiny.	Trajekt vyplouvá v osm hodin a plavba trvá dvě celé pět hodiny.
+cs	Lanovka jezdí od 9.00 do 16.00 každých 30 minut.	Lanovka jezdí od devět.nula nula do šestnáct.nula nula každých třicet minut.
+cs	Jízdenka na 90 minut stojí 40 Kč.	Jízdenka na devadesát minut stojí čtyřicet korun.
+cs	Cesta trvá 1.45 hodiny.	Cesta trvá jedna čtyřicet pět hodiny.
+cs	Školní rok začíná 1. 9. v 8.00.	Školní rok začíná prvního devátého v osm hodin.
+cs	Vyučování končí ve 13.35, oběd se vydává do 14.00.	Vyučování končí ve třináct třicet pět, oběd se vydává do čtrnácti hodin.
+cs	První hodina začíná v 7.55, velká přestávka je v 9.40.	První hodina začíná v sedm padesát pět, velká přestávka je v devět čtyřicet.
+cs	Třídní schůzky se konají 12. 11. od 17.00.	Třídní schůzky se konají dvanáctého jedenáctého od sedmnácti hodin.
+cs	Průměr známek žáka je 1,85.	Průměr známek žáka je jedna celá osmdesát pět.
+cs	Na vysvědčení měl z matematiky 2 a z češtiny 1.	Na vysvědčení měl z matematiky dva a z češtiny jedna.
+cs	K přijetí je potřeba průměr do 1.5.	K přijetí je potřeba průměr do prvního pátého.
+cs	Test: 20 otázek, 40 minut, minimum 12 bodů.	Test: dvacet otázek, čtyřicet minut, minimum dvanáct bodů.
+cs	Zápis do 1. tříd proběhne 5. a 6. 4. od 14.00 do 18.00.	Zápis do prvního tříd proběhne pátá a šestého čtvrtého od čtrnáct.nula nula do osmnáct.nula nula.
+cs	Ordinační hodiny: po 7.30-12.00, st 13.00-18.00.	Ordinační hodiny: po sedm třicet až dvanáct hodin, st třináct.nula nula až osmnáct.nula nula.
+cs	Lékárna na náměstí drží pohotovost do 22.00.	Lékárna na náměstí drží pohotovost do dvacet dva.nula nula.
+cs	Pošta je otevřena od 8.00 do 19.00, v sobotu do 12.00.	Pošta je otevřena od osm.nula nula do devatenáct.nula nula, v sobotu do dvanáct.nula nula.
+cs	Muzeum: út-ne 10.00-17.00, poslední vstup v 16.30.	Muzeum: út-ne deset.nula nula až sedmnáct.nula nula, poslední vstup v šestnáct třicet.
+cs	Koupaliště otevírá v 9.00, vstupné 120 Kč, po 16.00 jen 70 Kč.	Koupaliště otevírá v devět hodin, vstupné sto dvacet korun, po šestnáct nula nula jen sedmdesát korun.
+cs	Zoo má otevřeno denně 9.00–18.00, pokladny zavírají v 17.00.	Zoo má otevřeno denně devět.nula nula až osmnáct.nula nula, pokladny zavírají v sedmnáct hodin.
+cs	Kino: představení v 15.30, 17.45 a 20.00.	Kino: představení v patnáct třicet, sedmnáct čtyřicet pět a dvacet nula nula.
+cs	Divadlo začíná v 19.00, přestávka je asi ve 20.10.	Divadlo začíná v devatenáct hodin, přestávka je asi ve dvacátého desátého.
+cs	Koncert začne ve 20.00, vstup od 19.00.	Koncert začne ve dvacet hodin, vstup od devatenácti hodin.
+cs	Trhy potrvají od 9.00 do 13.00.	Trhy potrvají od devět.nula nula do třináct.nula nula.
+cs	Mše svatá se slouží v neděli v 8.00 a v 10.30.	Mše svatá se slouží v neděli v osm hodin a v deset třicet.
+cs	Východ slunce v 5.42, západ ve 20.58.	Východ slunce v pět čtyřicet dva, západ ve dvacet padesát osm.
+cs	Zatmění začne v 11.40 a vyvrcholí ve 12.47.	Zatmění začne v jedenáct čtyřicet a vyvrcholí ve dvanáct čtyřicet sedm.
+cs	Teplota ráno v 6.00 byla -3,5 °C.	Teplota ráno v šest hodin byla minus tři celé pět stupně Celsia.
+cs	Ve 14.00 bylo naměřeno 31.2 °C.	Ve čtrnáct.nula nula bylo naměřeno třicet jedna celých dva stupně Celsia.
+cs	Srážky: 12,4 mm za 24 hodin.	Srážky: dvanáct celých čtyři milimetru za dvacet čtyři hodin.
+cs	Vítr dosahoval rychlosti 25 m/s.	Vítr dosahoval rychlosti dvacet pět metrů za sekundu.
+cs	Tlak vzduchu klesl na 985 hPa.	Tlak vzduchu klesl na devět set osmdesát pět hPa.
+cs	Start závodu je v 10.00, vyhlášení ve 13.00.	Start závodu je v deset hodin, vyhlášení ve třináct hodin.
+cs	Trať měří 21,1 km, limit je 3 hodiny.	Trať měří dvacet jedna celých jedna kilometru, limit je tři hodiny.
+cs	Vítěz doběhl v čase 1:02:35.	Vítěz doběhl v čase jedna nula dva třicet pět.
+cs	Časový limit na úkol: 2.30 minuty.	Časový limit na úkol: dvě celé třicet minuty.
+cs	Poločas skončil 1:0, konečný výsledek 2:1.	Poločas skončil jedna nula, konečný výsledek dva jedna.
+cs	Sparta porazila Slavii 3:2 gólem v 89. minutě.	Sparta porazila Slavii tři dva gólem v osmdesáté deváté minutě.
+cs	Utkání začíná v 18.00 na stadionu v Edenu.	Utkání začíná v osmnáct hodin na stadionu v Edenu.
+cs	Výkop je ve 20.45 SEČ.	Výkop je ve dvacet čtyřicet pět SEČ.
+cs	Zápas se hrál v neděli od 15.00.	Zápas se hrál v neděli od patnáct.nula nula.
+cs	Hokejisté vyhráli 4:3 v prodloužení, rozhodl gól v čase 62.14.	Hokejisté vyhráli čtyři tři v prodloužení, rozhodl gól v čase šedesát dva celých čtrnáct.
+cs	Třetina skončila 0:0, střely 12:9.	Třetina skončila nula nula, střely dvanáct devět.
+cs	Rekord na 100 m je 9.58 s.	Rekord na sto metrů je devět celých padesát osm sekundy.
+cs	Skočila 2.09 m a vyrovnala světový rekord.	Skočila dvě celé nula devět metru a vyrovnala světový rekord.
+cs	Oštěp letěl do vzdálenosti 98.48 m.	Oštěp letěl do vzdálenosti devadesát osm celých čtyřicet osm metru.
+cs	Maraton zaběhl za 2:01:09.	Maraton zaběhl za dva nula jedna nula devět.
+cs	Na 50 km zvítězil o 12,3 s.	Na padesát kilometrů zvítězil o dvanáct celých tři sekundy.
+cs	V tabulce má Plzeň 45 b., Sparta 43 b.	V tabulce má Plzeň čtyřicet pět b., Sparta čtyřicet tři b.
+cs	Tenista vyhrál 6:4, 3:6, 7:6.	Tenista vyhrál šest čtyři, tři šest, sedm šest.
+cs	Podání letělo rychlostí 232 km/h.	Podání letělo rychlostí dvě stě třicet dva kilometrů za hodinu.
+cs	Váha boxera byla 90.5 kg.	Váha boxera byla devadesát celých pět kilogramu.
+cs	Cyklista ujel 250 km za 6.5 hodiny.	Cyklista ujel dvě stě padesát kilometrů za šest celých pět hodiny.
+cs	Sjezdovka je otevřena od 8.30 do 16.00, večerní lyžování 18.00-21.00.	Sjezdovka je otevřena od osm třicet do šestnácti hodin, večerní lyžování osmnáct.nula nula až dvacet jedna.nula nula.
+cs	Skipas na 4 hodiny stojí 650 Kč.	Skipas na čtyři hodiny stojí šest set padesát korun.
+cs	Bazén má délku 50 m a hloubku 1,8 až 2,2 m.	Bazén má délku padesát metrů a hloubku jedna celá osm až dvě celé dva metru.
+cs	Šachová partie začne v 15.00, tempo 90 minut na 40 tahů.	Šachová partie začne v patnáct hodin, tempo devadesát minut na čtyřicet tahů.
+cs	Turnaj začíná v sobotu v 9.00, prezence do 8.30.	Turnaj začíná v sobotu v devět hodin, prezence do osm třicet.
+cs	Finále se hraje ve 20.00 na centrálním kurtu.	Finále se hraje ve dvacet.nula nula na centrálním kurtu.
+cs	Kolik měří nejvyšší hora ČR Sněžka? 1603 m n. m.	Kolik měří nejvyšší hora čé er Sněžka? tisíc šest set tři metrů nad mořem.
+cs	Ve kterém roce byla založena Univerzita Karlova?	Ve kterém roce byla založena Univerzita Karlova?
+cs	Kolik procent zemského povrchu pokrývá oceán? Asi 71 %.	Kolik procent zemského povrchu pokrývá oceán? Asi sedmdesát jedna procent.
+cs	Jaká je hustota vody při 4 °C? 1 g/cm³.	Jaká je hustota vody při čtyři stupně Celsia? jeden gram/cm na třetí.
+cs	Rychlost světla je přibližně 300 000 km/s.	Rychlost světla je přibližně tři sta tisíc kilometrů/s.
+cs	Zvuk se ve vzduchu šíří rychlostí 340 m/s.	Zvuk se ve vzduchu šíří rychlostí tři sta čtyřicet metrů za sekundu.
+cs	Bod varu vody je 100 °C při tlaku 101,3 kPa.	Bod varu vody je sto stupňů Celsia při tlaku sto jedna celých tři kPa.
+cs	Absolutní nula je -273,15 °C.	Absolutní nula je minus dvě stě sedmdesát tři celých patnáct stupně Celsia.
+cs	Číslo pí je přibližně 3,14159.	Číslo pí je přibližně tři celé jedna čtyři jedna pět devět.
+cs	Eulerovo číslo je asi 2.718.	Eulerovo číslo je asi dvě celé sedm set osmnáct.
+cs	Gravitační zrychlení na Zemi je 9,81 m/s².	Gravitační zrychlení na Zemi je devět celých osmdesát jedna metru/s na druhou.
+cs	Atomové číslo zlata je 79.	Atomové číslo zlata je sedmdesát devět.
+cs	pH čisté vody je 7.0.	pH čisté vody je sedm celých nula.
+cs	Lidské tělo má normální teplotu 36,6 °C.	Lidské tělo má normální teplotu třicet šest celých šest stupně Celsia.
+cs	Srdce dospělého člověka váží asi 300 g.	Srdce dospělého člověka váží asi tři sta gramů.
+cs	Dospělý člověk má 206 kostí.	Dospělý člověk má dvě stě šest kostí.
+cs	Krevní tlak 120/80 je považován za normální.	Krevní tlak sto dvacet/osmdesát je považován za normální.
+cs	Měsíc obíhá Zemi za 27,3 dne.	Měsíc obíhá Zemi za dvacet sedm celých tři dne.
+cs	Země je od Slunce vzdálena 149,6 mil. km.	Země je od Slunce vzdálena sto čtyřicet devět celých šest milionu kilometrů.
+cs	Světlo ze Slunce k nám letí 8.3 minuty.	Světlo ze Slunce k nám letí osm celých tři minuty.
+cs	Mount Everest měří 8 848,86 m.	Mount Everest měří osm tisíc osm set čtyřicet osm celých osmdesát šest metru.
+cs	Mariánský příkop je hluboký 10 994 m.	Mariánský příkop je hluboký deset tisíc devět set devadesát čtyři metrů.
+cs	Nil je dlouhý 6 650 km.	Nil je dlouhý šest tisíc šest set padesát kilometrů.
+cs	Vltava měří 430,2 km.	Vltava měří čtyři sta třicet celých dva kilometru.
+cs	Rozloha České republiky je 78 871 km².	Rozloha České republiky je sedmdesát osm tisíc osm set sedmdesát jedna čtverečních kilometrů.
+cs	Brno leží ve výšce 237 m n. m.	Brno leží ve výšce dvě stě třicet sedm metrů nad mořem.
+cs	Lipno má rozlohu 48,7 km².	Lipno má rozlohu čtyřicet osm celých sedm čtverečního kilometru.
+cs	Nejnižší bod ČR je 115 m n. m. u Hřenska.	Nejnižší bod čé er je sto patnáct metrů nad mořem u Hřenska.
+cs	Karel IV. se narodil 14. 5. 1316.	Karel čtvrtý se narodil čtrnáctého pátého tisíc tři sta šestnáct.
+cs	Bitva na Bílé hoře se odehrála 8. 11. 1620.	Bitva na Bílé hoře se odehrála osmého jedenáctého tisíc šest set dvacet.
+cs	Československo vzniklo 28. 10. 1918.	Československo vzniklo dvacátého osmého desátého tisíc devět set osmnáct.
+cs	Druhá světová válka trvala od 1. 9. 1939 do 2. 9. 1945.	Druhá světová válka trvala od prvního devátého tisíc devět set třicet devět do druhého devátého tisíc devět set čtyřicet pět.
+cs	Titanic se potopil v noci ze 14. na 15. dubna 1912 ve 2.20 ráno.	Titanic se potopil v noci ze čtrnáctého na patnáctého dubna tisíc devět set dvanáct ve dva dvacet ráno.
+cs	Výbuch v Černobylu nastal 26. 4. 1986 v 1.23 místního času.	Výbuch v Černobylu nastal dvacátého šestého čtvrtého tisíc devět set osmdesát šest v jedna dvacet tři místního času.
+cs	První člověk vstoupil na Měsíc 21. 7. 1969 ve 3.56 SEČ.	První člověk vstoupil na Měsíc dvacátého prvního sedmého tisíc devět set šedesát devět ve tři padesát šest SEČ.
+cs	Atentát na Heydricha byl spáchán 27. 5. 1942 kolem 10.35.	Atentát na Heydricha byl spáchán dvacátého sedmého pátého tisíc devět set čtyřicet dva kolem deset třicet pět.
+cs	Sametová revoluce začala 17. 11. 1989.	Sametová revoluce začala sedmnáctého jedenáctého tisíc devět set osmdesát devět.
+cs	Kolik let vládl Karel IV.? 32 let.	Kolik let vládl Karel čtvrtý? třicet dva let.
+cs	Ve kterém století žil Jan Amos Komenský? V 17. století.	Ve kterém století žil Jan Amos Komenský? V sedmnáctém století.
+cs	Kolik je 15 % z 240?	Kolik je patnáct procent z dvě stě čtyřicet?
+cs	Kolik je 3,5 krát 4?	Kolik je tři celé pět krát čtyři?
+cs	Vypočítejte: 12 + 8 × 3.	Vypočítejte: dvanáct plus osm krát tři.
+cs	Kolik je 2/3 z 90?	Kolik je dva/tři z devadesát?
+cs	Jaká je odmocnina ze 144?	Jaká je odmocnina ze sto čtyřicet čtyři?
+cs	Kolik stupňů má pravý úhel? 90°.	Kolik stupňů má pravý úhel? devadesát stupňů.
+cs	Kolik sekund má 1 den? 86 400.	Kolik sekund má jeden den? osmdesát šest tisíc čtyři sta.
+cs	Převeďte 2.5 km na metry.	Převeďte dvě celé pět kilometru na metry.
+cs	Kolik gramů má 0.75 kg?	Kolik gramů má nula celých sedmdesát pět kilogramu?
+cs	Kolik litrů je 250 ml? 0,25 l.	Kolik litrů je dvě stě padesát mililitrů? nula celých dvacet pět litru.
+cs	Auto jede rychlostí 90 km/h. Za jak dlouho ujede 45 km?	Auto jede rychlostí devadesát kilometrů za hodinu. Za jak dlouho ujede čtyřicet pět kilometrů?
+cs	Vlak vyjel v 8.15 a dorazil v 10.45. Jak dlouho jel?	Vlak vyjel v osm patnáct a dorazil v deset čtyřicet pět. Jak dlouho jel?
+cs	Film začal ve 20.00 a trval 135 minut. V kolik skončil?	Film začal ve dvacet hodin a trval sto třicet pět minut. V kolik skončil?
+cs	Obchod otevírá v 7.00 a zavírá v 19.00. Kolik hodin má otevřeno?	Obchod otevírá v sedm hodin a zavírá v devatenáct hodin. Kolik hodin má otevřeno?
+cs	Petr vstal v 6.30 a do školy přišel v 7.50. Jak dlouho mu to trvalo?	Petr vstal v šest třicet a do školy přišel v sedm padesát. Jak dlouho mu to trvalo?
+cs	Kolik stojí 3 rohlíky po 2,50 Kč?	Kolik stojí tři rohlíky po dvě koruny padesát?
+cs	Chléb stojí 39,90 Kč, mléko 24,90 Kč. Kolik zaplatíte?	Chléb stojí třicet devět korun devadesát, mléko dvacet čtyři korun devadesát. Kolik zaplatíte?
+cs	Sleva 20 % z ceny 1 250 Kč je kolik?	Sleva dvacet procent z ceny tisíc dvě stě padesát korun je kolik?
+cs	Benzín zdražil o 1.20 Kč na 38.90 Kč za litr.	Benzín zdražil o jedna koruna dvacet na třicet osm korun devadesát za litr.
+cs	Kurz eura je 24,35 Kč.	Kurz eura je dvacet čtyři korun třicet pět.
+cs	Dolar stál 22.10 Kč, euro 25.30 Kč.	Dolar stál dvacet dva korun deset, euro dvacet pět korun třicet.
+cs	Inflace dosáhla 2,7 %.	Inflace dosáhla dvě celé sedm procenta.
+cs	Úroková sazba ČNB je 3.5 %.	Úroková sazba čé en bé je tři celé pět procenta.
+cs	Cena zlata vystoupala na 2 650 USD za unci.	Cena zlata vystoupala na dva tisíce šest set padesát dolarů za unci.
+cs	Průměrná mzda činila 46 557 Kč.	Průměrná mzda činila čtyřicet šest tisíc pět set padesát sedm korun.
+cs	Lístek stojí 15 €, děti do 6 let zdarma.	Lístek stojí patnáct eur, děti do šest let zdarma.
+cs	Pivo za 55 Kč, limonáda za 45 Kč.	Pivo za padesát pět korun, limonáda za čtyřicet pět korun.
+cs	Káva stojí 2.50 € a dort 3.90 €.	Káva stojí dvě eura padesát a dort tři eura devadesát.
+cs	Vstupné: dospělí 200 Kč, děti 100 Kč, rodinné 500 Kč.	Vstupné: dospělí dvě stě korun, děti sto korun, rodinné pět set korun.
+cs	Pokuta za rychlost může být až 10 000 Kč.	Pokuta za rychlost může být až deset tisíc korun.
+cs	DPH je 21 %, snížená sazba 12 %.	dé pé há je dvacet jedna procent, snížená sazba dvanáct procent.
+cs	Hypotéka s úrokem 4.99 % p. a.	Hypotéka s úrokem čtyři celé devadesát devět procenta p. a.
+cs	Bitcoin stál 97 500 dolarů.	Bitcoin stál devadesát sedm tisíc pět set dolarů.
+cs	Kolik váží 1 l rtuti? 13,5 kg.	Kolik váží jeden litr rtuti? třináct celých pět kilogramu.
+cs	Výška Eiffelovy věže je 330 m.	Výška Eiffelovy věže je tři sta třicet metrů.
+cs	Petřínská rozhledna měří 63,5 m.	Petřínská rozhledna měří šedesát tři celých pět metru.
+cs	Délka Karlova mostu je 515,76 m.	Délka Karlova mostu je pět set patnáct celých sedmdesát šest metru.
+cs	Žižkovský vysílač je vysoký 216 m.	Žižkovský vysílač je vysoký dvě stě šestnáct metrů.
+cs	Hmotnost slona afrického je až 6 t.	Hmotnost slona afrického je až šest tun.
+cs	Gepard běží rychlostí až 110 km/h.	Gepard běží rychlostí až sto deset kilometrů za hodinu.
+cs	Kolibřík váží jen 2 g.	Kolibřík váží jen dva gramy.
+cs	Plejtvák obrovský měří až 33 m.	Plejtvák obrovský měří až třicet tři metrů.
+cs	Žirafa může být vysoká 5,5 m.	Žirafa může být vysoká pět celých pět metru.
+cs	Lidský vlas roste asi 1 cm za měsíc.	Lidský vlas roste asi jeden centimetr za měsíc.
+cs	Napětí v zásuvce je 230 V.	Napětí v zásuvce je dvě stě třicet voltů.
+cs	Baterie má kapacitu 5000 mAh.	Baterie má kapacitu pět tisíc mAh.
+cs	Žárovka má příkon 60 W.	Žárovka má příkon šedesát wattů.
+cs	Procesor běží na frekvenci 3.6 GHz.	Procesor běží na frekvenci tři celé šest GHz.
+cs	Disk má kapacitu 2 TB.	Disk má kapacitu dva té bé.
+cs	Úhlopříčka televize je 55 palců.	Úhlopříčka televize je padesát pět palců.
+cs	Monitor má úhlopříčku 27".	Monitor má úhlopříčku dvacet sedm".
+cs	Pneumatiky nahustěte na 2.2 baru.	Pneumatiky nahustěte na dvě celé dva baru.
+cs	Tlak v pneumatice je 2,5 bar.	Tlak v pneumatice je dvě celé pět bar.
+cs	Motor má výkon 110 kW a objem 1.6 l.	Motor má výkon sto deset kilowattů a objem jedna celá šest litru.
+cs	Spotřeba je 5,8 l na 100 km.	Spotřeba je pět celých osm litru na sto kilometrů.
+cs	Nosnost mostu je 20 t.	Nosnost mostu je dvacet tun.
+cs	Loď má výtlak 50 000 tun.	Loď má výtlak padesát tisíc tun.
+cs	Řidič měl 1,2 promile alkoholu.	Řidič měl jedna celá dva promile alkoholu.
+cs	Limit je 0.5 promile.	Limit je nula celých pět promile.
+cs	Elektrický úhoř dává až 600 voltů.	Elektrický úhoř dává až šest set voltů.
+cs	Vedení vysokého napětí má 400 kV.	Vedení vysokého napětí má čtyři sta kV.
+csL	V kolik hodin začíná hlavní zpravodajská relace ČT?;;18.00;;19.00;;19.30;;20.00	V kolik hodin začíná hlavní zpravodajská relace čé té? | Á. | osmnáct nula nula. | Bé. | devatenáct nula nula. | Cé. | devatenáct třicet. | Dé. | dvacet nula nula.
+csL	Kdy odjíždí první ranní vlak?;;4.45;;5.00;;5.30;;6.00	Kdy odjíždí první ranní vlak? | Á. | čtyři čtyřicet pět. | Bé. | pět nula nula. | Cé. | pět třicet. | Dé. | šest nula nula.
+csL	Kolik měří basketbalový koš na výšku?;;2.60 m;;3.05 m;;3.50 m;;2.95 m	Kolik měří basketbalový koš na výšku? | Á. | dvě celé šedesát metru. | Bé. | tři celé nula pět metru. | Cé. | tři celé padesát metru. | Dé. | dvě celé devadesát pět metru.
+csL	Jaký je světový rekord na 100 m?;;9.58 s;;9.63 s;;9.69 s;;9.72 s	Jaký je světový rekord na sto metrů? | Á. | devět celých padesát osm sekundy. | Bé. | devět celých šedesát tři sekundy. | Cé. | devět celých šedesát devět sekundy. | Dé. | devět celých sedmdesát dva sekundy.
+csL	Kolik stojí jízdenka?;;30 Kč;;40 Kč;;12.00 Kč;;24.00 Kč	Kolik stojí jízdenka? | Á. | třicet korun. | Bé. | čtyřicet korun. | Cé. | dvanáct korun. | Dé. | dvacet čtyři korun.
+csL	Kdy se narodil T. G. Masaryk?;;7. 3. 1850;;14. 9. 1937;;28. 10. 1918;;1. 1. 1900	Kdy se narodil té gé Masaryk? | Á. | sedmého třetího tisíc osm set padesát. | Bé. | čtrnáctého devátého tisíc devět set třicet sedm. | Cé. | dvacátého osmého desátého tisíc devět set osmnáct. | Dé. | prvního prvního tisíc devět set.
+csL	Kolik je 0.5 + 0.25?;;0.75;;0.7;;1.00;;0.55	Kolik je nula celých pět plus nula.dvacet pět? | Á. | nula celých sedmdesát pět. | Bé. | nula celých sedm. | Cé. | jedna.nula nula. | Dé. | nula.padesát pět.
+csL	V kolik hodin se střídají stráže na Hradě?;;11.00;;12.00;;13.00;;15.00	V kolik hodin se střídají stráže na Hradě? | Á. | jedenáct nula nula. | Bé. | dvanáct nula nula. | Cé. | třináct nula nula. | Dé. | patnáct nula nula.
+csL	Jak dlouho trvá fotbalový zápas?;;60 minut;;80 minut;;90 minut;;120 minut	Jak dlouho trvá fotbalový zápas? | Á. | šedesát minut. | Bé. | osmdesát minut. | Cé. | devadesát minut. | Dé. | sto dvacet minut.
+csL	Kolik procent alkoholu má obvykle pivo?;;2.0 %;;4.5 %;;8.0 %;;12.0 %	Kolik procent alkoholu má obvykle pivo? | Á. | dvě celé nula procenta. | Bé. | čtyři celé pět procenta. | Cé. | osm celých nula procenta. | Dé. | dvanáct celých nula procenta.
+csL	Kdy zavírá úřad v pondělí?;;v 15.00;;v 17.00;;v 18.00;;ve 12.00	Kdy zavírá úřad v pondělí? | Á. | v patnáct hodin. | Bé. | v sedmnáct hodin. | Cé. | v osmnáct hodin. | Dé. | ve dvanáct hodin.
+csL	Jakou hodnotu má pí?;;3.14;;2.71;;1.61;;1.41	Jakou hodnotu má pí? | Á. | tři.čtrnáct. | Bé. | dvě celé sedmdesát jedna. | Cé. | jedna celá šedesát jedna. | Dé. | jedna.čtyřicet jedna.
+csL	Kolik váží hokejový puk?;;100 g;;170 g;;250 g;;300 g	Kolik váží hokejový puk? | Á. | sto gramů. | Bé. | sto sedmdesát gramů. | Cé. | dvě stě padesát gramů. | Dé. | tři sta gramů.
+csL	Kdy začíná letní čas?;;ve 2.00;;ve 3.00;;v 0.00;;v 1.00	Kdy začíná letní čas? | Á. | ve dvě hodiny. | Bé. | ve tři hodiny. | Cé. | v nula hodin. | Dé. | v jednu hodinu.
+csL	Jaká je délka maratonu?;;40 km;;42,195 km;;45 km;;50 km	Jaká je délka maratonu? | Á. | čtyřicet kilometrů. | Bé. | čtyřicet dva celých sto devadesát pět kilometru. | Cé. | čtyřicet pět kilometrů. | Dé. | padesát kilometrů.
+csL	V kolik byl atentát na Kennedyho?;;12.30;;13.00;;11.15;;14.45	V kolik byl atentát na Kennedyho? | Á. | dvanáct třicet. | Bé. | třináct nula nula. | Cé. | jedenáct patnáct. | Dé. | čtrnáct čtyřicet pět.
+csL	Kolik bodů je za výhru ve fotbale?;;1 b.;;2 b.;;3 b.;;4 b.	Kolik bodů je za výhru ve fotbale? | Á. | jedna b. | Bé. | dva b. | Cé. | tři b. | Dé. | čtyři b.
+csL	Jaký tlak má pneumatika osobního auta?;;1.0 bar;;2.2 bar;;5.0 bar;;10.0 bar	Jaký tlak má pneumatika osobního auta? | Á. | jedna celá nula bar. | Bé. | dvě celé dva bar. | Cé. | pět celých nula bar. | Dé. | deset celých nula bar.
+csL	Kolik palců má běžný tablet?;;7.00;;10.00;;15.00;;21.00	Kolik palců má běžný tablet? | Á. | sedm.nula nula. | Bé. | deset.nula nula. | Cé. | patnáct.nula nula. | Dé. | dvacet jedna.nula nula.
+csL	Kdy otevírá pekárna?;;v 5.00;;v 6.00;;v 7.00;;v 8.00	Kdy otevírá pekárna? | Á. | v pět hodin. | Bé. | v šest hodin. | Cé. | v sedm hodin. | Dé. | v osm hodin.
+csL	Kolik je hodin, když je v Londýně poledne a jsme v Praze?;;11.00;;12.00;;13.00;;14.00	Kolik je hodin, když je v Londýně poledne a jsme v Praze? | Á. | jedenáct nula nula. | Bé. | dvanáct nula nula. | Cé. | třináct nula nula. | Dé. | čtrnáct nula nula.
+csL	Kolik stupňů má kruh?;;180;;270;;360;;400	Kolik stupňů má kruh? | Á. | sto osmdesát. | Bé. | dvě stě sedmdesát. | Cé. | tři sta šedesát. | Dé. | čtyři sta.
+csL	Jaká je promile hranice v Německu?;;0.0;;0.3;;0.5;;0.8	Jaká je promile hranice v Německu? | Á. | nula celých nula. | Bé. | nula celých tři. | Cé. | nula celých pět. | Dé. | nula celých osm.
+csL	Kolik litrů má barel ropy?;;100 l;;159 l;;200 l;;250 l	Kolik litrů má barel ropy? | Á. | sto litrů. | Bé. | sto padesát devět litrů. | Cé. | dvě stě litrů. | Dé. | dvě stě padesát litrů.
+csL	Ve kterém roce skončila 1. světová válka?;;1914;;1916;;1918;;1920	Ve kterém roce skončila první světová válka? | Á. | tisíc devět set čtrnáct. | Bé. | tisíc devět set šestnáct. | Cé. | tisíc devět set osmnáct. | Dé. | tisíc devět set dvacet.
+csL	Kolik hráčů je na hřišti v jednom hokejovém týmu?;;5;;6;;7;;11	Kolik hráčů je na hřišti v jednom hokejovém týmu? | Á. | pět. | Bé. | šest. | Cé. | sedm. | Dé. | jedenáct.
+csL	Do kolika hodin platí noční klid?;;do 5.00;;do 6.00;;do 7.00;;do 8.00	Do kolika hodin platí noční klid? | Á. | do pěti hodin. | Bé. | do šesti hodin. | Cé. | do sedmi hodin. | Dé. | do osmi hodin.
+csL	Od kolika hodin je noční klid?;;od 20.00;;od 21.00;;od 22.00;;od 23.00	Od kolika hodin je noční klid? | Á. | od dvaceti hodin. | Bé. | od dvaceti jedné hodin. | Cé. | od dvaceti dvou hodin. | Dé. | od dvaceti tří hodin.
+csL	Jak vysoký je Mont Blanc?;;4 478 m;;4 807 m;;4 634 m;;5 642 m	Jak vysoký je Mont Blanc? | Á. | čtyři tisíce čtyři sta sedmdesát osm metrů. | Bé. | čtyři tisíce osm set sedm metrů. | Cé. | čtyři tisíce šest set třicet čtyři metrů. | Dé. | pět tisíc šest set čtyřicet dva metrů.
+csL	Kolik stojí zmrzlina?;;25.00;;30.00;;35.00;;40.00	Kolik stojí zmrzlina? | Á. | dvacet pět celých nula nula. | Bé. | třicet celých nula nula. | Cé. | třicet pět celých nula nula. | Dé. | čtyřicet celých nula nula.
+csL	Kolik minut trvá jedna třetina v hokeji?;;15.00;;20.00;;25.00;;30.00	Kolik minut trvá jedna třetina v hokeji? | Á. | patnáct.nula nula. | Bé. | dvacet.nula nula. | Cé. | dvacet pět celých nula nula. | Dé. | třicet celých nula nula.
+csL	Kdy vyšlo první číslo novin?;;1. 1. 1719;;4. 2. 1719;;1. 5. 1848;;28. 10. 1918	Kdy vyšlo první číslo novin? | Á. | prvního prvního tisíc sedm set devatenáct. | Bé. | čtvrtého druhého tisíc sedm set devatenáct. | Cé. | prvního pátého tisíc osm set čtyřicet osm. | Dé. | dvacátého osmého desátého tisíc devět set osmnáct.
+csL	Jakou rychlostí letí dopravní letadlo?;;300 km/h;;900 km/h;;1 500 km/h;;2 000 km/h	Jakou rychlostí letí dopravní letadlo? | Á. | tři sta kilometrů za hodinu. | Bé. | devět set kilometrů za hodinu. | Cé. | tisíc pět set kilometrů za hodinu. | Dé. | dva tisíce kilometrů za hodinu.
+csL	Kolik je 10 % ze 150?;;1.5;;15;;10.5;;15.5	Kolik je deset procent ze sto padesát? | Á. | jedna celá pět. | Bé. | patnáct. | Cé. | deset celých pět. | Dé. | patnáct celých pět.
+csL	V kolik hodin se konal start Apolla 11?;;9.32;;13.32;;15.00;;20.17	V kolik hodin se konal start Apolla jedenáct? | Á. | devět třicet dva. | Bé. | třináct třicet dva. | Cé. | patnáct nula nula. | Dé. | dvacet sedmnáct.
+csL	Kolik má den hodin?;;12;;24;;36;;48	Kolik má den hodin? | Á. | dvanáct. | Bé. | dvacet čtyři. | Cé. | třicet šest. | Dé. | čtyřicet osm.
+csL	Kolik voltů má autobaterie?;;6;;12;;24;;230	Kolik voltů má autobaterie? | Á. | šest. | Bé. | dvanáct. | Cé. | dvacet čtyři. | Dé. | dvě stě třicet.
+csL	Jaké napětí má tužková baterie?;;1.5 V;;3.0 V;;9.0 V;;12.0 V	Jaké napětí má tužková baterie? | Á. | jedna celá pět voltu. | Bé. | tři celé nula voltu. | Cé. | devět celých nula voltu. | Dé. | dvanáct celých nula voltu.
+csL	Kdy končí volby v sobotu?;;ve 12.00;;ve 14.00;;v 18.00;;ve 22.00	Kdy končí volby v sobotu? | Á. | ve dvanáct hodin. | Bé. | ve čtrnáct hodin. | Cé. | v osmnáct hodin. | Dé. | ve dvacet dva hodin.
+csL	Kolik tun váží Eiffelova věž?;;1 000 t;;7 300 t;;10 100 t;;15 000 t	Kolik tun váží Eiffelova věž? | Á. | tisíc tun. | Bé. | sedm tisíc tři sta tun. | Cé. | deset tisíc sto tun. | Dé. | patnáct tisíc tun.
+cs	A) 18.00 B) 19.00 C) 20.00 D) 21.00	A) osmnáct.nula nula B) devatenáct.nula nula C) dvacet.nula nula D) dvacet jedna.nula nula
+cs	Správná odpověď: C) 19.30.	Správná odpověď: C) devatenáct.třicet.
+cs	Správně je B, tedy 12.00.	Správně je B, tedy dvanáct.nula nula.
+cs	Odpověď: ve 20.00.	Odpověď: ve dvacet.nula nula.
+cs	Odpověď: 20.00.	Odpověď: dvacet.nula nula.
+cs	Tipněte si: kolik kilometrů měří rovník? 40 075 km.	Tipněte si: kolik kilometrů měří rovník? čtyřicet tisíc sedmdesát pět kilometrů.
+cs	Tipovací otázka: Kolik schodů vede na Petřínskou rozhlednu? 299.	Tipovací otázka: Kolik schodů vede na Petřínskou rozhlednu? dvě stě devadesát devět.
+cs	Kolo 3: Sport. Otázka 5 z 8.	Kolo tři: Sport. Otázka pět z osm.
+cs	Otázka č. 12 za 20 bodů.	Otázka číslo dvanáct za dvacet bodů.
+cs	Téma: Věda a technika, 3. kolo, otázka za 500.	Téma: Věda a technika, třetí kolo, otázka za pět set.
+cs	Bonus +5 b. za rychlost.	Bonus plus pět b. za rychlost.
+cs	Penalizace -2 b. za špatnou odpověď.	Penalizace minus dva b. za špatnou odpověď.
+cs	Tým č. 7 odpověděl za 3,2 s.	Tým číslo sedm odpověděl za tři celé dva sekundy.
+cs	Nejrychlejší buzzer: tým Sovy, 0,84 s.	Nejrychlejší buzzer: tým Sovy, nula celých osmdesát čtyři sekundy.
+cs	Na odpověď zbývá 10 s.	Na odpověď zbývá deset sekund.
+cs	Čas vypršel! Správná odpověď byla 42.	Čas vypršel! Správná odpověď byla čtyřicet dva.
+cs	Remíza 15:15, následuje rozstřel.	Remíza patnáct patnáct, následuje rozstřel.
+cs	Průběžné pořadí: 1. Sovy 34 b., 2. Lišky 31 b., 3. Vlci 29,5 b.	Průběžné pořadí: jedna. Sovy třicet čtyři b., dva. Lišky třicet jedna b., tři. Vlci dvacet devět celých pět b.
+cs	Gratulujeme vítězům! Uvidíme se 21. 1. v 19.00.	Gratulujeme vítězům! Uvidíme se dvacátého prvního prvního v devatenáct.nula nula.
+cs	Děkujeme za účast, výsledky najdete na webu do 24 hodin.	Děkujeme za účast, výsledky najdete na webu do dvacet čtyři hodin.
+cs	Recept: 250 g mouky, 2 vejce, 0,5 l mléka, špetka soli.	Recept: dvě stě padesát gramů mouky, dva vejce, nula celých pět litru mléka, špetka soli.
+cs	Pečte při 180 °C asi 45 minut.	Pečte při sto osmdesát stupňů Celsia asi čtyřicet pět minut.
+cs	Těsto nechte kynout 1.5 hodiny.	Těsto nechte kynout jedna celá pět hodiny.
+cs	Do polévky dejte 1,5 l vody a 2 kostky bujónu.	Do polévky dejte jedna celá pět litru vody a dva kostky bujónu.
+cs	Koláč vyndejte z trouby po 35 minutách.	Koláč vyndejte z trouby po třicet pět minutách.
+cs	Oběd se podává od 11.30 do 14.00.	Oběd se podává od jedenáct třicet do čtrnácti hodin.
+cs	Snídaně je v hotelu od 7.00 do 10.00.	Snídaně je v hotelu od sedmi hodin do deseti hodin.
+cs	Večeře bude v 18.30 v jídelně.	Večeře bude v osmnáct třicet v jídelně.
+cs	Po obědě v 13.00 následuje procházka.	Po obědě v třináct.nula nula následuje procházka.
+cs	Check-in od 14.00, check-out do 10.00.	Check-in od čtrnáct.nula nula, check-out do deset.nula nula.
+cs	Recepce je otevřena nonstop, bar do 2.00.	Recepce je otevřena nonstop, bar do dva.nula nula.
+cs	Budíček v 6.00, snídaně v 6.30, odjezd v 7.15.	Budíček v šest hodin, snídaně v šest třicet, odjezd v sedm patnáct.
+cs	Večerka je ve 22.00.	Večerka je ve dvacet dva.nula nula.
+cs	Táborák zapálíme po 20.00.	Táborák zapálíme po dvacet.nula nula.
+cs	Výlet začíná v 9.00 u autobusu, návrat kolem 17.00.	Výlet začíná v devět hodin u autobusu, návrat kolem sedmnácti hodin.
+cs	Prohlídky zámku začínají každou celou hodinu od 9.00 do 16.00.	Prohlídky zámku začínají každou celou hodinu od devíti hodin do šestnácti hodin.
+cs	Poslední prohlídka vychází v 15.30.	Poslední prohlídka vychází v patnáct třicet.
+cs	Hrad Karlštejn: otevřeno 9.30–17.30, pondělí zavřeno.	Hrad Karlštejn: otevřeno devět třicet až sedmnáct třicet, pondělí zavřeno.
+cs	Dětský den začíná ve 14.00 na náměstí.	Dětský den začíná ve čtrnáct hodin na náměstí.
+cs	Ohňostroj bude odpálen ve 22.00.	Ohňostroj bude odpálen ve dvacet dva.nula nula.
+cs	Silvestrovský přípitek o půlnoci, ohňostroj v 0.15.	Silvestrovský přípitek o půlnoci, ohňostroj v nula patnáct.
+cs	Vánoční trhy jsou otevřeny denně 10.00 až 22.00.	Vánoční trhy jsou otevřeny denně deset.nula nula až dvacet dva nula nula.
+cs	Rozsvícení stromu proběhne 29. 11. v 17.00.	Rozsvícení stromu proběhne dvacátého devátého jedenáctého v sedmnáct.nula nula.
+cs	Půlnoční mše začíná ve 24.00.	Půlnoční mše začíná ve dvacet čtyři.nula nula.
+cs	Volební místnosti se otevírají v pátek ve 14.00 a zavírají ve 22.00.	Volební místnosti se otevírají v pátek ve čtrnáct.nula nula a zavírají ve dvacet dva.nula nula.
+cs	V sobotu se volí od 8.00 do 14.00.	V sobotu se volí od osm.nula nula do čtrnáct.nula nula.
+cs	Zasedání zastupitelstva začne v 16.00.	Zasedání zastupitelstva začne v šestnáct hodin.
+cs	Schůze trvala od 9.00 do 11.45.	Schůze trvala od devíti hodin do jedenáct čtyřicet pět.
+cs	Porada je přesunuta z 10.00 na 13.30.	Porada je přesunuta z deset.nula nula na třináct.třicet.
+cs	Uzávěrka přihlášek je 30. 11. ve 23.59.	Uzávěrka přihlášek je třicátého jedenáctého ve dvacet tři padesát devět.
+cs	Odevzdejte práce do pátku do 12.00.	Odevzdejte práce do pátku do dvanáct.nula nula.
+cs	Zkouška začíná v 8.30 v učebně 205.	Zkouška začíná v osm třicet v učebně dvě stě pět.
+cs	Maturitní písemka trvá 110 minut.	Maturitní písemka trvá sto deset minut.
+cs	Přednáška se koná ve středu v 16.15 v aule.	Přednáška se koná ve středu v šestnáct patnáct v aule.
+cs	Knihovna půjčuje do 18.00, studovna je otevřena do 20.00.	Knihovna půjčuje do osmnáct.nula nula, studovna je otevřena do dvacet.nula nula.
+cs	Děti do 15 let mají vstup zdarma.	Děti do patnáct let mají vstup zdarma.
+cs	Film je přístupný od 12 let.	Film je přístupný od dvanáct let.
+cs	Alkohol prodáváme pouze osobám starším 18 let.	Alkohol prodáváme pouze osobám starším osmnáct let.
+cs	V obci platí rychlost 50 km/h, na dálnici 130 km/h.	V obci platí rychlost padesát kilometrů za hodinu, na dálnici sto třicet kilometrů za hodinu.
+cs	Tunel Blanka je dlouhý 5,5 km.	Tunel Blanka je dlouhý pět celých pět kilometru.
+cs	Zácpa na 12. km dálnice D5 ve směru na Plzeň.	Zácpa na dvanáctém km dálnice D5 ve směru na Plzeň.
+cs	Silnice I/35 je uzavřena od 22.00 do 5.00.	Silnice I/třicet pět je uzavřena od dvacet dva.nula nula do pět.nula nula.
+cs	Parkování zdarma po 18.00 a o víkendu.	Parkování zdarma po osmnáct.nula nula a o víkendu.
+cs	Parkovné 40 Kč/hod., maximálně 2 hodiny.	Parkovné čtyřicet korun/hod., maximálně dvě hodiny.
+cs	Nástup do letadla končí v 11.40 u brány B12.	Nástup do letadla končí v jedenáct čtyřicet u brány B12.
+cs	Odbavení se uzavírá 40 minut před odletem.	Odbavení se uzavírá čtyřicet minut před odletem.
+cs	Let trvá 2.15 hodiny.	Let trvá dva patnáct hodiny.
+cs	Časový posun je +6 hodin.	Časový posun je plus šest hodin.
+cs	V New Yorku je o 6 hodin méně, tedy 13.00.	V New Yorku je o šest hodin méně, tedy třináct.nula nula.
+cs	Koná se v sobotu 12. 12. od 10.00 v tělocvičně.	Koná se v sobotu dvanáctého dvanáctého od deseti hodin v tělocvičně.
+cs	Sběr papíru: pondělí 7.00-8.00 u školy.	Sběr papíru: pondělí sedm.nula nula až osm.nula nula u školy.
+cs	Kroužek keramiky je v úterý od 15.00 do 16.30.	Kroužek keramiky je v úterý od patnácti hodin do šestnáct třicet.
+cs	Trénink začíná v 17.00, sraz v 16.45 v šatně.	Trénink začíná v sedmnáct hodin, sraz v šestnáct čtyřicet pět v šatně.
+cs	Zápis do kroužků do 15. 9.	Zápis do kroužků do patnáctého devátého.
+cs	Hodina tělocviku trvá 45 minut.	Hodina tělocviku trvá čtyřicet pět minut.
+cs	Skóre 21:19 ve třetím setu.	Skóre dvacet jedna devatenáct ve třetím setu.
+cs	Běžec zvládl 10 km za 28.45 minuty.	Běžec zvládl deset kilometrů za dvacet osm celých čtyřicet pět minuty.
+cs	Štafeta 4 x 100 m doběhla v čase 37.10 s.	Štafeta čtyři krát sto metrů doběhla v čase třicet sedm celých deset sekundy.
+cs	Plavec zaplaval 200 m za 1:42.00.	Plavec zaplaval dvě stě metrů za jedna čtyřicet dva.nula nula.
+cs	Dálka: 8.95 m, výška: 2.45 m, tyč: 6.24 m.	Dálka: osm celých devadesát pět metru, výška: dvě celé čtyřicet pět metru, tyč: šest celých dvacet čtyři metru.
+cs	Koule letěla 23.56 m.	Koule letěla dvacet tři celých padesát šest metru.
+cs	Hod diskem: 74.08 m.	Hod diskem: sedmdesát čtyři celých nula osm metru.
+cs	Vzpěrač zvedl 267 kg v nadhozu.	Vzpěrač zvedl dvě stě šedesát sedm kilogramů v nadhozu.
+cs	Biatlonista minul 2 terče z 20.	Biatlonista minul dva terče z dvacet.
+cs	Skokan dolétl na 253,5 m.	Skokan dolétl na dvě stě padesát tři celých pět metru.
+cs	Rychlobruslařka zajela 3 000 m za 3:52.02.	Rychlobruslařka zajela tři tisíce metrů za tři padesát dva.nula dva.
+cs	Formule 1: nejrychlejší kolo 1:18.149.	Formule jedna: nejrychlejší kolo jedna osmnáct.sto čtyřicet devět.
+cs	Na Tour de France se jede 21 etap, celkem 3 400 km.	Na Tour de France se jede dvacet jedna etap, celkem tři tisíce čtyři sta kilometrů.
+cs	Jágr nastřílel v NHL 766 gólů.	Jágr nastřílel v en há el sedm set šedesát šest gólů.
+cs	Zátopek vyhrál v Helsinkách 3 zlaté medaile.	Zátopek vyhrál v Helsinkách tři zlaté medaile.
+cs	Ledecká vyhrála super-G o 0.01 s.	Ledecká vyhrála super-G o nula celých nula jedna sekundy.
+cs	Bolt zaběhl 200 m za 19.19 s.	Bolt zaběhl dvě stě metrů za devatenáct celých devatenáct sekundy.
+cs	Hráč dostal trest na 2 minuty, později 5 + 20.	Hráč dostal trest na dvě minuty, později pět plus dvacet.
+cs	Brankář chytil 34 z 36 střel, úspěšnost 94,4 %.	Brankář chytil třicet čtyři z třicet šest střel, úspěšnost devadesát čtyři celých čtyři procenta.
+cs	Návštěva: 18 432 diváků.	Návštěva: osmnáct tisíc čtyři sta třicet dva diváků.
+cs	Utkání řídil rozhodčí Král, hrálo se od 17.30.	Utkání řídil rozhodčí Král, hrálo se od sedmnáct třicet.
+cs	Odveta se hraje 5. 3. ve 21.00.	Odveta se hraje pátého třetího ve dvacet jedna.nula nula.
+cs	Los proběhne v pondělí ve 12.00 ve Nyonu.	Los proběhne v pondělí ve dvanáct.nula nula ve Nyonu.
+cs	Liga mistrů: Real - Bayern 2:2 (1:0).	Liga mistrů: Real - Bayern dva:dva (jedna:nula).
+cs	MS v hokeji 2024 se konalo v Praze a Ostravě.	em es v hokeji dva tisíce dvacet čtyři se konalo v Praze a Ostravě.
+cs	ZOH 2026 hostí Milán a Cortina.	ZOH dva tisíce dvacet šest hostí Milán a Cortina.
+cs	TJ Sokol pořádá ples 15. 2. od 20.00.	té jé Sokol pořádá ples patnáctého druhého od dvacet.nula nula.
+cs	SK Slavia hraje doma v neděli v 16.00.	es ká Slavia hraje doma v neděli v šestnáct.nula nula.
+cs	FC Baník - AC Sparta, výkop v 19.00.	ef cé Baník - AC Sparta, výkop v devatenáct hodin.
+cs	ATP žebříček vede hráč s 11 830 body.	ATP žebříček vede hráč s jedenáct tisíc osm set třicet body.
+cs	ČT sport vysílá přímý přenos od 14.50.	čé té sport vysílá přímý přenos od čtrnáct padesát.
+cs	Nahrávka pořadu vznikla v roce 1985 v ČST.	Nahrávka pořadu vznikla v roce tisíc devět set osmdesát pět v čé es té.
+cs	Seriál má 39 dílů po 50 minutách.	Seriál má třicet devět dílů po padesát minutách.
+cs	Píseň trvá 3.45 minuty.	Píseň trvá tři celé čtyřicet pět minuty.
+cs	Album vyšlo 1. 6. 1967 a obsahuje 13 skladeb.	Album vyšlo prvního šestého tisíc devět set šedesát sedm a obsahuje třináct skladeb.
+cs	Symfonie č. 9 d moll, op. 125.	Symfonie číslo devět d moll, op. sto dvacet pět.
+cs	Kniha má 320 stran, cena 349 Kč.	Kniha má tři sta dvacet stran, cena tři sta čtyřicet devět korun.
+cs	Film Kolja získal Oscara v roce 1997.	Film Kolja získal Oscara v roce tisíc devět set devadesát sedm.
+cs	Obraz se vydražil za 78,5 mil. Kč.	Obraz se vydražil za sedmdesát osm celých pět milionu korun.
+cs	Stadion pojme 19 370 diváků.	Stadion pojme devatenáct tisíc tři sta sedmdesát diváků.
+cs	Hmotnost: 1,2 kg, rozměry 30 x 20 x 2 cm.	Hmotnost: jedna celá dva kilogramu, rozměry třicet krát dvacet krát dva centimetry.
+cs	Balík do 5 kg stojí 129 Kč.	Balík do pět kilogramů stojí sto dvacet devět korun.
+cs	Dopis do 50 g: 27 Kč.	Dopis do padesát gramů: dvacet sedm korun.
+cs	Zahrada má 800 m², dům 150 m².	Zahrada má osm set čtverečních metrů, dům sto padesát čtverečních metrů.
+cs	Pokoj měří 4,5 x 3,2 m.	Pokoj měří čtyři celé pět krát tři celé dva metru.
+cs	Na 1 m² dejte 50 g osiva.	Na jeden čtvereční metr dejte padesát gramů osiva.
+cs	Zalévejte 2x týdně 10 l vody.	Zalévejte dva x týdně deset litrů vody.
+cs	Dávkování: 1 tableta 3x denně po jídle.	Dávkování: jedna tableta tři x denně po jídle.
+cs	Sirup: 5 ml ráno a večer.	Sirup: pět mililitrů ráno a večer.
+cs	Očkování probíhá ve čtvrtek 8.00-11.00.	Očkování probíhá ve čtvrtek osm.nula nula až jedenáct.nula nula.
+cs	Odběry krve denně od 6.30 do 9.00.	Odběry krve denně od šest třicet do devíti hodin.
+cs	Tep v klidu: 60 až 80 úderů za minutu.	Tep v klidu: šedesát až osmdesát úderů za minutu.
+cs	Novorozenec vážil 3,45 kg a měřil 51 cm.	Novorozenec vážil tři celé čtyřicet pět kilogramu a měřil padesát jedna centimetrů.
+cs	Spala od 22.00 do 6.00, tedy 8 hodin.	Spala od dvaceti dvou hodin do šesti hodin, tedy osm hodin.
+cs	Směna trvá od 6.00 do 14.00, odpolední od 14.00 do 22.00.	Směna trvá od šest.nula nula do čtrnáct.nula nula, odpolední od čtrnáct.nula nula do dvacet dva.nula nula.
+cs	Pracovní doba: 8.00-16.30 s pauzou 30 minut.	Pracovní doba: osm.nula nula až šestnáct.třicet s pauzou třicet minut.
+cs	Výplata přijde 10. dne v měsíci.	Výplata přijde desáté dne v měsíci.
+cs	Úkol č. 3: spočítejte obvod kruhu o poloměru 5 cm.	Úkol číslo tři: spočítejte obvod kruhu o poloměru pět centimetrů.
+cs	Strana 45, cvičení 3 a 4.	Strana čtyřicet pět, cvičení tři a čtyři.
+cs	Vydání 2., doplněné, Praha 2019.	Vydání dva., doplněné, Praha dva tisíce devatenáct.
+cs	§ 12 odst. 3 zákona č. 89/2012 Sb.	paragraf dvanáct odst. tři zákona číslo osmdesát devět/dva tisíce dvanáct Sb.
+cs	Ing. Novák, Ph.D., přednáší v 10.00.	inženýr Novák, Ph.D., přednáší v deset.nula nula.
+cs	MUDr. Dvořáková ordinuje od 7.00.	doktor Dvořáková ordinuje od sedm.nula nula.
+cs	Prof. Hrubý zemřel 12. 3. 2001 ve věku 87 let.	Profesor Hrubý zemřel dvanáctého třetího dva tisíce jedna ve věku osmdesát sedm let.
+en	Welcome to quiz night! Doors open at 6.30, first round at 7.00.	Welcome to quiz night! Doors open at six thirty, first round at seven o'clock.
+en	Tonight's schedule: 7.00 registration, 7.30 round one, 8.45 break.	Tonight's schedule: seven point zero zero registration, seven point three zero round one, eight point four five break.
+en	The break lasts until 9.00.	The break lasts until nine o'clock.
+en	Round two starts at 9.15 sharp.	Round two starts at nine fifteen sharp.
+en	Results will be announced around 10.30.	Results will be announced around ten thirty.
+en	The bar closes at 11.00.	The bar closes at eleven o'clock.
+en	Entry is £5 per person, maximum 6 players per team.	Entry is five pounds per person, maximum six players per team.
+en	Each correct answer is worth 10 points.	Each correct answer is worth ten points.
+en	You have 30 seconds for each question.	You have thirty seconds for each question.
+en	A wrong answer costs you 5 points.	A wrong answer costs you five points.
+en	The winning team takes home a £50 voucher.	The winning team takes home a fifty pounds voucher.
+en	Next quiz: Thursday 14 January at 7.30 pm.	Next quiz: Thursday fourteen January at seven thirty pm.
+en	The train leaves at 6.45 from platform 3.	The train leaves at six forty-five from platform three.
+en	The flight departs at 10.25 and lands at 12.10.	The flight departs at ten twenty-five and lands at twelve ten.
+en	The last bus is at 23.40.	The last bus is at twenty-three forty.
+en	The shop is open from 9.00 to 17.30, Monday to Friday.	The shop is open from nine o'clock to seventeen thirty, Monday to Friday.
+en	The museum opens at 10.00 and the last entry is at 4.30.	The museum opens at ten o'clock and the last entry is at four thirty.
+en	Kick-off is at 3.00 on Saturday.	Kick-off is at three o'clock on Saturday.
+en	The match finished 2-1 after extra time.	The match finished two-one after extra time.
+en	He ran the 100 metres in 9.58 seconds.	He ran the one hundred metres in nine point five eight seconds.
+en	She jumped 2.09 metres.	She jumped two point zero nine metres.
+en	The marathon is 26.2 miles long.	The marathon is twenty-six point two miles long.
+en	The winner finished in 2:01:09.	The winner finished in two oh one oh nine.
+en	Mount Everest is 8,848 metres high.	Mount Everest is eight thousand eight hundred and forty-eight metres high.
+en	The speed of light is about 300,000 km/s.	The speed of light is about three hundred thousand kilometres/s.
+en	Water boils at 100 °C.	Water boils at one hundred degrees Celsius.
+en	Absolute zero is −273.15 °C.	Absolute zero is minus two hundred and seventy-three point one five degrees Celsius.
+en	Pi is approximately 3.14159.	Pi is approximately three point one four one five nine.
+en	The Earth is 4.5 billion years old.	The Earth is four point five billion years old.
+en	The Moon orbits the Earth every 27.3 days.	The Moon orbits the Earth every twenty-seven point three days.
+en	A litre of water weighs 1 kg.	A litre of water weighs one kilogram.
+en	The pound slipped to 1.21 dollars on Monday.	The pound slipped to one point two one dollars on Monday.
+en	The euro traded at 0.86 pounds.	The euro traded at zero point eight six pounds.
+en	Petrol went up by 3.5 pence to 142.9 pence a litre.	Petrol went up by three point five pence to one hundred and forty-two point nine pence a litre.
+en	Tickets cost $12.50 for adults and $6.00 for children.	Tickets cost twelve dollars fifty for adults and six dollars for children.
+en	The painting sold for $450.3 million.	The painting sold for four hundred and fifty point three million dollars.
+en	Inflation rose to 2.7 percent.	Inflation rose to two point seven percent.
+en	The interest rate is 4.25%.	The interest rate is four point two five percent.
+en	World War II lasted from 1939 to 1945.	World War two lasted from nineteen thirty-nine to nineteen forty-five.
+en	The Battle of Hastings took place in 1066.	The Battle of Hastings took place in one thousand and sixty-six.
+en	Henry VIII had 6 wives.	Henry the eighth had six wives.
+en	Queen Victoria reigned for 63 years.	Queen Victoria reigned for sixty-three years.
+en	The Titanic sank on 15 April 1912 at 2.20 in the morning.	The Titanic sank on fifteen April nineteen twelve at two twenty in the morning.
+en	What is 15% of 240?	What is fifteen percent of two hundred and forty?
+en	What is 3.5 times 4?	What is three point five times four?
+en	How many seconds are there in a day? 86,400.	How many seconds are there in a day? eighty-six thousand four hundred.
+en	Convert 2.5 km to metres.	Convert two point five kilometres to metres.
+en	What is the square root of 144?	What is the square root of one hundred and forty-four?
+en	The recipe needs 250 g of flour and 0.5 l of milk.	The recipe needs two hundred and fifty grams of flour and zero point five litres of milk.
+en	Bake at 180 °C for 45 minutes.	Bake at one hundred and eighty degrees Celsius for forty-five minutes.
+en	Breakfast is served from 7.00 to 10.00.	Breakfast is served from seven o'clock to ten o'clock.
+en	Dinner is at 6.30 in the main hall.	Dinner is at six thirty in the main hall.
+en	Check-in from 2.00 pm, check-out by 10.00 am.	Check-in from two o'clock pm, check-out by ten o'clock am.
+en	The meeting was moved from 10.00 to 1.30.	The meeting was moved from ten o'clock to one thirty.
+en	The deadline is 30 November at 23.59.	The deadline is thirty November at twenty-three fifty-nine.
+en	The exam starts at 8.30 in room 205.	The exam starts at eight thirty in room two hundred and five.
+en	The lecture runs from 4.15 to 5.45.	The lecture runs from four fifteen to five forty-five.
+en	The pool is 50 metres long and 2.2 metres deep.	The pool is fifty metres long and two point two metres deep.
+en	The car does 0 to 60 in 3.2 seconds.	The car does zero to sixty in three point two seconds.
+en	The engine produces 150 bhp.	The engine produces one hundred and fifty bhp.
+en	The battery is rated at 12 volts.	The battery is rated at twelve volts.
+en	Tyre pressure should be 2.2 bar.	Tyre pressure should be two point two bar.
+en	The ship weighs 50,000 tonnes.	The ship weighs fifty thousand tonnes.
+en	The screen is 6.1 inches.	The screen is six point one inches.
+en	The temperature dropped to 3.5 degrees.	The temperature dropped to three point five degrees.
+en	It rained 12.4 mm in 24 hours.	It rained twelve point four millimetres in twenty-four hours.
+en	Wind speeds reached 90 mph.	Wind speeds reached ninety miles per hour.
+en	The tower is 330 metres tall.	The tower is three hundred and thirty metres tall.
+en	The river is 6,650 km long.	The river is six thousand six hundred and fifty kilometres long.
+en	The team scored 3.5 points in the final round.	The team scored three point five points in the final round.
+en	Team 7 answered in 0.84 seconds.	Team seven answered in zero point eight four seconds.
+en	Current standings: 1. Owls 34 pts, 2. Foxes 31 pts.	Current standings: one. Owls thirty-four pts, two. Foxes thirty-one pts.
+en	Question 5 of 8, worth 20 points.	Question five of eight, worth twenty points.
+en	Time's up! The correct answer was 42.	Time's up! The correct answer was forty-two.
+en	The correct answer is C, 7.30.	The correct answer is C, seven point three zero.
+en	Answer: at 8.00.	Answer: at eight o'clock.
+en	A) 6.00 B) 7.00 C) 8.00 D) 9.00	A) six point zero zero B) seven point zero zero C) eight point zero zero D) nine point zero zero
+enL	What time does the evening news start?;;6.00;;7.00;;9.30;;10.00	What time does the evening news start? | A. | six point zero zero. | B. | seven point zero zero. | C. | nine point three zero. | D. | ten point zero zero.
+enL	How tall is a basketball hoop?;;2.60 m;;3.05 m;;3.50 m;;2.95 m	How tall is a basketball hoop? | A. | two point six zero metres. | B. | three point zero five metres. | C. | three point five zero metres. | D. | two point nine five metres.
+enL	What is the world record for the 100 m?;;9.58 s;;9.63 s;;9.69 s;;9.72 s	What is the world record for the one hundred metres? | A. | nine point five eight seconds. | B. | nine point six three seconds. | C. | nine point six nine seconds. | D. | nine point seven two seconds.
+enL	How much is a ticket?;;£3.00;;£4.50;;£12.00;;£24.00	How much is a ticket? | A. | three pounds. | B. | four pounds fifty. | C. | twelve pounds. | D. | twenty-four pounds.
+enL	When does the bakery open?;;at 5.00;;at 6.00;;at 7.00;;at 8.00	When does the bakery open? | A. | at five o'clock. | B. | at six o'clock. | C. | at seven o'clock. | D. | at eight o'clock.
+enL	What is 0.5 + 0.25?;;0.75;;0.7;;1.00;;0.55	What is zero point five plus zero point two five? | A. | zero point seven five. | B. | zero point seven. | C. | one point zero zero. | D. | zero point five five.
+enL	How long is a football match?;;60 minutes;;80 minutes;;90 minutes;;120 minutes	How long is a football match? | A. | sixty minutes. | B. | eighty minutes. | C. | ninety minutes. | D. | one hundred and twenty minutes.
+enL	What voltage is a car battery?;;6 volts;;12 volts;;24 volts;;230 volts	What voltage is a car battery? | A. | six volts. | B. | twelve volts. | C. | twenty-four volts. | D. | two hundred and thirty volts.
+enL	When did Apollo 11 launch?;;9.32;;13.32;;15.00;;20.17	When did Apollo eleven launch? | A. | nine point three two. | B. | thirteen point three two. | C. | fifteen point zero zero. | D. | twenty point one seven.
+enL	How heavy is the Eiffel Tower?;;1,000 tonnes;;7,300 tonnes;;10,100 tonnes;;15,000 tonnes	How heavy is the Eiffel Tower? | A. | one thousand tonnes. | B. | seven thousand three hundred tonnes. | C. | ten thousand one hundred tonnes. | D. | fifteen thousand tonnes.
+en	She won the final by 0.01 seconds.	She won the final by zero point zero one seconds.
+en	The fastest lap was 1:18.149.	The fastest lap was one eighteen.one hundred and forty-nine.
+en	She scored 9.75 points on the beam.	She scored nine point seven five points on the beam.
+en	The judges gave him 5.9, 5.8 and 6.0.	The judges gave him five point nine, five point eight and six point zero.
+en	The stock rose from 12.50 to 13.75 dollars.	The stock rose from twelve point five zero to thirteen point seven five dollars.
+en	Prices range from 2.50 to 4.00 pounds.	Prices range from two point five zero to four point zero zero pounds.
+en	The show runs from 7.30 to 10.00.	The show runs from seven thirty to ten o'clock.
+en	Lunch is from 12.00 to 1.30.	Lunch is from twelve o'clock to one thirty.
+en	Arrive at 5.45 for a 6.00 start.	Arrive at five forty-five for a six point zero zero start.
+en	Come to the hall at 7.15 for registration.	Come to the hall at seven fifteen for registration.
+en	He improved his time from 10.12 to 9.98 seconds.	He improved his time from ten point one two to nine point nine eight seconds.
+en	The record went from 2.40 to 2.45 metres.	The record went from two point four zero to two point four five metres.
+en	The pound rose to 1.35 dollars from 1.21 dollars.	The pound rose to one point three five dollars from one point two one dollars.
+en	She was born on 3.5.1990.	She was born on three point five.nineteen ninety.
+en	The earthquake measured 7.8 on the Richter scale.	The earthquake measured seven point eight on the Richter scale.
+en	It struck at 4.31 in the morning.	It struck at four thirty-one in the morning.
+en	The film is 2.5 hours long.	The film is two point five hours long.
+en	The first half ended 1-0.	The first half ended one to zero.
+en	Federer won 6-4, 3-6, 7-6.	Federer won six to four, three to six, seven to six.
+en	The serve was clocked at 144 mph.	The serve was clocked at one hundred and forty-four miles per hour.
+en	He weighed in at 90.5 kg.	He weighed in at ninety point five kilograms.
+en	The bridge is 1.7 miles long.	The bridge is one point seven miles long.
+en	Drive 3.2 miles and turn left.	Drive three point two miles and turn left.
+en	The summit is at 14,505 feet.	The summit is at fourteen thousand five hundred and five feet.
+en	The baby weighed 7.5 pounds.	The baby weighed seven point five pounds.
+en	Add 2.5 litres of water.	Add two point five litres of water.
+en	Store at 2 to 8 degrees.	Store at two to eight degrees.
+en	The office is closed from 12.30 to 1.30 for lunch.	The office is closed from twelve thirty to one thirty for lunch.
+en	Trains run every 15 minutes from 5.30 to midnight.	Trains run every fifteen minutes from five thirty to midnight.
+en	Rule 1: No phones. Rule 2: No shouting out. Rule 3: Have fun.	Rule one: No phones. Rule two: No shouting out. Rule three: Have fun.
+en	Dr. Smith will speak at 10.00 in St. Mary's Hall.	Doctor Smith will speak at ten o'clock in Saint Mary's Hall.
+en	The Rev. John Brown was born in 1820.	The Rev. John Brown was born in eighteen twenty.
+en	No. 10 Downing St. is the Prime Minister's home.	No. ten Downing Street is the Prime Minister's home.
+en	The U.S. declared independence on 4 July 1776.	The U.S. declared independence on four July seventeen seventy-six.
+en	It costs approx. 20p per min.	It costs approximately twenty p per min.
+en	The speed limit is 30 mph in towns and 70 mph on motorways.	The speed limit is thirty miles per hour in towns and seventy miles per hour on motorways.
+cs	Hodnocení od 1.00 do 5.00, film dostal 4.25.	Hodnocení od jedné hodiny do pěti hodin, film dostal čtyři.dvacet pět.
+cs	Laťka ve 2.00, osobní rekord má 2.35.	Laťka ve dvě hodiny, osobní rekord má dva.třicet pět.
+cs	Známka do 2.00 znamená postup, průměr třídy byl 2.45.	Známka do dva.nula nula znamená postup, průměr třídy byl dva.čtyřicet pět.
+cs	Kurz se pohyboval od 24.00 do 25.30.	Kurz se pohyboval od dvacet čtyři.nula nula do dvacet pět celých třicet.
+cs	Cena vstupenek od 5.00 do 9.50.	Cena vstupenek od pěti hodin do devět padesát.
+cs	Verze 2.45 zvládne soubory do 2.00 GB.	Verze dva tečka čtyřicet pět zvládne soubory do dvě celé nula nula gigabajtu.
+cs	Koeficient od 1.00 do 3.00, nejčastěji 1.75.	Koeficient od jedna.nula nula do tři.nula nula, nejčastěji jedna celá sedmdesát pět.
+cs	Výška do 2.00, turnaj se koná v hale.	Výška do dvou hodin, turnaj se koná v hale.
+cs	Skóre od 0.00 do 10.00, porota začne hodnotit po vystoupení.	Skóre od nula.nula nula do deset.nula nula, porota začne hodnotit po vystoupení.
+cs	Po noci v horách klesla teplota do 3.00.	Po noci v horách klesla teplota do tři.nula nula.
+cs	Oběd vyjde do 15.00, s polévkou 16.50.	Oběd vyjde do patnácti hodin, s polévkou šestnáct.padesát.
+cs	Magnituda kolem 6.00, otřesy trvaly 40 sekund ráno.	Magnituda kolem šesti hodin, otřesy trvaly čtyřicet sekund ráno.
+cs	Jeho průměr je kolem 2.00, večer se učí.	Jeho průměr je kolem dvou hodin, večer se učí.
+cs	Stupnice sahá od 1.00 do 10.00.	Stupnice sahá od jedna.nula nula do deset.nula nula.
+cs	Nastavte hodnotu do 5.00.	Nastavte hodnotu do pět.nula nula.
+cs	Tlak udržujte od 2.00 do 3.00.	Tlak udržujte od dva.nula nula do tři.nula nula.
+cs	Hodnota pH kolem 7.00 je neutrální.	Hodnota pH kolem sedm celých nula nula je neutrální.
+cs	Otevřeno od 9.00 do 12.05.	Otevřeno od devíti hodin do dvanáctého pátého.
+cs	Odjezd v 6.00, příjezd v 6.12.	Odjezd v šest hodin, příjezd v šestého dvanáctého.
+cs	Autobus jede v 8.00 a v 8.10.	Autobus jede v osm.nula nula a v osmého desátého.
+cs	Jedeme od 7.00 do 7.10.	Jedeme od sedm.nula nula do sedmého desátého.
+cs	Přijďte v 18.00.	Přijďte v osmnáct.nula nula.
+cs	Přijďte do 18.00.	Přijďte do osmnáct.nula nula.
+cs	Hrajeme po 20.00.	Hrajeme po dvacet nula nula.
+cs	Kolem 17.00 dorazí kapela.	Kolem sedmnáct.nula nula dorazí kapela.
+cs	Před 10.00 nevolejte.	Před deset.nula nula nevolejte.
+cs	Okolo 15.00 bude svačina.	Okolo patnáct.nula nula bude svačina.
+cs	Sejdeme se v 18.00 u vchodu.	Sejdeme se v osmnáct.nula nula u vchodu.
+cs	Kvíz je v 19.00 v sále.	Kvíz je v devatenáct.nula nula v sále.
+cs	Začínáme v 19.00.	Začínáme v devatenáct hodin.
+cs	Zápas se hraje od 20.00.	Zápas se hraje od dvacet.nula nula.
+cs	Dveře se zamykají ve 22.00.	Dveře se zamykají ve dvacet dva.nula nula.
+cs	Autobus přijede ve 14.00 na náměstí.	Autobus přijede ve čtrnáct.nula nula na náměstí.
+cs	Představení v 10.00, 14.00 a 16.30.	Představení v deset hodin, čtrnáct nula nula a šestnáct třicet.
+cs	Vlaky jedou v 9.00, 11.00 a 13.00.	Vlaky jedou v devět.nula nula, jedenáct.nula nula a třináct.nula nula.
+cs	Mše v 8.00, 10.00 a 18.00.	Mše v osm.nula nula, deset.nula nula a osmnáct.nula nula.
+cs	Zvoní se v 7.00, 12.00 a 18.00, vždy 3 minuty.	Zvoní se v sedm.nula nula, dvanáct.nula nula a osmnáct.nula nula, vždy tři minuty.
+cs	Otevřeno od 10.00 - 15.00.	Otevřeno od deseti hodin až patnáct hodin.
+cs	Hrajeme od 18.00-21.00.	Hrajeme od osmnácti hodin až dvacet jedna hodin.
+cs	Úřední hodiny od 8.00 – 11.00.	Úřední hodiny od osmi hodin až jedenáct hodin.
+cs	Směna od 6.00 - 14.30.	Směna od šesti hodin až čtrnáct třicet.
+cs	Sleva platí do 31. 12., pokladna do 16.00.	Sleva platí do třicátého prvního dvanáctého, pokladna do šestnáct.nula nula.
+cs	Dne 5. 3. v 15.00 se sejdeme.	Dne pátého třetího v patnáct.nula nula se sejdeme.
+cs	Uzávěrka je 12. 5. do 12.00.	Uzávěrka je dvanáctého pátého do dvanáct.nula nula.
+cs	Ve 12.00 minuta ticha.	Ve dvanáct.nula nula minuta ticha.
+cs	Ve 12.30 minuta ticha.	Ve dvanáct třicet minuta ticha.
+cs	V 18.30 koruny rozdá princezna.	V osmnáct třicet koruny rozdá princezna.
+cs	V 11.30 body sečteme.	V jedenáct třicet body sečteme.
+cs	Do 12.30 body nesčítáme.	Do dvanáct třicet body nesčítáme.
+cs	Po 20.30 bodů už nepřidáváme.	Po dvacet třicet bodů už nepřidáváme.
+cs	Rohlíky prodával po 2.50 koruny.	Rohlíky prodával po dva padesát koruny.
+cs	Jablka byla po 12.50 korun za kilo.	Jablka byla po dvanáct padesát korun za kilo.
+cs	Akcie se prodávaly po 15.30 koruny.	Akcie se prodávaly po patnáct třicet koruny.
+cs	Káva po 2.50 eura, čaj po 1.90 eura.	Káva po dva padesát eura, čaj po jedna celá devadesát eura.
+cs	Lístky po 1.20 libry.	Lístky po jedna dvacet libry.
+cs	Prodával je po 1.50 dolaru.	Prodával je po jedna celá padesát dolaru.
+cs	Každý tým dostal po 10.30 bodů.	Každý tým dostal po deset třicet bodů.
+cs	Každý dostal po 2.50 bodu.	Každý dostal po dvě celé padesát bodu.
+cs	Rozdával je po 1.50 litru.	Rozdával je po jedna celá padesát litru.
+cs	Pytle po 2.50 tuny.	Pytle po dva padesát tuny.
+cs	Inflace se drží kolem 2.30 procenta.	Inflace se drží kolem dva třicet procenta.
+cs	Úroky od 1.50 procenta ročně.	Úroky od jedna padesát procenta ročně.
+cs	Růst zpomalil do 0.50 procenta.	Růst zpomalil do nula padesát procenta.
+cs	Nezaměstnanost kolem 3.50 procenta.	Nezaměstnanost kolem tři padesát procenta.
+cs	Výška laťky mezi 2.30 metry a 2.45 metry.	Výška laťky mezi dva třicet metry a dvě celé čtyřicet pět metry.
+cs	Rozdíl mezi 10.30 body a 15.50 body je velký.	Rozdíl mezi deset třicet body a patnáct celých padesát body je velký.
+cs	Kurz mezi 1.20 dolary a 1.35 dolary.	Kurz mezi jedna.dvacet dolary a jedna celá třicet pět dolary.
+cs	Mezi 2.30 procenty a 4.50 procenty.	Mezi dva třicet procenty a čtyři celé padesát procenty.
+cs	Teplota mezi 1.30 stupni a 2.50 stupni.	Teplota mezi jedna.třicet stupni a dva.padesát stupni.
+cs	Doběhl před 9.58 sekundami.	Doběhl před devět celých padesát osm sekundami.
+cs	Skončil před 2.30 metry soupeře.	Skončil před dva třicet metry soupeře.
+cs	Skočil do 2.30 metru.	Skočil do dvě celé třicet metru.
+cs	Hloubka od 1.20 metru do 3.50 metru.	Hloubka od jedna celá dvacet metru do tři celé padesát metru.
+cs	Limit kolem 2.30 minuty.	Limit kolem dvě celé třicet minuty.
+cs	Čas se blíží k hranici, kolem 9.58 sekundy.	Čas se blíží k hranici, kolem devět celých padesát osm sekundy.
+cs	Stoupl do 12.30 voltů.	Stoupl do dvanáct celých třicet voltů.
+cs	Napětí od 1.50 voltu do 3.30 voltu.	Napětí od jedna celá padesát voltu do tři celé třicet voltu.
+cs	Článek dává kolem 1.50 voltu.	Článek dává kolem jedna celá padesát voltu.
+cs	Hladina do 0.50 promile je v některých zemích povolena.	Hladina do nula celých padesát promile je v některých zemích povolena.
+cs	Naměřili mu kolem 2.30 promile.	Naměřili mu kolem dvě celé třicet promile.
+cs	Od 1.50 promile hrozí vězení.	Od jedna celá padesát promile hrozí vězení.
+cs	Náklad do 3.50 tuny smí na most.	Náklad do tři celé padesát tuny smí na most.
+cs	Vozidla od 7.50 tuny platí mýto.	Vozidla od sedm celých padesát tuny platí mýto.
+cs	Váha kolem 2.30 tun.	Váha kolem dvě celé třicet tun.
+cs	Lodě ve 2.30 tunách nákladu.	Lodě ve dvě celé třicet tunách nákladu.
+cs	Pneumatiky nahustěte do 2.30 barů.	Pneumatiky nahustěte do dva třicet barů.
+cs	Tlak od 1.50 barů výše.	Tlak od jedna padesát barů výše.
+cs	Tlak do 2.20 bar.	Tlak do dva dvacet bar.
+cs	Tlak kolem 2.20 bar je správný.	Tlak kolem dva dvacet bar je správný.
+cs	Tlak v 2.50 barech.	Tlak v dva padesát barech.
+cs	Displej do 6.50 palce se vejde do kapsy.	Displej do šest padesát palce se vejde do kapsy.
+cs	Úhlopříčka od 5.50 palce do 6.70 palce.	Úhlopříčka od pět padesát palce do šest celých sedmdesát palce.
+cs	Televize kolem 55.00 palců.	Televize kolem padesát pět celých nula nula palců.
+cs	Displeje o velikosti kolem 6.10 palců.	Displeje o velikosti kolem šest deset palců.
+cs	Vedou o 3.50 b. před druhým týmem.	Vedou o tři.padesát b. před druhým týmem.
+cs	Do 10.50 b. je to nedostatečná.	Do deset padesát b. je to nedostatečná.
+cs	Od 15.30 b. je to jednička.	Od patnáct třicet b. je to jednička.
+cs	Program: 17.30 bar otevřen, 18.00 kvíz, 21.30 vyhlášení.	Program: sedmnáct třicet bar otevřen, osmnáct.nula nula kvíz, dvacet jedna.třicet vyhlášení.
+cs	17.30 bar, 18.30 první kolo, 20.15 přestávka.	sedmnáct.třicet bar, osmnáct.třicet první kolo, dvacet.patnáct přestávka.
+cs	Od 17.30 bar otevřen.	Od sedmnáct třicet bar otevřen.
+cs	V 18.30 bar zavírá.	V osmnáct třicet bar zavírá.
+cs	Ve 20.30 bar otevírá.	Ve dvacet třicet bar otevírá.
+cs	Do 23.30 bar nalévá.	Do dvacet tři třicet bar nalévá.
+cs	Do 22.00 bar nalévá.	Do dvacet dva.nula nula bar nalévá.
+cs	Od 20.30 bary praskají ve švech.	Od dvacet třicet bary praskají ve švech.
+cs	Do 2.00 barů chodit nebudeme.	Do dva.nula nula barů chodit nebudeme.
+cs	V 19.30 barech začíná happy hour.	V devatenáct třicet barech začíná happy hour.
+cs	Okolo 22.30 baru bylo plno.	Okolo dvacet dva třicet baru bylo plno.
+cs	18.30 Bar U Lípy, 20.00 Klub Fléda.	osmnáct.třicet Bar U Lípy, dvacet.nula nula Klub Fléda.
+cs	V 9.30 palec nahoru pro všechny.	V devět třicet palec nahoru pro všechny.
+cs	Ve 20.30 palce držíme našim.	Ve dvacet třicet palce držíme našim.
+cs	Do 20.30 palce držte!	Do dvacet třicet palce držte!
+cs	Od 18.30 palce nahoru.	Od osmnáct třicet palce nahoru.
+cs	Program: 16.30 palce nahoru, 17.15 losování.	Program: šestnáct třicet palce nahoru, sedmnáct.patnáct losování.
+cs	V 19.30 Promile zahraje k tanci.	V devatenáct třicet Promile zahraje k tanci.
+cs	Od 20.30 Promile Band.	Od dvacet třicet Promile Band.
+cs	21.30 Promile, 22.45 Tři sestry.	dvacet jedna.třicet Promile, dvacet dva.čtyřicet pět Tři sestry.
+cs	V 10.30 Tuna zpívá na hlavní scéně.	V deset třicet Tuna zpívá na hlavní scéně.
+cs	Do 6.30 tunel neprojedete.	Do šest třicet tunel neprojedete.
+cs	Ve 22.30 tunel uzavřeli.	Ve dvacet dva třicet tunel uzavřeli.
+cs	Od 22.30 tunel Blanka zavřen.	Od dvacet dva třicet tunel Blanka zavřen.
+cs	20.30 tunel uzavřen, 5.30 otevřen.	dvacet.třicet tunel uzavřen, pět.třicet otevřen.
+cs	V 18.30 Volt hraje v klubu.	V osmnáct třicet Volt hraje v klubu.
+cs	19.30 Volt, 21.00 Kabát.	devatenáct.třicet Volt, dvacet jedna.nula nula Kabát.
+cs	V 11.30 korunovace krále.	V jedenáct třicet korunovace krále.
+cs	10.30 korunovace, 12.15 hostina.	deset.třicet korunovace, dvanáct.patnáct hostina.
+cs	V 16.30 Barbora přednáší.	V šestnáct třicet Barbora přednáší.
+cs	15.30 Barbora Špotáková, 16.15 autogramiáda.	patnáct.třicet Barbora Špotáková, šestnáct.patnáct autogramiáda.
+cs	V 9.30 bodování, v 10.15 výsledky.	V devět třicet bodování, v deset patnáct výsledky.
+cs	Možnosti: a. 18.30 b. 19.30 c. 20.30	Možnosti: a. osmnáct.třicet b. devatenáct.třicet c. dvacet.třicet
+cs	Varianty: a. v 7.30 b. v 8.30 c. v 9.30	Varianty: a. v sedm třicet b. v osm třicet c. v devět třicet
+cs	Skupina a. hraje v 16.30 b. skupina v 17.30.	Skupina a. hraje v šestnáct třicet b. skupina v sedmnáct třicet.
+cs	Kdy začíná? a. 17.15 b. 18.15 c. 19.15	Kdy začíná? a. sedmnáct.patnáct b. osmnáct.patnáct c. devatenáct.patnáct
+cs	Začátek v 18.30\\nbar otevřen od 17.00	Začátek v osmnáct třicet\\nbar otevřen od sedmnácti hodin
+cs	Sraz v 17.30\\nbody se sčítají po každém kole	Sraz v sedmnáct třicet\\nbody se sčítají po každém kole
+cs	Start 9.30\\npalce nahoru!	Start devět třicet\\npalce nahoru!
+cs	Od 18.00 voltů přibývá.	Od osmnáct celých nula nula voltů přibývá.
+cs	Do 12.00 tun uhlí denně.	Do dvanáct celých nula nula tun uhlí denně.
+cs	Do 6.00 palců je to malý displej.	Do šest.nula nula palců je to malý displej.
+cs	Od 2.00 barů výše hrozí prasknutí.	Od dva.nula nula barů výše hrozí prasknutí.
+cs	Do 1.00 promile je pokuta nižší.	Do jedna celá nula nula promile je pokuta nižší.
+cs	Od 14.00 volty neměříme, začne oběd.	Od čtrnácti hodin volty neměříme, začne oběd.
+cs	V 15.00 palce nahoru, koná se losování.	V patnáct hodin palce nahoru, koná se losování.
+cs	Výkon od 10.00 do 12.00 voltů.	Výkon od deset.nula nula do dvanáct celých nula nula voltů.
+cs	Nosnost od 3.00 do 5.00 tun.	Nosnost od tři.nula nula do pět celých nula nula tun.
+cs	Úhlopříčky od 5.00 do 7.00 palců.	Úhlopříčky od pět.nula nula do sedm.nula nula palců.
+cs	Tlak od 2.00 do 3.00 barů.	Tlak od dva.nula nula do tři.nula nula barů.
+cs	Limit od 0.00 do 0.50 promile.	Limit od nula.nula nula do nula celých padesát promile.
+cs	TURNAJ ATP. FINÁLE V 18.30.	Turnaj ATP. finále v osmnáct třicet.
+cs	TENISTÉ ATP. A WTA HRAJÍ V PRAZE.	Tenisté ATP. a WTA hrají v praze.
+cs	OVOCE, ZELENINA ATP. NAJDETE U VCHODU.	Ovoce, zelenina ATP. najdete u vchodu.
+cs	HODINA AJ. ZAČÍNÁ V 8.00.	Hodina AJ. začíná v osm hodin.
+cs	NOŽE, VIDLIČKY AJ. PŘÍBORY.	Nože, vidličky AJ. příbory.
+cs	HRAJE ZA TJ. SOKOL BRNO.	Hraje za té jé. Sokol brno.
+cs	ZAČÁTEK V 18.30, TJ. ZA HODINU.	Začátek v osmnáct třicet, té jé. za hodinu.
+cs	TJ. SLAVOJ - TJ. JISKRA 2:1.	té jé. Slavoj - té jé. Jiskra dva:jedna.
+cs	VYHRÁL MJ. I ZLATOU MEDAILI.	Vyhrál em jé. i zlatou medaili.
+cs	MJ. BYL TAKÉ MALÍŘEM.	em jé. byl také malířem.
+cs	UČÍ ČJ., AJ. A NJ.	Učí čé jé., AJ. a en jé.
+cs	PES, KOČKA ATP.	Pes, kočka ATP.
+cs	KVÍZ V TJ. LOKOMOTIVA OD 19.00.	Kvíz v té jé. Lokomotiva od devatenáct.nula nula.
+cs	Hraje za TJ. Sokol.	Hraje za té jé. Sokol.
+cs	Jablka, hrušky atp. prodáváme do 18.00.	Jablka, hrušky a tak podobně prodáváme do osmnáct.nula nula.
+cs	Začátek v 18.00, tj. za hodinu.	Začátek v osmnáct hodin, to jest za hodinu.
+csL	Kdy začíná kvíz?;;v 18.00;;v 19.00;;ve 20.00;;ve 21.00	Kdy začíná kvíz? | Á. | v osmnáct hodin. | Bé. | v devatenáct hodin. | Cé. | ve dvacet hodin. | Dé. | ve dvacet jedna hodin.
+csL	Do kdy je otevřeno?;;do 18.00;;do 20.00;;do 22.00;;do 24.00	Do kdy je otevřeno? | Á. | do osmnácti hodin. | Bé. | do dvaceti hodin. | Cé. | do dvaceti dvou hodin. | Dé. | do dvacet čtyři.nula nula.
+csL	Od kdy se hraje?;;od 17.00;;od 18.00;;od 19.00;;od 20.00	Od kdy se hraje? | Á. | od sedmnácti hodin. | Bé. | od osmnácti hodin. | Cé. | od devatenácti hodin. | Dé. | od dvaceti hodin.
+csL	Jak vysoko je laťka?;;ve 2.00;;ve 2.10;;ve 2.20;;ve 2.30	Jak vysoko je laťka? | Á. | ve dva.nula nula. | Bé. | ve dva deset. | Cé. | ve dva dvacet. | Dé. | ve dva třicet.
+csL	Do jaké hodnoty je známka výborná?;;do 1.00;;do 1.50;;do 2.00;;do 2.50	Do jaké hodnoty je známka výborná? | Á. | do jedna.nula nula. | Bé. | do jedna padesát. | Cé. | do dva.nula nula. | Dé. | do dva padesát.
+csL	Kolik stojí oběd?;;do 15.00;;do 20.00;;do 25.00;;do 30.00	Kolik stojí oběd? | Á. | do patnáct.nula nula. | Bé. | do dvacet.nula nula. | Cé. | do dvacet pět celých nula nula. | Dé. | do třicet celých nula nula.
+csL	Od jaké ceny je doprava zdarma?;;od 5.00;;od 10.00;;od 15.00;;od 20.00	Od jaké ceny je doprava zdarma? | Á. | od pět.nula nula. | Bé. | od deset.nula nula. | Cé. | od patnáct.nula nula. | Dé. | od dvacet.nula nula.
+csL	V kolik odjíždí vlak?;;v 7.00;;v 8.00;;v 9.00;;v 10.00	V kolik odjíždí vlak? | Á. | v sedm hodin. | Bé. | v osm hodin. | Cé. | v devět hodin. | Dé. | v deset hodin.
+csL	Jaký tlak je správný?;;do 2.00;;do 3.00;;kolem 2.20 bar;;kolem 2.50 barů	Jaký tlak je správný? | Á. | do dva.nula nula. | Bé. | do tři.nula nula. | Cé. | kolem dva dvacet bar. | Dé. | kolem dva padesát barů.
+csL	Kdy otevírá bar?;;17.30 bar;;v 18.00;;po 19.00;;kolem 20.00	Kdy otevírá bar? | Á. | sedmnáct třicet bar. | Bé. | v osmnáct hodin. | Cé. | po devatenáct nula nula. | Dé. | kolem dvaceti hodin.
+csL	Po kolika bodech se dělí?;;po 10.00;;po 15.00;;po 20.00;;po 25.00	Po kolika bodech se dělí? | Á. | po deset.nula nula. | Bé. | po patnáct.nula nula. | Cé. | po dvacet.nula nula. | Dé. | po dvacet pět celých nula nula.
+csL	Jaké napětí snese?;;do 5.00 voltů;;do 12.00 voltů;;do 24.00 voltů;;do 230.00 voltů	Jaké napětí snese? | Á. | do pět celých nula nula voltů. | Bé. | do dvanáct celých nula nula voltů. | Cé. | do dvacet čtyři celých nula nula voltů. | Dé. | do dvě stě třicet celých nula nula voltů.
+csL	Kdy se koná finále?;;15.00;;v 17.00;;do 19.00;;po 21.00	Kdy se koná finále? | Á. | patnáct nula nula. | Bé. | v sedmnáct hodin. | Cé. | do devatenácti hodin. | Dé. | po dvacet jedna nula nula.
+csL	Jakou hmotnost unese?;;do 1.00 tuny;;do 2.50 tuny;;do 3.50 tun;;do 12.00 tun	Jakou hmotnost unese? | Á. | do jedna celá nula nula tuny. | Bé. | do dvě celé padesát tuny. | Cé. | do tři celé padesát tun. | Dé. | do dvanáct celých nula nula tun.
+csL	Kam až skočil?;;do 2.00;;do 2.15;;do 2.30;;do 2.45	Kam až skočil? | Á. | do dva.nula nula. | Bé. | do dva patnáct. | Cé. | do dva třicet. | Dé. | do dva čtyřicet pět.
+csL	Na kolik hodin si nařídíte budík?;;na 5.00;;na 6.00;;v 7.00;;do 8.00	Na kolik hodin si nařídíte budík? | Á. | na pět.nula nula. | Bé. | na šest.nula nula. | Cé. | v sedm.nula nula. | Dé. | do osm.nula nula.
+en	At 7.30 points table will be shown.	At seven point three zero points table will be shown.
+en	At 8.30 points will be added up.	At eight point three zero points will be added up.
+en	From 8.30 points are doubled.	From eight point three zero points are doubled.
+en	From 9.00 to 17.00 seconds count.	From nine point zero zero to seventeen point zero zero seconds count.
+en	Kick-off at 3.00 pounds 5 entry.	Kick-off at three point zero zero pounds five entry.
+en	At 10.30 bar staff take a break.	At ten point three zero bar staff take a break.
+en	From 9.30 bar snacks are half price.	From nine point three zero bar snacks are half price.
+en	At 11.00 bar closes.	At eleven point zero zero bar closes.
+en	The quiz starts at 7.30 bar opens at 6.30.	The quiz starts at seven point three zero bar opens at six thirty.
+en	At 8.15 second round begins.	At eight point one five second round begins.
+en	At 3.45 second half kicks off.	At three point four five second half kicks off.
+en	7.30 first round, at 8.15 second round, at 9.00 results.	seven point three zero first round, at eight point one five second round, at nine o'clock results.
+en	At 2.30 degree ceremony begins.	At two point three zero degree ceremony begins.
+en	At 11.00 minute of silence.	At eleven point zero zero minute of silence.
+en	At 9.00 yard sale opens.	At nine point zero zero yard sale opens.
+en	At 8.00 Euro 2024 final kicks off.	At eight point zero zero Euro twenty twenty-four final kicks off.
+en	At 8.00 Miles Davis tribute band plays.	At eight point zero zero Miles Davis tribute band plays.
+en	From 9.00 to 11.00 Miles will be on the decks.	From nine point zero zero to eleven point zero zero Miles will be on the decks.
+en	At 9.15 Point Break is screened in hall 2.	At nine point one five Point Break is screened in hall two.
+en	At 11.15 Minute to Win It game.	At eleven point one five Minute to Win It game.
+en	At 9.30 Feet First dance class.	At nine point three zero Feet First dance class.
+en	At 6.30 Bar Italia opens.	At six point three zero Bar Italia opens.
+en	At 7.45 point values double.	At seven point four five point values double.
+en	From 7.30 to 9.00 points are doubled.	From seven point three zero to nine point zero zero points are doubled.
+en	From 8.00-9.00 bar is closed.	From eight point zero zero to nine point zero zero bar is closed.
+en	Doors at 7.00, from 7.30 pound a pint.	Doors at seven o'clock, from seven point three zero pound a pint.
+en	Come at 6.45 metres from the entrance is the desk.	Come at six point four five metres from the entrance is the desk.
+en	Meet at 5.30 feet permitting.	Meet at five point three zero feet permitting.
+en	At 12.00 Tons of Fun play the main stage.	At twelve point zero zero Tons of Fun play the main stage.
+en	Move to 7.30 seconds later he scored.	Move to seven point three zero seconds later he scored.
+en	Sterling fell to 1.21 dollars.	Sterling fell to one point two one dollars.
+en	He ran at 9.58 seconds pace.	He ran at nine point five eight seconds pace.
+en	The bar was raised to 2.45 metres.	The bar was raised to two point four five metres.
+en	The lead grew from 2.30 to 4.15 seconds.	The lead grew from two point three zero to four point one five seconds.
+en	Prices from 4.20 to 3.80 pounds.	Prices from four point two zero to three point eight zero pounds.
+en	It dropped from 10.00 to 15.00 dollars.	It dropped from ten point zero zero to fifteen point zero zero dollars.
+en	She improved to 7.30 points.	She improved to seven point three zero points.
+en	The rate went to 4.25 percent.	The rate went to four point two five percent.
+en	It rose from 1.50 to 2.30 degrees.	It rose from one point five zero to two point three zero degrees.
+en	Pressure went from 2.00 to 2.20 bar.	Pressure went from two point zero zero to two point two zero bar.
+en	The load went from 1.50 to 3.50 tonnes.	The load went from one point five zero to three point five zero tonnes.
+en	At 7.30 the first round begins.	At seven thirty the first round begins.
+en	From 9.00 to 17.00 on weekdays.	From nine o'clock to seventeen o'clock on weekdays.
+en	Open from 9.00 to 5.30.	Open from nine o'clock to five thirty.
+en	The talk moved to 3.15.	The talk moved to three fifteen.
+en	We meet at 6.00 sharp.	We meet at six o'clock sharp.
+en	At 6.00 pm points will be tallied.	At six o'clock pm points will be tallied.
+en	At 6.00, points will be tallied.	At six o'clock, points will be tallied.
+en	8.15 second round	eight point one five second round
+en	7.30 bar opens, 8.00 quiz starts.	seven point three zero bar opens, eight point zero zero quiz starts.
+en	9.00 points tally and prizes.	nine point zero zero points tally and prizes.
+en	The train to 10.15 minutes late.	The train to ten point one five minutes late.
+en	He got to 5.30 miles before stopping.	He got to five point three zero miles before stopping.
+en	It sells at 2.50 euros.	It sells at two point five zero euros.
+en	Shares closed at 12.50 pence.	Shares closed at twelve point five zero pence.
+en	He stands at 6.20 feet.	He stands at six point two zero feet.
+en	Voltage rose to 3.30 volts.	Voltage rose to three point three zero volts.
+en	From 1.20 inches to 2.40 inches.	From one point two zero inches to two point four zero inches.
+en	at 10.00 points each	at ten point zero zero points each
+en	Teams tied at 10.30 points.	Teams tied at ten point three zero points.
+en	Tied at 7.30 points apiece going into the last round.	Tied at seven point three zero points apiece going into the last round.
+enL	When does round two start?;;at 8.15;;at 8.15 second;;at 8.30;;at 9.00	When does round two start? | A. | at eight fifteen. | B. | at eight point one five second. | C. | at eight thirty. | D. | at nine o'clock.
+enL	What did the pound fall to?;;to 1.21 dollars;;to 1.35 dollars;;to 1.00 dollars;;to 2.00 dollars	What did the pound fall to? | A. | to one point two one dollars. | B. | to one point three five dollars. | C. | to one point zero zero dollars. | D. | to two point zero zero dollars.
+enL	When does the bar open?;;at 6.30;;at 7.00;;from 7.30 bar;;at 8.00	When does the bar open? | A. | at six thirty. | B. | at seven o'clock. | C. | from seven point three zero bar. | D. | at eight o'clock.
+enL	How fast did he run?;;at 9.58 seconds;;at 10.00 seconds;;at 10.30 seconds;;at 11.00 seconds	How fast did he run? | A. | at nine point five eight seconds. | B. | at ten point zero zero seconds. | C. | at ten point three zero seconds. | D. | at eleven point zero zero seconds.
+cs	V 18.00 večeře, ve 20.00 kvíz.	V osmnáct hodin večeře, ve dvacet hodin kvíz.
+cs	Od 12.00 oběd, od 13.00 volno.	Od dvanácti hodin oběd, od třinácti hodin volno.
+cs	Do 10.00 snídaně.	Do deseti hodin snídaně.
+cs	V poledne, tedy ve 12.00.	V poledne, tedy ve dvanáct hodin.
+cs	O půlnoci, tedy v 0.00, končíme.	O půlnoci, tedy v nula hodin, končíme.
+cs	Hodnocení od 1.00 do 5.00.\\nZačátek v 18.30.	Hodnocení od jedné hodiny do pěti hodin.\\nZačátek v osmnáct třicet.
+cs	Body: od 0.00 do 10.00. Kvíz začne po přestávce.	Body: od nula.nula nula do deset.nula nula. Kvíz začne po přestávce.
+cs	Známka od 1.00 do 5.00, zkouška se koná v pátek.	Známka od jedna.nula nula do pět.nula nula, zkouška se koná v pátek.
+cs	Limit do 2.00, noční provoz omezen.	Limit do dvou hodin, noční provoz omezen.
+cs	Výška ve 2.00 je základní, soutěž ráno začala deštěm.	Výška ve dvě hodiny je základní, soutěž ráno začala deštěm.
+cs	Ve 2.00 ráno se posouvá čas.	Ve dvě hodiny ráno se posouvá čas.
+cs	Kolem 3.00 v noci se probudil.	Kolem tří hodin v noci se probudil.
+cs	Do 6.00 ráno je klid.	Do šesti hodin ráno je klid.
+cs	Od 22.00 večer do 6.00 ráno.	Od dvaceti dvou hodin večer do šesti hodin ráno.
+cs	V 0.00 začíná nový den.	V nula hodin začíná nový den.
+cs	Ve 24.00 zavíráme.	Ve dvacet čtyři.nula nula zavíráme.
+cs	Do 25.00 to nestihne.	Do dvacet pět celých nula nula to nestihne.
+cs	Sraz v 8.00 hod. před školou.	Sraz v osm hodin před školou.
+cs	Začátek v 18.00 h.	Začátek v osmnáct hodin.
+cs	Otevřeno od 8.00 hodin.	Otevřeno od osmi hodin.
+cs	V 15.00 metrech hloubky.	V patnáct celých nula nula metrech hloubky.
+cs	Ve 3.00 metrech je laťka.	Ve tři celé nula nula metrech je laťka.
+cs	Do 10.00 sekund to zvládne jen málokdo.	Do deset celých nula nula sekund to zvládne jen málokdo.
+cs	Do 100.00 korun se vejdete.	Do sto celých nula nula korun se vejdete.
+cs	Po 15.00 bodech vede tým Sovy.	Po patnáct celých nula nula bodech vede tým Sovy.
+cs	V 1.50 metru je laťka pro děti.	V jedna celá padesát metru je laťka pro děti.
+cs	Od 2.00 barů se ventil otevírá, zavírá při 1.50 baru.	Od dvou hodin barů se ventil otevírá, zavírá při jedna.padesát baru.
+cs	Otevírá v 9.00.	Otevírá v devět hodin.
+cs	Koná se v 17.00.	Koná se v sedmnáct hodin.
+cs	Skončí kolem 22.00.	Skončí kolem dvaceti dvou hodin.
+cs	Hodnocení od 1.00 do 5.00 skončí v pátek.	Hodnocení od jedné hodiny do pěti hodin skončí v pátek.
+cs	17.30 - bar otevřen, 18.30 kvíz.	sedmnáct.třicet - bar otevřen, osmnáct.třicet kvíz.
+cs	17.30: bar otevřen, 18.30: kvíz.	sedmnáct.třicet: bar otevřen, osmnáct.třicet: kvíz.
+cs	17.30 hod. bar otevřen.	sedmnáct třicet hodin bar otevřen.
+cs	18.00 bar, 19.00 kvíz, 22.00 vyhlášení.	osmnáct.nula nula bar, devatenáct.nula nula kvíz, dvacet dva.nula nula vyhlášení.
+cs	Bar 17.30, kvíz 18.30.	Bar sedmnáct.třicet, kvíz osmnáct.třicet.
+cs	19.30 bary otevřeny, 23.45 zavírají.	devatenáct.třicet bary otevřeny, dvacet tři.čtyřicet pět zavírají.
+cs	Harmonogram:\\n17.30 bar a občerstvení\\n18.30 první kolo\\n21.45 vyhlášení	Harmonogram:\\n17.třicet bar a občerstvení\\n18.třicet první kolo\\n21.čtyřicet pět vyhlášení
+cs	Sraz 17.30 bar Na Rohu.	Sraz sedmnáct třicet bar Na Rohu.
+cs	Začátek 19.30 bar Dno, vstup volný.	Začátek devatenáct třicet bar Dno, vstup volný.
+cs	16.30 palec nahoru, 17.45 konec.	šestnáct.třicet palec nahoru, sedmnáct.čtyřicet pět konec.
+cs	9.30 tuny uhlí vyjíždějí z dolu.	devět celých třicet tuny uhlí vyjíždějí z dolu.
+cs	18.30 voltů.	osmnáct celých třicet voltů.
+cs	14.30 promile.	čtrnáct celých třicet promile.
+cs	12.30 minuta ticha, 13.15 oběd.	dvanáct celých třicet minuta ticha, třináct.patnáct oběd.
+cs	18.30 body sečteme, 18.45 vyhlášení.	osmnáct celých třicet body sečteme, osmnáct.čtyřicet pět vyhlášení.
+cs	10.30 koruny pro vítěze, 11.15 focení.	deset celých třicet koruny pro vítěze, jedenáct.patnáct focení.
+cs	a) 18.30 b) 19.30 c) 20.30	a) osmnáct.třicet b) devatenáct.třicet c) dvacet.třicet
+cs	a. 2.30 b. 3.45 c. 4.15	a. dva.třicet b. tři.čtyřicet pět c. čtyři.patnáct
+cs	Odpovědi: a. 12.30 b. 13.30	Odpovědi: a. dvanáct.třicet b. třináct.třicet
+cs	1. 18.30 b. kolo, 2. 19.30 c. kolo	jedna. osmnáct.třicet b. kolo, dva. devatenáct.třicet c. kolo
+cs	Trénink 16.30 b. tým, 17.45 a. tým.	Trénink šestnáct.třicet b. tým, sedmnáct.čtyřicet pět a. tým.
+cs	Pořadí: 1. Sovy 34.50 b. 2. Lišky 31.25 b.	Pořadí: jedna. Sovy třicet čtyři celých padesát b. dva. Lišky třicet jedna celých dvacet pět b.
+cs	Čas 9.58 b. nedostal nikdo.	Čas devět.padesát osm b. nedostal nikdo.
+cs	Ve 20.30 bar.	Ve dvacet třicet bar.
+cs	Na 17.30 bar objednal.	Na sedmnáct.třicet bar objednal.
+cs	Kolem 21.30 bar praskal ve švech.	Kolem dvacet jedna třicet bar praskal ve švech.
+cs	Před 17.30 bar nenalévá.	Před sedmnáct třicet bar nenalévá.
+cs	Mezi 17.30 a 18.30 bar nenalévá.	Mezi sedmnáct třicet a osmnáct třicet bar nenalévá.
+cs	O 17.30 bar.	O sedmnáct.třicet bar.
+cs	Koncerty: 19.30 Promile, 20.45 Volt, 22.15 Tuna.	Koncerty: devatenáct.třicet Promile, dvacet.čtyřicet pět Volt, dvacet dva.patnáct Tuna.
+cs	20.45 Volt	dvacet.čtyřicet pět Volt
+cs	22.15 Tuna	dvacet dva.patnáct Tuna
+cs	22.15 tuna	dvacet dva celých patnáct tuna
+cs	Otevřeno: restaurace 11.30, bar 17.30.	Otevřeno: restaurace jedenáct.třicet, bar sedmnáct.třicet.
+cs	17.30 bar otevírá, kvíz začíná v 18.30.	sedmnáct.třicet bar otevírá, kvíz začíná v osmnáct třicet.
+en	7.30 bar opens, 8.15 quiz starts.	seven point three zero bar opens, eight point one five quiz starts.
+en	6.30 bar, 7.30 quiz, 10.15 results.	six point three zero bar, seven point three zero quiz, ten point one five results.
+en	Bar opens 6.30, quiz 7.30.	Bar opens six point three zero, quiz seven point three zero.
+en	At 6.30 bar opens.	At six point three zero bar opens.
+en	Quiz at 7.30 bar at 6.30.	Quiz at seven point three zero bar at six thirty.
+en	Meet at 6.30 bar side.	Meet at six point three zero bar side.
+en	Doors at 6.45 second floor.	Doors at six point four five second floor.
+en	At 8.15 second round begins after the break.	At eight point one five second round begins after the break.
+en	Starts at 7.30 points for punctuality.	Starts at seven point three zero points for punctuality.
+en	We start at 7.30 Miles will host.	We start at seven point three zero Miles will host.
+en	On stage at 8.30 Miles Davis tribute.	On stage at eight point three zero Miles Davis tribute.
+en	Screening at 9.15 Point Break.	Screening at nine point one five Point Break.
+en	We leave at 5.30 minutes after the bell.	We leave at five point three zero minutes after the bell.
+en	Round two is at 8.15 second floor bar.	Round two is at eight point one five second floor bar.

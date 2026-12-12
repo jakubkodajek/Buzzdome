@@ -614,7 +614,7 @@ fn is_measure_word(word: &str) -> bool {
     const FEMININE_ENDINGS: &[&str] = &["", "a", "y", "u", "ách", "ám", "ami"];
     const OTHER: &[&str] = &[
         "procent", "procenta", "procento", "procentech", "procentům", "procentu", "procenty", "eur", "euro", "eura", "eurech", "eurům", "eury", "liber", "stupeň", "stupně", "stupňů", "stupních", "stupňům",
-        "promile", "bar", "bary", "barů", "barech", "palec", "palce", "palců", "palcích", "palcům",
+        "promile",
     ];
     let inflected = |stems: &[&str], endings: &[&str]| stems.iter().any(|stem| word.strip_prefix(stem).is_some_and(|ending| endings.contains(&ending)));
     OTHER.contains(&word) || inflected(MASCULINE, MASCULINE_ENDINGS) || inflected(FEMININE, FEMININE_ENDINGS)
@@ -2423,6 +2423,15 @@ impl Reader {
             self.out.push_str(" až ");
             return to;
         }
+        // "at 4.20-3.80 pounds": English decimals either side before a measure's word are
+        // a range whichever way it runs, "to" as main reads it (BF559).
+        if !self.is_czech() && (mark == '–' || (mark == '-' && !spaced)) && dotted_left && tail(right_end) {
+            let after = self.digits(right_end + 1).1;
+            if next_word(&self.chars[after..]).is_some_and(|word| is_english_measure_word(&word.to_lowercase())) {
+                self.out.push_str(" to ");
+                return to;
+            }
+        }
         // "Prohrál 3-6", "Lakers vyhráli 112–108": a score, its numbers said one after the other.
         if !spaced && matches!(mark, '-' | '–') && self.a_score(dash) {
             self.out.push_str(if self.is_czech() { " " } else { " to " });
@@ -3069,9 +3078,15 @@ impl Reader {
     fn measured_at(&self, at: usize) -> bool {
         self.unit_at(at).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod."))
             || matches!(self.at(self.past_space(at)), Some('%' | '‰' | '°'))
-            || next_word(&self.chars[at..]).is_some_and(|word| is_measure_word(&word.to_lowercase()))
-            // "Vyhrál o 2.00 b.": the points shortened.
-            || (self.at(self.past_space(at)) == Some('b') && self.at(self.past_space(at) + 1) == Some('.') && self.past_space(at) > at)
+            || self.measure_word_at(at).is_some()
+    }
+
+    /// The word of a measure right after `at` ("metrech", "sekund"), written
+    /// in small letters: a capital one is a name ("18.30 Bar U Lípy",
+    /// "19.30 Promile"), and a text in capitals is in small letters by now
+    /// (`unshouted`) (BF557).
+    fn measure_word_at(&self, at: usize) -> Option<String> {
+        next_word(&self.chars[at..]).filter(|word| word.chars().all(|c| !c.is_uppercase()) && is_measure_word(word))
     }
 
     /// Whether a word of a measure follows the "H.MM" from `i` to `at`:
@@ -3107,8 +3122,8 @@ impl Reader {
         if !self.measured_at(at) {
             return false;
         }
-        let Some(word) = next_word(&self.chars[at..]).map(|word| word.to_lowercase()).filter(|word| is_measure_word(word)) else {
-            // A unit, "%", "°" or "b.".
+        let Some(word) = self.measure_word_at(at) else {
+            // A unit, "%" or "°".
             return true;
         };
         let spaced = self.chars[..i].last().is_some_and(|c| is_space(*c));
@@ -3122,12 +3137,12 @@ impl Reader {
         match preposition.as_str() {
             // The locative: "ve 3.00 metrech", "po 15.00 bodech", "v 1.50 metru".
             "v" | "ve" | "po" => ends(&["ech", "ách", "ích"]) || (!feminine && word.ends_with('u')),
-            // The genitive: "do 10.00 sekund", "od 2.00 barů", "kolem 1.50 metru", "do 1.50 minuty".
+            // The genitive: "do 10.00 sekund", "od 2.00 eur", "kolem 1.50 metru", "do 1.50 minuty".
             "do" | "od" | "kolem" | "okolo" => {
                 if feminine {
                     ["sekund", "vteřin", "minut", "korun", "libr", "tun"].contains(&word.as_str()) || word.ends_with('y')
                 } else {
-                    ends(&["ů", "u", "eura", "stupně", "palce"])
+                    ends(&["ů", "u", "eura", "stupně"])
                 }
             }
             // The instrumental: "před 9.58 sekundami".
