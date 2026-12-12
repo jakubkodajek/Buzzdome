@@ -47,6 +47,14 @@
   user-select: none;
 }
 
+/* A window wide enough, as the event laptop's: a wider command panel, so
+   that its level sliders are long enough for a finger's fine steps. */
+@media (min-width: 1280px) {
+  .director {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+}
+
 /* The dark look (Settings tab, `look.ts`): dim enough for a darkened hall.
    The command panel, toolbars and sound board are dark in both looks.
    Only on screen: paper stays white (the printed results, SF-11). */
@@ -314,19 +322,58 @@
   font-size: 11px;
 }
 
-/* A reading switch that is on: a light pill that stands out from the panel
-   (WCAG 1.4.11), with dark text on it. */
-.director .sound-controls .command[aria-pressed="true"],
-.director .sound-controls .command[aria-pressed="true"]:hover {
-  background: #8cc4ff;
+/* The switch's ring takes the colour of its text, so that it shows on a
+   green or a red switch as on the panel. */
+.director .sound-controls .command.compact .command-icon {
+  border-color: currentColor;
+}
+
+/* A reading switch is green while it is on and red while it is off (the
+   owner's choice of 2026-12-12), with white text on both (WCAG 1.4.3).
+   An off switch's icon is also dimmed, so that on and off differ by more
+   than the hue (WCAG 1.4.1); it is also the switch's `aria-pressed` and
+   its tooltip. */
+.director .sound-controls .command[aria-pressed] {
+  --switch: #b3261e;
+  --switch-hover: #9c2019;
+  --switch-active: #7d1913;
+  background: var(--switch);
   box-shadow: none;
-  color: #10233a;
+  color: #fff;
+}
+
+.director .sound-controls .command[aria-pressed="true"] {
+  --switch: #1e7d45;
+  --switch-hover: #1a6e3c;
+  --switch-active: #135a30;
+}
+
+.director .sound-controls .command[aria-pressed="false"] .command-icon {
+  opacity: 0.6;
+}
+
+.director .sound-controls .command[aria-pressed]:hover:not(:disabled) {
+  background: var(--switch-hover);
+  box-shadow: none;
+}
+
+/* Pressed by a finger or the mouse: darker still, so that the press shows. */
+.director .sound-controls .command[aria-pressed]:active:not(:disabled) {
+  background: var(--switch-active);
+}
+
+/* The levels: each its name and value over a slider as wide as the panel;
+   on a low window (below) in one row, the sliders in one column, so that
+   all three are as wide and start at one line. */
+.sound-levels {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
 }
 
 .sound-level {
   display: flex;
   flex-direction: column;
-  padding: 0 12px;
   color: #f2f2f2;
   font-size: 13px;
 }
@@ -336,6 +383,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -357,6 +405,15 @@
   outline-offset: -2px;
 }
 
+.director .sound-controls .command[aria-pressed]:focus-visible {
+  outline-color: #fff;
+}
+
+/* The level's name: its ring clear of its text. */
+.director .sound-level-name:focus-visible {
+  outline-offset: 2px;
+}
+
 .director .sound-level-name:hover:not(:disabled) {
   background: transparent;
   text-decoration: underline;
@@ -367,16 +424,57 @@
   text-decoration: line-through;
 }
 
-.sound-level input {
+/* A level's slider drawn by the app, not the system, so that its knob
+   travels the whole track: at 100 % it ends where the track ends, and the
+   light part of the track (`--level`, 0 to 1) reaches the knob's middle.
+   The whole height takes a finger; the knob and the track are drawn in it. */
+.director .sound-level input {
+  --knob: 20px;
   width: 100%;
   min-width: 0;
   height: 32px;
   margin: 0;
-  accent-color: var(--accent);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
+.sound-level input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #8cc4ff calc(var(--knob) / 2 + (100% - var(--knob)) * var(--level, 0)), #5c5c5c 0);
+}
+
+.sound-level input::-webkit-slider-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc(3px - var(--knob) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  -webkit-appearance: none;
+}
+
+.sound-level input:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.director .sound-level-name[aria-pressed="true"] + input::-webkit-slider-thumb {
+  background: #a0a0a0;
+}
+
+/* As wide as "100 %" always (5.5ch, as its space can be wider than a
+   digit), so that the names' column, and with it the sliders, keep their
+   width while a level is dragged. */
 .sound-level-value {
+  min-width: 5.5ch;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -386,30 +484,44 @@
 @media (max-height: 800px) {
   .director .sound-controls .command.compact {
     min-height: 44px;
-    gap: 1px;
-    padding: 2px;
+    gap: 2px;
+    padding: 3px 2px;
   }
 
-  .director .sound-controls .command.compact .command-icon,
+  /* The ring as small as the row allows, the glyph inside it with room to spare. */
+  .director .sound-controls .command.compact .command-icon {
+    width: 28px;
+    height: 28px;
+  }
+
   .director .sound-controls .command.compact .command-icon svg {
-    width: 24px;
-    height: 24px;
+    width: 16px;
+    height: 16px;
   }
 
-  /* Each level in one row 44 px high: its name and value, then its slider. */
-  .sound-level {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
+  /* Each level in one row 44 px high: its name and value, then its slider;
+     the names' column as wide as the widest, so that the sliders line up. */
+  /* The sliders as long as the panel allows, for a finger's fine steps. */
+  .sound-levels {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 0 8px 0 12px;
   }
 
   .director .sound-level-name {
-    flex: 0 0 auto;
-    gap: 6px;
+    gap: 4px;
   }
 
-  .sound-level input {
-    flex: 1 1 auto;
+  .sound-level {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+
+  .director .sound-level input {
+    height: 44px;
   }
 }
 
@@ -1926,7 +2038,7 @@
 }
 
 .media-volume-value {
-  min-width: 5ch;
+  min-width: 5.5ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
