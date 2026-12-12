@@ -112,6 +112,16 @@ fn inflected(word: &str, form: Form) -> String {
         _ => return word.into(),
     };
     let end = match (form, soft) {
+        (Form::PluralNominative, false) => "á",
+        (Form::PluralNominative, true) => "í",
+        (Form::PluralGenitive, false) => "ých",
+        (Form::PluralGenitive, true) => "ích",
+        (Form::PluralInstrumental, false) => "ými",
+        (Form::PluralInstrumental, true) => "ími",
+        (Form::Instrumental(Gender::Feminine), false) => "ou",
+        (Form::Instrumental(Gender::Feminine), true) => "í",
+        (Form::Instrumental(_), false) => "ým",
+        (Form::Instrumental(_), true) => "ím",
         (Form::Nominative(gender), false) => ending(gender),
         (Form::Nominative(_) | Form::Genitive(Gender::Feminine) | Form::Locative(Gender::Feminine), true) => "í",
         (Form::Genitive(Gender::Feminine) | Form::Locative(Gender::Feminine), false) => "é",
@@ -145,12 +155,57 @@ pub(crate) fn digits(digits: &str) -> String {
 
 /// A time of day: "dvanáct třicet", "osm nula pět".
 pub(crate) fn time(hours: u64, minutes: u64) -> String {
-    let minutes = match minutes {
+    format!("{} {}", cardinal(hours, None), two_digits(minutes))
+}
+
+/// Minutes or seconds as a clock shows them: "nula nula", "nula pět", "třicet".
+pub(crate) fn two_digits(n: u64) -> String {
+    match n {
         0 => "nula nula".to_string(),
-        1..=9 => format!("nula {}", UNITS[minutes as usize]),
-        _ => cardinal(minutes, None),
-    };
-    format!("{} {minutes}", cardinal(hours, None))
+        1..=9 => format!("nula {}", UNITS[n as usize]),
+        _ => cardinal(n, None),
+    }
+}
+
+/// The case a whole hour is said in: after "v" ("v osm hodin"), after a
+/// preposition that takes the genitive ("od osmi hodin"), or alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HourCase {
+    Accusative,
+    Genitive,
+    Nominative,
+}
+
+/// The hours 0 to 23 in the genitive, as "od osmi hodin" says them.
+const HOURS_GENITIVE: [&str; 24] = [
+    "nula", "jedné", "dvou", "tří", "čtyř", "pěti", "šesti", "sedmi", "osmi", "devíti", "deseti", "jedenácti", "dvanácti", "třinácti", "čtrnácti",
+    "patnácti", "šestnácti", "sedmnácti", "osmnácti", "devatenácti", "dvaceti", "dvaceti jedné", "dvaceti dvou", "dvaceti tří",
+];
+
+/// A whole hour, 0 to 23, with the word "hodina" in `case`: "v osm
+/// hodin", "ve dvě hodiny", "v jednu hodinu", "od osmi hodin".
+pub(crate) fn whole_hour(hours: u64, case: HourCase) -> String {
+    match (case, hours) {
+        (HourCase::Genitive, 1) => "jedné hodiny".into(),
+        (HourCase::Genitive, _) => format!("{} hodin", HOURS_GENITIVE.get(hours as usize).copied().unwrap_or("nula")),
+        (HourCase::Accusative, 1) => "jednu hodinu".into(),
+        (HourCase::Nominative, 1) => "jedna hodina".into(),
+        (_, 2..=4) => format!("{} hodiny", cardinal(hours, Some(Gender::Feminine))),
+        _ => format!("{} hodin", cardinal(hours, None)),
+    }
+}
+
+/// The name of a capital letter as it is said when a word is spelled out
+/// ("ČT" is "čé té"); none for anything else.
+pub(crate) fn letter_name(letter: char) -> Option<&'static str> {
+    const NAMES: [(char, &str); 41] = [
+        ('A', "á"), ('Á', "dlouhé á"), ('B', "bé"), ('C', "cé"), ('Č', "čé"), ('D', "dé"), ('Ď', "ďé"), ('E', "é"), ('É', "dlouhé é"), ('Ě', "ije"),
+        ('F', "ef"), ('G', "gé"), ('H', "há"), ('I', "í"), ('Í', "dlouhé í"), ('J', "jé"), ('K', "ká"), ('L', "el"), ('M', "em"), ('N', "en"),
+        ('Ň', "eň"), ('O', "ó"), ('Ó', "dlouhé ó"), ('P', "pé"), ('Q', "kvé"), ('R', "er"), ('Ř', "eř"), ('S', "es"), ('Š', "eš"), ('T', "té"),
+        ('Ť', "ťé"), ('U', "ú"), ('Ú', "dlouhé ú"), ('Ů', "ú s kroužkem"), ('V', "vé"), ('W', "dvojité vé"), ('X', "iks"), ('Y', "ypsilon"),
+        ('Ý', "dlouhé ypsilon"), ('Z', "zet"), ('Ž', "žet"),
+    ];
+    NAMES.iter().find(|(c, _)| *c == letter).map(|(_, name)| *name)
 }
 
 #[cfg(test)]
@@ -203,5 +258,21 @@ mod tests {
         assert_eq!(decimal(2, "25"), "dvě celé dvacet pět");
         assert_eq!(decimal(10, "05"), "deset celých nula pět");
         assert_eq!(time(0, 0), "nula nula nula");
+        assert_eq!(whole_hour(8, HourCase::Accusative), "osm hodin");
+        assert_eq!(whole_hour(2, HourCase::Accusative), "dvě hodiny");
+        assert_eq!(whole_hour(1, HourCase::Accusative), "jednu hodinu");
+        assert_eq!(whole_hour(8, HourCase::Genitive), "osmi hodin");
+        assert_eq!(whole_hour(21, HourCase::Genitive), "dvaceti jedné hodin");
+        assert_eq!(whole_hour(1, HourCase::Nominative), "jedna hodina");
+    }
+
+    #[test]
+    fn plural_and_instrumental_ordinals() {
+        assert_eq!(ordinal(90, Form::PluralNominative).unwrap(), "devadesátá");
+        assert_eq!(ordinal(60, Form::PluralGenitive).unwrap(), "šedesátých");
+        assert_eq!(ordinal(80, Form::PluralInstrumental).unwrap(), "osmdesátými");
+        assert_eq!(ordinal(2, Form::Instrumental(Gender::Feminine)).unwrap(), "druhou");
+        assert_eq!(ordinal(3, Form::Instrumental(Gender::Feminine)).unwrap(), "třetí");
+        assert_eq!(ordinal(1, Form::Instrumental(Gender::Masculine)).unwrap(), "prvním");
     }
 }

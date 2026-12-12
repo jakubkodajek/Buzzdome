@@ -101,6 +101,15 @@ pub(crate) fn time(hours: u64, minutes: u64) -> String {
     }
 }
 
+/// Seconds as a clock shows them: "oh oh", "oh five", "thirty".
+pub(crate) fn two_digits(n: u64) -> String {
+    match n {
+        0 => "oh oh".into(),
+        1..10 => format!("oh {}", UNITS[n as usize]),
+        _ => below_hundred(n),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
