@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { StringKey } from "../src/i18n";
 import { translator } from "../src/i18n";
-import type { GameView, ShowResults } from "../src/types";
+import type { GameView, ShowResults, SoundChannel, SoundLevels } from "../src/types";
 import { App, t, waitFor } from "./harness";
 
 let app: App;
@@ -129,13 +129,40 @@ describe("the Director", () => {
     expect(await app.view()).not.toBeNull();
   });
 
+  test("the sound controls switch what the show reads, and mute each level and bring it back", async () => {
+    const before = (await app.view())!;
+    const readSwitch = async (n: number) => app.page.click(await app.$(`.sound-controls .command-row button:nth-child(${n})`));
+    await readSwitch(1);
+    await app.waitView("questions read", (v) => (v.readAloud === "off") !== (before.readAloud === "off"));
+    await readSwitch(2);
+    await app.waitView("the right answer read", (v) => v.readCorrectAnswer !== before.readCorrectAnswer);
+    await readSwitch(3);
+    await app.waitView("info slides read", (v) => v.readInfoSlides !== before.readInfoSlides);
+    const levels = () => app.invoke<SoundLevels>("sound_levels");
+    const was = await levels();
+    const channels: SoundChannel[] = ["voice", "effects", "music"];
+    for (const [i, channel] of channels.entries()) {
+      // The level's name: a tap mutes it, a second brings back the level it had.
+      const name = async () => app.$(`.sound-controls > .sound-level:nth-child(${i + 2}) .sound-level-name`);
+      await app.page.click(await name());
+      await waitFor(`${channel} muted`, async () => (await levels())[channel] === 0);
+      await app.page.click(await name());
+      await waitFor(`${channel} back`, async () => (await levels())[channel] === was[channel]);
+    }
+    // The switches flipped back, so the show reads as it did; each was last flipped seconds ago, past its guard.
+    for (const n of [1, 2, 3]) await readSwitch(n);
+    await app.waitView("reading as before", (v) => v.readAloud === before.readAloud && v.readCorrectAnswer === before.readCorrectAnswer && v.readInfoSlides === before.readInfoSlides);
+    await app.assertHealthy();
+  });
+
   test("the command panel's buttons all work, step after step, to the end of the show", async () => {
     // Whatever the step offers, clicked as it comes: a show played with the panel alone.
+    // Its list, that is: the sound controls at its foot act the same at every step (tested above).
     await app.answerQuestions(true);
     for (let round = 0; round < 80; round++) {
       const view = (await app.view())!;
       if (!view.controls.next && !view.controls.judge) break;
-      await app.clickEverything(".command-panel", [...NOT_CLICKED, "restartQuestion", "previousSlide", "openProjectorWindow", "closeProjectorWindow"]);
+      await app.clickEverything(".command-list", [...NOT_CLICKED, "restartQuestion", "previousSlide", "openProjectorWindow", "closeProjectorWindow"]);
       if (view.controls.judge) await app.step("right");
       else await app.step("next");
       await app.waitView("the next step", (v) => v.slideIndex !== view.slideIndex || JSON.stringify(v.phase) !== JSON.stringify(view.phase));
