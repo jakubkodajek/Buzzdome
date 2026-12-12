@@ -101,13 +101,9 @@ export function resizeFrame(start: Frame, handle: Handle, dx: number, dy: number
     const w = start.w * scale;
     const h = start.h * scale;
     // The side across from the handle stays; a side the handle does not move stays round its middle.
-    if (west) left = right - w;
-    else if (east) right = left + w;
-    else left = start.x + start.w / 2 - w / 2;
+    left = west ? right - w : east ? left : start.x + start.w / 2 - w / 2;
     right = left + w;
-    if (north) top = bottom - h;
-    else if (south) bottom = top + h;
-    else top = start.y + start.h / 2 - h / 2;
+    top = north ? bottom - h : south ? top : start.y + start.h / 2 - h / 2;
     bottom = top + h;
   }
   const frame = { x: Math.round(left), y: Math.round(top), w: Math.round(right - left), h: Math.round(bottom - top) };
