@@ -345,6 +345,40 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Zaplatil 5,00 Kč a 3,50 Kč.", "Zaplatil pět korun a tři koruny padesát."),
     (Cs, "OTÁZKA Č. 5: KDO JE IT EXPERT?", "Otázka číslo pět: kdo je IT expert?"),
     (Cs, "KDO BY TO BYL? NO PŘECE ON.", "Kdo by to byl? No přece on."),
+    // A degree only before a name (BF507).
+    (Cs, "Zkratka JUDr. znamená doktor práv.", "Zkratka JUDr. znamená doktor práv."),
+    (Cs, "Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr.", "Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr."),
+    (Cs, "Ošetřil ho MUDr. Novák.", "Ošetřil ho doktor Novák."),
+    (Cs, "doc. Ing. Petr Svoboda", "docent inženýr Petr Svoboda"),
+    (Cs, "KDO JE MUDR. NOVÁK?", "Kdo je doktor Novák?"),
+    (Cs, "Bydlí v ul. Národní.", "Bydlí v ul. Národní."),
+    (En, "The abbreviation Mt. stands for mount.", "The abbreviation Mt. stands for mount."),
+    (En, "Mt. Everest is the highest.", "Mount Everest is the highest."),
+    // After a label one C, D, L or M is a letter; a lone "M." no ordinal (BF508, BF511).
+    (Cs, "Kolo D začíná za 5 minut.", "Kolo D začíná za pět minut."),
+    (Cs, "Část C testu je nejtěžší.", "Část C testu je nejtěžší."),
+    (Cs, "KOLO C", "KOLO C"),
+    (Cs, "Kolo M. začíná.", "Kolo M. začíná."),
+    (Cs, "M. zemřel.", "M. zemřel."),
+    (Cs, "Kolo IV začíná.", "Kolo čtyři začíná."),
+    // "minus" only in a sum asked for right before, or before "=" (BF509, BF516).
+    (Cs, "Kolik bodů je za otázky 1 - 5?", "Kolik bodů je za otázky jedna - pět?"),
+    (En, "What is the prize for places 1 - 3?", "What is the prize for places one - three?"),
+    (En, "What is his record, 10 - 2?", "What is his record, ten - two?"),
+    (Cs, "Kolik je 5 - 3?", "Kolik je pět minus tři?"),
+    (Cs, "5 - 3?", "pět minus tři?"),
+    (En, "Calculate 9 - 4.", "Calculate nine minus four."),
+    (Cs, "Výsledek 1 - 1 je 0.", "Výsledek jedna - jedna je nula."),
+    // The hour's word once (BF510); a unit after a fraction (BF512).
+    (Cs, "Začátek v 19:00 hodin.", "Začátek v devatenáct hodin."),
+    (Cs, "ve 2:00 hodiny", "ve dvě hodiny"),
+    (Cs, "Smíchejte 1/2 kg mouky a 1/4 l mléka.", "Smíchejte půl kilogramu mouky a jedna čtvrtina litru mléka."),
+    // A letter at the end of a capitals text, and kept acronyms (BF513, BF514).
+    (Cs, "ZNAČKA DRASLÍKU JE K", "Značka draslíku je K"),
+    (Cs, "ZAČÍNÁ NA PÍSMENO S.", "Začíná na písmeno S."),
+    (Cs, "JDE K MOŘI A S PSEM", "Jde k moři a s psem"),
+    (En, "WHERE IS THE NEAREST ATM?", "Where is the nearest ATM?"),
+    (Cs, "RYCHLOST 90 KM/H.", "Rychlost devadesát kilometrů za hodinu."),
 ];
 
 /// Answers and the letters written before them (BF368).

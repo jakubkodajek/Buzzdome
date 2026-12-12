@@ -152,7 +152,8 @@ const ENGLISH_ONLY_SHORT_WORDS: &[&str] = &["AN", "AS", "AT", "BE", "GO", "HE", 
 const SHORT_ABBREVIATIONS: &[&str] = &[
     "ITV", "RAF", "CEO", "CFO", "CTO", "ESA", "UFO", "ČEZ", "IČO", "USB", "IBM", "SAS", "ČSOB", "ČSA", "ČSÚ", "NKÚ", "ÚOHS", "ČVUT", "VUT", "VŠE", "FAMU",
     "DAMU", "AMU", "MUNI", "NBA", "UFC", "ATP", "WTA", "IOC", "OECD", "MMA", "HBO", "ABC", "AOL", "IMDB", "EMI", "UPS", "HDMI", "ADHD", "AIDS", "ISO",
-    "EET", "ČEPS", "SAAB", "OSA", "EHF", "IIHF", "UEFA", "UNO", "EKG", "EEG", "ICQ", "SUV", "API", "URL",
+    "EET", "ČEPS", "SAAB", "OSA", "EHF", "IIHF", "UEFA", "UNO", "EKG", "EEG", "ICQ", "SUV", "API", "URL", "ZOH", "SOS", "ATM", "USSR", "UAE", "VIP",
+    "NCAA", "WWE", "ESPN", "NYC", "UCLA", "MIT", "UTC",
 ];
 
 
@@ -785,6 +786,7 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     let mut starts_sentence = true;
+    let mut name_next = false;
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
@@ -865,6 +867,8 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
         if let Some(abbreviation) = known {
             out.push_str(&if starts_sentence { capitalized(abbreviation.short) } else { abbreviation.short.to_string() });
             starts_sentence = false;
+            // "MUDR. NOVÁK", "DR. HOUSE": the name after a title keeps its capital.
+            name_next = table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title);
             i += abbreviation.short.chars().count();
             continue;
         }
@@ -946,8 +950,22 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
                     || ["NEBO", "OR", "ČI"].contains(&previous.as_str())
                     || (next_word(&chars[end..]).is_some_and(|next| ["NEBO", "OR", "ČI"].contains(&next.as_str()))
                         && next_words(&chars[end..], 2).get(1).is_some_and(|word| word.chars().count() == 1));
+                // "ZNAČKA DRASLÍKU JE K", "ZAČÍNÁ NA PÍSMENO S.": a letter that ends the text or
+                // a clause is no preposition.
+                // (Not after a number: "9,58 S." is seconds. A dot ends it only at the text's
+                // end: "OTÁZKA Č. 5" is an abbreviation.)
+                let rest: Vec<char> = chars[end..].iter().copied().filter(|c| !is_space(*c)).collect();
+                let after_a_word = spaced && chars[..i].iter().rev().find(|c| !is_space(**c)).is_some_and(|c| c.is_alphabetic());
+                let ends_clause = !after_number
+                    && after_a_word
+                    && match rest.first() {
+                        None | Some('?' | '!' | ',' | ';' | ':') => true,
+                        Some('.') => rest.len() == 1,
+                        _ => false,
+                    };
                 before.first() == Some(&':')
                     || chars.get(end) == Some(&')')
+                    || ends_clause
                     || listed
                     || ["TEAM", "TÝM", "TÝMU", "TÝMEM", "SKUPINA", "SKUPINY", "GROUP", "ANSWER", "ODPOVĚĎ", "PLAN", "PLÁN", "TYP", "TYPE", "VARIANTA", "OPTION", "MOŽNOST"]
                         .contains(&previous.as_str())
@@ -957,7 +975,7 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
         } else {
             lower
         };
-        out.push_str(&if starts_sentence { capitalized(&small) } else { small });
+        out.push_str(&if starts_sentence || std::mem::take(&mut name_next) { capitalized(&small) } else { small });
         starts_sentence = false;
         i = end;
     }
@@ -1090,6 +1108,24 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
                     // "St." is "Saint" only before a saint's name ("St. George", "Paris St.
                     // Germain"); anywhere else it stays as written.
                     Kind::Title if abbreviation.short == "St." && !ENGLISH_SAINTS.contains(&word_after.as_str()) => break,
+                    // "MUDr. Jan Novák", "doc. Ing. Svoboda": a title only before a name (or
+                    // another title); with none after ("Zkratka JUDr. znamená", the answers
+                    // "MUDr.;;JUDr.") it stays as written, as main reads it. Main's own
+                    // English titles ("Mr.", "Mrs.", "Dr.") are read as before.
+                    Kind::Title
+                        if !(word_after.starts_with(char::is_uppercase) || word_after == "et" || matches_as_written(&chars, i, abbreviation.short).is_none())
+                            && !(language == QuizLanguage::En && ["Mr.", "Mrs.", "Dr."].contains(&abbreviation.short)) =>
+                    {
+                        continue
+                    }
+                    // "v ul. Národní", "ul. 28. října": "ulice" only before its name or number.
+                    // After a preposition it stays as written ("v ul. Národní" is not "v ulice").
+                    Kind::Inner
+                        if abbreviation.short == "ul."
+                            && (!(word_after.starts_with(char::is_uppercase) || number_after) || counted::is_preposition(&previous.to_lowercase())) =>
+                    {
+                        continue
+                    }
                     // "tzv. zlatou generací": an instrumental or accusative in "-ou".
                     Kind::Gendered if word_after.ends_with("ou") => long.push_str("ou"),
                     Kind::Gendered => long.push_str(czech::ending(gender_before(&word_after))),
@@ -1900,6 +1936,13 @@ impl Reader {
             }
             if let Some((fraction, end)) = self.fraction_at(i) {
                 self.out.push_str(self.fraction_words(fraction, 0));
+                // "1/2 l piva", "3/4 kg": a Czech unit after a fraction in the genitive
+                // ("půl litru"); in English it stays as written.
+                if let Some((unit, unit_end)) = self.unit_at(end).filter(|(unit, _)| self.is_czech() && !unit.money) {
+                    self.out.push(' ');
+                    self.out.push_str(self.unit_words(unit, Count::Fraction));
+                    return self.after_unit(unit.symbol, unit_end);
+                }
                 return end;
             }
         }
@@ -2147,7 +2190,10 @@ impl Reader {
         let small = left.is_some_and(|left| left < 100) && right.parse::<u64>().is_ok_and(|right| right < 100);
         // "Kolik je 5 - 3?", "5 - 3 = 2": a sum, said so; "Strana 3 - 5", "Sparta - Slavia
         // 3 - 1" are no sums.
-        let asked = self.at(self.past_space(right_end)) == Some('?') || self.asks_a_sum(end);
+        // A "?" asks for it only when the pair is all the sentence has ("5 - 3?"): "Kolik
+        // bodů je za otázky 1 - 5?" is no sum.
+        let alone_before = self.chars[..left_start].iter().rev().find(|c| !is_space(**c)).is_none_or(|c| matches!(c, '.' | '!' | '?' | ':'));
+        let asked = (self.at(self.past_space(right_end)) == Some('?') && alone_before) || self.asks_a_sum(end);
         let sum = !era && ((small && asked) || equation);
         if spaced && (mark == '−' || (mark == '-' && sum && left.is_some_and(|left| !ranged(left)))) {
             self.out.push_str(" minus ");
@@ -2159,6 +2205,10 @@ impl Reader {
             return end;
         }
         if let (Some(left), Ok(right_value)) = (left, right.parse::<u64>()) {
+            // "Výsledek 1 - 1 je 0": the same number twice, spaced, is no range; as written.
+            if spaced && right_value == left && !sum {
+                return end;
+            }
             // Down from a larger number: a range only in years before
             // Christ ("264–146 př. n. l."); otherwise a sum ("100 - 1")
             // or a score ("112–108").
@@ -2203,8 +2253,11 @@ impl Reader {
         let before: String = self.chars[start.saturating_sub(40)..start].iter().collect::<String>().to_lowercase();
         // "Spočítejte 9 - 4", "Spočítej: 5 - 3", "Vypočtěte 8 - 2".
         let near = before.trim_end().trim_end_matches(':').trim_end();
-        let near = near.strip_suffix("te").unwrap_or(near);
-        ["kolik je", "kolik dělá", "kolik bude", "spočítej", "vypočítej", "vypočti", "vypočtě", "what is", "what's", "how much is", "calculate"].iter().any(|ask| near.ends_with(ask))
+        // "Spočítejte" is "spočítej" and "-te"; "calculate" keeps its "te".
+        let plural = near.strip_suffix("te").unwrap_or(near);
+        ["kolik je", "kolik dělá", "kolik bude", "spočítej", "vypočítej", "vypočti", "vypočtě", "what is", "what's", "how much is", "calculate"]
+            .iter()
+            .any(|ask| near.ends_with(ask) || plural.ends_with(ask))
             || near.ends_with(['+', '×', '*', '·', '÷', '='])
     }
 
@@ -2388,8 +2441,9 @@ impl Reader {
             || a_range
             || asked
             || before.as_deref().is_some_and(|word| ["o", "kolem", "okolo"].contains(&word));
+        let whole_hour = self.language == QuizLanguage::Cs && case.is_some() && minutes == 0 && seconds.is_none() && a_time_of_day;
         let mut words = match (self.language, case) {
-            (QuizLanguage::Cs, Some(case)) if minutes == 0 && seconds.is_none() && a_time_of_day => czech::whole_hour(hours, case),
+            (QuizLanguage::Cs, Some(case)) if whole_hour => czech::whole_hour(hours, case),
             (QuizLanguage::Cs, _) => czech::time(hours, minutes),
             (QuizLanguage::En, _) => english::time(hours, minutes),
         };
@@ -2404,6 +2458,13 @@ impl Reader {
         // "20.15 h": the hours are said already.
         if let Some((_, unit_end)) = self.unit_at(end).filter(|(unit, _)| matches!(unit.symbol, "h" | "hod.")) {
             end = unit_end;
+        } else if whole_hour {
+            // "v 19:00 hodin", "ve 2:00 hodiny": the hour's word is said already.
+            let start = self.past_space(end);
+            let word: String = self.chars[start..].iter().take_while(|c| c.is_alphabetic()).collect();
+            if start > end && ["hodin", "hodiny", "hodina", "hodině"].contains(&word.to_lowercase().as_str()) {
+                end = start + word.chars().count();
+            }
         }
         Some(self.range(end, None))
     }
@@ -2522,6 +2583,12 @@ impl Reader {
                     k >= 2 && k < i && self.chars[k - 1] == '.' && self.chars[k - 2].is_uppercase() && (k < 3 || !self.chars[k - 3].is_alphabetic())
                 };
                 if single && large && dotted && (after_initial || before.is_some()) && !before.as_deref().is_some_and(is_czech_counted) {
+                    return None;
+                }
+                // "Kolo C", "Část D testu", "Kolo M.": after a label one C, D, L or M is a
+                // letter, as main reads it; only I, V and X count there ("Super Bowl L"
+                // stays a number). A lone "M." is never a number ("M. zemřel.").
+                if single && large && (before.as_deref().is_some_and(|word| is_czech_counted(word) && word.to_lowercase() != "bowl") || (numeral == "M" && dotted)) {
                     return None;
                 }
                 // "C. elegans", "D. melanogaster": one large letter and a dot before a

@@ -258,7 +258,7 @@ export function pastedList(text: string, longest: number): { entries: Pronunciat
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "").length;
   const cut = entries.filter((entry) => charCount(entry.word) > longest || charCount(entry.sayAs) > longest).length;
   return {
-    entries: entries.map((entry) => ({ word: firstChars(entry.word, longest), sayAs: firstChars(entry.sayAs, longest) })),
+    entries: entries.map((entry) => fitted(entry, longest)),
     skipped: lines - entries.length,
     cut,
   };
@@ -267,6 +267,11 @@ export function pastedList(text: string, longest: number): { entries: Pronunciat
 /** Whether a field of `entry` is at `longest` characters, so more typed there was not taken. */
 export function atLimit(entry: Pronunciation, longest: number): boolean {
   return charCount(entry.word) >= longest || charCount(entry.sayAs) >= longest;
+}
+
+/** `entry` with its word and way to say it cut at `longest` characters (code points), as a field takes them. */
+export function fitted(entry: Pronunciation, longest: number): Pronunciation {
+  return { word: firstChars(entry.word, longest), sayAs: firstChars(entry.sayAs, longest) };
 }
 
 /** Characters (code points) of `text`, as Rust's limits count them (`TextLimit::too_long`). */

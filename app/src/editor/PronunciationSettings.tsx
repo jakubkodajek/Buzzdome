@@ -5,7 +5,7 @@
 
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp, useRun } from "../app-context";
-import { atLimit, keyOf, knownForms, occurrences, pastedList } from "../audio/pronunciation";
+import { atLimit, fitted, keyOf, knownForms, occurrences, pastedList } from "../audio/pronunciation";
 import { readTexts } from "../audio/read-aloud";
 import { MAX_PRONUNCIATIONS, TEXT_LIMITS } from "../bindings/Constants";
 import { PlayIcon, StopIcon, TrashIcon } from "../icons";
@@ -170,7 +170,8 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   // A row typed into the empty row stays in view, whatever the filter says; only then is the filter cleared.
   const typed = (index: number, entry: Pronunciation) => {
     if (index >= list.length && filter !== "") setFilter("");
-    change(index, entry);
+    // Cut by characters as Rust counts them (an input's maxLength counts UTF-16 units: half an emoji).
+    change(index, fitted(entry, TEXT_LIMITS.pronunciation));
   };
   const tryRow = (index: number) => {
     if (preview.playing && tried === index) return preview.stop();
@@ -306,7 +307,6 @@ const PronunciationRow = memo(function PronunciationRow({ entry, index, blank, p
         data-row={index}
         data-field="word"
         value={entry.word}
-        maxLength={TEXT_LIMITS.pronunciation}
         placeholder={blank ? t("pronunciationWordPlaceholder") : undefined}
         title={entry.word || undefined}
         aria-label={t("pronunciationWord")}
@@ -325,7 +325,6 @@ const PronunciationRow = memo(function PronunciationRow({ entry, index, blank, p
         data-row={index}
         data-field="sayAs"
         value={entry.sayAs}
-        maxLength={TEXT_LIMITS.pronunciation}
         placeholder={t("pronunciationSayAsPlaceholder")}
         title={entry.sayAs || undefined}
         aria-label={t("pronunciationSayAs")}

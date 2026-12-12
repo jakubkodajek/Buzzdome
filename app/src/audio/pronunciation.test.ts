@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pronunciation } from "../types";
-import { atLimit, keyOf, occurrences, otherForms, pastedEntries, pastedList, pronounce } from "./pronunciation";
+import { atLimit, fitted, keyOf, occurrences, otherForms, pastedEntries, pastedList, pronounce } from "./pronunciation";
 
 const entry = (word: string, sayAs: string): Pronunciation => ({ word, sayAs });
 
@@ -124,6 +124,7 @@ describe("pastedList", () => {
     expect(atLimit(entry("Connery", "x".repeat(80)), 80)).toBe(true);
     expect(atLimit(entry("x".repeat(79), "Koneri"), 80)).toBe(false);
     expect(atLimit(entry("😀".repeat(79), "Koneri"), 80)).toBe(false);
+    expect(fitted(entry("😀".repeat(81), "Koneri"), 80)).toEqual(entry("😀".repeat(80), "Koneri"));
   });
 });
 

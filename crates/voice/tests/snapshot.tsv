@@ -1687,7 +1687,7 @@ cs	Na konci je r. Jaké slovo?	Na konci je r. Jaké slovo?
 cs	Karel st. a Karel ml.	Karel starší a Karel mladší.
 cs	Dumas st. napsal Tři mušketýry.	Dumas starší napsal Tři mušketýry.
 cs	J. Verne st.	J. Verne starší.
-cs	Ing. arch. Jan Kaplický.	inženýr arch. Jan Kaplický.
+cs	Ing. arch. Jan Kaplický.	Ing. arch. Jan Kaplický.
 cs	P. Marie a P. Novák.	P. Marie a P. Novák.
 cs	Jan Hus (m. Jan).	Jan Hus (m. Jan).
 cs	k. ú. Praha	k. ú. Praha
@@ -2298,7 +2298,7 @@ cs	ODS, ANO A STAN	ó dé es, ano a stan
 cs	TOP 09 A KDU-ČSL	Top nula devět a kdu-čé es el
 cs	KOLIK MĚŘÍ SNĚŽKA V M N. M.?	Kolik měří sněžka v m n. M.?
 cs	OD KDY DO KDY TRVALA 2. SVĚTOVÁ VÁLKA?	Od kdy do kdy trvala druhá světová válka?
-cs	KDO JE MUDR. NOVÁK?	Kdo je doktor novák?
+cs	KDO JE MUDR. NOVÁK?	Kdo je doktor Novák?
 cs	CO JE TO IQ A EQ?	Co je to IQ a EQ?
 cs	TV NOVA A ČT 1	té vé nova a čé té jedna
 cs	KOLIK STOJÍ 1 KG BRAMBOR?	Kolik stojí jeden kilogram brambor?
@@ -2320,7 +2320,7 @@ cs	VLK	VLK
 cs	PES	PES
 cs	PLZEŇ – BRNO 3:1	Plzeň – brno tři:jedna
 cs	USA VS. SSSR	ú es á versus es es es er
-cs	KDO HRÁL DR. HOUSE?	Kdo hrál doktor house?
+cs	KDO HRÁL DR. HOUSE?	Kdo hrál doktor House?
 cs	CO JE H2O?	CO JE H2O?
 cs	KOLIK JE X + Y?	Kolik je x plus y?
 cs	KDE ŽIL L. VAN BEETHOVEN?	Kde žil L. Van beethoven?
@@ -2665,7 +2665,7 @@ en	World War I. It ended in 1918.	World War one. It ended in nineteen eighteen.
 en	World War I and I.	World War one and I.
 en	WHO WAS HENRY VIII?	Who was henry VIII?
 en	WHAT DID I DO?	What did I do?
-en	WHICH VITAMIN IS VITAMIN C?	Which vitamin is vitamin c?
+en	WHICH VITAMIN IS VITAMIN C?	Which vitamin is vitamin C?
 en	WHO IS MR BEAN?	Who is Mr bean?
 en	WHO PLAYED DR WHO?	Who played Dr who?
 en	NAME THE CAPITAL OF THE USA	Name the capital of the USA
@@ -2685,8 +2685,8 @@ en	WWII AND WW2	WWII and WW2
 en	ROUND 3: 80S MUSIC	Round three: eighties music
 en	TV AND FILM	TV and film
 en	GENERAL KNOWLEDGE	General knowledge
-en	WHO IS DR. NO?	Who is Doctor no?
-en	WHAT IS ST. PATRICK'S DAY?	What is St. patrick's day?
+en	WHO IS DR. NO?	Who is Doctor No?
+en	WHAT IS ST. PATRICK'S DAY?	What is Saint Patrick's day?
 en	WHO IS MARTIN LUTHER KING JR.?	Who is martin luther king Jr.?
 en	WHAT IS 2 + 2?	WHAT IS two plus two?
 en	AT 5 PM OR 5 AM?	At five PM or five AM?
@@ -2990,7 +2990,7 @@ cs	Klášter Mont St. Michel.	Klášter Mont St. Michel.
 cs	Návrhář Yves St. Laurent.	Návrhář Yves St. Laurent.
 cs	Ostrov St. Helena.	Ostrov St. Helena.
 cs	Město St. Petersburg na Floridě.	Město St. Petersburg na Floridě.
-cs	Film Mulholland Dr. natočil David Lynch.	Film Mulholland doktor natočil David Lynch.
+cs	Film Mulholland Dr. natočil David Lynch.	Film Mulholland Dr. natočil David Lynch.
 cs	Kniha III. a Kniha IV.	Kniha třetí a Kniha čtvrtá.
 cs	Symfonie IX. a Sonáta XIV.	Symfonie devátá a Sonáta čtrnáctá.
 cs	Olympiáda XXIV. se konala v Soulu.	Olympiáda dvacátá čtvrtá se konala v Soulu.
@@ -3479,7 +3479,7 @@ en	How tall is Mt. Everest?	How tall is Mount Everest?
 en	Mt. Rushmore has four faces.	Mount Rushmore has four faces.
 en	Mt. Fuji is in Japan.	Mount Fuji is in Japan.
 en	Mt. St. Helens erupted in 1980.	Mount Saint Helens erupted in nineteen eighty.
-en	The Sermon on the Mt.	The Sermon on the Mount
+en	The Sermon on the Mt.	The Sermon on the Mt.
 en	A 12 in. vinyl single.	A twelve inches vinyl single.
 en	A 7 in. single plays at 45 rpm.	A seven inches single plays at forty-five rpm.
 en	The pizza was 9 in. across.	The pizza was nine inches across.
@@ -3508,7 +3508,7 @@ en	Is it St. or Ave.?	Is it St. or Ave.?
 enL	Where did Holmes live?;;Baker St.;;Downing St.;;Wall St.;;Fleet St.	Where did Holmes live? | A. | Baker Street. | B. | Downing Street. | C. | Wall Street. | D. | Fleet Street.
 enL	Which is a volcano?;;Mt. Etna;;Mt. Blanc;;St. Moritz;;Dr. No	Which is a volcano? | A. | Mount Etna. | B. | Mount Blanc. | C. | Saint Moritz. | D. | Doctor No.
 enL	How tall?;;6 ft.;;7 ft.;;12 in.;;5 ft. 9 in.	How tall? | A. | six feet. | B. | seven feet. | C. | twelve inches. | D. | five feet nine inches.
-enL	Who?;;Dr.;;St.;;Mt.;;Jr.	Who? | A. | Doctor. | B. | St. | C. | Mount. | D. | Jr.
+enL	Who?;;Dr.;;St.;;Mt.;;Jr.	Who? | A. | Doctor. | B. | St. | C. | Mt. | D. | Jr.
 enL	Which city?;;St. Louis;;St. Paul;;St. Petersburg;;St. Albans	Which city? | A. | Saint Louis. | B. | Saint Paul. | C. | Saint Petersburg. | D. | Saint Albans.
 en	The prize was 10 000 dollars.	The prize was ten thousand dollars.
 en	In 2012 80 000 fans watched.	In twenty twelve eighty thousand fans watched.
@@ -3667,11 +3667,11 @@ en	THE RAF AND THE SAS.	The RAF and the SAS.
 en	WHO HAS AN IQ OF 160?	Who has an IQ of one hundred and sixty?
 en	MI5 AND MI6 ARE SPY AGENCIES.	MI5 and MI6 are spy agencies.
 en	WHICH MP BECAME PM IN 2010?	Which MP became PM in twenty ten?
-en	USA V USSR IN 1980.	USA v ussr in nineteen eighty.
+en	USA V USSR IN 1980.	USA v USSR in nineteen eighty.
 en	HOW MANY MPH IS 100 KM/H?	How many MPH is one hundred kilometres per hour?
-en	WHAT IS THE GDP OF THE UAE?	What is the GDP of the uae?
+en	WHAT IS THE GDP OF THE UAE?	What is the GDP of the UAE?
 en	IS IT AM OR PM?	Is it AM or PM?
-en	AN SOS FROM THE RMS TITANIC.	An sos from the RMS titanic.
+en	AN SOS FROM THE RMS TITANIC.	An SOS from the RMS titanic.
 en	WHO PRESENTS QI ON BBC TWO?	Who presents QI on BBC two?
 cs	Plocha ČR je 78 866 km².	Plocha čé er je sedmdesát osm tisíc osm set šedesát šest čtverečních kilometrů.
 cs	Byt má 75 m² a balkon 5 m².	Byt má sedmdesát pět čtverečních metrů a balkon pět čtverečních metrů.
@@ -4350,7 +4350,7 @@ cs	HLAVNÍ MĚSTA EVROPY	Hlavní města evropy
 cs	ZVÍŘATA A ROSTLINY	Zvířata a rostliny
 cs	KDO JE NA OBRÁZKU?	Kdo je na obrázku?
 cs	POZNEJ PÍSNIČKU	Poznej písničku
-cs	SPRÁVNÁ ODPOVĚĎ JE B.	Správná odpověď je b.
+cs	SPRÁVNÁ ODPOVĚĎ JE B.	Správná odpověď je B.
 cs	SPRÁVNĚ ODPOVĚDĚLY 4 TÝMY.	Správně odpověděly čtyři týmy.
 cs	NEJLEPŠÍ TÝM: BAŽANTI	Nejlepší tým: bažanti
 cs	Kolo 4 – Hudba 80. let	Kolo čtyři – Hudba osmdesátých let
@@ -4506,7 +4506,7 @@ cs	Skladba trvá 3:00, video 12:00.	Skladba trvá tři nula nula, video dvanáct
 en	Is 24k gold purer than 14k gold?	Is twenty-four karat gold purer than fourteen karat gold?
 cs	Prsten z 14k zlata a řetízek z 18k zlata.	Prsten z čtrnáct karátů zlata a řetízek z osmnáct karátů zlata.
 cs	SV. VÁCLAV A SV. LUDMILA	Svatý václav a svatá ludmila
-cs	DR. HOUSE A P. NOVÁK	doktor house a p. Novák
+cs	DR. HOUSE A P. NOVÁK	doktor House a p. Novák
 cs	TJ. CELKEM 5 BODŮ	To jest celkem pět bodů
 cs	ROKU 753 PŘ. N. L.	ROKU sedm set padesát tři před naším letopočtem.
 en	Is the answer yes or no. 5 points if right.	Is the answer yes or no. five points if right.
@@ -4606,7 +4606,7 @@ cs	ODPOVĚZTE DO 15 S.	Odpovězte do patnáct sekund.
 cs	MÁTE 3 ŽOLÍKY.	Máte tři žolíky.
 cs	ŽOLÍK 50:50	Žolík padesát:padesát
 cs	ODPOVĚĎ A, B, C NEBO D?	Odpověď A, B, C nebo D?
-cs	SPRÁVNĚ JE A.	Správně je a.
+cs	SPRÁVNĚ JE A.	Správně je A.
 cs	SPRÁVNĚ: C) PRAHA	Správně: C) praha
 cs	OTÁZKA Č. 7	Otázka číslo sedm
 cs	DALŠÍ OTÁZKA	Další otázka
@@ -4638,10 +4638,10 @@ cs	TZV. PRAŽSKÉ JARO 1968	Takzvané pražské jaro tisíc devět set šedesát
 cs	TJ. 5 BODŮ NAVÍC	To jest pět bodů navíc
 cs	NAPŘ. VLTAVA, LABE ATD.	Například vltava, labe a tak dále.
 cs	ATD.	A tak dále.
-cs	MUDR. JAN NOVÁK	doktor jan novák
-cs	ING. PETR SVOBODA	inženýr petr svoboda
-cs	PROF. VÁCLAV HAVEL	Profesor václav havel
-cs	DR. WATSON	doktor watson
+cs	MUDR. JAN NOVÁK	doktor Jan novák
+cs	ING. PETR SVOBODA	inženýr Petr svoboda
+cs	PROF. VÁCLAV HAVEL	Profesor Václav havel
+cs	DR. WATSON	doktor Watson
 cs	PŘ. N. L.	Před naším letopočtem.
 cs	500 PŘ. N. L.	pět set před naším letopočtem.
 cs	ROKU 44 PŘ. N. L.	ROKU čtyřicet čtyři před naším letopočtem.
@@ -4724,8 +4724,8 @@ en	THE 1960S	THE nineteen sixty S
 en	THE 80S AND 90S	THE eighty S AND ninety S
 en	DR. WHO	Doctor WHO
 en	MR. BEAN	Mister BEAN
-en	ST. PAUL'S CATHEDRAL	St. paul's cathedral
-en	ST. LOUIS BLUES	St. louis blues
+en	ST. PAUL'S CATHEDRAL	Saint Paul's cathedral
+en	ST. LOUIS BLUES	Saint Louis blues
 en	NO. 10 DOWNING STREET	No. ten downing street
 en	YES OR NO?	Yes or no?
 en	THE IPHONE 15	The iphone fifteen
@@ -4737,7 +4737,7 @@ en	SCORE: 3-1	Score: three to one
 en	ARSENAL 2-0 CHELSEA	Arsenal two-zero chelsea
 en	TIME LIMIT: 30 S	Time limit: thirty seconds
 en	YOU HAVE 20 SECONDS.	You have twenty seconds.
-en	THE ANSWER IS B.	The answer is b.
+en	THE ANSWER IS B.	The answer is B.
 en	ANSWER A, B, C OR D?	Answer A, B, C or D?
 en	USA, UK AND EU	USA, UK and EU
 en	THE BBC AND ITV	The BBC and ITV
@@ -4832,3 +4832,549 @@ cs	Čas 5s	Čas pět sekund
 cs	J. V. zemřel.	J. pátý zemřel.
 cs	Ve 3. o 3.	Ve třetím o tři.
 cs	Ve 2. kole	Ve druhém kole
+csL	Jaký titul má lékař?;;MUDr.;;JUDr.;;Ing.;;Mgr.	Jaký titul má lékař? | Á. | MUDr. | Bé. | JUDr. | Cé. | Ing. | Dé. | Mgr.
+csL	Která zkratka znamená doktor práv?;;JUDr.;;MUDr.;;PhDr.;;RNDr.	Která zkratka znamená doktor práv? | Á. | JUDr. | Bé. | MUDr. | Cé. | PhDr. | Dé. | RNDr.
+cs	Zkratka JUDr. znamená doktor práv.	Zkratka JUDr. znamená doktor práv.
+cs	Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr.	Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr.
+cs	MUDr. Jan Novák	doktor Jan Novák
+csL	Které kolo je hudební?;;Kolo A;;Kolo B;;Kolo C;;Kolo D	Které kolo je hudební? | Á. | Kolo A. | Bé. | Kolo B. | Cé. | Kolo C. | Dé. | Kolo D.
+cs	Kolo D začíná za 5 minut.	Kolo D začíná za pět minut.
+cs	Část C testu je nejtěžší.	Část C testu je nejtěžší.
+cs	KOLO C	KOLO C
+cs	Karel IV. zemřel.	Karel čtvrtý zemřel.
+cs	Kolik bodů je za otázky 1 - 5?	Kolik bodů je za otázky jedna - pět?
+en	What is the prize for places 1 - 3?	What is the prize for places one - three?
+en	What is 7 - 2?	What is seven minus two?
+cs	Začátek v 19:00 hodin.	Začátek v devatenáct hodin.
+cs	ve 2:00 hodiny	ve dvě hodiny
+cs	Začátek v 19:00.	Začátek v devatenáct hodin.
+cs	1/2 l piva	půl litru piva
+en	Mon-Fri 9-5	Mon-Fri nine-five
+cs	KDO VYHRÁL OH V NAGANU?	Kdo vyhrál oh v naganu?
+cs	ZNAČKA DRASLÍKU JE K	Značka draslíku je K
+cs	Ošetřil ho MUDr. Novák.	Ošetřil ho doktor Novák.
+cs	Zkratka Ing. znamená inženýr.	Zkratka Ing. znamená inženýr.
+cs	doc. Ing. Petr Svoboda, CSc.	docent inženýr Petr Svoboda, CSc.
+cs	prof. MUDr. Jan Pirk	profesor doktor Jan Pirk
+cs	Titul Bc. získáte po třech letech.	Titul Bc. získáte po třech letech.
+cs	Bc. Jana Malá	bakalář Jana Malá
+cs	Mgr. et Mgr. Eva Nová	magistr et magistr Eva Nová
+cs	Kdo je Ing. arch. Novák?	Kdo je Ing. arch. Novák?
+cs	Byl to prof. Albert Einstein.	Byl to profesor Albert Einstein.
+cs	Rektorem byl prof. Václav Hampl.	Rektorem byl profesor Václav Hampl.
+cs	Bydlí v ul. Národní.	Bydlí v ul. Národní.
+cs	Zkratka ul. znamená ulice.	Zkratka ul. znamená ulice.
+cs	ul. 28. října	ulice dvacátého osmého října
+cs	MUDR. SVOBODA	doktor Svoboda
+cs	PRIMÁŘ MUDR. NOVÁK	Primář doktor Novák
+en	Mr. Smith and Mrs. Smith	Mister Smith and Missus Smith
+en	Dr. Watson	Doctor Watson
+en	Prof. Moriarty	Professor Moriarty
+en	What does Prof. mean?	What does Prof. mean?
+en	Mt. Everest is the highest.	Mount Everest is the highest.
+en	The abbreviation Mt. stands for mount.	The abbreviation Mt. stands for mount.
+cs	Kolo A, kolo B, kolo C a kolo D.	Kolo A, kolo B, kolo C a kolo D.
+cs	KOLO M	KOLO M
+cs	Kolo M. začíná.	Kolo M. začíná.
+cs	Díl L se nevysílal.	Díl L se nevysílal.
+cs	Kapitola D: Závěr	Kapitola D: Závěr
+cs	Kolo IV začíná.	Kolo čtyři začíná.
+cs	Díl XII	Díl dvanáct
+cs	Kapitola V	Kapitola pět
+cs	Řada X	Řada deset
+cs	Série XL	Série čtyřicet
+cs	Super Bowl L	Super Bowl padesát
+cs	Epizoda IV	Epizoda čtyři
+cs	M. zemřel.	M. zemřel.
+cs	M. Horáková zemřela v roce 1950.	M. Horáková zemřela v roce tisíc devět set padesát.
+cs	T. G. M. zemřel.	T. G. M. zemřel.
+cs	L. výročí založení	padesáté výročí založení
+cs	Kolik je bodů za místa 1 - 3?	Kolik je bodů za místa jedna - tři?
+cs	Kolik je 10 - 4?	Kolik je deset minus čtyři?
+cs	5 - 3?	pět minus tři?
+cs	Spočítejte 9 - 4.	Spočítejte devět minus čtyři.
+cs	Spočítej: 8 - 3	Spočítej: osm minus tři
+cs	Vypočtěte 7 - 2.	Vypočtěte sedm minus dva.
+cs	Strana 3 - 5	Strana tři - pět
+cs	Sparta - Slavia 3 - 1	Sparta - Slavia tři - jedna
+cs	5 - 3 = 2	pět minus tři rovná se dva
+cs	Výsledek 10 - 2?	Výsledek deset - dva?
+cs	Kdo vyhrál zápas 3 - 1?	Kdo vyhrál zápas tři - jedna?
+en	What is shown on slides 4 - 6?	What is shown on slides four - six?
+en	What is his record, 10 - 2?	What is his record, ten - two?
+en	Calculate 9 - 4.	Calculate nine minus four.
+en	Calculate: 8 - 3	Calculate: eight minus three
+en	7 - 2?	seven minus two?
+en	How much is 10 - 6?	How much is ten minus six?
+en	Rounds 1 - 3	Rounds one - three
+cs	Otevřeno od 8:00 do 12:00 hodin.	Otevřeno od osmi hodin do dvanácti hodin.
+cs	v 8:00 hod.	v osm hodin
+cs	v 8:00 h	v osm hodin
+cs	Sejdeme se ve 12:00 hodin na náměstí.	Sejdeme se ve dvanáct hodin na náměstí.
+cs	Vydržel 2:00 hodiny.	Vydržel dva nula nula hodiny.
+cs	v 7:30 hodin	v sedm třicet hodin
+cs	O 20:00 hodině	O dvacet nula nula hodině
+cs	1/2 kg mouky a 1/4 l mléka	půl kilogramu mouky a jedna čtvrtina litru mléka
+cs	Přidej 1/2 cibule.	Přidej jedna/dva cibule.
+cs	Je to 1/2.	Je to jedna/dva.
+cs	Smíchejte 3/4 l vody.	Smíchejte tři čtvrtiny litru vody.
+cs	Za 1/2 h jsme tam.	Za půl hodiny jsme tam.
+en	1/2 kg of flour	a half kg of flour
+cs	ZAČÍNÁ NA PÍSMENO S.	Začíná na písmeno S.
+cs	PÍSMENO K	Písmeno K
+en	THE SYMBOL FOR POTASSIUM IS K	The symbol for potassium is K
+cs	JE TO V PRAZE	Je to v praze
+cs	JDE K MOŘI A S PSEM	Jde k moři a s psem
+cs	SIGNÁL SOS	Signál SOS
+cs	ZOH 2026	ZOH dva tisíce dvacet šest
+en	WHERE IS THE NEAREST ATM?	Where is the nearest ATM?
+en	THE US AND USSR	The US and USSR
+cs	VÍTĚZ V A	Vítěz v A
+cs	ODPOVĚĎ JE A, B NEBO C?	Odpověď je A, B nebo C?
+cs	DALŠÍ OTÁZKA ZNÍ: KDO JE A	Další otázka zní: kdo je A
+csL	Jaký titul má zubař?;;MUDr.;;MDDr.;;JUDr.;;Ing.	Jaký titul má zubař? | Á. | MUDr. | Bé. | MDDr. | Cé. | JUDr. | Dé. | Ing.
+csL	Kdy začíná show?;;v 18:00;;v 19:00;;ve 20:00;;ve 21:00	Kdy začíná show? | Á. | v osmnáct hodin. | Bé. | v devatenáct hodin. | Cé. | ve dvacet hodin. | Dé. | ve dvacet jedna hodin.
+csL	Kolik je 9 - 4?;;3;;4;;5;;6	Kolik je devět minus čtyři? | Á. | tři. | Bé. | čtyři. | Cé. | pět. | Dé. | šest.
+csL	Kolik?;;1/2 l;;1/4 l;;3/4 l;;1 l	Kolik? | Á. | půl litru. | Bé. | jedna čtvrtina litru. | Cé. | tři čtvrtiny litru. | Dé. | jeden litr.
+csL	Které kolo?;;Kolo A;;Kolo B;;Kolo C;;Kolo D	Které kolo? | Á. | Kolo A. | Bé. | Kolo B. | Cé. | Kolo C. | Dé. | Kolo D.
+cs	Adresa: ul. Husova 1	Adresa: ulice Husova jedna
+cs	Adresa: ul. Husova 8	Adresa: ulice Husova osm
+cs	Adresa: ul. Husova 9	Adresa: ulice Husova devět
+cs	Adresa: ul. Masarykova 19	Adresa: ulice Masarykova devatenáct
+cs	Adresa: ul. Národní 12	Adresa: ulice Národní dvanáct
+cs	Adresa: ul. Národní 18	Adresa: ulice Národní osmnáct
+cs	Adresa: ul. Národní 28	Adresa: ulice Národní dvacet osm
+cs	Adresa: ul. Palackého 9	Adresa: ulice Palackého devět
+cs	Bc. Božena Němcová přednáší na fakultě.	bakalář Božena Němcová přednáší na fakultě.
+cs	Bydlí v ul. Husova č. 2.	Bydlí v ul. Husova číslo dva.
+cs	Bydlí v ul. Národní č. 18.	Bydlí v ul. Národní číslo osmnáct.
+cs	Bydlí v ul. Národní č. 19.	Bydlí v ul. Národní číslo devatenáct.
+cs	Bydlí v ul. Národní č. 24.	Bydlí v ul. Národní číslo dvacet čtyři.
+cs	Bydlí v ul. Palackého č. 15.	Bydlí v ul. Palackého číslo patnáct.
+cs	Bydlí v ul. Palackého č. 18.	Bydlí v ul. Palackého číslo osmnáct.
+cs	Bydlí v ul. Palackého č. 29.	Bydlí v ul. Palackého číslo dvacet devět.
+cs	DOMINIK HAŠEK VYHRÁL V ROCE 2016.	Dominik hašek vyhrál v roce dva tisíce šestnáct.
+cs	Díl I se vysílal v roce 1939.	Díl jedna se vysílal v roce tisíc devět set třicet devět.
+cs	Díl III se vysílal v roce 1901.	Díl tři se vysílal v roce tisíc devět set jedna.
+cs	Díl III se vysílal v roce 1942.	Díl tři se vysílal v roce tisíc devět set čtyřicet dva.
+cs	Díl III se vysílal v roce 2017.	Díl tři se vysílal v roce dva tisíce sedmnáct.
+cs	Díl IX se vysílal v roce 1993.	Díl devět se vysílal v roce tisíc devět set devadesát tři.
+cs	Díl IX se vysílal v roce 2008.	Díl devět se vysílal v roce dva tisíce osm.
+cs	Díl V se vysílal v roce 2015.	Díl pět se vysílal v roce dva tisíce patnáct.
+cs	Díl V se vysílal v roce 2016.	Díl pět se vysílal v roce dva tisíce šestnáct.
+cs	Díl VI se vysílal v roce 1931.	Díl šest se vysílal v roce tisíc devět set třicet jedna.
+cs	EMIL ZÁTOPEK VYHRÁL V ROCE 1925.	Emil zátopek vyhrál v roce tisíc devět set dvacet pět.
+cs	FILM: OTÁZKA 17	Film: otázka sedmnáct
+cs	FILM: OTÁZKA 23	Film: otázka dvacet tři
+cs	FILM: OTÁZKA 26	Film: otázka dvacet šest
+cs	HISTORIE: OTÁZKA 13	Historie: otázka třináct
+cs	HISTORIE: OTÁZKA 18	Historie: otázka osmnáct
+cs	Ing. Emil Zátopek je ředitel.	inženýr Emil Zátopek je ředitel.
+cs	Ing. Eva Malá je ředitel.	inženýr Eva Malá je ředitel.
+cs	Ing. Jan Novák je ředitel.	inženýr Jan Novák je ředitel.
+cs	Ing. Jana Dvořáková a Ing. Eva Malá	inženýr Jana Dvořáková a inženýr Eva Malá
+cs	Ing. Jana Dvořáková je ředitel.	inženýr Jana Dvořáková je ředitel.
+cs	Ing. Tomáš Baťa je ředitel.	inženýr Tomáš Baťa je ředitel.
+cs	JAROMÍR JÁGR VYHRÁL V ROCE 1911.	Jaromír jágr vyhrál v roce tisíc devět set jedenáct.
+cs	JAROMÍR JÁGR VYHRÁL V ROCE 1956.	Jaromír jágr vyhrál v roce tisíc devět set padesát šest.
+cs	JAROMÍR JÁGR VYHRÁL V ROCE 1997.	Jaromír jágr vyhrál v roce tisíc devět set devadesát sedm.
+cs	JAROMÍR JÁGR VYHRÁL V ROCE 2000.	Jaromír jágr vyhrál v roce dva tisíce.
+cs	JUDr. Petr Svoboda přednáší na fakultě.	doktor Petr Svoboda přednáší na fakultě.
+cs	JUDr. Tomáš Baťa přednáší na fakultě.	doktor Tomáš Baťa přednáší na fakultě.
+cs	JUDr. Václav Havel přednáší na fakultě.	doktor Václav Havel přednáší na fakultě.
+cs	Je to přibližně 1/3 obyvatel.	Je to přibližně jedna/tři obyvatel.
+cs	KOLO A: PŘÍRODA	Kolo A: příroda
+cs	KOLO B: HUDBA	Kolo B: hudba
+cs	KOLO C: SPORT	Kolo C: sport
+cs	KOLO C: ZEMĚPIS	Kolo C: zeměpis
+cs	Kapitola I: Příroda	Kapitola jedna: Příroda
+cs	Kapitola II: Film	Kapitola dva: Film
+cs	Kapitola III: Film	Kapitola tři: Film
+cs	Kapitola IV: Sport	Kapitola čtyři: Sport
+cs	Kapitola IV: Zeměpis	Kapitola čtyři: Zeměpis
+cs	Kapitola IX: Příroda	Kapitola devět: Příroda
+cs	Kapitola IX: Sport	Kapitola devět: Sport
+cs	Kapitola V: Hudba	Kapitola pět: Hudba
+cs	Kapitola V: Příroda	Kapitola pět: Příroda
+cs	Kapitola V: Sport	Kapitola pět: Sport
+cs	Kapitola VI: Historie	Kapitola šest: Historie
+cs	Kapitola X: Film	Kapitola deset: Film
+cs	Kapitola X: Příroda	Kapitola deset: Příroda
+cs	Karel I. založil univerzitu v roce 1348.	Karel první založil univerzitu v roce tisíc tři sta čtyřicet osm.
+cs	Karel II. založil univerzitu v roce 1348.	Karel druhý založil univerzitu v roce tisíc tři sta čtyřicet osm.
+cs	Karel VI. založil univerzitu v roce 1348.	Karel šestý založil univerzitu v roce tisíc tři sta čtyřicet osm.
+cs	Kdo byl Ing. Božena Němcová?	Kdo byl inženýr Božena Němcová?
+cs	Kdo byl Ing. Emil Zátopek?	Kdo byl inženýr Emil Zátopek?
+cs	Kdo byl Ing. Václav Havel?	Kdo byl inženýr Václav Havel?
+cs	Kdo byl MUDr. Václav Havel?	Kdo byl doktor Václav Havel?
+cs	Kdo byl Mgr. Jana Dvořáková?	Kdo byl magistr Jana Dvořáková?
+cs	Kdo byl Mgr. Tomáš Baťa?	Kdo byl magistr Tomáš Baťa?
+cs	Kdo byl prof. Jana Dvořáková?	Kdo byl profesor Jana Dvořáková?
+cs	Kdo hrál Dr. House?	Kdo hrál doktor House?
+cs	Kdo vyhrál OH v roce 1900?	Kdo vyhrál OH v roce tisíc devět set?
+cs	Kdo vyhrál OH v roce 1920?	Kdo vyhrál OH v roce tisíc devět set dvacet?
+cs	Kdo vyhrál OH v roce 2017?	Kdo vyhrál OH v roce dva tisíce sedmnáct?
+cs	Kolik bodů má tým 1 po 20. kole?	Kolik bodů má tým jedna po dvacátém kole?
+cs	Kolik bodů má tým 2 po 2. kole?	Kolik bodů má tým dva po druhém kole?
+cs	Kolik bodů má tým 2 po 8. kole?	Kolik bodů má tým dva po osmém kole?
+cs	Kolik bodů má tým 3 po 2. kole?	Kolik bodů má tým tři po druhém kole?
+cs	Kolik bodů má tým A po 1. kole?	Kolik bodů má tým A po prvním kole?
+cs	Kolik bodů má tým A po 12. kole?	Kolik bodů má tým A po dvanáctém kole?
+cs	Kolik bodů má tým A po 23. kole?	Kolik bodů má tým A po dvacátém třetím kole?
+cs	Kolik je 10 - 10?	Kolik je deset minus deset?
+cs	Kolik je 10 × 2 - 13?	Kolik je deset krát dva minus třináct?
+cs	Kolik je 13 × 1 - 14?	Kolik je třináct krát jedna minus čtrnáct?
+cs	Kolik je 18 - 13?	Kolik je osmnáct minus třináct?
+cs	Kolik je 18 - 15?	Kolik je osmnáct minus patnáct?
+cs	Kolik je 20 - 19?	Kolik je dvacet minus devatenáct?
+cs	Kolik je 3 - 1?	Kolik je tři minus jedna?
+cs	Kolik je 5 - 1?	Kolik je pět minus jedna?
+cs	Kolik je 5 - 5?	Kolik je pět minus pět?
+cs	Kolik je 5 × 1 - 8?	Kolik je pět krát jedna minus osm?
+cs	Kolik je 6 - 3?	Kolik je šest minus tři?
+cs	Kolik je 8 - 5?	Kolik je osm minus pět?
+cs	Kolik je hodin? 10:00	Kolik je hodin? deset hodin
+cs	Kolik je hodin? 11:00	Kolik je hodin? jedenáct hodin
+cs	Kolik je hodin? 13:00	Kolik je hodin? třináct hodin
+cs	Kolik je hodin? 15:00	Kolik je hodin? patnáct hodin
+cs	Kolik je hodin? 21:00	Kolik je hodin? dvacet jedna hodin
+cs	Kolik je hodin? 22:00	Kolik je hodin? dvacet dva hodin
+cs	Kolik je hodin? 7:00	Kolik je hodin? sedm hodin
+cs	Kolik je hodin? 9:00	Kolik je hodin? devět hodin
+cs	Kolo 1: Zeměpis	Kolo jedna: Zeměpis
+cs	Kolo 3: Film	Kolo tři: Film
+cs	Kolo 3: Hudba	Kolo tři: Hudba
+cs	Kolo A: Historie	Kolo A: Historie
+cs	Kolo A: Hudba	Kolo A: Hudba
+cs	Kolo B: Historie	Kolo B: Historie
+cs	Kolo C: Film	Kolo C: Film
+cs	Kolo C: Historie	Kolo C: Historie
+cs	Kolo D: Film	Kolo D: Film
+cs	Kolo D: Hudba	Kolo D: Hudba
+cs	Který lékař, Ing. Božena Němcová, operoval jako první?	Který lékař, inženýr Božena Němcová, operoval jako první?
+cs	Který lékař, MUDr. Jan Novák, operoval jako první?	Který lékař, doktor Jan Novák, operoval jako první?
+cs	Který lékař, MUDr. Václav Havel, operoval jako první?	Který lékař, doktor Václav Havel, operoval jako první?
+cs	Který lékař, Mgr. Karel Čapek, operoval jako první?	Který lékař, magistr Karel Čapek, operoval jako první?
+cs	Který lékař, Mgr. Tomáš Baťa, operoval jako první?	Který lékař, magistr Tomáš Baťa, operoval jako první?
+cs	Který lékař, PhDr. Jana Dvořáková, operoval jako první?	Který lékař, doktor Jana Dvořáková, operoval jako první?
+cs	Který lékař, doc. Tomáš Baťa, operoval jako první?	Který lékař, docent Tomáš Baťa, operoval jako první?
+cs	M. Dvořák zemřel v roce 1911.	M. Dvořák zemřel v roce tisíc devět set jedenáct.
+cs	M. Dvořák zemřel v roce 1968.	M. Dvořák zemřel v roce tisíc devět set šedesát osm.
+cs	M. Dvořák zemřel v roce 1977.	M. Dvořák zemřel v roce tisíc devět set sedmdesát sedm.
+cs	M. Horáková zemřel v roce 1953.	M. Horáková zemřel v roce tisíc devět set padesát tři.
+cs	M. Horáková zemřel v roce 1957.	M. Horáková zemřel v roce tisíc devět set padesát sedm.
+cs	M. Horáková zemřel v roce 1969.	M. Horáková zemřel v roce tisíc devět set šedesát devět.
+cs	M. Novák zemřel v roce 1926.	M. Novák zemřel v roce tisíc devět set dvacet šest.
+cs	M. Novák zemřel v roce 2018.	M. Novák zemřel v roce dva tisíce osmnáct.
+cs	M. Svoboda zemřel v roce 1916.	M. Svoboda zemřel v roce tisíc devět set šestnáct.
+cs	M. Svoboda zemřel v roce 1919.	M. Svoboda zemřel v roce tisíc devět set devatenáct.
+cs	M. Svoboda zemřel v roce 1985.	M. Svoboda zemřel v roce tisíc devět set osmdesát pět.
+cs	M. Svoboda zemřel v roce 1987.	M. Svoboda zemřel v roce tisíc devět set osmdesát sedm.
+cs	MUDr. Božena Němcová a MUDr. Emil Zátopek	doktor Božena Němcová a doktor Emil Zátopek
+cs	MUDr. Božena Němcová a MUDr. Petr Svoboda	doktor Božena Němcová a doktor Petr Svoboda
+cs	MUDr. Emil Zátopek ordinuje v pondělí.	doktor Emil Zátopek ordinuje v pondělí.
+cs	MUDr. Jan Novák ordinuje v pondělí.	doktor Jan Novák ordinuje v pondělí.
+cs	MUDr. Jan Novák přednáší na fakultě.	doktor Jan Novák přednáší na fakultě.
+cs	MUDr. Jana Dvořáková přednáší na fakultě.	doktor Jana Dvořáková přednáší na fakultě.
+cs	MUDr. Tomáš Baťa ordinuje v pondělí.	doktor Tomáš Baťa ordinuje v pondělí.
+cs	MUDr. Václav Havel ordinuje v pondělí.	doktor Václav Havel ordinuje v pondělí.
+cs	Mgr. Emil Zátopek přednáší na fakultě.	magistr Emil Zátopek přednáší na fakultě.
+cs	Mgr. Emil Zátopek učí češtinu.	magistr Emil Zátopek učí češtinu.
+cs	Mgr. Eva Malá učí češtinu.	magistr Eva Malá učí češtinu.
+cs	Mgr. Karel Čapek učí češtinu.	magistr Karel Čapek učí češtinu.
+cs	Mgr. Petr Svoboda učí češtinu.	magistr Petr Svoboda učí češtinu.
+cs	Mgr. Tomáš Baťa učí češtinu.	magistr Tomáš Baťa učí češtinu.
+cs	Mgr. Václav Havel přednáší na fakultě.	magistr Václav Havel přednáší na fakultě.
+cs	Mgr. Václav Havel učí češtinu.	magistr Václav Havel učí češtinu.
+cs	Na odpověď máte 15 sekund.	Na odpověď máte patnáct sekund.
+cs	Na odpověď máte 2 sekund.	Na odpověď máte dva sekund.
+cs	Na odpověď máte 21 sekund.	Na odpověď máte dvacet jedna sekund.
+cs	Na odpověď máte 23 sekund.	Na odpověď máte dvacet tři sekund.
+cs	Na odpověď máte 4 sekund.	Na odpověď máte čtyři sekund.
+cs	Na odpověď máte 7 sekund.	Na odpověď máte sedm sekund.
+cs	Na odpověď máte 9 sekund.	Na odpověď máte devět sekund.
+cs	OTÁZKA 13. KDO JE DOMINIK HAŠEK?	Otázka třináct. Kdo je dominik hašek?
+cs	OTÁZKA 18. KDO JE DOMINIK HAŠEK?	Otázka osmnáct. Kdo je dominik hašek?
+cs	Otevřeno od 10:00 do 19:00.	Otevřeno od deseti hodin do devatenácti hodin.
+cs	Otevřeno od 11:00 do 23:00.	Otevřeno od jedenácti hodin do dvaceti tří hodin.
+cs	Otevřeno od 14:00 do 16:00.	Otevřeno od čtrnácti hodin do šestnácti hodin.
+cs	Otevřeno od 18:00 do 21:00.	Otevřeno od osmnácti hodin do dvaceti jedné hodin.
+cs	Otevřeno od 19:00 do 14:00.	Otevřeno od devatenácti hodin do čtrnácti hodin.
+cs	Otevřeno od 19:00 do 21:00.	Otevřeno od devatenácti hodin do dvaceti jedné hodin.
+cs	Otevřeno od 20:00 do 16:00.	Otevřeno od dvaceti hodin do šestnácti hodin.
+cs	Otevřeno od 21:00 do 13:00.	Otevřeno od dvaceti jedné hodin do třinácti hodin.
+cs	Otevřeno od 21:00 do 15:00.	Otevřeno od dvaceti jedné hodin do patnácti hodin.
+cs	Otázka 1/20: Kdo napsal R.U.R.?	Otázka jedna/dvacet: Kdo napsal er ú er?
+cs	Otázka 10/18: Kdo napsal Saturnin?	Otázka deset/osmnáct: Kdo napsal Saturnin?
+cs	Otázka 14/15: Kdo napsal Máj?	Otázka čtrnáct/patnáct: Kdo napsal Máj?
+cs	Otázka 18/15: Kdo napsal R.U.R.?	Otázka osmnáct/patnáct: Kdo napsal er ú er?
+cs	Otázka 20/38: Kdo napsal R.U.R.?	Otázka dvacet/třicet osm: Kdo napsal er ú er?
+cs	Otázka 23/14: Kdo napsal Máj?	Otázka dvacet tři/čtrnáct: Kdo napsal Máj?
+cs	Otázka 4/7: Kdo napsal Krakatit?	Otázka čtyři/sedm: Kdo napsal Krakatit?
+cs	Prof. Božena Němcová vedl katedru.	Profesor Božena Němcová vedl katedru.
+cs	Prof. Emil Zátopek vedl katedru.	Profesor Emil Zátopek vedl katedru.
+cs	Prof. Jan Novák vedl katedru.	Profesor Jan Novák vedl katedru.
+cs	Prof. Jana Dvořáková vedl katedru.	Profesor Jana Dvořáková vedl katedru.
+cs	Prof. Tomáš Baťa vedl katedru.	Profesor Tomáš Baťa vedl katedru.
+cs	Prof. Václav Havel vedl katedru.	Profesor Václav Havel vedl katedru.
+cs	PŘÍRODA: OTÁZKA 20	Příroda: otázka dvacet
+cs	PŘÍRODA: OTÁZKA 25	Příroda: otázka dvacet pět
+cs	PŘÍRODA: OTÁZKA 9	Příroda: otázka devět
+cs	Přestávka trvá 11 minut, pokračujeme ve 9:30.	Přestávka trvá jedenáct minut, pokračujeme ve devět třicet.
+cs	Přestávka trvá 13 minut, pokračujeme ve 21:30.	Přestávka trvá třináct minut, pokračujeme ve dvacet jedna třicet.
+cs	Přestávka trvá 15 minut, pokračujeme ve 19:30.	Přestávka trvá patnáct minut, pokračujeme ve devatenáct třicet.
+cs	Přestávka trvá 2 minut, pokračujeme ve 13:30.	Přestávka trvá dva minut, pokračujeme ve třináct třicet.
+cs	Přestávka trvá 22 minut, pokračujeme ve 12:30.	Přestávka trvá dvacet dva minut, pokračujeme ve dvanáct třicet.
+cs	Přestávka trvá 3 minut, pokračujeme ve 13:30.	Přestávka trvá tři minut, pokračujeme ve třináct třicet.
+cs	Přestávka trvá 6 minut, pokračujeme ve 13:30.	Přestávka trvá šest minut, pokračujeme ve třináct třicet.
+cs	Přestávka trvá 6 minut, pokračujeme ve 7:30.	Přestávka trvá šest minut, pokračujeme ve sedm třicet.
+cs	Recept: 1/2 l vody, 3/4 kg cukru.	Recept: půl litru vody, tři čtvrtiny kilogramu cukru.
+cs	Rekord je 11,30 s.	Rekord je jedenáct celých třicet sekundy.
+cs	Rekord je 12,58 s.	Rekord je dvanáct celých padesát osm sekundy.
+cs	Rekord je 15,58 s.	Rekord je patnáct celých padesát osm sekundy.
+cs	Rekord je 16,30 s.	Rekord je šestnáct celých třicet sekundy.
+cs	Rekord je 17,58 s.	Rekord je sedmnáct celých padesát osm sekundy.
+cs	Rekord je 3,00 s.	Rekord je tři celé nula nula sekundy.
+cs	Rekord je 8,00 s.	Rekord je osm celých nula nula sekundy.
+cs	Ročník III	Ročník tři
+cs	Ročník IV	Ročník čtyři
+cs	Ročník IX	Ročník devět
+cs	Ročník V	Ročník pět
+cs	Ročník VI	Ročník šest
+cs	Ročník X	Ročník deset
+cs	Ročník XX	Ročník dvacet
+cs	SPRÁVNÁ ODPOVĚĎ JE A.	Správná odpověď je A.
+cs	SPRÁVNÁ ODPOVĚĎ JE C.	Správná odpověď je C.
+cs	SPRÁVNÁ ODPOVĚĎ JE K.	Správná odpověď je K.
+cs	SPRÁVNÁ ODPOVĚĎ JE S.	Správná odpověď je S.
+cs	Seriál Dr. House běžel 10 řad.	Seriál doktor House běžel deset řad.
+cs	Seriál Dr. House běžel 12 řad.	Seriál doktor House běžel dvanáct řad.
+cs	Seriál Dr. House běžel 2 řad.	Seriál doktor House běžel dva řad.
+cs	Seriál Dr. House běžel 26 řad.	Seriál doktor House běžel dvacet šest řad.
+cs	Seriál Dr. House běžel 6 řad.	Seriál doktor House běžel šest řad.
+cs	Smíchejte 1/2 kg mouky a 1/4 l mléka.	Smíchejte půl kilogramu mouky a jedna čtvrtina litru mléka.
+cs	Soutěž začíná v 22:00.	Soutěž začíná v dvacet dva hodin.
+cs	Soutěž začíná v 8:00.	Soutěž začíná v osm hodin.
+cs	Soutěž začíná v 9:00.	Soutěž začíná v devět hodin.
+cs	Sparta - Slavia 11:7	Sparta - Slavia jedenáct:sedm
+cs	Sparta - Slavia 14:2	Sparta - Slavia čtrnáct:dva
+cs	Sparta - Slavia 15:1	Sparta - Slavia patnáct:jedna
+cs	Sparta - Slavia 20:15	Sparta - Slavia dvacet patnáct
+cs	Sparta - Slavia 20:19	Sparta - Slavia dvacet devatenáct
+cs	Sparta - Slavia 5:5	Sparta - Slavia pět:pět
+cs	Spočítejte 10 - 4.	Spočítejte deset minus čtyři.
+cs	Spočítejte 14 - 10.	Spočítejte čtrnáct minus deset.
+cs	Spočítejte 15 - 15.	Spočítejte patnáct minus patnáct.
+cs	Spočítejte 16 - 14.	Spočítejte šestnáct minus čtrnáct.
+cs	Spočítejte 18 - 9.	Spočítejte osmnáct minus devět.
+cs	Spočítejte 19 - 12.	Spočítejte devatenáct minus dvanáct.
+cs	Spočítejte 3 - 3.	Spočítejte tři minus tři.
+cs	Spočítejte 4 - 1.	Spočítejte čtyři minus jedna.
+cs	Spočítejte 5 - 1.	Spočítejte pět minus jedna.
+cs	Spočítejte 5 - 4.	Spočítejte pět minus čtyři.
+cs	Spočítejte 9 - 8.	Spočítejte devět minus osm.
+cs	Správná odpověď je A.	Správná odpověď je A.
+cs	Správná odpověď je D.	Správná odpověď je D.
+cs	Správná odpověď je K.	Správná odpověď je K.
+cs	Správná odpověď je S.	Správná odpověď je S.
+cs	Strana 1 - 10	Strana jedna - deset
+cs	Strana 18 - 27	Strana osmnáct - dvacet sedm
+cs	Strana 20 - 21	Strana dvacet - dvacet jedna
+cs	Strana 3 - 10	Strana tři - deset
+cs	Strana 7 - 13	Strana sedm - třináct
+cs	Strana 9 - 12	Strana devět - dvanáct
+cs	Titul Bc. uděluje univerzita.	Titul Bc. uděluje univerzita.
+cs	Titul JUDr. uděluje univerzita.	Titul JUDr. uděluje univerzita.
+cs	Titul MUDr. uděluje univerzita.	Titul MUDr. uděluje univerzita.
+cs	Titul RNDr. uděluje univerzita.	Titul RNDr. uděluje univerzita.
+cs	Tým 1 vede o 27 bodů.	Tým jedna vede o dvacet sedm bodů.
+cs	Tým A vede o 1 bodů.	Tým A vede o jedna bodů.
+cs	Tým A vede o 7 bodů.	Tým A vede o sedm bodů.
+cs	Tým C vede o 15 bodů.	Tým C vede o patnáct bodů.
+cs	Tým D vede o 22 bodů.	Tým D vede o dvacet dva bodů.
+cs	Tým D vede o 26 bodů.	Tým D vede o dvacet šest bodů.
+cs	Ve 14. století žil Eva Malá.	Ve čtrnáctém století žil Eva Malá.
+cs	Ve 22. století žil Jan Novák.	Ve dvacátém druhém století žil Jan Novák.
+cs	Ve 24. století žil Božena Němcová.	Ve dvacátém čtvrtém století žil Božena Němcová.
+cs	Ve 26. století žil Božena Němcová.	Ve dvacátém šestém století žil Božena Němcová.
+cs	Ve 5. století žil Petr Svoboda.	Ve pátém století žil Petr Svoboda.
+cs	Ve 5. století žil Tomáš Baťa.	Ve pátém století žil Tomáš Baťa.
+cs	Ve kterém roce zemřel Božena Němcová?	Ve kterém roce zemřel Božena Němcová?
+cs	Ve kterém roce zemřel Eva Malá?	Ve kterém roce zemřel Eva Malá?
+cs	Ve kterém roce zemřel Jan Novák?	Ve kterém roce zemřel Jan Novák?
+cs	Ve kterém roce zemřel Jana Dvořáková?	Ve kterém roce zemřel Jana Dvořáková?
+cs	Ve kterém roce zemřel Karel Čapek?	Ve kterém roce zemřel Karel Čapek?
+cs	Ve kterém roce zemřel Václav Havel?	Ve kterém roce zemřel Václav Havel?
+cs	Vlak jede v 10:58.	Vlak jede v deset padesát osm.
+cs	Vlak jede v 12:00.	Vlak jede v dvanáct hodin.
+cs	Vlak jede v 14:00.	Vlak jede v čtrnáct hodin.
+cs	Vlak jede v 14:45.	Vlak jede v čtrnáct čtyřicet pět.
+cs	Vlak jede v 15:30.	Vlak jede v patnáct třicet.
+cs	Vlak jede v 16:15.	Vlak jede v šestnáct patnáct.
+cs	Vlak jede v 18:30.	Vlak jede v osmnáct třicet.
+cs	Vlak jede v 7:00.	Vlak jede v sedm hodin.
+cs	Vlak jede v 8:00.	Vlak jede v osm hodin.
+cs	Vlak jede v 9:00.	Vlak jede v devět hodin.
+cs	Vypočti 11 - 8	Vypočti jedenáct minus osm
+cs	Vypočti 14 - 1	Vypočti čtrnáct minus jedna
+cs	Vypočti 14 - 13	Vypočti čtrnáct minus třináct
+cs	Vypočti 14 - 4	Vypočti čtrnáct minus čtyři
+cs	Vypočti 15 - 12	Vypočti patnáct minus dvanáct
+cs	Vypočti 17 - 14	Vypočti sedmnáct minus čtrnáct
+cs	Výsledek 1 - 1 je 0.	Výsledek jedna - jedna je nula.
+cs	Výsledek 10 - 3 je 7.	Výsledek deset - tři je sedm.
+cs	Výsledek 13 - 6 je 7.	Výsledek třináct - šest je sedm.
+cs	Výsledek 2 - 1 je 1.	Výsledek dva - jedna je jedna.
+cs	Výsledek 20 - 8 je 12.	Výsledek dvacet - osm je dvanáct.
+cs	VĚRA ČÁSLAVSKÁ VYHRÁL V ROCE 1901.	Věra čáslavská vyhrál v roce tisíc devět set jedna.
+cs	VĚRA ČÁSLAVSKÁ VYHRÁL V ROCE 1916.	Věra čáslavská vyhrál v roce tisíc devět set šestnáct.
+cs	VĚRA ČÁSLAVSKÁ VYHRÁL V ROCE 1932.	Věra čáslavská vyhrál v roce tisíc devět set třicet dva.
+cs	ZNAČKA PRVKU JE A	Značka prvku je A
+cs	ZNAČKA PRVKU JE B	Značka prvku je B
+cs	ZNAČKA PRVKU JE Z	Značka prvku je Z
+cs	Za 1/2 h začíná další kolo.	Za půl hodiny začíná další kolo.
+cs	Za otázky 10 - 12 dostanete 4 bodů.	Za otázky deset až dvanáct dostanete čtyři bodů.
+cs	Za otázky 11 - 17 dostanete 23 bodů.	Za otázky jedenáct až sedmnáct dostanete dvacet tři bodů.
+cs	Za otázky 12 - 21 dostanete 10 bodů.	Za otázky dvanáct až dvacet jedna dostanete deset bodů.
+cs	Za otázky 15 - 16 dostanete 16 bodů.	Za otázky patnáct až šestnáct dostanete šestnáct bodů.
+cs	Za otázky 2 - 7 dostanete 9 bodů.	Za otázky dva až sedm dostanete devět bodů.
+cs	Za otázky 6 - 15 dostanete 19 bodů.	Za otázky šest až patnáct dostanete devatenáct bodů.
+cs	Za otázky 7 - 13 dostanete 19 bodů.	Za otázky sedm až třináct dostanete devatenáct bodů.
+cs	Začátek je v 11:00 hodin.	Začátek je v jedenáct hodin.
+cs	Začátek je v 12:00 hodin.	Začátek je v dvanáct hodin.
+cs	Začátek je v 14:00 hodin.	Začátek je v čtrnáct hodin.
+cs	Začátek je v 18:00 hodin.	Začátek je v osmnáct hodin.
+cs	Začátek je v 19:00 hodin.	Začátek je v devatenáct hodin.
+cs	Zkratka Bc. znamená bakalář.	Zkratka Bc. znamená bakalář.
+cs	Zkratka MUDr. znamená doktor medicíny.	Zkratka MUDr. znamená doktor medicíny.
+cs	Zkratka RNDr. znamená doktor přírodních věd.	Zkratka RNDr. znamená doktor přírodních věd.
+cs	Zápas skončil 11:10.	Zápas skončil jedenáct deset.
+cs	Zápas skončil 12:3.	Zápas skončil dvanáct tři.
+cs	Zápas skončil 15:8.	Zápas skončil patnáct osm.
+cs	Zápas skončil 19:4.	Zápas skončil devatenáct čtyři.
+cs	Zápas skončil 1:1.	Zápas skončil jedna jedna.
+cs	Zápas skončil 20:19.	Zápas skončil dvacet devatenáct.
+cs	Zápas skončil 20:20.	Zápas skončil dvacet dvacet.
+cs	Zápas skončil 2:1.	Zápas skončil dva jedna.
+cs	Zápas skončil 4:4.	Zápas skončil čtyři čtyři.
+cs	doc. Ing. Jana Dvořáková, Ph.D.	docent inženýr Jana Dvořáková, Ph.D.
+cs	doc. Ing. Karel Čapek, Ph.D.	docent inženýr Karel Čapek, Ph.D.
+cs	doc. Ing. Tomáš Baťa, Ph.D.	docent inženýr Tomáš Baťa, Ph.D.
+cs	prof. Tomáš Baťa a prof. Emil Zátopek	profesor Tomáš Baťa a profesor Emil Zátopek
+cs	Část 1 testu je bonusová.	Část jedna testu je bonusová.
+cs	Část 3 testu je bonusová.	Část tři testu je bonusová.
+cs	Část B testu je bonusová.	Část B testu je bonusová.
+enL	Who?;;Mr. Smith;;Dr. Watson;;St. Patrick;;Mt. Everest	Who? | A. | Mister Smith. | B. | Doctor Watson. | C. | Saint Patrick. | D. | Mount Everest.
+en	AN SOS WAS SENT IN 1931.	An SOS was sent in nineteen thirty-one.
+en	AN SOS WAS SENT IN 1938.	An SOS was sent in nineteen thirty-eight.
+en	AN SOS WAS SENT IN 2008.	An SOS was sent in two thousand and eight.
+en	AN SOS WAS SENT IN 2015.	An SOS was sent in twenty fifteen.
+en	AN SOS WAS SENT IN 2022.	An SOS was sent in twenty twenty-two.
+en	AN SOS WAS SENT IN 2024.	An SOS was sent in twenty twenty-four.
+en	Calculate 12 - 12.	Calculate twelve minus twelve.
+en	Calculate 18 - 16.	Calculate eighteen minus sixteen.
+en	Calculate 20 - 16.	Calculate twenty minus sixteen.
+en	Calculate 4 - 3.	Calculate four minus three.
+en	Calculate 8 - 8.	Calculate eight minus eight.
+en	Chapter II: Music	Chapter two: Music
+en	Chapter IV: Geography	Chapter four: Geography
+en	Chapter IV: Sport	Chapter four: Sport
+en	Chapter V: Music	Chapter five: Music
+en	Dr. Holmes won the prize.	Doctor Holmes won the prize.
+en	Dr. Smith won the prize.	Doctor Smith won the prize.
+en	He lives on Baker St. now.	He lives on Baker Street now.
+en	He lives on Fleet St. now.	He lives on Fleet Street now.
+en	He lives on Main St. now.	He lives on Main Street now.
+en	How much is 10 - 10?	How much is ten minus ten?
+en	How much is 11 - 9?	How much is eleven minus nine?
+en	How much is 2 - 1?	How much is two minus one?
+en	How much is 20 - 6?	How much is twenty minus six?
+en	How much is 5 - 2?	How much is five minus two?
+en	How much is 9 - 4?	How much is nine minus four?
+en	Is 17 - 4 more than 22?	Is seventeen - four more than twenty-two?
+en	Is 9 - 6 more than 16?	Is nine - six more than sixteen?
+en	Mix 1/2 kg of flour.	Mix a half kg of flour.
+en	Mr. Brown and Mrs. Brown	Mister Brown and Missus Brown
+en	Mr. Jones and Mrs. Jones	Mister Jones and Missus Jones
+en	Mr. Watson and Mrs. Watson	Mister Watson and Missus Watson
+en	Mt. Fuji is in Ireland.	Mount Fuji is in Ireland.
+en	Mt. Kilimanjaro is in Ireland.	Mount Kilimanjaro is in Ireland.
+en	Mt. Kilimanjaro is in Nepal.	Mount Kilimanjaro is in Nepal.
+en	No. 1 is the winner.	No. one is the winner.
+en	No. 11 is the winner.	No. eleven is the winner.
+en	No. 18 is the winner.	No. eighteen is the winner.
+en	No. 20 is the winner.	No. twenty is the winner.
+en	No. 27 is the winner.	No. twenty-seven is the winner.
+en	No. 30 is the winner.	No. thirty is the winner.
+en	No. 5 is the winner.	No. five is the winner.
+en	No. 6 is the winner.	No. six is the winner.
+en	No. 9 is the winner.	No. nine is the winner.
+en	Pages 1 - 5	Pages one - five
+en	Pages 11 - 13	Pages eleven - thirteen
+en	Pages 11 - 20	Pages eleven - twenty
+en	Pages 3 - 7	Pages three - seven
+en	Pages 5 - 12	Pages five - twelve
+en	Pages 7 - 13	Pages seven - thirteen
+en	Prof. Brown teaches physics.	Professor Brown teaches physics.
+en	Prof. Holmes teaches physics.	Professor Holmes teaches physics.
+en	Prof. Jones teaches physics.	Professor Jones teaches physics.
+en	Prof. Watson teaches physics.	Professor Watson teaches physics.
+en	Question 21/36: Who wrote Emma?	Question twenty-one/thirty-six: Who wrote Emma?
+en	Question 3/5: Who wrote Dracula?	Question three/five: Who wrote Dracula?
+en	Question 30/35: Who wrote Emma?	Question thirty/thirty-five: Who wrote Emma?
+en	Question 4/19: Who wrote Hamlet?	Question four/nineteen: Who wrote Hamlet?
+en	Question 5/7: Who wrote Dracula?	Question five/seven: Who wrote Dracula?
+en	Question 6/30: Who wrote Dracula?	Question six/thirty: Who wrote Dracula?
+en	Questions 11 - 18 are worth 10 points.	Questions eleven to eighteen are worth ten points.
+en	Questions 18 - 20 are worth 9 points.	Questions eighteen to twenty are worth nine points.
+en	Questions 3 - 5 are worth 24 points.	Questions three to five are worth twenty-four points.
+en	Questions 7 - 12 are worth 10 points.	Questions seven to twelve are worth ten points.
+en	Questions 8 - 10 are worth 15 points.	Questions eight to ten are worth fifteen points.
+en	Questions 8 - 17 are worth 30 points.	Questions eight to seventeen are worth thirty points.
+en	ROUND 1: MUSIC	Round one: music
+en	ROUND B: HISTORY	Round B: history
+en	ROUND B: SPORT	Round B: sport
+en	Round 1: Film	Round one: Film
+en	Round 1: Geography	Round one: Geography
+en	Round 1: Music	Round one: Music
+en	Round 3: Geography	Round three: Geography
+en	Round C: Film	Round C: Film
+en	Round C: Sport	Round C: Sport
+en	Round D: History	Round D: History
+en	Super Bowl L was played in 1916.	Super Bowl L was played in nineteen sixteen.
+en	Super Bowl L was played in 1949.	Super Bowl L was played in nineteen forty-nine.
+en	Super Bowl LI was played in 1941.	Super Bowl fifty-one was played in nineteen forty-one.
+en	Super Bowl XL was played in 1946.	Super Bowl forty was played in nineteen forty-six.
+en	Super Bowl XL was played in 1968.	Super Bowl forty was played in nineteen sixty-eight.
+en	THE ANSWER IS S.	The answer is S.
+en	THE ANSWER IS Z.	The answer is Z.
+en	THE USSR FELL IN 1991.	The USSR fell in nineteen ninety-one.
+en	Team 1 leads by 18 points.	Team one leads by eighteen points.
+en	Team A leads by 16 points.	Team A leads by sixteen points.
+en	Team A leads by 6 points.	Team A leads by six points.
+en	The answer is C.	The answer is C.
+en	The answer is D.	The answer is D.
+en	The score was 14-11.	The score was fourteen to eleven.
+en	The score was 14-13.	The score was fourteen to thirteen.
+en	The score was 6-3.	The score was six to three.
+en	The score was 6-6.	The score was six to six.
+en	The score was 8-2.	The score was eight to two.
+en	The show starts at 11:00.	The show starts at eleven o'clock.
+en	The show starts at 21:00.	The show starts at twenty-one o'clock.
+en	What does Mt. stand for?	What does Mt. stand for?
+en	What is 11 - 4?	What is eleven minus four?
+en	What is 13 - 1?	What is thirteen minus one?
+en	What is 17 - 6?	What is seventeen minus six?
+en	What is 20 - 2?	What is twenty minus two?
+en	What is the capital of the UAE?	What is the capital of the UAE?
+en	Who was Dr. Smith?	Who was Doctor Smith?
+en	Who was Dr. Watson?	Who was Doctor Watson?
+en	Who was Mrs. Brown?	Who was Missus Brown?
+en	Who was Mrs. Holmes?	Who was Missus Holmes?
+en	Who was Prof. Jones?	Who was Professor Jones?
+cs	Skončilo to 2-2.	Skončilo to dva dva.
+cs	Zápas skončil 2-2.	Zápas skončil dva dva.
+cs	5 - 5 = 0	pět minus pět rovná se nula
+cs	Otevřeno 9-9	Otevřeno devět až devět
+cs	v letech 1939-1939	v letech tisíc devět set třicet devět až tisíc devět set třicet devět
+en	It ended 1-1.	It ended one to one.
