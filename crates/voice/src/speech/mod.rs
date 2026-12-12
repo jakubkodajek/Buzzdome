@@ -603,6 +603,22 @@ pub fn spoken_in(text: &str, language: QuizLanguage, answers_when: bool) -> Stri
     Reader { chars: expanded.chars().collect(), language, answers_when, out: String::new() }.read()
 }
 
+/// Whether `word` (in small letters) is a form of a measure's word after a
+/// number: "sekundy", "metrů", "bodu", "korun", "stupňů". Whole forms only,
+/// so "metro", "Eurovize" and "bodovací" are not (BF541); the instrumental
+/// singular ("metrem", "minutou") follows only "1" and is left out.
+fn is_measure_word(word: &str) -> bool {
+    const MASCULINE: &[&str] = &["metr", "centimetr", "milimetr", "kilometr", "gram", "kilogram", "litr", "bod", "dolar"];
+    const MASCULINE_ENDINGS: &[&str] = &["", "u", "y", "ů", "ech", "ům"];
+    const FEMININE: &[&str] = &["sekund", "vteřin", "minut", "korun", "libr"];
+    const FEMININE_ENDINGS: &[&str] = &["", "a", "y", "u", "ách", "ám", "ami"];
+    const OTHER: &[&str] = &[
+        "procent", "procenta", "procento", "procentech", "procentům", "procentu", "procenty", "eur", "euro", "eura", "eurech", "eurům", "eury", "liber", "stupeň", "stupně", "stupňů", "stupních", "stupňům",
+    ];
+    let inflected = |stems: &[&str], endings: &[&str]| stems.iter().any(|stem| word.strip_prefix(stem).is_some_and(|ending| endings.contains(&ending)));
+    OTHER.contains(&word) || inflected(MASCULINE, MASCULINE_ENDINGS) || inflected(FEMININE, FEMININE_ENDINGS)
+}
+
 /// Whether a Czech question asks when ("Kdy je otevřeno?", "V kolik
 /// začíná?", "Od kolika hodin?"), so its answers' "H.MM" are times of day.
 pub fn asks_when(question: &str, language: QuizLanguage) -> bool {
@@ -611,8 +627,10 @@ pub fn asks_when(question: &str, language: QuizLanguage) -> bool {
     }
     let lower = question.to_lowercase();
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphabetic()).filter(|word| !word.is_empty()).collect();
+    // "V kolik začíná?", "Od kolika hodin?"; not "V kolika metrech?" or "Do kolika bodů?" (BF542).
     words.contains(&"kdy")
-        || words.windows(2).any(|pair| matches!(pair, ["v" | "od" | "do", "kolik" | "kolika"]))
+        || words.windows(2).any(|pair| matches!(pair, ["v", "kolik"]))
+        || words.windows(3).any(|three| matches!(three, ["v" | "ve" | "od" | "do", "kolika", "hodin" | "hod"]))
         || words.windows(3).any(|three| matches!(three, ["kolik", "je" | "bylo" | "bude", "hodin"]))
         || words.iter().any(|word| ["otevřeno", "otevírací", "otvírací", "zavřeno"].contains(word))
 }
@@ -1176,6 +1194,13 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
             for abbreviation in table {
                 let Some(end) = matches_at(&chars, i, abbreviation.short) else { continue };
                 if chars.get(end).is_some_and(|c| c.is_alphanumeric()) {
+                    continue;
+                }
+                // "turnajů ATP.", "Hraje za TJ.", "Král popu MJ.", "ČJ a AJ.": in capitals within
+                // a text in small letters these are acronyms (K1); a text all in capitals has
+                // them in small letters by now (`unshouted`).
+                let written: Vec<char> = chars[i..end].iter().copied().filter(|c| c.is_alphabetic()).collect();
+                if ["atp.", "aj.", "tj.", "mj."].contains(&abbreviation.short) && written.len() >= 2 && written.iter().all(|c| c.is_uppercase()) {
                     continue;
                 }
                 let rest = &chars[end..];
@@ -2660,7 +2685,9 @@ impl Reader {
         // "9.00–12.00"). English writes decimals with a dot ("It took 1.50 h"): there only
         // a time word says so (BF528).
         let czech_clock = self.is_czech() && (self.dotted_time_before_hours(i) || self.czech_clock_context(i));
-        let dotted = separator == '.' && (before.as_deref().is_some_and(|word| time_words.contains(&word)) || czech_clock);
+        // "Ceny od 10.00", "pH od 6.00", "Hodnoty v 6.00": a preposition after an amount's word is no time's (BF542).
+        let amount = self.is_czech() && (self.amount_before(i) || self.constant_before(i));
+        let dotted = separator == '.' && ((before.as_deref().is_some_and(|word| time_words.contains(&word)) && !amount) || czech_clock);
         if hours.is_empty() || hours.len() > 2 || !(separator == ':' || dotted) {
             return None;
         }
@@ -2883,7 +2910,7 @@ impl Reader {
         // "Verze 1.10–1.20" is a range of versions.
         let versioned = tokens.iter().rev().take(2).any(|token| VERSION_WORDS.contains(&token.as_str()));
         // A lone time that answers "Kdy?" or "Kolik je hodin?".
-        let answered = self.answers_when && !self.constant_before(i);
+        let answered = self.answers_when && !self.constant_before(i) && !self.amount_before(i);
         self.czech_time_named(i, end) || answered || between || ((to || from) && !versioned) || self.in_list_of_times(i)
     }
 
@@ -2943,6 +2970,10 @@ impl Reader {
     /// most a comma and one word between: the second range of "Otevřeno
     /// 9.00–12.00 a 13.00–17.00" or "Po–Pá 8.00–16.00, So 9.00–12.30".
     fn after_named_range(&self, start: usize) -> bool {
+        // "Otevřeno 9.00 - 17.00, pH 6.00 - 8.00": an amount's word between the ranges.
+        if self.constant_before(start) || self.amount_before(start) {
+            return false;
+        }
         let mut at = start;
         let back = |at: &mut usize, keep: &dyn Fn(char) -> bool| {
             while *at > 0 && keep(self.chars[*at - 1]) {
@@ -3003,10 +3034,32 @@ impl Reader {
     /// Whether a unit, "%", "°" or a word of a measure ("1.35 sekundy",
     /// "4.50 bodu") follows a number that ends at `at`.
     fn measured_at(&self, at: usize) -> bool {
-        const MEASURES: &[&str] = &["sekund", "vteřin", "minut", "metr", "centimetr", "kilometr", "gram", "kilogram", "litr", "procent", "bod", "korun", "eur", "dolar", "liber", "stup"];
         self.unit_at(at).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod."))
             || matches!(self.at(self.past_space(at)), Some('%' | '‰' | '°'))
-            || next_word(&self.chars[at..]).is_some_and(|word| MEASURES.iter().any(|stem| word.to_lowercase().starts_with(stem)))
+            || next_word(&self.chars[at..]).is_some_and(|word| is_measure_word(&word.to_lowercase()))
+    }
+
+    /// Whether a word of an amount stands just before `i`, or before the
+    /// preposition just before it ("Ceny od 10.00 - 15.00", "pH 6.00 -
+    /// 8.00", "Vstupné 5.00–7.30"), so the numbers there are amounts, not
+    /// times (BF542).
+    fn amount_before(&self, i: usize) -> bool {
+        const AMOUNT_WORDS: &[&str] = &[
+            "cena", "ceny", "cen", "cenou", "vstupné", "vstupného", "kurz", "kurzy", "kurzu", "body", "bodů", "bod", "skóre", "ph", "teplota", "teploty", "teplotou", "hodnota", "hodnoty",
+            "hodnotou", "známka", "známky", "známkou",
+        ];
+        let tokens = self.tokens_before(i);
+        let number = |word: &str| word.starts_with(|c: char| c.is_ascii_digit()) && word.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',');
+        // The numbers before it in the same range or list count too ("Cena od 10.00 do 15.00", "Kurzy 1.50, 2.25 a 3.10").
+        let mut words = tokens.iter().rev().map(|token| token.trim_matches(|c: char| !c.is_alphanumeric())).filter(|word| !word.is_empty()).peekable();
+        while words.peek().is_some_and(|word| ["do", "až", "a"].contains(word) || number(word)) {
+            words.next();
+        }
+        match words.next() {
+            Some(word) if ["v", "ve", "od", "do", "kolem", "okolo", "před", "po", "mezi"].contains(&word) => words.next().is_some_and(|word| AMOUNT_WORDS.contains(&word)),
+            Some(word) => AMOUNT_WORDS.contains(&word),
+            None => false,
+        }
     }
 
     /// Whether a dash (or, `joined`, "a") and a decimal follow `after` and
@@ -3052,6 +3105,10 @@ impl Reader {
     /// the day (`czech_time_named`), a preposition of time before it ("od
     /// 8.00 - 16.30"), or the text answers a question that asks when.
     fn czech_time_around(&self, i: usize, end: usize) -> bool {
+        // "pH 7.00 - 14.00", "Ceny od 10.00 - 15.00": an amount, whatever the question asks.
+        if self.constant_before(i) || self.amount_before(i) {
+            return false;
+        }
         let spaced = self.chars[..i].last().is_some_and(|c| is_space(*c));
         let preposition = spaced
             && self.tokens_before(i).last().is_some_and(|token| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&token.as_str()));

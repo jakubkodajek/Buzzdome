@@ -482,7 +482,23 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Verze 2.10-beta", "Verze dva tečka deset-beta"),
     (En, "Python 3.10-3.12", "Python three point ten to three point twelve"),
     // A title before a name in brackets or quotes (BF539).
-    (Cs, "DR. (HOUSE)", "Dr. (House)"),
+    (Cs, "DR. (HOUSE)", "Dr. (House)"),    // A word of a measure is a whole word, never its start (BF541).
+    (Cs, "Začátek 20.00 Eurovize", "Začátek dvacet nula nula Eurovize"),
+    (Cs, "Sraz 18.00 metro Muzeum", "Sraz osmnáct nula nula metro Muzeum"),
+    (Cs, "Výkop 15.00 Eurocup", "Výkop patnáct nula nula Eurocup"),
+    (Cs, "Začátek 18.00 bodovací soutěže", "Začátek osmnáct nula nula bodovací soutěže"),
+    (Cs, "Je to mezi 1.15 a 2.30 procenty", "Je to mezi jedna celá patnáct a dvě celé třicet procenty"),
+    // A word of an amount before a range makes it amounts, not times (BF542).
+    (Cs, "Ceny od 10.00 - 15.00", "Ceny od deset.nula nula - patnáct.nula nula"),
+    (Cs, "Cena od 10.00 do 15.00 eur.", "Cena od deset.nula nula do patnáct celých nula nula eur."),
+    (Cs, "Otevřeno 9.00 - 17.00, pH 6.00 - 8.00", "Otevřeno devět hodin až sedmnáct hodin, pH šest celých nula nula - osm celých nula nula"),
+    (Cs, "Otevřeno 9.00 - 17.00, cena 5.00 - 7.00", "Otevřeno devět hodin až sedmnáct hodin, cena pět.nula nula - sedm.nula nula"),
+    (Cs, "Sraz v 8.00 u metra", "Sraz v osm hodin u metra"),
+    // ATP, AJ, TJ and MJ in capitals are names unless the whole text is in capitals (K1).
+    (Cs, "Lendl vyhrál 94 turnajů ATP.", "Lendl vyhrál devadesát čtyři turnajů ATP."),
+    (Cs, "Hraje za TJ.", "Hraje za té jé."),
+    (Cs, "Král popu MJ.", "Král popu em jé."),
+    (Cs, "PSI, KOČKY ATP.", "Psi, kočky a tak podobně."),
 ];
 
 /// Answers and the letters written before them (BF368).
@@ -506,7 +522,12 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     ("Kdy je otevřeno?", &["9.00 - 17.00", "10.00 - 18.00"], &["Kdy je otevřeno?", "Á.", "devět hodin až sedmnáct hodin.", "Bé.", "deset hodin až osmnáct hodin."]),
     ("Kolik je hodin?", &["9.15", "9.45"], &["Kolik je hodin?", "Á.", "devět patnáct.", "Bé.", "devět čtyřicet pět."]),
     ("Jaké je pH vody?", &["6.00 - 7.00", "7.00 - 8.00"], &["Jaké je pH vody?", "Á.", "šest.nula nula - sedm.nula nula.", "Bé.", "sedm.nula nula - osm.nula nula."]),
-    ("Jaký je výsledek?", &["3.15", "4.20"], &["Jaký je výsledek?", "Á.", "tři.patnáct.", "Bé.", "čtyři.dvacet."]),
+    ("Jaký je výsledek?", &["3.15", "4.20"], &["Jaký je výsledek?", "Á.", "tři.patnáct.", "Bé.", "čtyři.dvacet."]),    // "kolik" asks when only after "v", "kolika" only before hours (BF542).
+    ("V kolika metrech?", &["2.00 - 3.00", "3.00 - 4.00"], &["V kolika metrech?", "Á.", "dva.nula nula - tři.nula nula.", "Bé.", "tři.nula nula - čtyři.nula nula."]),
+    ("Kdy je roztok kyselý?", &["pH 0.00 - 7.00", "pH 7.00 - 14.00"], &["Kdy je roztok kyselý?", "Á.", "pH nula celých nula nula - sedm celých nula nula.", "Bé.", "pH sedm celých nula nula - čtrnáct celých nula nula."]),
+    ("Kdy je otevřeno?", &["Cena 5.00 - 7.00", "Od 9.00 - 17.00"], &["Kdy je otevřeno?", "Á.", "Cena pět.nula nula - sedm.nula nula.", "Bé.", "Od devíti hodin až sedmnáct hodin."]),
+    ("Do kolika hodin je otevřeno?", &["17.00", "18.30"], &["Do kolika hodin je otevřeno?", "Á.", "sedmnáct nula nula.", "Bé.", "osmnáct třicet."]),
+    ("Od kolika let se smí řídit?", &["15.00", "18.00"], &["Od kolika let se smí řídit?", "Á.", "patnáct.nula nula.", "Bé.", "osmnáct.nula nula."]),
 ];
 
 #[test]
