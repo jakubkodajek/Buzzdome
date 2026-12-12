@@ -275,7 +275,7 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
   const model = useVoiceModel();
   const preview = useVoicePreview();
   const sample = useVoiceSample();
-  const gain = useVoiceGain(quiz);
+  const gain = useVoiceGain();
   const reads = READ_ALOUD_CHOICES.map((value): [ReadAloud, string] => [value, t(READ_ALOUD_LABEL[value])]);
   const languages = QUIZ_LANGUAGES.map((value): [QuizLanguage, string] => [value, t(LANGUAGE_LABEL[value])]);
   const voices = VOICES.map((value): [number, string] => [value, voiceName(t, value)]);
@@ -311,6 +311,8 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
           onChange={(clockAfterReading) => set({ clockAfterReading })}
         />
       )}
+      <SettingSwitch label={t("readCorrectAnswer")} hint={t("readCorrectAnswerHint")} checked={settings.readCorrectAnswer} onChange={(readCorrectAnswer) => set({ readCorrectAnswer })} />
+      <SettingSwitch label={t("readInfoSlides")} hint={t("readInfoSlidesHint")} checked={settings.readInfoSlides} onChange={(readInfoSlides) => set({ readInfoSlides })} />
       <div className="field">
         <span>{t("quizLanguage")}</span>
         <Select label={t("quizLanguage")} value={settings.language} options={languages} onChange={(language) => set({ language })} />

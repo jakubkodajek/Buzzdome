@@ -36,7 +36,9 @@ import type {
   ShowResults,
   SlideStyle,
   SoundBoard,
+  SoundChannel,
   SoundClip,
+  SoundLevels,
   TimerDesign,
   ValidationError,
   VideoClip,
@@ -265,6 +267,8 @@ function view(partial: Partial<GameView>, nextStep: NextStep | null = null): Gam
     stepHeld: false,
     settings: DEFAULT_QUIZ_SETTINGS,
     readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
+    readCorrectAnswer: DEFAULT_QUIZ_SETTINGS.readCorrectAnswer,
+    readInfoSlides: DEFAULT_QUIZ_SETTINGS.readInfoSlides,
     music: null,
     welcome: null,
     introSound: false,
@@ -937,6 +941,7 @@ function control(command: PlayerCommand) {
 }
 
 let playerVolume = MAX_PLAYER_VOLUME;
+let soundLevels: SoundLevels = { voice: MAX_PLAYER_VOLUME, effects: MAX_PLAYER_VOLUME, music: MAX_PLAYER_VOLUME };
 let appIcon: IconColor = "orange";
 
 /** The same for the board's changes the preview checks. */
@@ -1003,6 +1008,10 @@ mockIPC(
           current = { ...current, readAloud: command.readAloud };
           void emit("game-state", current);
         }
+        if (command.type === "setReading" && current) {
+          current = command.part === "correctAnswer" ? { ...current, readCorrectAnswer: command.on } : { ...current, readInfoSlides: command.on };
+          void emit("game-state", current);
+        }
         return null;
       }
       case "add_teams":
@@ -1041,6 +1050,15 @@ mockIPC(
         return null;
       case "media_volume":
         return playerVolume;
+      case "sound_levels":
+        return soundLevels;
+      case "sound_set_level": {
+        called.push({ cmd, ...(payload as object) });
+        const { channel, level } = payload as { channel: SoundChannel; level: number };
+        soundLevels = { ...soundLevels, [channel]: level };
+        void emit("sound-levels", soundLevels);
+        return null;
+      }
       case "media_set_volume":
         called.push({ cmd, ...(payload as object) });
         playerVolume = (payload as { volume: number }).volume;

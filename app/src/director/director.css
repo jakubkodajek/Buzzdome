@@ -299,6 +299,42 @@
   overflow-wrap: break-word;
 }
 
+/* The show's sound at the foot of the command panel: the reading switches
+   in one row, then a slider for each level, tall enough for a finger. */
+.sound-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--panel-hover);
+}
+
+.sound-level {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  color: #f2f2f2;
+  font-size: 13px;
+}
+
+.sound-level input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.sound-level-value {
+  min-width: 4.5ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .director .command:hover:not(:disabled) {
   background: var(--panel-hover);
   border: none;
