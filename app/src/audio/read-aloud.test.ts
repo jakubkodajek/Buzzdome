@@ -156,8 +156,10 @@ describe("momentOf", () => {
 
 describe("lineText", () => {
   it("says a right answer with its letter, as the app's voice does", () => {
-    expect(lineText({ ...said, answers: ["", "Praha"], correct: true })).toBe("Správná odpověď je za B. Praha.");
-    expect(lineText({ ...said, answers: ["Brno", "", "Praha"], correct: true })).toBe("Správné odpovědi jsou: A: Brno. C: Praha.");
+    expect(lineText({ ...said, answers: ["", "Praha"], correct: true })).toBe("Správná odpověď je za Bé. Praha.");
+    expect(lineText({ ...said, answers: ["Brno", "", "Praha"], correct: true })).toBe("Správné odpovědi jsou: Á: Brno. Cé: Praha.");
+    expect(lineText({ ...said, language: "en", answers: ["", "Paris"], correct: true })).toBe("The right answer is B. Paris.");
+    expect(lineText({ ...said, answers: ["", " "], correct: true })).toBe("");
   });
 
   it("joins the title, the question and the answers a system voice reads instead", () => {

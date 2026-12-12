@@ -23,14 +23,14 @@ const LEVEL_STEP = 5;
 const LEVELS_OPEN_KEY = "quiz-show.director.soundLevels";
 
 /**
- * Whether the level sliders show at first: as this computer last left
- * them, else on a window tall enough for them beside a running question's
- * commands (the height `director.css` lowers the commands at).
+ * Whether the level sliders show at first: folded on a window too low for
+ * them beside a running question's commands (the height `director.css`
+ * lowers the commands at), whatever was left before, as the event laptop
+ * is such a window; else as this computer last left them, open at first.
  */
 function levelsOpenAtFirst(): boolean {
-  const stored = readPreference(LEVELS_OPEN_KEY);
-  if (stored !== null) return stored === "true";
-  return !(typeof window !== "undefined" && window.matchMedia?.("(max-height: 800px)").matches);
+  if (typeof window !== "undefined" && window.matchMedia?.("(max-height: 800px)").matches) return false;
+  return readPreference(LEVELS_OPEN_KEY) !== "false";
 }
 
 /** What the show reads out, under the switch's name. */
@@ -90,13 +90,15 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
 function SoundLevelSliders({ levels }: { levels: SoundLevels }) {
   const { t } = useApp();
   const run = useRun();
-  const set = (channel: SoundChannel, level: number) => {
-    // Every level heard is noted, the one it had too (set before this window opened), so that muting comes back to it.
-    levelMemory.note(channel, levels[channel]);
-    levelMemory.note(channel, level);
-    run(api.soundSetLevel(channel, level));
+  const set = (channel: SoundChannel, level: number) => run(api.soundSetLevel(channel, level));
+  // The level a change starts from (a press on the slider, or its focus
+  // for the keys) is the one heard, not each step of a drag down to zero;
+  // a muted channel comes back to it.
+  const noteStart = (channel: SoundChannel) => levelMemory.note(channel, levels[channel]);
+  const mute = (channel: SoundChannel) => {
+    noteStart(channel);
+    set(channel, levels[channel] > 0 ? 0 : levelMemory.back(channel));
   };
-  const mute = (channel: SoundChannel) => set(channel, levels[channel] > 0 ? 0 : levelMemory.back(channel));
   return (
     <>
       {LEVELS.map(([channel, name, hint]) => (
@@ -118,6 +120,8 @@ function SoundLevelSliders({ levels }: { levels: SoundLevels }) {
             step={LEVEL_STEP}
             value={levels[channel]}
             aria-label={t(hint)}
+            onPointerDown={() => noteStart(channel)}
+            onFocus={() => noteStart(channel)}
             onChange={(e) => set(channel, Number(e.target.value))}
           />
         </div>

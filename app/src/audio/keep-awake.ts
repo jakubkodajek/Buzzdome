@@ -8,6 +8,8 @@
 // the reading. A noise far below hearing keeps the output awake.
 
 import { useEffect } from "react";
+import { api } from "../api";
+import { thrownText } from "../messages";
 import { audioContext } from "./context";
 
 /**
@@ -60,7 +62,17 @@ export function keepOutputAwake(): () => void {
   };
 }
 
-/** Keeps the output awake while `on`. */
+/**
+ * Keeps the output awake while `on`. A window whose audio cannot start
+ * plays on without it: the failure goes to the log, never to the screen.
+ */
 export function useKeepOutputAwake(on: boolean) {
-  useEffect(() => (on ? keepOutputAwake() : undefined), [on]);
+  useEffect(() => {
+    if (!on) return;
+    try {
+      return keepOutputAwake();
+    } catch (error) {
+      void api.logProblem(`keeping the sound output awake failed: ${thrownText(error)}`).catch(() => undefined);
+    }
+  }, [on]);
 }

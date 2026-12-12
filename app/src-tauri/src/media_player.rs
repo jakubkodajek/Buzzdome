@@ -109,15 +109,18 @@ pub struct SoundLevels {
 }
 
 /// The levels as written, each read on its own (`lenient_level`); levels
-/// that are no object at all are full, and the volume beside them stays.
+/// that are no object (a list too, which serde would read by position) are
+/// full, and the volume beside them stays.
 fn lenient_levels<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<SoundLevels, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(serde_json::from_value(value).unwrap_or_default())
+    Ok(if value.is_object() { serde_json::from_value(value).unwrap_or_default() } else { SoundLevels::default() })
 }
 
 /// A level as written, rounded and held to 0 to `MAX_PLAYER_VOLUME`; what
 /// is no number (null, a word) is full, so that one bad level loses
-/// neither the others nor the player's volume.
+/// neither the others nor the player's volume. A file that is no JSON at
+/// all (a number past what JSON reads, as 1e309) is still lost whole, as
+/// any settings file is (`AppFile`).
 fn lenient_level<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     let level = value.as_f64().filter(|level| level.is_finite());
@@ -608,6 +611,9 @@ mod tests {
         assert_eq!(read, PlayerSettings { volume: 40, levels: SoundLevels { voice: MAX_PLAYER_VOLUME, effects: MAX_PLAYER_VOLUME, music: 20 } });
         std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": null}"#).unwrap();
         assert_eq!(library_volume(&root), 40, "levels that are no object leave the volume");
+        std::fs::write(root.join(PLAYER_FILE), r#"{"volume": 40, "levels": [1, 2, 3]}"#).unwrap();
+        let read = MediaState::open(root.clone()).library.lock().unwrap().settings;
+        assert_eq!(read, PlayerSettings { volume: 40, levels: SoundLevels::default() }, "a list is not read by position");
         std::fs::remove_dir_all(&root).unwrap();
     }
 

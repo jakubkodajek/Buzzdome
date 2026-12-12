@@ -332,13 +332,26 @@ async function say(line: VoiceLine, gain: number, system: SpeechSynthesisVoice |
 }
 
 /**
+ * Answer letters as the voice says them, so that a Czech "A" is not the
+ * word "a"; the same as the app's voice (`voice::speech::letter`), which
+ * they must match.
+ */
+const SPOKEN_LETTERS: Record<QuizLanguage, readonly string[]> = {
+  cs: ["Á", "Bé", "Cé", "Dé", "É", "Ef"],
+  en: ANSWER_LETTERS,
+};
+
+/**
  * The texts of `line` in the order the voice says them, for a system voice
  * without the app's words: a right answer with what it is and its letter,
  * as the app's voice says it (`voice::Line::parts`).
  */
 export function lineText(line: VoiceLine): string {
-  const answers = line.answers.flatMap((text, i) => (text.trim() === "" ? [] : [{ letter: ANSWER_LETTERS[i], text: text.trim() }]));
+  const letters = SPOKEN_LETTERS[line.language];
+  const answers = line.answers.flatMap((text, i) => (text.trim() === "" || i >= letters.length ? [] : [{ letter: letters[i], text: text.trim() }]));
   const t = translator(line.language);
+  // A right answer with nothing to say is not read at all, its lead-in neither.
+  if (line.correct && answers.length === 0) return "";
   const said = !line.correct
     ? [line.title, line.question, ...answers.map((answer) => answer.text)]
     : answers.length === 1
