@@ -56,6 +56,7 @@ import type { CopiedValue } from "./property-rows";
 import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
 import { fixedItemStatus, fixedItemView, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel, type FixedItem } from "./fixed-items";
 import { Ribbon, type RibbonTab } from "./Ribbon";
+import { fontsOfQuiz, quizFonts } from "./fonts";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
 import { fontRows, lookTitle, styleProperties } from "./style-properties";
 import { TableView } from "./TableView";
@@ -496,6 +497,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
       : slide && style && fontPart
         ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) }
         : null;
+  // The font list offers the fonts this quiz uses most at its top.
+  useEffect(() => quizFonts.set(fontsOfQuiz(quiz)), [quiz]);
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);

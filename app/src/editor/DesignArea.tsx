@@ -12,7 +12,7 @@ import { NoticeBox } from "../notice";
 import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
-import { answerIndex, elementAt, isElementId, type ElementId } from "./elements";
+import { answerIndex, elementAtPoint, isElementId, type ElementId } from "./elements";
 import { selectionHeader } from "./PropertiesPanel";
 import { bandLimit, clampFrame, editorBand, heldAboveBand, placedObjects, takesLayout } from "../host/layout";
 import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
@@ -105,7 +105,7 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
       begin(event, target, handle);
       return;
     }
-    const pressed = elementAt(event.target);
+    const pressed = pressedAt(event);
     const on = onPlace ? targetOf(slide, pressed) : null;
     if (!on) return;
     onSelect(pressed);
@@ -163,12 +163,12 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
         onClick={(e) => {
           const handled = dragged.current || (e.target instanceof Element && e.target.closest(".layout-overlay"));
           dragged.current = false;
-          if (!handled) onSelect(elementAt(e.target));
+          if (!handled) onSelect(pressedAt(e));
         }}
-        onDoubleClick={(e) => onEdit(elementAt(e.target))}
+        onDoubleClick={(e) => onEdit(pressedAt(e))}
         onContextMenu={(e) => {
           e.preventDefault();
-          const target = elementAt(e.target);
+          const target = pressedAt(e);
           onSelect(target);
           onMenu(e, target);
         }}
@@ -182,6 +182,11 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
       </div>
     </FitWarning>
   );
+}
+
+/** The part of the slide a press means: through the empty part of a free layout's box (`elementAtPoint`). */
+function pressedAt(event: MouseEvent | PointerEvent): ElementId {
+  return elementAtPoint(document.elementsFromPoint(event.clientX, event.clientY), event.clientX, event.clientY);
 }
 
 /**

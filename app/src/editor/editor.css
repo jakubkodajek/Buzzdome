@@ -535,6 +535,16 @@
 }
 
 /* HOME's font group (Ribbon.tsx FontFields): the font box over two lines, colour and alignment on the third. */
+/* The text's level, a column before its font (Ribbon.tsx FontFields). */
+.ribbon-font-level {
+  width: 116px;
+  padding-top: 1px;
+}
+
+.ribbon-font-level select {
+  width: 100%;
+}
+
 .ribbon-font {
   display: flex;
   flex-direction: column;
@@ -2364,6 +2374,15 @@
 .studio .font-options button:hover,
 .studio .font-options button.selected {
   background: var(--hover);
+}
+
+/* The most used fonts, then all of them (FontPicker.tsx). */
+.font-group {
+  flex: none;
+  margin: 6px 8px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 /* A grouped property's name folds its parts open; the parts sit under it, indented. */

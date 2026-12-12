@@ -342,21 +342,26 @@ function Stack({ actions }: { actions: Action[] }) {
 /**
  * A text's font in the ribbon's three lines, as an office suite's font
  * group: the font, then its size and bold, italic, underline, then the
- * colour and alignment (named in their tooltips).
+ * colour and alignment (named in their tooltips); its level (normal text,
+ * heading 1 to 4) before them.
  */
 function FontFields({ rows }: { rows: PropertyRow[] }) {
   const mixed = useContext(MixedRowsContext);
-  const [font, ...rest] = rows;
+  const level = rows.find((row) => row.id.endsWith(".level"));
+  const [font, ...rest] = rows.filter((row) => row !== level);
   const control = (row: PropertyRow) => (
     <span key={row.id} className="ribbon-font-part" title={row.label}>
       <MixedContext value={mixed.has(row.id)}>{row.control}</MixedContext>
     </span>
   );
   return (
-    <div className="ribbon-font">
-      {control(font)}
-      <div className="ribbon-font-line">{rest.map(control)}</div>
-    </div>
+    <>
+      {level && <div className="ribbon-font-level">{control(level)}</div>}
+      <div className="ribbon-font">
+        {control(font)}
+        <div className="ribbon-font-line">{rest.map(control)}</div>
+      </div>
+    </>
   );
 }
 

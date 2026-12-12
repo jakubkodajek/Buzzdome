@@ -7,6 +7,7 @@ import {
   addObject,
   arrangeTarget,
   changeTextBox,
+  clearSpot,
   followItem,
   freeSpot,
   frameOfTarget,
@@ -197,5 +198,31 @@ describe("a new object", () => {
     // As far as the stage goes.
     const corner = { x: 1900 - 200, y: 1060 - 100, w: 200, h: 100 };
     expect(freeSpot([{ kind: "text", text: "", ...corner }], corner)).toEqual(corner);
+  });
+});
+
+describe("a new object's place", () => {
+  /** Where the canvas drew a billboard's title and text: one over the other in the middle. */
+  const titled = { title: { x: 560, y: 400, w: 800, h: 90 }, text: { x: 600, y: 510, w: 720, h: 70 } };
+
+  it("is the nearest one where it covers nothing the slide draws, so it does not lie over the heading", () => {
+    const spot = clearSpot(billboard, titled, NEW_TEXT_BOX);
+    expect(spot).toEqual({ ...NEW_TEXT_BOX, y: 590 });
+    const second = addObject(billboard, { kind: "text", text: "" }, spot, titled)!;
+    // The next one goes clear of the first too: above the title, the nearer side.
+    expect(clearSpot(second.slide, titled, NEW_TEXT_BOX).y).toBe(250);
+  });
+
+  it("leaves out a media part with no picture or video, and keeps clear of a question's foot band", () => {
+    const plain: QuestionSlide = { ...(newSlide("question", "q") as QuestionSlide), mode: "fastestFinger" };
+    const band = footBand(plain, false);
+    expect(band).not.toBeNull();
+    const spot = clearSpot(plain, drawn, { x: 0, y: 860, w: 400, h: 100 }, band);
+    expect(spot.y + spot.h).toBeLessThanOrEqual(band!.y);
+  });
+
+  it("stays where it was asked for when no place is free", () => {
+    const full = { x: 0, y: 0, w: 1920, h: 1000 };
+    expect(clearSpot(billboard, { title: full }, NEW_TEXT_BOX)).toEqual(NEW_TEXT_BOX);
   });
 });

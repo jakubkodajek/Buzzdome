@@ -31,7 +31,7 @@ const rowIds = (slides: Slide[], element?: ElementId) => outline(slides, element
 
 const question = (patch: Partial<QuestionSlide> = {}): QuestionSlide => ({ ...(newSlide("question", "q") as QuestionSlide), ...patch });
 const slide = (type: SlideType) => newSlide(type, type);
-const look = (part: string) => ["font", "color", "align", "shadow", "shadowColor", "fill", "transparency"].map((row) => `${part}.${row}`);
+const look = (part: string) => ["level", "font", "color", "align", "shadow", "shadowColor", "fill", "transparency"].map((row) => `${part}.${row}`);
 
 describe("the pages for one slide", () => {
   it("are a question's pages, the most used first", () => {

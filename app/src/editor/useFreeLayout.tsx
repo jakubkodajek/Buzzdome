@@ -12,7 +12,7 @@ import { mediaUrl } from "../media";
 import type { LayoutItem, QuizSettings, Slide } from "../types";
 import type { Action, FreeLayoutActionId } from "./actions";
 import { itemIndex, type ElementId } from "./elements";
-import { addObject, arrangeTarget, followItem, frameOfTarget, NEW_TEXT_BOX, pictureFrame, placeTarget, removeObject, roomForObject, targetOf, withLayout, type Arrange } from "./layout-edits";
+import { addObject, arrangeTarget, clearSpot, followItem, frameOfTarget, NEW_TEXT_BOX, pictureFrame, placeTarget, removeObject, roomForObject, targetOf, withLayout, type Arrange } from "./layout-edits";
 import { measureCanvas } from "./measure";
 import { keptOnStage, nudgeFrame } from "./snapping";
 import type { SlideList } from "./useSlideList";
@@ -78,7 +78,7 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
   };
   const addPicture = (id: string, file: string) => {
     const drawn = measureCanvas();
-    const place = (frame = pictureFrame(0, 0)) => changeAndSelect(id, (s) => addObject(s, { kind: "picture", file }, frame, drawn));
+    const place = (frame = pictureFrame(0, 0)) => changeAndSelect(id, (s) => addObject(s, { kind: "picture", file }, clearSpot(s, drawn, frame, band), drawn));
     const url = mediaRoot ? mediaUrl(mediaRoot, file) : null;
     if (!url) return place();
     // In its own shape: as large as the file is, in proportion.
@@ -125,7 +125,11 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
       icon: <TextBoxIcon />,
       disabled: !one || !roomForObject(one),
       note: one && !roomForObject(one) ? t("layoutFull") : undefined,
-      run: () => one && changeAndSelect(one.id, (s) => addObject(s, { kind: "text", text: "" }, NEW_TEXT_BOX, measureCanvas())),
+      run: () => {
+        if (!one) return;
+        const drawn = measureCanvas();
+        changeAndSelect(one.id, (s) => addObject(s, { kind: "text", text: "" }, clearSpot(s, drawn, NEW_TEXT_BOX, band), drawn));
+      },
     },
     bringToFront: { label: t("bringToFront"), icon: <BringFrontIcon />, disabled: !movable("front"), run: () => arrange("front") },
     sendToBack: { label: t("sendToBack"), icon: <SendBackIcon />, disabled: !movable("back"), run: () => arrange("back") },
