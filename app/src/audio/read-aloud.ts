@@ -92,11 +92,27 @@ export function answerLine(slide: Slide | null | undefined, settings: QuizSettin
   return said({ ...lineOf(settings), answers, correct: true });
 }
 
-/** A section slide's title and text, or an explanation's text, as the voice says them. Null for any other slide. */
+/**
+ * A section slide's title and text, or an explanation's text, as the voice
+ * says them, each followed by the text boxes of the slide's free layout in
+ * its order (back to front), an empty one passed over. Null for any other slide.
+ */
 export function infoLine(slide: Slide | null | undefined, settings: QuizSettings): VoiceLine | null {
-  if (slide?.type === "billboard") return said({ ...lineOf(settings), title: slide.title.trim(), question: slide.text.trim() });
-  if (slide?.type === "explanation") return said({ ...lineOf(settings), question: slide.text.trim() });
-  return null;
+  if (slide?.type !== "billboard" && slide?.type !== "explanation") return null;
+  const boxes = (slide.layout ?? []).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+  const text = sentences([slide.text, ...boxes]);
+  if (slide.type === "billboard") return said({ ...lineOf(settings), title: slide.title.trim(), question: text });
+  return said({ ...lineOf(settings), question: text });
+}
+
+/**
+ * `texts` said one after another: the empty ones passed over, each but the
+ * last ending as a sentence ends (the voice cleans a line break to a
+ * space), so the voice falls between them.
+ */
+function sentences(texts: readonly string[]): string {
+  const said = texts.map((text) => text.trim()).filter((text) => text !== "");
+  return said.map((text, i) => (i < said.length - 1 && !/[.!?…:;]$/.test(text) ? `${text}.` : text)).join(" ");
 }
 
 /** What the show reads out: a question as it is asked, its right answer once shown, or an info slide. */

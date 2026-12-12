@@ -446,5 +446,9 @@ Template:
   free question's answers above it on the projector, the editor shades it
   and snaps to its top edge, the question's default frames end above y 910;
   an explanation's question is selectable in its type's layout too.
-  BF255 (read-aloud text boxes) waits for whichever of #99 and #100 merges
-  second.
+  Later review rounds (BF264-BF299): answers stored where drawn, selection
+  follows objects, measured answers keep their tiles, canvas menu, handles
+  at the stage's edge, type change keeps frames for the same role.
+- Merged with #99 (read-aloud feedback): an info slide's reading now says
+  its free layout's text boxes after its text, in layout order, empty ones
+  passed over (BF255, `infoLine`). Version 1.8.0 with this PR.

@@ -114,6 +114,17 @@ describe("infoLine", () => {
     expect(infoLine(billboard(" ", ""), settings)).toBeNull();
     expect(infoLine(question("Kdo?", []), settings)).toBeNull();
   });
+
+  it("reads a free layout's text boxes after the text, in the layout's order, passing over empty ones", () => {
+    const box = (text: string) => ({ kind: "text" as const, text, x: 0, y: 0, w: 200, h: 100 });
+    const laidOut: Slide = {
+      ...billboard("Kolo 2", "Zeměpis"),
+      layout: [box("Hory"), { kind: "part", part: "title", x: 0, y: 0, w: 900, h: 200 }, box("  "), box("A řeky!"), { kind: "picture", file: "media/a.png", x: 0, y: 0, w: 100, h: 100 }],
+    };
+    expect(infoLine(laidOut, settings)).toEqual({ ...said, title: "Kolo 2", question: "Zeměpis. Hory. A řeky!" });
+    // A slide whose own text is empty starts with its first text box.
+    expect(infoLine({ ...explanation(""), layout: [box("Vltava")] }, settings)).toEqual({ ...said, question: "Vltava" });
+  });
 });
 
 describe("showReading", () => {
