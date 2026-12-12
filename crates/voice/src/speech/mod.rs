@@ -1063,9 +1063,10 @@ impl Reader {
 
     /// After a number `left` ending at `end`: a dash to another number.
     /// "1914–1918" is a range, read with "až" or "to"; "10 - 3" (a spaced
-    /// hyphen or minus sign, or a spaced dash to a smaller number) is a
-    /// subtraction; "3–2", tight and to a smaller number as long, is a
-    /// score and stays. Where to go on.
+    /// minus sign, a spaced dash to a smaller number, or a spaced hyphen
+    /// but in "1939 - 1945" and "10 - 20 minut") is a subtraction; "3–2",
+    /// tight and to a smaller number as long, is a score and stays. Where
+    /// to go on.
     fn range(&mut self, end: usize, left: Option<u64>) -> usize {
         let dash = self.past_space(end);
         let spaced_before = dash != end;
@@ -1077,7 +1078,12 @@ impl Reader {
             return end;
         }
         let spaced = spaced_before && spaced_after;
-        if spaced && matches!(mark, '-' | '−') && left.is_some() {
+        let (_, right_end) = self.digits(to);
+        // "10 - 20 minut": a range of something counted, not "a" or "or".
+        let word_after: String = self.chars[self.past_space(right_end)..].iter().take_while(|c| c.is_alphabetic()).collect();
+        let counted = word_after.chars().count() >= 2 && !["nebo", "and", "or"].contains(&word_after.as_str());
+        let ranged = |left: u64| right.parse::<u64>().is_ok_and(|right| right > left) && (left >= 100 || counted);
+        if spaced && (mark == '−' || (mark == '-' && left.is_some_and(|left| !ranged(left)))) {
             self.out.push_str(" minus ");
             return to;
         }
@@ -1597,6 +1603,7 @@ mod tests {
         assert_eq!(cs("3 x 4 a 3x4 a 2 * 3"), "tři krát čtyři a tři krát čtyři a dva krát tři");
         assert_eq!(cs("Kolik je 10 - 3?"), "Kolik je deset minus tři?");
         assert_eq!(cs("Kolik je 5 - 8 a 7 − 3?"), "Kolik je pět minus osm a sedm minus tři?");
+        assert_eq!(cs("Válka 1939 - 1945 a 10 - 20 minut"), "Válka tisíc devět set třicet devět až tisíc devět set čtyřicet pět a deset až dvacet minut");
         assert_eq!(cs("Zápas skončil 3–2."), "Zápas skončil tři–dva.", "a score is not a range");
         assert_eq!(cs("v letech 1939–45"), "v letech tisíc devět set třicet devět až čtyřicet pět");
         assert_eq!(cs("Bylo –5 °C."), "Bylo minus pět stupňů Celsia.");
