@@ -847,6 +847,12 @@
   outline-offset: 8px;
 }
 
+/* A freely placed answers block carries the first answer's id (layout.ts, partElement): only its tiles are outlined, its frame shows the block. */
+.design-area .free-answers[data-element]:not([data-element="picture"]):not([data-element="video"]):hover,
+.design-area[data-selected] .free-answers[data-element] {
+  outline: none;
+}
+
 /* The frame of the object that is placed freely, its handles and the guides it meets (DesignArea.tsx). */
 .layout-overlay {
   position: absolute;

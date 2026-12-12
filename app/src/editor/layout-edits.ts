@@ -80,7 +80,7 @@ export type Arrange = "front" | "back";
 
 /**
  * Draws `target` over every other object (`front`) or under them (`back`);
- * the slide as it was when it is there already. Returns the slide and the
+ * the very slide as it was when it is there already. Returns the slide and the
  * place the target is at now, so the selection follows an object of the
  * layout's own.
  */
@@ -88,6 +88,7 @@ export function arrangeTarget(slide: Slide, target: LayoutTarget, arrange: Arran
   if (!takesLayout(slide.type)) return null;
   let layout = [...freeLayout(slide, drawn)];
   let at = indexOf(layout, target);
+  const listed = at !== null;
   if (at === null) {
     // A part the layout leaves out is drawn behind the rest: list it there first.
     if (!("part" in target)) return null;
@@ -96,8 +97,10 @@ export function arrangeTarget(slide: Slide, target: LayoutTarget, arrange: Arran
     layout = [layoutItem(frame, { kind: "part", part: target.part }), ...layout];
     at = 0;
   }
+  const to = arrange === "front" ? layout.length - 1 : 0;
+  // There already: the slide as it was (one laid out by its type stays so).
+  if (at === to && listed) return { slide, item: at };
   const [moved] = layout.splice(at, 1);
-  const to = arrange === "front" ? layout.length : 0;
   layout.splice(to, 0, moved);
   return { slide: withLayout(slide, layout), item: to };
 }

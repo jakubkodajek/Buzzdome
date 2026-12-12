@@ -71,6 +71,9 @@ describe("a slide's free layout", () => {
     expect(back!.slide.layout?.[0]).toMatchObject({ kind: "text", text: "Tip" });
     const front = arrangeTarget(back!.slide, { part: "timer" }, "front", drawn);
     expect(front!.slide.layout?.[front!.slide.layout.length - 1]).toMatchObject({ kind: "part", part: "timer" });
+    // There already: nothing changes, so no undo step is made.
+    expect(arrangeTarget(front!.slide, { part: "timer" }, "front", drawn)!.slide).toBe(front!.slide);
+    expect(arrangeTarget(question, { part: "answers" }, "front", drawn)!.slide).toBe(question);
   });
 
   it("changes, swaps and removes the objects of its own, and goes back to the type's layout", () => {

@@ -5,7 +5,7 @@ import type { ScreenMode } from "../slide-media";
 import { useTheme } from "../theme/context";
 import { textStyleCss } from "../theme/slide-style";
 import type { Frame, SlidePart } from "../types";
-import { fitScale, FitReport, MIN_FIT } from "./fit-text";
+import { fitScale, FitReport, MIN_FIT, overflowsBox } from "./fit-text";
 import { type PlacedObject } from "./layout";
 
 /** What a slide draws for each of its parts in a free layout; a part it does not have now (no picture) draws nothing. */
@@ -121,13 +121,15 @@ function FreePicture({ file, frame, element }: { file: string; frame: Frame; ele
 }
 
 /**
- * Whether a fitted box's content does not fit it: taller than the box, or
- * an answer's text taller than its tile. Only heights count: a long word
- * wraps (slide.css), and marks drawn past a tile's corner (the tick of a
- * right answer) are no text that does not fit.
+ * Whether a fitted box's content does not fit it: taller than the box by
+ * more than its letters' overhang (`overflowsBox`), or an answer's text
+ * taller than its tile. Only heights count: a long word wraps (slide.css),
+ * and marks drawn past a tile's corner (the tick of a right answer) are no
+ * text that does not fit.
  */
 function overflows(box: HTMLElement): boolean {
-  if (box.scrollHeight > box.clientHeight + 1) return true;
+  const text = box.firstElementChild ?? box;
+  if (overflowsBox({ scrollHeight: box.scrollHeight, clientHeight: box.clientHeight, fontSizePx: parseFloat(getComputedStyle(text).fontSize) || 0 })) return true;
   return [...box.querySelectorAll<HTMLElement>(".answer")].some((tile) => {
     const text = tile.querySelector<HTMLElement>(".answer-text");
     return text !== null && (text.offsetTop < -1 || text.offsetTop + text.offsetHeight > tile.clientHeight + 1);

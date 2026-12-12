@@ -1455,7 +1455,8 @@ mod tests {
     #[test]
     fn the_demo_quiz_is_current_and_plays() {
         let quiz = Quiz::from_json(DEMO_QUIZ).unwrap();
-        assert_eq!(serde_json::from_str::<serde_json::Value>(DEMO_QUIZ).unwrap()["schemaVersion"], quiz_core::SCHEMA_VERSION);
+        // Current: the version the app writes it as (a quiz without a free layout is still version 5).
+        assert_eq!(serde_json::from_str::<serde_json::Value>(DEMO_QUIZ).unwrap()["schemaVersion"], quiz.written_version());
         assert_eq!(quiz.validate(), Ok(()));
     }
 

@@ -94,29 +94,21 @@ export function resizeFrame(start: Frame, handle: Handle, dx: number, dy: number
     else bottom = top + MIN_FRAME_SIDE;
   }
   if (keepRatio && start.w > 0 && start.h > 0) {
-    const ratio = start.w / start.h;
+    // One scale for both sides: a corner's larger change, a side's own; never below the least side.
     const corner = (west || east) && (north || south);
-    let w = right - left;
-    let h = bottom - top;
-    if (corner) {
-      const scale = Math.max(w / start.w, h / start.h);
-      w = start.w * scale;
-      h = start.h * scale;
-      if (west) left = right - w;
-      else right = left + w;
-      if (north) top = bottom - h;
-      else bottom = top + h;
-    } else if (west || east) {
-      h = w / ratio;
-      const middle = start.y + start.h / 2;
-      top = middle - h / 2;
-      bottom = middle + h / 2;
-    } else {
-      w = h * ratio;
-      const middle = start.x + start.w / 2;
-      left = middle - w / 2;
-      right = middle + w / 2;
-    }
+    const change = corner ? Math.max((right - left) / start.w, (bottom - top) / start.h) : west || east ? (right - left) / start.w : (bottom - top) / start.h;
+    const scale = Math.max(change, MIN_FRAME_SIDE / start.w, MIN_FRAME_SIDE / start.h);
+    const w = start.w * scale;
+    const h = start.h * scale;
+    // The side across from the handle stays; a side the handle does not move stays round its middle.
+    if (west) left = right - w;
+    else if (east) right = left + w;
+    else left = start.x + start.w / 2 - w / 2;
+    right = left + w;
+    if (north) top = bottom - h;
+    else if (south) bottom = top + h;
+    else top = start.y + start.h / 2 - h / 2;
+    bottom = top + h;
   }
   const frame = { x: Math.round(left), y: Math.round(top), w: Math.round(right - left), h: Math.round(bottom - top) };
   if (reach === null || keepRatio) return { frame, guides: NO_GUIDES };

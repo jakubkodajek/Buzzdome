@@ -59,12 +59,21 @@ export function useSlideMedia(editor: QuizEditor, list: SlideList, sound: SoundT
   const insert = (part: MediaElement) => pick(takers(part), MEDIA[part].kinds, MEDIA[part].set, part);
   // One slide that shows a picture or video already takes another picture as an object of its own, placed anywhere.
   const [only] = selectedSlides.length === 1 ? selectedSlides : [];
-  const further = only && (only.picture || only.video) && roomForObject(only) ? only : null;
+  const shows = only && (only.picture || only.video) ? only : null;
+  const further = shows && roomForObject(shows) ? shows : null;
+  // A slide whose layout is full takes no further picture, rather than one in place of its own.
+  const full = shows !== null && further === null;
   const insertPicture = () =>
     further ? void editor.pickMedia(MEDIA.picture.kinds).then((file) => file && addPicture(further.id, file)) : insert("picture");
 
   const actions: Record<SlideMediaActionId, Action> = {
-    insertPicture: { label: t("mediaPicture"), icon: <PictureIcon />, disabled: takers("picture").length === 0, run: insertPicture },
+    insertPicture: {
+      label: t("mediaPicture"),
+      icon: <PictureIcon />,
+      disabled: takers("picture").length === 0 || full,
+      note: full ? t("layoutFull") : undefined,
+      run: insertPicture,
+    },
     insertVideo: { label: t("mediaVideo"), icon: <VideoIcon />, disabled: takers("video").length === 0, run: () => insert("video") },
     insertSound: { label: t("mediaSound"), icon: <SoundIcon />, disabled: takers("sound").length === 0, run: () => insert("sound") },
     insertBackground: {

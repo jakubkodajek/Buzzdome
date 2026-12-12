@@ -13,7 +13,7 @@ import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
 import { elementAt, type ElementId } from "./elements";
-import { placedObjects, takesLayout } from "../host/layout";
+import { clampFrame, placedObjects, takesLayout } from "../host/layout";
 import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
 import { measureParts, stageOf } from "./measure";
 import { HANDLES, moveFrame, NO_GUIDES, resizeFrame, type Guides, type Handle } from "./snapping";
@@ -86,7 +86,9 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     const start = frameOfTarget(slide, on, measured);
     if (!start) return;
     const objects = placedObjects({ ...slide, layout: freeLayout(slide, measured) } as Slide) ?? [];
-    const others = objects.filter((object) => ("part" in on ? !(object.kind === "part" && object.part === on.part) : object.item !== on.item)).map((object) => object.frame);
+    // A slide without a picture or video draws no media part: no guide comes to it.
+    const drawnObjects = objects.filter((object) => !(object.kind === "part" && object.part === "media" && !slide.picture && !slide.video));
+    const others = drawnObjects.filter((object) => ("part" in on ? !(object.kind === "part" && object.part === on.part) : object.item !== on.item)).map((object) => object.frame);
     setDrag({ target: on, handle, start, from: { x: event.clientX, y: event.clientY }, scale: found.scale, drawn: measured, others, now: null });
   };
   const onPointerDown = (event: PointerEvent) => {
@@ -117,13 +119,16 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     const now = drag.handle
       ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey, drag.others, reach)
       : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
-    setDrag({ ...drag, now });
+    // Kept on the stage as it moves, as it will be once placed (`placeTarget`).
+    setDrag({ ...drag, now: { ...now, frame: clampFrame(now.frame) } });
   };
   const onPointerUp = () => {
     if (!drag) return;
     const { now, target: placed, drawn: measured } = drag;
     setDrag(null);
+    // The click this release makes selects nothing more; one that never comes leaves the next click alone.
     dragged.current = now !== null;
+    setTimeout(() => (dragged.current = false));
     if (now) onPlace?.((s) => placeTarget(s, placed, now.frame, measured));
   };
 

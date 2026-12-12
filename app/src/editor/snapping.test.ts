@@ -44,6 +44,11 @@ describe("resizing an object", () => {
     expect(side).toEqual({ x: 100, y: 75, w: 500, h: 250 });
   });
 
+  it("keeps its shape down to the least side", () => {
+    const small = resizeFrame(box, "se", -1000, -1000, true, [], null).frame;
+    expect(small).toEqual({ x: 100, y: 100, w: 2 * MIN_FRAME_SIDE, h: MIN_FRAME_SIDE });
+  });
+
   it("brings the edge it moves to a guide", () => {
     const resized = resizeFrame(box, "e", 296, 0, false, [{ x: 800, y: 0, w: 100, h: 100 }], 8);
     expect(resized.frame.x + resized.frame.w).toBe(800);

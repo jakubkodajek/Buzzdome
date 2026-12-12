@@ -77,12 +77,14 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null): FreeLa
     if ("item" in target) changeAndSelect(one.id, (s) => arrangeTarget(s, target, to, drawn));
     else update([one.id], (s) => arrangeTarget(s, target, to, drawn)?.slide ?? s);
   };
+  /** Whether the selected object is not at the front (or back) yet. */
+  const movable = (to: Arrange) => one !== null && target !== null && arrangeTarget(one, target, to)?.slide !== one;
   const nudge = (dx: number, dy: number) => {
     if (!one || !target) return;
     const drawn = measureCanvas();
     const frame = frameOfTarget(one, target, drawn);
-    // Held arrows are one undo step.
-    if (frame) update([one.id], (s) => placeTarget(s, target, nudgeFrame(frame, dx, dy), drawn), "layout");
+    // Held arrows on one object are one undo step.
+    if (frame) update([one.id], (s) => placeTarget(s, target, nudgeFrame(frame, dx, dy), drawn), `layout.${"part" in target ? target.part : target.item}`);
   };
 
   const actions: Record<FreeLayoutActionId, Action> = {
@@ -90,11 +92,11 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null): FreeLa
       label: t("textBox"),
       icon: <TextBoxIcon />,
       disabled: !one || !roomForObject(one),
-      note: one && !roomForObject(one) ? t("textBoxNoRoom") : undefined,
+      note: one && !roomForObject(one) ? t("layoutFull") : undefined,
       run: () => one && changeAndSelect(one.id, (s) => addObject(s, { kind: "text", text: "" }, NEW_TEXT_BOX, measureCanvas())),
     },
-    bringToFront: { label: t("bringToFront"), icon: <BringFrontIcon />, disabled: !target, run: () => arrange("front") },
-    sendToBack: { label: t("sendToBack"), icon: <SendBackIcon />, disabled: !target, run: () => arrange("back") },
+    bringToFront: { label: t("bringToFront"), icon: <BringFrontIcon />, disabled: !movable("front"), run: () => arrange("front") },
+    sendToBack: { label: t("sendToBack"), icon: <SendBackIcon />, disabled: !movable("back"), run: () => arrange("back") },
     resetLayout: {
       label: t("resetLayout"),
       icon: <ResetLayoutIcon />,

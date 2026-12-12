@@ -1025,7 +1025,9 @@ impl Quiz {
             for path in slide.style.left_out(written.get("style").unwrap_or(&Value::Null)) {
                 found(Problem::StyleUnread { path });
             }
-            let written_items = written.get("layout").and_then(Value::as_array).map_or(0, Vec::len);
+            // An object that did not read, or a layout that is no list at all.
+            let written_layout = written.get("layout").filter(|layout| !layout.is_null());
+            let written_items = written_layout.map_or(0, |layout| layout.as_array().map_or(1, Vec::len));
             if written_items > slide.layout.as_ref().map_or(0, Vec::len) {
                 found(Problem::LayoutItemUnread);
             }
@@ -2063,6 +2065,10 @@ mod tests {
     fn an_object_of_a_layout_that_does_not_read_is_left_out_and_said() {
         let read = Quiz::read_json(&laid_out(json!([{ "kind": "shape", "x": 0, "y": 0, "w": 100, "h": 100 }, { "kind": "text", "text": "kept", "x": 0, "y": 0, "w": 100, "h": 100 }])).to_string()).unwrap();
         assert_eq!(read.quiz.slides[0].layout.as_ref().map(Vec::len), Some(1));
+        assert_eq!(read.dropped, [ValidationError::on_slide(String::from("b"), Problem::LayoutItemUnread)]);
+        // A layout that is no list is left out as a whole, and said.
+        let read = Quiz::read_json(&laid_out(json!({ "kind": "text" })).to_string()).unwrap();
+        assert_eq!(read.quiz.slides[0].layout, None);
         assert_eq!(read.dropped, [ValidationError::on_slide(String::from("b"), Problem::LayoutItemUnread)]);
     }
 
