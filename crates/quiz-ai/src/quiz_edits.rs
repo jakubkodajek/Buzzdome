@@ -9,7 +9,7 @@
 //! value is read by the quiz model itself, so what the model writes is what
 //! a quiz file may hold, and a change it cannot read is left out.
 
-use quiz_core::{AnswerMode, Category, Quiz, QuizLanguage, QuizSettings, QuizSounds, Slide, SlideStyle, Welcome, MAX_ANSWERS};
+use quiz_core::{AnswerMode, Category, Problem, Pronunciation, Quiz, QuizLanguage, QuizSettings, QuizSounds, Slide, SlideStyle, ValidationError, Welcome, MAX_ANSWERS};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -58,12 +58,20 @@ pub fn format_guide() -> String {
          slide title {MAX_TITLE_CHARS}, slide text {MAX_SLIDE_TEXT_CHARS}, notes {MAX_NOTES_CHARS} characters.\n\
          The quiz's own fields: \"title\", \"theme\" (one of the themes listed), \"settings\", \"sounds\", \"welcome\", \"categories\" (named looks: a slide with \"category\" takes on its style and background), \
          \"pronunciations\" ([{{\"word\":\"Connery\",\"sayAs\":\"Koneri\"}}]: how the voice says a word it reads wrongly, wherever it reads it; \
-         a whole word, case ignored, an inflected form needs its own entry; at most {MAX_PRONUNCIATIONS} entries of {MAX_PRONUNCIATION_CHARS} characters).\n\
+         a whole word, case ignored, an inflected form needs its own entry; at most {MAX_PRONUNCIATIONS} entries of {MAX_PRONUNCIATION_CHARS} characters; \
+         a list is the whole list as it is to be, and \"addPronunciations\" and \"removePronunciations\" change single entries).\n\
+         A slide takes on a category's look when its \"category\" changes; to apply a changed category again, set \"category\" to null \
+         in one change and to the id in the next. Leave a sound's \"gainDb\" 0 (the quizmaster's Normalize sets it), and give a \
+         sound or video a \"part\" only with times the quizmaster gives: you cannot tell how long a file is.\n\
+         {}\n\
+         {}\n\
          Fields of the quiz, of a slide's files and of its style (a field left out keeps its default; colours are \"#rrggbb\"; a \"font\" is one installed on the computer, else the theme's is used):\n{}",
         everyone.fewest,
         everyone.most,
         MAX_ANSWERS,
         layout_guide(),
+        reading_guide(),
+        text_size_guide(),
         [
             ("settings", schema_of::<QuizSettings>()),
             ("sounds", schema_of::<QuizSounds>()),
@@ -79,6 +87,48 @@ pub fn format_guide() -> String {
         .chain(std::iter::once(sound_moments()))
         .collect::<Vec<_>>()
         .join("\n")
+    )
+}
+
+/// How the quiz is read aloud: its settings, and what a question's
+/// "readAs" and the pronunciation list are for.
+fn reading_guide() -> String {
+    use quiz_core::{FIRST_MALE_VOICE, MAX_VOICE};
+    format!(
+        "Reading aloud, by the quiz's settings: \"readAloud\" (\"off\", \"question\", or \"questionAndAnswers\" with each \
+         answer after its letter), \"readCorrectAnswer\" (the right answer once shown), \"readInfoSlides\" (billboards and \
+         explanations), \"language\" (\"cs\" or \"en\": the language the quiz is written in), \"voice\" (0-{last_female} sound \
+         female, {FIRST_MALE_VOICE}-{MAX_VOICE} male), \"voiceSpeed\" (percent of the voice's own pace) and \"clockAfterReading\" \
+         (a question's clock starts once it is read). A question's \"readAs\" changes how that one question is said; a word read \
+         wrongly everywhere (a foreign name) goes into \"pronunciations\" instead. Numbers, dates, units and common \
+         abbreviations are said by the voice itself.",
+        last_female = FIRST_MALE_VOICE - 1,
+    )
+}
+
+/// How a text's size is written, and the editor's text levels (normal
+/// text and headings 1 to 4) in it.
+fn text_size_guide() -> String {
+    use quiz_core::{stored_text_size, NORMAL_TEXT_PX, TEXT_LEVELS, TEXT_PX};
+    let px = |name: &str| TEXT_PX.iter().find(|(text, _)| *text == name).map_or(NORMAL_TEXT_PX, |(_, px)| *px);
+    let drawn = [("a title", "title"), ("an end of round's or the final's title", "smallTitle"), ("a question", "question"), ("a question beside a picture or video", "mediaQuestion"), ("a slide's text or a text box", "text"), ("an explanation", "explanation"), ("an answer", "answer")]
+        .iter()
+        .map(|(what, name)| format!("{what} {} px", px(name)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let levels = TEXT_LEVELS
+        .iter()
+        .filter(|(name, ..)| *name != "normal")
+        .map(|(name, shown, bold)| {
+            let on = |name: &str| stored_text_size(*shown, px(name)).map_or_else(|| "-".to_string(), |size| size.to_string());
+            format!("{} {shown} % (size {} on a slide's text, {} on a question, {} on a title{})", name.to_uppercase(), on("text"), on("question"), on("title"), if *bold { ", bold" } else { "" })
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    format!(
+        "A text's \"size\" is in percent of the size the theme draws that text at, in stage pixels: {drawn}. The editor's \
+         text styles are sizes in percent of normal text ({NORMAL_TEXT_PX} px), as in Markdown: {levels}. So a size is the \
+         percent wanted times {NORMAL_TEXT_PX} divided by the text's own pixels, rounded."
     )
 }
 
@@ -100,7 +150,8 @@ fn layout_guide() -> String {
         "Only when asked to place things freely, a slide that is no end of round or final may have \"layout\": the objects it shows \
          anywhere on the {STAGE_WIDTH}x{STAGE_HEIGHT} stage, each over those before it, at most {MAX_LAYOUT_ITEMS}. Each is \
          {{\"x\":..,\"y\":..,\"w\":..,\"h\":..}} in stage pixels from the top left, with one of {{\"kind\":\"part\",\"part\": a part of the \
-         slide}}, {{\"kind\":\"picture\",\"file\": file}} or {{\"kind\":\"text\",\"text\":\"...\",\"style\": as style.text}}. The parts \
+         slide}}, {{\"kind\":\"picture\",\"file\": file}} or {{\"kind\":\"text\",\"text\":\"...\",\"style\": as style.text}} (in the theme's font and colour of a slide's text, kept \
+         to the left unless its style sets \"align\"). The parts \
          ({parts}; media is the slide's picture or video, explained the question an explanation explains) keep their texts in \
          the slide's fields; a part left out is drawn in a fixed default frame for the slide's type, under the rest. On a \
          question keep the answers above y 910: the buzz bar and the joker strip slide in over the stage's foot, and the \
@@ -440,11 +491,14 @@ pub enum QuizChange {
     SetSounds { sounds: QuizSounds },
     #[serde(rename_all = "camelCase")]
     SetWelcome { welcome: Welcome },
-    /// The quiz's categories as they are to be: the editor adds, changes
-    /// and removes them by id.
+    /// The quiz's categories, the whole list as it is to be: the editor
+    /// adds, changes and removes them by id.
     #[serde(rename_all = "camelCase")]
     SetCategories { categories: Vec<Category> },
-    /// The quiz's pronunciation list as it is to be (`Quiz::pronunciations`).
+    /// The quiz's pronunciation list, the whole list as it is to be
+    /// (`Quiz::pronunciations`). A model may also change single entries
+    /// (`addPronunciations`, `removePronunciations`): they are made into
+    /// the whole list here.
     #[serde(rename_all = "camelCase")]
     SetPronunciations { pronunciations: Vec<quiz_core::Pronunciation> },
 }
@@ -458,6 +512,11 @@ pub const NEW_ID_PREFIX: &str = "ai-new-";
 pub struct Resolved {
     pub changes: Vec<QuizChange>,
     pub left_out: usize,
+    /// Values the changes made wrote that the quiz model could not read,
+    /// so the changed slide or field goes without them (a size past its
+    /// range, say), as `Quiz::read_json` lists them (`ReadQuiz::dropped`).
+    /// A slide added is named "new N", N counting the slides added.
+    pub dropped: Vec<ValidationError>,
 }
 
 /// An attachment as a slide can show it: its reference in the draft, and
@@ -522,10 +581,13 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
             at
         };
         let place = |number: usize| -> Option<String> { places(number).pop().flatten() };
+        // What the change wrote that did not read: on a slide (by its name), or of the quiz.
+        let mut pending: Vec<(String, Vec<Problem>)> = Vec::new();
+        let mut quiz_dropped: Vec<ValidationError> = Vec::new();
         let is_there = |id: &String| working.slides.iter().any(|slide| slide.id == *id);
         let made: Vec<QuizChange> = match change.action {
             Some(Action::Add) => {
-                let readable: Vec<Slide> = change.slides.iter().filter_map(|written| new_slide(written, attachments, &working.categories, &mut shuffle)).collect();
+                let readable: Vec<(Slide, Vec<Problem>)> = change.slides.iter().filter_map(|written| new_slide(written, attachments, &working.categories, &mut shuffle)).collect();
                 // Slides past MAX_ADDED_SLIDES are left out: a change that loses some counts as left out.
                 let room = MAX_ADDED_SLIDES - slides_added;
                 if readable.len() > room && room > 0 {
@@ -534,8 +596,10 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                 let slides: Vec<Slide> = readable
                     .into_iter()
                     .take(room)
-                    .map(|mut slide| {
+                    .map(|(mut slide, problems)| {
                         added += 1;
+                        let name = format!("new {}", slides_added + pending.len() + 1);
+                        pending.push((name, problems));
                         slide.id = (added..).map(|k| format!("{NEW_ID_PREFIX}{k}")).find(|id| !quiz.slides.iter().any(|s| s.id == *id)).expect("an id is free");
                         added = slide.id[NEW_ID_PREFIX.len()..].parse().unwrap_or(added);
                         slide
@@ -558,7 +622,10 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                 .and_then(id_of)
                 .and_then(|id| working.slides.iter().find(|slide| slide.id == id))
                 .and_then(|slide| edited_slide(slide, &change.set, attachments, &working.categories, &mut shuffle))
-                .map(|edited| vec![QuizChange::ReplaceSlide { slide: Box::new(edited) }])
+                .map(|(edited, problems)| {
+                    pending.push((edited.id.clone(), problems));
+                    vec![QuizChange::ReplaceSlide { slide: Box::new(edited) }]
+                })
                 .unwrap_or_default(),
             Some(Action::Delete) => match change.slide.and_then(id_of).filter(is_there) {
                 Some(id) => {
@@ -572,7 +639,11 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                 (Some(id), Some(to)) if place(to).as_ref() != Some(&id) => vec![QuizChange::MoveSlide { id, after: place(to) }],
                 _ => Vec::new(),
             },
-            Some(Action::Quiz) => quiz_changes(&working, &change.set, themes),
+            Some(Action::Quiz) => {
+                let (changes, unread) = quiz_changes(&working, &change.set, themes);
+                quiz_dropped = unread;
+                changes
+            }
             None => Vec::new(),
         };
         let mut done = false;
@@ -597,7 +668,12 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
         }
         if !done {
             resolved.left_out += 1;
+            continue;
         }
+        for (slide, problems) in pending {
+            resolved.dropped.extend(problems.into_iter().map(|problem| ValidationError::on_slide(slide.clone(), problem)));
+        }
+        resolved.dropped.extend(quiz_dropped);
     }
     // A slide keeps only a category the quiz has once the changes are made.
     let categories: HashSet<&str> = working.categories.iter().map(|category| category.id.as_str()).collect();
@@ -762,26 +838,39 @@ fn format_like(mut slide: Slide, category: &Category) -> Slide {
 
 /// A new slide from what the model wrote, with the look of its category
 /// under the style the model wrote; none when the quiz model cannot read it.
-fn new_slide(written: &Map<String, Value>, attachments: &[Option<AttachedFile>], categories: &[Category], shuffle: &mut Shuffler) -> Option<Slide> {
+fn new_slide(written: &Map<String, Value>, attachments: &[Option<AttachedFile>], categories: &[Category], shuffle: &mut Shuffler) -> Option<(Slide, Vec<Problem>)> {
     let mut fields = written.clone();
     fields.insert("id".into(), json!(""));
     plain_fields(&mut fields, attachments, shuffle, None);
+    let unread = unread_in_slide(&Value::Object(fields.clone()));
     let slide: Slide = serde_json::from_value(Value::Object(fields.clone())).ok()?;
-    with_category_look(slide, None, true, &fields, categories).map(playable)
+    with_category_look(slide, None, true, &fields, categories).map(playable).map(|slide| (slide, unread))
+}
+
+/// What of `written`, a slide as the model's change makes it, the quiz
+/// model reads without, as reading the slide in a quiz file says
+/// (`Quiz::read_value`): a style value past its range, a layout object
+/// that does not read, and the like. Its category is checked elsewhere.
+fn unread_in_slide(written: &Value) -> Vec<Problem> {
+    let quiz = json!({ "schemaVersion": quiz_core::SCHEMA_VERSION, "title": "", "slides": [written] });
+    Quiz::read_value(quiz)
+        .map(|read| read.dropped.into_iter().map(|error| error.problem).filter(|problem| *problem != Problem::UnknownCategory).collect())
+        .unwrap_or_default()
 }
 
 /// `slide` with the fields `set` changes (a merge patch: null removes a
 /// field), and the look of a category it takes on under the style `set`
 /// changes; none when the quiz model cannot read the result.
-fn edited_slide(slide: &Slide, set: &Map<String, Value>, attachments: &[Option<AttachedFile>], categories: &[Category], shuffle: &mut Shuffler) -> Option<Slide> {
+fn edited_slide(slide: &Slide, set: &Map<String, Value>, attachments: &[Option<AttachedFile>], categories: &[Category], shuffle: &mut Shuffler) -> Option<(Slide, Vec<Problem>)> {
     let mut patch = set.clone();
     patch.remove("id");
     let mut value = serde_json::to_value(slide).ok()?;
     plain_fields(&mut patch, attachments, shuffle, Some(&value));
     merge(&mut value, &Value::Object(patch.clone()));
+    let unread = unread_in_slide(&value);
     let mut edited: Slide = serde_json::from_value(value).ok()?;
     edited.id = slide.id.clone();
-    with_category_look(edited, slide.category.as_deref(), false, &patch, categories).map(playable)
+    with_category_look(edited, slide.category.as_deref(), false, &patch, categories).map(playable).map(|slide| (slide, unread))
 }
 
 /// `slide`, which had the category `had`, with the look of a category it
@@ -1103,14 +1192,21 @@ pub(crate) fn text_of(value: &Value) -> String {
 /// The quiz's own fields `set` changes in `quiz`, as `QuizChange`s: each
 /// value read by the quiz model, the theme only one of `themes`, a
 /// category without an id given one and one with an id given before left
-/// out.
-fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> Vec<QuizChange> {
+/// out. A list (`categories`, `pronunciations`) is the whole list as it is
+/// to be; single entries of the pronunciation list change with
+/// `addPronunciations` (an entry replacing the one of its word, else
+/// added at the end) and `removePronunciations` (words). With them, what
+/// the quiz model read without (`ReadQuiz::dropped`).
+fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Vec<QuizChange>, Vec<ValidationError>) {
     let mut own = serde_json::to_value(quiz).expect("a quiz serializes");
     own["slides"] = json!([]);
     let mut patch = set.clone();
     for kept in ["slides", "schemaVersion"] {
         patch.remove(kept);
     }
+    let added = patch.remove("addPronunciations");
+    let removed = patch.remove("removePronunciations");
+    let mut dropped = Vec::new();
     if let Some(Value::Array(categories)) = patch.get_mut("categories") {
         let mut taken: HashSet<String> = quiz.categories.iter().map(|c| c.id.clone()).collect();
         let mut listed: HashSet<String> = HashSet::new();
@@ -1130,7 +1226,10 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> Vec
     for (key, value) in patch {
         let mut one = own.clone();
         merge(&mut one, &json!({ key.clone(): value }));
-        let Ok(read) = serde_json::from_value::<Quiz>(one) else { continue };
+        let Ok(quiz_core::ReadQuiz { quiz: read, dropped: unread }) = Quiz::read_value(one) else { continue };
+        // Only what this field lost: the quiz around it reads as it is.
+        let known = ["title", "theme", "settings", "sounds", "welcome", "categories", "pronunciations"].contains(&key.as_str());
+        dropped.extend(unread.into_iter().filter(|error| error.slide_id.is_none() && known));
         changes.push(match key.as_str() {
             "title" => QuizChange::SetTitle { title: read.title },
             "theme" => match read.theme.filter(|theme| themes.contains(theme)) {
@@ -1142,10 +1241,47 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> Vec
             "welcome" => QuizChange::SetWelcome { welcome: read.welcome },
             "categories" => QuizChange::SetCategories { categories: read.categories },
             "pronunciations" => QuizChange::SetPronunciations { pronunciations: read.pronunciations },
-            _ => continue,
+            _ => {
+                dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: key }));
+                continue;
+            }
         });
     }
-    changes
+    if added.is_some() || removed.is_some() {
+        // From the list as this change leaves it so far, else as the quiz has it.
+        let mut list = changes
+            .iter()
+            .find_map(|change| match change {
+                QuizChange::SetPronunciations { pronunciations } => Some(pronunciations.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| quiz.pronunciations.clone());
+        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        let entries = |value: Option<Value>| match value {
+            Some(Value::Array(items)) => items,
+            Some(Value::Null) | None => Vec::new(),
+            Some(one) => vec![one],
+        };
+        for (index, word) in entries(removed).iter().enumerate() {
+            match word.as_str().or_else(|| word.get("word").and_then(Value::as_str)) {
+                Some(word) => list.retain(|entry| !same(&entry.word, word)),
+                None => dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: format!("removePronunciations.{index}") })),
+            }
+        }
+        for (index, written) in entries(added).iter().enumerate() {
+            let Some(entry) = Pronunciation::from_value(written) else {
+                dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: format!("addPronunciations.{index}") }));
+                continue;
+            };
+            match list.iter_mut().find(|old| same(&old.word, &entry.word)) {
+                Some(old) => *old = entry,
+                None => list.push(entry),
+            }
+        }
+        changes.retain(|change| !matches!(change, QuizChange::SetPronunciations { .. }));
+        changes.push(QuizChange::SetPronunciations { pronunciations: list });
+    }
+    (changes, dropped)
 }
 
 /// A small seeded shuffle (xorshift), so the right answer is not always first.
@@ -1585,6 +1721,74 @@ mod tests {
         let cleared = apply(&changed, &resolve(&changed, &edits(json!([{ "action": "quiz", "set": { "pronunciations": [] } }])), &[], None, &[], 1).changes);
         assert!(cleared.pronunciations.is_empty());
         assert!(format_guide().contains("\"pronunciations\""));
+        // Reading aloud and the text styles are told as the editor offers them.
+        let guide = format_guide();
+        assert!(guide.contains("0-4 sound female, 5-9 male"), "{guide}");
+        assert!(guide.contains("H1 200 % (size 200 on a slide's text, 145 on a question, 87 on a title, bold)"), "{guide}");
+        assert!(guide.contains("\"readAs\" changes how that one question is said"));
+    }
+
+    #[test]
+    fn the_guides_text_sizes_and_levels_are_the_cores() {
+        use quiz_core::{stored_text_size, TEXT_LEVELS, TEXT_PX};
+        let guide = format_guide();
+        let px = |name: &str| TEXT_PX.iter().find(|(text, _)| *text == name).unwrap().1;
+        for (_, base) in TEXT_PX {
+            assert!(guide.contains(&format!(" {base} px")), "{base} px: {guide}");
+        }
+        for (name, shown, _) in TEXT_LEVELS.iter().filter(|(name, ..)| *name != "normal") {
+            let on = |text: &str| stored_text_size(*shown, px(text)).map_or("-".to_string(), |size| size.to_string());
+            let told = format!("{} {shown} % (size {} on a slide's text, {} on a question, {} on a title", name.to_uppercase(), on("text"), on("question"), on("title"));
+            assert!(guide.contains(&told), "{told}");
+        }
+        // The quiz format the MCP server gives says the same numbers.
+        let format = crate::FORMAT_GUIDE.replace('\n', " ");
+        for (name, base) in TEXT_PX.iter().filter(|(name, _)| *name != "smallTitle" && *name != "mediaQuestion") {
+            assert!(format.contains(&format!(" {base},")) || format.contains(&format!(" {base} (")) || format.contains(&format!(" {base} ")), "{name} {base}");
+        }
+        for (level, (_, shown, _)) in TEXT_LEVELS.iter().take(4).enumerate() {
+            assert!(format.contains(&format!("heading {} is {shown} %", level + 1)) || format.contains(&format!("heading {} {shown} %", level + 1)), "heading {}", level + 1);
+        }
+        assert!(format.contains(&format!("`{}` on a title", stored_text_size(200, px("title")).unwrap())));
+        assert!(format.contains("stored = shown × 48 / base"));
+    }
+
+    #[test]
+    fn single_entries_of_the_pronunciation_list_are_added_replaced_and_removed_by_word() {
+        let mut start = quiz();
+        start.pronunciations = vec![Pronunciation { word: "Connery".into(), say_as: "Koneri".into() }, Pronunciation { word: "Goethe".into(), say_as: "Gete".into() }];
+        let changes = json!([
+            { "action": "quiz", "set": { "addPronunciations": [{ "word": "goethe", "sayAs": "Gérte" }, { "word": "Dvořák", "sayAs": "Dvoržák" }, { "word": " " }], "removePronunciations": ["CONNERY"] } },
+        ]);
+        let done = resolve(&start, &edits(changes), &[], None, &[], 1);
+        let changed = apply(&start, &done.changes);
+        let words: Vec<_> = changed.pronunciations.iter().map(|entry| (entry.word.as_str(), entry.say_as.as_str())).collect();
+        assert_eq!(words, [("goethe", "Gérte"), ("Dvořák", "Dvoržák")]);
+        assert_eq!(done.dropped, [ValidationError::of_quiz(Problem::ValueUnread { path: "addPronunciations.2".into() })]);
+        // After a whole list in the same change: the entries change that list.
+        let both = json!([{ "action": "quiz", "set": { "pronunciations": [{ "word": "Bach", "sayAs": "Bach" }], "addPronunciations": { "word": "Liszt", "sayAs": "List" } } }]);
+        let changed = apply(&start, &resolve(&start, &edits(both), &[], None, &[], 1).changes);
+        assert_eq!(changed.pronunciations.iter().map(|entry| entry.word.as_str()).collect::<Vec<_>>(), ["Bach", "Liszt"]);
+        assert!(format_guide().contains("\"addPronunciations\""));
+    }
+
+    #[test]
+    fn what_a_change_writes_that_does_not_read_is_said() {
+        let done = resolved(json!([
+            { "action": "edit", "slide": 2, "set": { "style": { "headline": { "size": 250, "bold": true } } } },
+            { "action": "add", "after": 3, "slides": [{ "type": "billboard", "title": "X", "layout": [{ "kind": "text", "text": "a", "style": { "size": 999 }, "x": 0, "y": 0, "w": 100, "h": 100 }] }] },
+            { "action": "quiz", "set": { "settings": { "jokers": 50 }, "colour": "red" } },
+        ]));
+        assert_eq!(done.left_out, 0);
+        assert_eq!(
+            done.dropped,
+            [
+                ValidationError::on_slide("q1", Problem::StyleUnread { path: "style.headline.size".into() }),
+                ValidationError::on_slide("new 1", Problem::StyleUnread { path: "layout.0.style.size".into() }),
+                ValidationError::of_quiz(Problem::ValueUnread { path: "colour".into() }),
+                ValidationError::of_quiz(Problem::ValueUnread { path: "settings.jokers".into() }),
+            ]
+        );
     }
 
     #[test]

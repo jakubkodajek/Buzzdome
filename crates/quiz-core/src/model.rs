@@ -130,8 +130,9 @@ impl Serialize for Quiz {
         if !self.welcome.is_default() {
             quiz.serialize_field("welcome", &self.welcome)?;
         }
-        if !self.pronunciations.is_empty() {
-            quiz.serialize_field("pronunciations", &self.pronunciations)?;
+        let pronunciations = crate::pronunciation::written(&self.pronunciations);
+        if !pronunciations.is_empty() {
+            quiz.serialize_field("pronunciations", &pronunciations)?;
         }
         quiz.end()
     }
@@ -513,16 +514,20 @@ pub struct Question {
     pub correct: Vec<CorrectAnswer>,
     /// Seconds to answer; 0 means untimed (the quizmaster ends the question).
     #[serde(default = "default_time_limit")]
+    #[schemars(range(max = MAX_TIME_LIMIT_S))]
     pub time_limit_s: u32,
     /// Points for a correct answer at the start of the clock.
     #[serde(default = "default_points")]
+    #[schemars(range(min = -MAX_POINTS, max = MAX_POINTS))]
     pub points: i32,
     /// Points for a correct answer when the clock runs out. Points fall linearly
     /// from `points` to this value. `None` keeps them constant.
     #[serde(default)]
+    #[schemars(range(min = -MAX_POINTS, max = MAX_POINTS))]
     pub points_end: Option<i32>,
     /// Points taken for a wrong answer (a positive number).
     #[serde(default)]
+    #[schemars(range(min = 0, max = MAX_POINTS))]
     pub penalty: i32,
     /// How the voice says the question when it reads it out (spec SN-10),
     /// such as a name written as it sounds; empty reads `text`.
@@ -721,7 +726,7 @@ pub enum Problem {
     /// without (a wrong type, out of range, or a name it does not know), so
     /// its default applies. `path` names it as the file has it, such as
     /// `settings.jokers` or `timeLimit`.
-    #[error("the value {path} cannot be read, so its default applies")]
+    #[error("the value {path} cannot be read as written, so the default or the nearest value allowed applies")]
     ValueUnread { path: String },
     /// On a slide whose category the quiz does not have; in
     /// `ReadQuiz::dropped`, the slide read without it.
@@ -1057,6 +1062,17 @@ impl Quiz {
             let written_items = written_layout.map_or(0, |layout| layout.as_array().map_or(1, Vec::len));
             if written_items > slide.layout.as_ref().map_or(0, Vec::len) {
                 found(Problem::LayoutItemUnread);
+            }
+            // A text box's own style, as a slide's: each object read in its place when none was left out.
+            if let (Some(Value::Array(items)), Some(read)) = (written_layout, slide.layout.as_ref()) {
+                for (index, (written, item)) in items.iter().zip(read).enumerate().filter(|_| items.len() == read.len()) {
+                    if let crate::layout::ItemContent::Text { style, .. } = &item.content {
+                        let read = serde_json::to_value(style).expect("a style serializes");
+                        let mut paths = Vec::new();
+                        crate::style::left_out(written.get("style").unwrap_or(&Value::Null), &read, format!("layout.{index}.style"), &mut paths);
+                        paths.into_iter().for_each(|path| found(Problem::StyleUnread { path }));
+                    }
+                }
             }
             if written.get("sound").and_then(|sound| sound.get("gainDb")).is_some_and(|gain| !crate::media::gain_reads(gain)) {
                 found(Problem::SoundGainOutOfRange { min: MIN_GAIN_DB, max: MAX_GAIN_DB });
@@ -2109,6 +2125,15 @@ mod tests {
     }
 
     #[test]
+    fn a_text_boxs_style_that_does_not_read_is_left_out_and_said() {
+        let boxes = json!([{ "kind": "text", "text": "a", "style": { "size": 999, "bold": true }, "x": 0, "y": 0, "w": 100, "h": 100 }]);
+        let read = Quiz::read_json(&laid_out(boxes).to_string()).unwrap();
+        assert_eq!(read.dropped, [ValidationError::on_slide(String::from("b"), Problem::StyleUnread { path: "layout.0.style.size".into() })]);
+        let ItemContent::Text { style, .. } = &read.quiz.slides[0].layout.as_ref().unwrap()[0].content else { panic!("a text box") };
+        assert_eq!(style.bold, Some(true), "the rest of its style is kept");
+    }
+
+    #[test]
     fn a_ranking_reads_without_a_layout_and_refuses_one() {
         let mut quiz = Quiz::new("x", vec![Slide::new("e", SlideContent::EndOfRound { title: String::new() })]);
         quiz.slides[0].layout = Some(vec![]);
@@ -2171,6 +2196,11 @@ mod tests {
         let read = Quiz::read_json(&written.to_string()).unwrap();
         assert_eq!((read.quiz, read.dropped), (quiz, vec![]));
         assert!(serde_json::to_value(Quiz::new("y", vec![])).unwrap().get("pronunciations").is_none());
+        // A row Studio left with a blank word is not written, and a word keeps no outer spaces.
+        let blank = Quiz { pronunciations: vec![entry("", "Koneri"), entry(" ", ""), entry(" Connery ", "Koneri")], ..Quiz::new("z", vec![]) };
+        assert_eq!(serde_json::to_value(&blank).unwrap()["pronunciations"], json!([{ "word": "Connery", "sayAs": "Koneri" }]));
+        let only_blank = Quiz { pronunciations: vec![entry(" ", "")], ..Quiz::new("z", vec![]) };
+        assert!(serde_json::to_value(only_blank).unwrap().get("pronunciations").is_none());
     }
 
     #[test]

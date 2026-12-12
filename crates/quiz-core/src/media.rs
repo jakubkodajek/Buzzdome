@@ -190,6 +190,7 @@ pub struct SoundClip {
     pub repeat: bool,
     /// Volume in percent, 0 to 100.
     #[serde(default = "full_volume")]
+    #[schemars(range(max = 100))]
     pub volume: u8,
     /// The part of the file that plays (SN-8).
     #[serde(default)]
@@ -198,6 +199,7 @@ pub struct SoundClip {
     /// quiz's loudness (SN-9). `MIN_GAIN_DB` to `MAX_GAIN_DB`. A value
     /// past what an f32 holds, or null, reads as 0 (`finite_gain`).
     #[serde(default, deserialize_with = "finite_gain")]
+    #[schemars(range(min = MIN_GAIN_DB, max = MAX_GAIN_DB))]
     pub gain_db: f32,
     /// Played once when the answer is revealed; questions only (SN-8).
     #[serde(default)]
@@ -233,8 +235,9 @@ impl SoundClip {
 pub struct Replay {
     #[serde(default)]
     pub part: Span,
-    /// Time between the reveal and the start of `part`.
+    /// Time between the reveal and the start of `part`, up to `MAX_REPLAY_DELAY_MS`.
     #[serde(default)]
+    #[schemars(range(max = MAX_REPLAY_DELAY_MS))]
     pub delay_ms: u32,
 }
 
@@ -280,6 +283,7 @@ pub struct VideoClip {
     /// Files from before it start the video at once, as they did; a video an
     /// author adds gets `NEW_VIDEO_INTRO_PAUSE_MS`.
     #[serde(default)]
+    #[schemars(range(max = MAX_INTRO_PAUSE_MS))]
     pub intro_pause_ms: u32,
     #[serde(default)]
     pub muted: bool,
@@ -288,9 +292,11 @@ pub struct VideoClip {
     pub repeat: bool,
     /// Volume in percent, 0 to 100.
     #[serde(default = "full_volume")]
+    #[schemars(range(max = 100))]
     pub volume: u8,
     /// Playback speed in percent, `MIN_VIDEO_SPEED` to `MAX_VIDEO_SPEED`.
     #[serde(default = "normal_speed")]
+    #[schemars(range(min = MIN_VIDEO_SPEED, max = MAX_VIDEO_SPEED))]
     pub speed: u16,
     /// The part of the file that plays.
     #[serde(default)]

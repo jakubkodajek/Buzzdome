@@ -365,7 +365,9 @@ fn instructions(language: QuizLanguage) -> String {
          - {{\"action\":\"delete\",\"slide\":N}}: removes slide N.\n\
          - {{\"action\":\"move\",\"slide\":N,\"after\":M}}: moves slide N after slide M (0: to the start).\n\
          - {{\"action\":\"quiz\",\"set\":{{fields}}}}: changes the quiz's own fields: \"title\", \"theme\", \"settings\", \
-         \"sounds\", \"welcome\", \"categories\", \"pronunciations\" (a list replaces the whole list).\n\
+         \"sounds\", \"welcome\", \"categories\", \"pronunciations\" (a list replaces the whole list); \
+         \"addPronunciations\": [{{\"word\":..,\"sayAs\":..}}] adds entries or replaces those of their words, \
+         \"removePronunciations\": [word, ...] removes entries.\n\
          Slide numbers are those of the quiz as shown to you, before any change.\n\
          \"summary\": one or two sentences for the quizmaster, in {language}, saying what you changed.\n\
          {guide}\n\

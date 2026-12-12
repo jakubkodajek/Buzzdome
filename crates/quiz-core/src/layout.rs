@@ -158,8 +158,9 @@ pub enum ItemContent {
         #[schemars(pattern(crate::media::MEDIA_PATTERN))]
         file: String,
     },
-    /// A text box: its text in the theme's look of a slide's text, with
-    /// the box's own style over it, drawn smaller when it does not fit.
+    /// A text box: its text in the theme's font, colour and size of a
+    /// slide's text, kept to the left unless its style aligns it, with the
+    /// box's own style over it, drawn smaller when it does not fit.
     #[serde(rename_all = "camelCase")]
     Text {
         #[serde(default)]

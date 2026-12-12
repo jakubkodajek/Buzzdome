@@ -520,3 +520,21 @@ Template:
   row adds one. AI: `{"action":"quiz","set":{"pronunciations":[...]}}`.
 - State: make check green; branch `claude/project-thread-fohoh2`.
 - Next: listen to a few entries with the real voice model in the app.
+
+## 2026-12-12 - read-aloud guardian round 1 (BF322-BF355)
+- Done: voice text fixes (ranges down from 100+ read "až", ambiguous units,
+  instrumental ordinals only after s/před/za/nad/pod/mezi, abbreviations kept
+  in shouted text, CD/XL/DC spelled not Roman, 1 and 2 agree with the noun,
+  genitive ordinals after a noun, units after "kolik", powers and roots,
+  "St." Street, an answer's own "A)" not said twice). Pronunciation list:
+  stable rows (an emptied row goes on blur), blank words never written,
+  states per row (twice, not in quiz, only another form, missing how to say),
+  forms the entry misses, paste of a two-column list, filter from 10 words,
+  own scroll box, "Přidat do slovníčku výslovnosti…" under a question's
+  "Jak přečíst" (adds the selected word); one-letter and capital entries
+  match as written, any apostrophe matches. MCP: heading levels as quiz-core
+  constants and in the guides, single-entry pronunciation changes, unread
+  values of change_quiz/write_quiz reported in leftOut, schema ranges.
+- Left: BF354 (look_at_picture SVG/video frames), BF334 nits (list in every
+  GameView), glued "5km" not matched by a "km" entry (voice reads units
+  itself), English "1,5 million" and ".5".

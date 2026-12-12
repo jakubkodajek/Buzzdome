@@ -5,30 +5,22 @@
 // gives that text). And the heading levels the editor offers, as in
 // Markdown: normal text and headings 1 to 4.
 
-import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from "../bindings/Constants";
+import { MAX_TEXT_SIZE, MIN_TEXT_SIZE, NORMAL_TEXT_PX as CORE_NORMAL_TEXT_PX, TEXT_LEVELS as CORE_TEXT_LEVELS, TEXT_PX as CORE_TEXT_PX } from "../bindings/Constants";
 import type { TextStyle } from "../types";
 
 /**
  * The size, in stage pixels, at which slide.css draws each text at its
- * theme's size (a test reads it there): a title, a smaller one (the end of
- * a round, the podium), a question, one with a picture or a video, a text,
- * an explanation and an answer.
+ * theme's size (a test reads it there), from the core (`quiz_core::TEXT_PX`):
+ * a title, a smaller one (the end of a round, the podium), a question, one
+ * with a picture or a video, a text, an explanation and an answer.
  */
-export const TEXT_PX = {
-  title: 110,
-  smallTitle: 80,
-  question: 66,
-  mediaQuestion: 56,
-  text: 48,
-  explanation: 50,
-  answer: 52,
-} as const;
+export const TEXT_PX = CORE_TEXT_PX;
 
 /** A text as slide.css draws it, by its size. */
 export type TextSizing = keyof typeof TEXT_PX;
 
-/** A slide's normal text, the 100 % every text's size is shown as a share of. */
-export const NORMAL_TEXT_PX = TEXT_PX.text;
+/** A slide's normal text, the 100 % every text's size is shown as a share of (`quiz_core::NORMAL_TEXT_PX`). */
+export const NORMAL_TEXT_PX = CORE_NORMAL_TEXT_PX;
 
 /**
  * The size a text stored at `size` percent of its theme size is drawn at,
@@ -68,14 +60,8 @@ export function shownRange(sizing: TextSizing): { min: number; max: number } {
 /** A text's level, as in Markdown: normal text, or a heading. */
 export type TextLevel = "normal" | "h1" | "h2" | "h3" | "h4";
 
-/** Each level's size, as a share of the normal text, and whether it is bold. */
-export const TEXT_LEVELS: Record<TextLevel, { shown: number; bold: boolean }> = {
-  h1: { shown: 200, bold: true },
-  h2: { shown: 160, bold: true },
-  h3: { shown: 130, bold: true },
-  h4: { shown: 115, bold: true },
-  normal: { shown: 100, bold: false },
-};
+/** Each level's size, as a share of the normal text, and whether it is bold (`quiz_core::TEXT_LEVELS`). */
+export const TEXT_LEVELS: Record<TextLevel, { shown: number; bold: boolean }> = CORE_TEXT_LEVELS;
 
 /** Whether a text drawn as `sizing` can be made `level`: its size is in the range a quiz file holds. */
 export function levelFits(level: TextLevel, sizing: TextSizing): boolean {
