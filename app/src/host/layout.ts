@@ -140,14 +140,14 @@ export function answersClearOf(objects: PlacedObject[], band: Frame | null): Pla
 }
 
 /**
- * `frame` as the pointer or a key moves (or, `resizing`, resizes) the
- * answers on a question: it stops at `band`'s limit rather than going
- * into the band (`bandLimit`), so what is placed is what is drawn.
+ * `frame` as the pointer or a key moves the answers on a question: it
+ * stops at `band`'s limit rather than going into the band (`bandLimit`),
+ * so what is placed is what is drawn. Resizing stops there in
+ * `resizeFrame` (editor/snapping.ts).
  */
-export function heldAboveBand(frame: Frame, band: Frame | null, resizing: boolean): Frame {
+export function heldAboveBand(frame: Frame, band: Frame | null): Frame {
   if (!band) return frame;
   const limit = bandLimit(band);
   if (frame.y + frame.h <= limit) return frame;
-  if (resizing) return { ...frame, h: Math.max(MIN_FRAME_SIDE, limit - frame.y) };
   return clearOfBand({ ...frame, y: Math.max(0, limit - frame.h) }, band);
 }

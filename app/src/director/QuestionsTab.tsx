@@ -137,6 +137,7 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
                       count={quiz.slides.length}
                       context={contexts[i]}
                       answerChart={settingsOf(quiz).answerChart}
+                      jokers={settingsOf(quiz).jokers}
                     />
                   </td>
                   <td>{t(SLIDE_TYPE_LABEL[slide.type])}</td>
@@ -177,6 +178,7 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
               count={quiz.slides.length}
               context={contexts[view.nextSlide]}
               answerChart={settingsOf(quiz).answerChart}
+              jokers={settingsOf(quiz).jokers}
               onSelect={setSelected}
             />
           )}
@@ -187,12 +189,12 @@ export function QuestionsTab({ view, quiz }: { view: GameView; quiz: Quiz | null
 }
 
 /** The slide Next shows, always the real one even while looking ahead; a click selects its row. */
-function NextSlideCard(props: { slide: Slide; index: number; count: number; context: SlideContext; answerChart: boolean; onSelect: (slide: number) => void }) {
-  const { slide, index, count, context, answerChart, onSelect } = props;
+function NextSlideCard(props: { slide: Slide; index: number; count: number; context: SlideContext; answerChart: boolean; jokers: number; onSelect: (slide: number) => void }) {
+  const { slide, index, count, context, answerChart, jokers, onSelect } = props;
   const { t } = useApp();
   return (
     <button type="button" className="next-slide" title={slideTitle(slide)} onClick={() => onSelect(index)}>
-      <SlideThumbnail className="next-slide-thumbnail" slide={slide} index={index} count={count} context={context} answerChart={answerChart} />
+      <SlideThumbnail className="next-slide-thumbnail" slide={slide} index={index} count={count} context={context} answerChart={answerChart} jokers={jokers} />
       <span className="next-slide-text">
         <span className="muted">{t("upNextSlide", { n: index + 1 })}</span>
         <span className="muted">{t(SLIDE_TYPE_LABEL[slide.type])}</span>

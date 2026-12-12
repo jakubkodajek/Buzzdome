@@ -168,20 +168,27 @@ export function changeTextBox(slide: Slide, item: number, change: { text?: strin
 
 /**
  * Where the layout's own object selected at `item` of `before` is in
- * `after`, a change of the slide's layout (an undo, an object brought to
- * the front or taken off): at its place when it is still there, or
- * changed there in place (moved, its text typed); at its new place when
- * it moved there unchanged; null when it is gone, so the selection does
- * not pass to another object.
+ * `after`, a change of the slide's layout. Objects only reordered (brought
+ * to the front or sent to the back, or that undone): at its new place. As
+ * many objects as before: at its place while an object of its kind is
+ * there (moved, resized, its text typed, that undone). Fewer or more: at
+ * the place of an object just like it, else null, so the selection does not
+ * pass to another object.
  */
 export function followItem(before: readonly LayoutItem[], after: readonly LayoutItem[], item: number): number | null {
-  const same = (a: LayoutItem, b: LayoutItem) => JSON.stringify(a) === JSON.stringify(b);
+  const key = (object: LayoutItem) => JSON.stringify(object);
   const was = before[item];
   const now = after[item];
   if (!was) return now && now.kind !== "part" ? item : null;
-  if (now && same(now, was)) return item;
-  const moved = after.findIndex((other) => same(other, was));
-  if (moved >= 0) return moved;
-  // Changed in place: the object there is of the same kind and no other object of before.
-  return now && now.kind === was.kind && now.kind !== "part" && !before.some((other) => same(other, now)) ? item : null;
+  if (before.length === after.length) {
+    const reordered = [...before].map(key).sort().join("\n") === [...after].map(key).sort().join("\n");
+    if (reordered) {
+      if (now && key(now) === key(was)) return item;
+      const moved = after.findIndex((other) => key(other) === key(was));
+      return moved >= 0 ? moved : null;
+    }
+    return now && now.kind === was.kind && now.kind !== "part" ? item : null;
+  }
+  const kept = after.findIndex((other) => key(other) === key(was));
+  return kept >= 0 ? kept : null;
 }

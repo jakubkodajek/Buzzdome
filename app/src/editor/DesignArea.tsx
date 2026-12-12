@@ -126,13 +126,15 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     }
     // Alt places it freely, without the guides; Shift keeps a resized object's shape.
     const reach = event.altKey ? null : SNAP_PX / drag.scale;
-    const now = drag.handle
-      ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey, drag.others, reach)
-      : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
-    // Kept on the stage as it moves, as it will be once placed (`placeTarget`); a question's answers above the band.
-    const kept = clampFrame(now.frame);
+    // A question's answers stay above the bar's band.
     const answers = "part" in drag.target && drag.target.part === "answers";
-    setDrag({ ...drag, now: { ...now, frame: answers ? heldAboveBand(kept, band, drag.handle !== null) : kept } });
+    const limit = answers && band ? bandLimit(band) : null;
+    const now = drag.handle
+      ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey, drag.others, reach, limit)
+      : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
+    // Kept on the stage as it moves, as it will be once placed (`placeTarget`).
+    const kept = clampFrame(now.frame);
+    setDrag({ ...drag, now: { ...now, frame: answers && !drag.handle ? heldAboveBand(kept, band) : kept } });
   };
   const onPointerUp = () => {
     if (!drag) return;

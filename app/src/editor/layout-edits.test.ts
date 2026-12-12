@@ -153,6 +153,18 @@ describe("the selected object of a layout, as the layout changes", () => {
     expect(followItem([a, b, c], [c, a, b], 2)).toBe(0);
   });
 
+  it("stays on a twin it is typed into, and on that undone", () => {
+    const blank: LayoutItem = { ...a, text: "" };
+    const typed: LayoutItem = { ...blank, text: "H" };
+    expect(followItem([blank, blank], [blank, typed], 1)).toBe(1);
+    expect(followItem([blank, typed], [blank, blank], 1)).toBe(1);
+    // Typed until it is just like its neighbour.
+    const hi: LayoutItem = { ...a, text: "Hi" };
+    expect(followItem([b, hi, { ...hi, text: "H" }], [b, hi, hi], 2)).toBe(2);
+    // Two copies of a picture, one moved.
+    expect(followItem([b, b], [b, { ...b, x: 600 }], 1)).toBe(1);
+  });
+
   it("goes when it is gone rather than passing to another", () => {
     expect(followItem([a, b, c], [a, c], 1)).toBeNull();
     expect(followItem([a, c], [a], 1)).toBeNull();

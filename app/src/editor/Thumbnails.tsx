@@ -158,6 +158,7 @@ export function Thumbnails({ quiz, contexts, current, selected, problems, warnin
                 count={quiz.slides.length}
                 context={contexts[i]}
                 answerChart={settingsOf(quiz).answerChart}
+                jokers={settingsOf(quiz).jokers}
               />
               {problems.has(slide.id) ? (
                 <ProblemBadge level="problem" title={t("slideHasProblems")} />

@@ -41,10 +41,9 @@ describe("answers kept clear of the band", () => {
     expect(clearOfBand({ x: 0, y: limit - 12, w: 200, h: 24 }, band)).toEqual({ x: 0, y: limit - 24, w: 200, h: 24 });
   });
 
-  it("stop at the band as they are moved or resized", () => {
-    expect(heldAboveBand({ x: 110, y: 800, w: 1700, h: 280 }, band, false)).toEqual({ x: 110, y: limit - 280, w: 1700, h: 280 });
-    expect(heldAboveBand({ x: 110, y: 700, w: 1700, h: 380 }, band, true)).toEqual({ x: 110, y: 700, w: 1700, h: limit - 700 });
-    expect(heldAboveBand({ x: 110, y: 300, w: 1700, h: 280 }, band, false)).toEqual({ x: 110, y: 300, w: 1700, h: 280 });
+  it("stop at the band as they are moved", () => {
+    expect(heldAboveBand({ x: 110, y: 800, w: 1700, h: 280 }, band)).toEqual({ x: 110, y: limit - 280, w: 1700, h: 280 });
+    expect(heldAboveBand({ x: 110, y: 300, w: 1700, h: 280 }, band)).toEqual({ x: 110, y: 300, w: 1700, h: 280 });
   });
 
   it("only the answers move, in a free layout", () => {

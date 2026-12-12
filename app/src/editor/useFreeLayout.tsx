@@ -89,7 +89,7 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
     const frame = frameOfTarget(one, target, drawn, band);
     if (!frame) return;
     const answers = "part" in target && target.part === "answers";
-    const to = answers ? heldAboveBand(nudgeFrame(frame, dx, dy), band, false) : nudgeFrame(frame, dx, dy);
+    const to = answers ? heldAboveBand(nudgeFrame(frame, dx, dy), band) : nudgeFrame(frame, dx, dy);
     // Held arrows on one object are one undo step.
     update([one.id], (s) => placeTarget(s, target, to, drawn, band), `layout.${"part" in target ? target.part : target.item}`);
   };

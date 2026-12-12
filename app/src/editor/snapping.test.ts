@@ -61,3 +61,26 @@ describe("nudging an object", () => {
     expect(nudgeFrame(box, -10, 1)).toEqual({ x: 90, y: 101, w: 400, h: 200 });
   });
 });
+
+describe("resizing a question's answers above the bar's band", () => {
+  const limit = 910;
+  const answers = { x: 110, y: 640, w: 1700, h: 200 };
+
+  it("stops the bottom at the limit", () => {
+    expect(resizeFrame(answers, "s", 0, 300, false, [], null, limit).frame).toEqual({ x: 110, y: 640, w: 1700, h: limit - 640 });
+    expect(resizeFrame(answers, "se", 100, 300, false, [], null, limit).frame).toEqual({ x: 110, y: 640, w: 1800, h: limit - 640 });
+  });
+
+  it("keeps the shape with Shift, as large as reaches the limit", () => {
+    const { frame } = resizeFrame(answers, "se", 1000, 1000, true, [], null, limit);
+    expect(frame.y + frame.h).toBe(limit);
+    expect(frame.w / frame.h).toBeCloseTo(answers.w / answers.h, 1);
+    expect(frame.x).toBe(answers.x);
+  });
+
+  it("is lifted where it cannot be smaller, so it does not jump when let go", () => {
+    const low = { x: 110, y: limit - 10, w: 400, h: 40 };
+    const { frame } = resizeFrame(low, "s", 0, -100, false, [], null, limit);
+    expect(frame).toEqual({ x: 110, y: limit - MIN_FRAME_SIDE, w: 400, h: MIN_FRAME_SIDE });
+  });
+});

@@ -66,8 +66,20 @@ export function moveFrame(start: Frame, dx: number, dy: number, others: readonly
  * scales it by the larger change, a side the other way round its middle.
  * Without it, with `reach`, the edges the handle moves come to the
  * nearest target line within reach. Never smaller than `MIN_FRAME_SIDE`.
+ * With `limit` (a question's answers above the bar's band) its bottom
+ * stops there: it is drawn no larger, in its shape with `keepRatio`, and
+ * lifted only where it cannot be smaller.
  */
-export function resizeFrame(start: Frame, handle: Handle, dx: number, dy: number, keepRatio: boolean, others: readonly Frame[], reach: number | null): { frame: Frame; guides: Guides } {
+export function resizeFrame(
+  start: Frame,
+  handle: Handle,
+  dx: number,
+  dy: number,
+  keepRatio: boolean,
+  others: readonly Frame[],
+  reach: number | null,
+  limit: number | null = null,
+): { frame: Frame; guides: Guides } {
   const west = handle.includes("w");
   const east = handle.includes("e");
   const north = handle.includes("n");
@@ -84,6 +96,7 @@ export function resizeFrame(start: Frame, handle: Handle, dx: number, dy: number
     if (north) top = snap(top, at.y);
     if (south) bottom = snap(bottom, at.y);
   }
+  if (limit !== null && south) bottom = Math.min(bottom, limit);
   // At least the least side, from the side that stays.
   if (right - left < MIN_FRAME_SIDE) {
     if (west) left = right - MIN_FRAME_SIDE;
@@ -97,7 +110,10 @@ export function resizeFrame(start: Frame, handle: Handle, dx: number, dy: number
     // One scale for both sides: a corner's larger change, a side's own; never below the least side.
     const corner = (west || east) && (north || south);
     const change = corner ? Math.max((right - left) / start.w, (bottom - top) / start.h) : west || east ? (right - left) / start.w : (bottom - top) / start.h;
-    const scale = Math.max(change, MIN_FRAME_SIDE / start.w, MIN_FRAME_SIDE / start.h);
+    const least = Math.max(MIN_FRAME_SIDE / start.w, MIN_FRAME_SIDE / start.h);
+    // Below `limit`: from a top that stays, as high as reaches it; round a middle that stays, twice its way to it.
+    const room = limit === null || north ? null : south ? limit - top : 2 * (limit - (start.y + start.h / 2));
+    const scale = Math.max(Math.min(change, room === null ? Infinity : room / start.h), least);
     const w = start.w * scale;
     const h = start.h * scale;
     // The side across from the handle stays; a side the handle does not move stays round its middle.
@@ -107,6 +123,8 @@ export function resizeFrame(start: Frame, handle: Handle, dx: number, dy: number
     bottom = top + h;
   }
   const frame = { x: Math.round(left), y: Math.round(top), w: Math.round(right - left), h: Math.round(bottom - top) };
+  // Where it cannot be smaller, lifted to the limit.
+  if (limit !== null && frame.y + frame.h > limit) frame.y = Math.max(0, limit - frame.h);
   if (reach === null || keepRatio) return { frame, guides: NO_GUIDES };
   const xs = [west ? frame.x : null, east ? frame.x + frame.w : null].filter((v) => v !== null);
   const ys = [north ? frame.y : null, south ? frame.y + frame.h : null].filter((v) => v !== null);
