@@ -1,7 +1,7 @@
 //! The journal contract: every command a show journals reads back as it was
 //! written, and lines written by earlier versions still read.
 
-use quiz_core::{AnswerMode, Button, Command, CorrectAnswer, Question, Quiz, ReadAloud, Slide, SlideContent, Stamped};
+use quiz_core::{AnswerMode, Button, Command, CorrectAnswer, Question, Quiz, ReadAloud, ReadPart, Slide, SlideContent, Stamped};
 use std::collections::BTreeSet;
 use ts_rs::{Config, TS};
 
@@ -58,6 +58,12 @@ fn lines() -> Vec<(&'static str, u64, Command)> {
             30,
             Command::SetReadAloud { read_aloud: ReadAloud::QuestionAndAnswers },
         ),
+        (
+            r#"{"atMs":31,"command":{"type":"setReading","part":"correctAnswer","on":true}}"#,
+            31,
+            Command::SetReading { part: ReadPart::CorrectAnswer, on: true },
+        ),
+        (r#"{"atMs":32,"command":{"type":"setReading","part":"infoSlides","on":false}}"#, 32, Command::SetReading { part: ReadPart::InfoSlides, on: false }),
     ]
 }
 

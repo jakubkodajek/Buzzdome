@@ -5,7 +5,7 @@
 //! clock inside this module: each command carries its own `at_ms`.
 
 use crate::model::{AnswerMode, Question, Quiz, ShapeChange, Slide, SlideContent};
-use crate::settings::{AutoStep, ReadAloud};
+use crate::settings::{AutoStep, ReadAloud, ReadPart};
 use crate::text::{composed, name_key};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -295,6 +295,12 @@ pub enum Command {
     /// (`Controls::reading_done`), its clock starts.
     #[serde(rename_all = "camelCase")]
     SetReadAloud { read_aloud: ReadAloud },
+    /// Whether the Director reads `part` out from now on in this show, in
+    /// place of what the quiz's settings say
+    /// (`QuizSettings::read_correct_answer`, `read_info_slides`): the
+    /// quizmaster's quick switches, kept as `SetReadAloud` keeps its.
+    #[serde(rename_all = "camelCase")]
+    SetReading { part: ReadPart, on: bool },
     JudgeRight,
     JudgeWrong,
     #[serde(rename_all = "camelCase")]
@@ -827,6 +833,11 @@ pub struct Game {
     /// What the quizmaster switched reading out to in this show
     /// (`Command::SetReadAloud`); None while it reads as the quiz says.
     read_aloud: Option<ReadAloud>,
+    /// What the quizmaster switched reading the right answer out to in
+    /// this show (`Command::SetReading`); None while it reads as the quiz says.
+    read_correct_answer: Option<bool>,
+    /// The same for section and explanation slides.
+    read_info_slides: Option<bool>,
     /// How many steps the show has taken (`same_step`). A window sends the
     /// one it shows with a command meant for it, which is dropped once the
     /// show has taken another: one step per press, also when the show took
@@ -865,6 +876,8 @@ impl Game {
             askings: 0,
             awaiting_reading: false,
             read_aloud: None,
+            read_correct_answer: None,
+            read_info_slides: None,
             step_no: 0,
             rules_version: RULES_VERSION,
         }
@@ -1602,6 +1615,13 @@ impl Game {
                 }
                 Ok(vec![])
             }
+            Command::SetReading { part, on } => {
+                *match part {
+                    ReadPart::CorrectAnswer => &mut self.read_correct_answer,
+                    ReadPart::InfoSlides => &mut self.read_info_slides,
+                } = Some(*on);
+                Ok(vec![])
+            }
             Command::JudgeRight => self.judge(true, now),
             Command::JudgeWrong => self.judge(false, now),
             Command::AddPlayer { buzzer, name } => {
@@ -2129,6 +2149,16 @@ impl Game {
     /// else what the quiz's settings say.
     pub fn read_aloud(&self) -> ReadAloud {
         self.read_aloud.unwrap_or(self.quiz.settings.read_aloud)
+    }
+
+    /// Whether the Director reads `part` out: as the quizmaster switched it
+    /// in this show (`Command::SetReading`), else as the quiz's settings say.
+    pub fn reads(&self, part: ReadPart) -> bool {
+        let settings = &self.quiz.settings;
+        match part {
+            ReadPart::CorrectAnswer => self.read_correct_answer.unwrap_or(settings.read_correct_answer),
+            ReadPart::InfoSlides => self.read_info_slides.unwrap_or(settings.read_info_slides),
+        }
     }
 
     /// Whether a question's clock starts as Next or a jump shows it, from

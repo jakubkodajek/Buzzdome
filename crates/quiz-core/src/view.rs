@@ -2,7 +2,7 @@
 
 use crate::game::{same_name, Buzz, BuzzerId, Button, Controls, Game, Phase, QuestionEnd, QuestionStep, Response};
 use crate::model::{AnswerMode, Slide};
-use crate::settings::{AutoStep, QuizSettings, ReadAloud};
+use crate::settings::{AutoStep, QuizSettings, ReadAloud, ReadPart};
 use crate::sounds::SoundSlot;
 use crate::welcome::Welcome;
 use serde::Serialize;
@@ -76,6 +76,12 @@ pub struct GameView {
     /// What the Director reads out in this show (`Game::read_aloud`): the
     /// quiz's `settings.read_aloud` unless the quizmaster switched it.
     pub read_aloud: ReadAloud,
+    /// Whether the Director says which answer was right once it is shown
+    /// (`Game::reads`, `ReadPart::CorrectAnswer`).
+    pub read_correct_answer: bool,
+    /// Whether the Director reads section and explanation slides out
+    /// (`Game::reads`, `ReadPart::InfoSlides`).
+    pub read_info_slides: bool,
     /// The music the show's moment takes (`Game::music`).
     pub music: Option<SoundSlot>,
     /// What the welcome screen shows, while the show is on it (`Phase::Welcome`).
@@ -347,6 +353,8 @@ impl Game {
             step_held: self.step_held(),
             settings: self.quiz().settings,
             read_aloud: self.read_aloud(),
+            read_correct_answer: self.reads(ReadPart::CorrectAnswer),
+            read_info_slides: self.reads(ReadPart::InfoSlides),
             music: self.music(),
             welcome: (self.phase() == &Phase::Welcome).then(|| self.quiz().welcome.clone()),
             intro_sound: self.intro_sound(),

@@ -32,7 +32,7 @@ pub use media::{
 pub use media_player::{MediaPlayer, NowPlaying, PlayerCommand, MAX_DROPPED_MB, MAX_PLAYER_VOLUME};
 pub use settings::{
     AllAnswered, AutoStep, QuizSettings, DEFAULT_AFTER_REVEAL_DELAY_S, DEFAULT_ALL_ANSWERED_DELAY_S, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S,
-    FIRST_MALE_VOICE, MAX_JOKERS, MAX_VOICE, QuizLanguage, ReadAloud, DEFAULT_VOICE_SPEED, MAX_VOICE_SPEED, MIN_VOICE_SPEED, VOICE_SPEED_STEP,
+    FIRST_MALE_VOICE, MAX_JOKERS, MAX_VOICE, QuizLanguage, ReadAloud, ReadPart, DEFAULT_VOICE_SPEED, MAX_VOICE_SPEED, MIN_VOICE_SPEED, VOICE_SPEED_STEP,
 };
 pub use model::{
     AnswerLimits, AnswerMode, CorrectAnswer, Plays, Problem, Question, Quiz, QuizJsonError, ReadQuiz, ShapeChange, Slide, SlideContent, SlideType, ValidationError,
