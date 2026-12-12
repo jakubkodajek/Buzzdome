@@ -97,6 +97,17 @@ describe("history", () => {
     expect(h.present.welcome).toBeUndefined();
   });
 
+  it("changes the pronunciation list as one undo step, and an empty list of a quiz without one changes nothing", () => {
+    let h = startHistory(quiz);
+    expect(historyReducer(h, { type: "edit", edit: { type: "setPronunciations", pronunciations: [] }, at: 0 })).toBe(h);
+    const list = [{ word: "Connery", sayAs: "Koneri" }];
+    h = historyReducer(h, { type: "edit", edit: { type: "setPronunciations", pronunciations: list }, at: 0 });
+    expect(h.present.pronunciations).toEqual(list);
+    expect(historyReducer(h, { type: "edit", edit: { type: "setPronunciations", pronunciations: [{ ...list[0] }] }, at: 0 })).toBe(h);
+    h = historyReducer(h, { type: "undo" });
+    expect(h.present.pronunciations).toBeUndefined();
+  });
+
   it("applies a change to the welcome screen as it is when the change lands", () => {
     // The intro's change was made before the heading's (a file dialog was open meanwhile): both stay.
     const heading = { type: "updateWelcome" as const, update: (w: Welcome) => ({ ...w, heading: "Hello" }) };

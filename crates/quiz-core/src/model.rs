@@ -11,7 +11,8 @@ use crate::settings::QuizSettings;
 use crate::sounds::{QuizSounds, SoundSlot};
 use crate::style::SlideStyle;
 use crate::text::file_key;
-use crate::text_limits::TextField;
+use crate::pronunciation::Pronunciation;
+use crate::text_limits::{TextField, MAX_PRONUNCIATIONS};
 use crate::welcome::{Welcome, WelcomeFile};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -99,12 +100,20 @@ pub struct Quiz {
     #[schemars(with = "Welcome")]
     #[ts(as = "Option<Welcome>", optional)]
     pub welcome: Welcome,
+    /// How the voice says words it reads wrongly, such as foreign names: each
+    /// whole word or phrase found in a text read aloud (titles, questions,
+    /// answers, info slides) is said as its `sayAs`, longest entry first,
+    /// ignoring case. Left out when empty.
+    #[serde(default, with = "crate::pronunciation::lenient_list")]
+    #[schemars(with = "Vec<Pronunciation>", length(max = crate::text_limits::MAX_PRONUNCIATIONS))]
+    #[ts(as = "Option<Vec<Pronunciation>>", optional)]
+    pub pronunciations: Vec<Pronunciation>,
 }
 
 impl Serialize for Quiz {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
-        let mut quiz = serializer.serialize_struct("Quiz", 8)?;
+        let mut quiz = serializer.serialize_struct("Quiz", 9)?;
         quiz.serialize_field("schemaVersion", &self.written_version())?;
         quiz.serialize_field("title", &self.title)?;
         quiz.serialize_field("theme", &self.theme)?;
@@ -120,6 +129,9 @@ impl Serialize for Quiz {
         }
         if !self.welcome.is_default() {
             quiz.serialize_field("welcome", &self.welcome)?;
+        }
+        if !self.pronunciations.is_empty() {
+            quiz.serialize_field("pronunciations", &self.pronunciations)?;
         }
         quiz.end()
     }
@@ -686,6 +698,9 @@ pub enum Problem {
     LayoutOnRanking,
     #[error("a slide's layout has more than {max} objects")]
     TooManyLayoutItems { max: usize },
+    /// The quiz's pronunciation list has more entries than it takes.
+    #[error("the pronunciation list has more than {max} entries")]
+    TooManyPronunciations { max: usize },
     /// Only in `ReadQuiz::dropped`: an object of the slide's free layout
     /// that does not read (no frame, an unknown kind), left out.
     #[error("an object of the slide's layout cannot be read")]
@@ -809,6 +824,8 @@ impl Problem {
                     | Problem::CategoryNameTooLong { .. }
                     | Problem::CategoryNameTaken { .. }
                     | Problem::CategoryMedia { .. }
+                    // The voice reads with the list as it is.
+                    | Problem::TooManyPronunciations { .. }
                     // A file saved before the limits plays as it did; the editor has it shortened.
                     | Problem::TextTooLong { .. }
                     | Problem::AnswerTooLong { .. }
@@ -963,6 +980,7 @@ impl Quiz {
             settings: QuizSettings::default(),
             sounds: QuizSounds::default(),
             welcome: Welcome::default(),
+            pronunciations: Vec::new(),
         }
     }
 
@@ -1018,6 +1036,15 @@ impl Quiz {
         for path in quiz.unread_values(&value) {
             dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path }));
         }
+        match value.get("pronunciations") {
+            None | Some(Value::Null) => {}
+            Some(Value::Array(entries)) => {
+                for (index, _) in entries.iter().enumerate().filter(|(_, entry)| Pronunciation::from_value(entry).is_none()) {
+                    dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: format!("pronunciations.{index}") }));
+                }
+            }
+            Some(_) => dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: "pronunciations".to_owned() })),
+        }
         let categories: HashSet<&str> = quiz.categories.iter().map(|category| category.id.as_str()).collect();
         for (slide, written) in quiz.slides.iter_mut().zip(written) {
             let id = slide.id.clone();
@@ -1070,7 +1097,7 @@ impl Quiz {
                     let read = read(key).expect("settings, sounds and a welcome screen serialize");
                     crate::style::left_out(value, &read, key.clone(), &mut paths);
                 }
-                "schemaVersion" | "title" | "theme" | "slides" | "categories" => {}
+                "schemaVersion" | "title" | "theme" | "slides" | "categories" | "pronunciations" => {}
                 _ if !value.is_null() => paths.push(key.clone()),
                 _ => {}
             }
@@ -1192,6 +1219,13 @@ impl Quiz {
         let quiz_texts = [(TextField::QuizTitle, &self.title), (TextField::WelcomeHeading, &self.welcome.heading), (TextField::WelcomeFooter, &self.welcome.footer)];
         for (text, _) in quiz_texts.into_iter().filter(|(text, value)| text.too_long(value)) {
             errors.push(ValidationError::of_quiz(Problem::TextTooLong { text, max: text.max_chars() }));
+        }
+        let pronunciation = TextField::Pronunciation;
+        if self.pronunciations.iter().any(|entry| pronunciation.too_long(&entry.word) || pronunciation.too_long(&entry.say_as)) {
+            errors.push(ValidationError::of_quiz(Problem::TextTooLong { text: pronunciation, max: pronunciation.max_chars() }));
+        }
+        if self.pronunciations.len() > MAX_PRONUNCIATIONS {
+            errors.push(ValidationError::of_quiz(Problem::TooManyPronunciations { max: MAX_PRONUNCIATIONS }));
         }
         for (slot, file, issue) in self.sounds.problems() {
             errors.push(ValidationError::of_quiz(Problem::SoundMedia { slot, file: file.to_string(), issue }));
@@ -2119,5 +2153,53 @@ mod tests {
         let long = "x".repeat(crate::text_limits::MAX_SLIDE_TEXT_CHARS + 1);
         let quiz = Quiz::from_json(&laid_out(json!([{ "kind": "text", "text": long, "x": 0, "y": 0, "w": 100, "h": 100 }])).to_string()).unwrap();
         assert_eq!(problems_of(quiz.slides), [Problem::TextTooLong { text: TextField::Text, max: TextField::Text.max_chars() }]);
+    }
+
+    fn entry(word: &str, say_as: &str) -> Pronunciation {
+        Pronunciation { word: word.into(), say_as: say_as.into() }
+    }
+
+    fn quiz_problems(quiz: &Quiz) -> Vec<Problem> {
+        quiz.validate().err().unwrap_or_default().into_iter().map(|error| error.problem).collect()
+    }
+
+    #[test]
+    fn the_pronunciation_list_round_trips_and_is_left_out_when_empty() {
+        let quiz = Quiz { pronunciations: vec![entry("Connery", "Koneri"), entry("Sean Connery", "Šón Koneri")], ..Quiz::new("x", vec![]) };
+        let written = serde_json::to_value(&quiz).unwrap();
+        assert_eq!(written["pronunciations"], json!([{ "word": "Connery", "sayAs": "Koneri" }, { "word": "Sean Connery", "sayAs": "Šón Koneri" }]));
+        let read = Quiz::read_json(&written.to_string()).unwrap();
+        assert_eq!((read.quiz, read.dropped), (quiz, vec![]));
+        assert!(serde_json::to_value(Quiz::new("y", vec![])).unwrap().get("pronunciations").is_none());
+    }
+
+    #[test]
+    fn a_pronunciation_entry_that_does_not_read_is_left_out_and_the_rest_kept() {
+        let json = json!({ "schemaVersion": 6, "title": "x", "slides": [], "pronunciations": [
+            { "word": "Connery", "sayAs": "Koneri" }, { "word": "  ", "sayAs": "nic" }, "Connery", { "word": "Bach" },
+            { "word": 5, "sayAs": "pět" }, { "word": "Goethe", "sayAs": "" }
+        ] });
+        let ReadQuiz { quiz, dropped } = Quiz::read_json(&json.to_string()).unwrap();
+        assert_eq!(quiz.pronunciations, [entry("Connery", "Koneri"), entry("Goethe", "")]);
+        let paths: Vec<_> = dropped.into_iter().map(|error| error.problem).collect();
+        let unread = |index: usize| Problem::ValueUnread { path: format!("pronunciations.{index}") };
+        assert_eq!(paths, [unread(1), unread(2), unread(3), unread(4)]);
+        let no_list = Quiz::read_json(r#"{"schemaVersion": 6, "title": "x", "slides": [], "pronunciations": "Connery"}"#).unwrap();
+        assert_eq!(no_list.quiz.pronunciations, []);
+        assert_eq!(no_list.dropped, [ValidationError::of_quiz(Problem::ValueUnread { path: "pronunciations".into() })]);
+    }
+
+    #[test]
+    fn the_pronunciation_list_has_limits_that_keep_it_from_saving_but_not_playing() {
+        use crate::text_limits::MAX_PRONUNCIATION_CHARS;
+        let longest = "ř".repeat(MAX_PRONUNCIATION_CHARS);
+        let fits = Quiz { pronunciations: vec![entry(&longest, &longest); MAX_PRONUNCIATIONS], ..Quiz::new("x", vec![]) };
+        assert_eq!(quiz_problems(&fits), []);
+        let too_long = Quiz { pronunciations: vec![entry("Bach", &format!("{longest}a"))], ..Quiz::new("x", vec![]) };
+        let text_too_long = Problem::TextTooLong { text: TextField::Pronunciation, max: MAX_PRONUNCIATION_CHARS };
+        assert_eq!(quiz_problems(&too_long), std::slice::from_ref(&text_too_long));
+        let too_many = Quiz { pronunciations: vec![entry("Bach", "Bach"); MAX_PRONUNCIATIONS + 1], ..Quiz::new("x", vec![]) };
+        assert_eq!(quiz_problems(&too_many), [Problem::TooManyPronunciations { max: MAX_PRONUNCIATIONS }]);
+        assert!(!text_too_long.keeps_from_playing() && !Problem::TooManyPronunciations { max: 1 }.keeps_from_playing());
     }
 }

@@ -31,7 +31,9 @@ const LINE_START: usize = 6;
 /// their fields, and the fields of the quiz's settings, sounds, welcome
 /// screen, categories and slide styles as the quiz model describes them.
 pub fn format_guide() -> String {
-    use quiz_core::text_limits::{MAX_ANSWER_CHARS, MAX_NOTES_CHARS, MAX_QUESTION_CHARS, MAX_QUIZ_TITLE_CHARS, MAX_SLIDE_TEXT_CHARS, MAX_TITLE_CHARS};
+    use quiz_core::text_limits::{
+        MAX_ANSWER_CHARS, MAX_NOTES_CHARS, MAX_PRONUNCIATIONS, MAX_PRONUNCIATION_CHARS, MAX_QUESTION_CHARS, MAX_QUIZ_TITLE_CHARS, MAX_SLIDE_TEXT_CHARS, MAX_TITLE_CHARS,
+    };
     let everyone = AnswerMode::Everyone.answer_limits();
     format!(
         "Slides, as quiz.json writes them:\n\
@@ -54,7 +56,9 @@ pub fn format_guide() -> String {
          {}\n\
          Longest texts: quiz title {MAX_QUIZ_TITLE_CHARS}, question {MAX_QUESTION_CHARS}, answer {MAX_ANSWER_CHARS}, \
          slide title {MAX_TITLE_CHARS}, slide text {MAX_SLIDE_TEXT_CHARS}, notes {MAX_NOTES_CHARS} characters.\n\
-         The quiz's own fields: \"title\", \"theme\" (one of the themes listed), \"settings\", \"sounds\", \"welcome\", \"categories\" (named looks: a slide with \"category\" takes on its style and background).\n\
+         The quiz's own fields: \"title\", \"theme\" (one of the themes listed), \"settings\", \"sounds\", \"welcome\", \"categories\" (named looks: a slide with \"category\" takes on its style and background), \
+         \"pronunciations\" ([{{\"word\":\"Connery\",\"sayAs\":\"Koneri\"}}]: how the voice says a word it reads wrongly, wherever it reads it; \
+         a whole word, case ignored, an inflected form needs its own entry; at most {MAX_PRONUNCIATIONS} entries of {MAX_PRONUNCIATION_CHARS} characters).\n\
          Fields of the quiz, of a slide's files and of its style (a field left out keeps its default; colours are \"#rrggbb\"; a \"font\" is one installed on the computer, else the theme's is used):\n{}",
         everyone.fewest,
         everyone.most,
@@ -440,6 +444,9 @@ pub enum QuizChange {
     /// and removes them by id.
     #[serde(rename_all = "camelCase")]
     SetCategories { categories: Vec<Category> },
+    /// The quiz's pronunciation list as it is to be (`Quiz::pronunciations`).
+    #[serde(rename_all = "camelCase")]
+    SetPronunciations { pronunciations: Vec<quiz_core::Pronunciation> },
 }
 
 /// What the ids of slides added by a reply start with, before the quiz
@@ -699,6 +706,7 @@ fn apply_one(quiz: &mut Quiz, change: &QuizChange, ids: &mut Ids) {
         QuizChange::SetSettings { settings } => quiz.settings = *settings,
         QuizChange::SetSounds { sounds } => quiz.sounds = sounds.clone(),
         QuizChange::SetWelcome { welcome } => quiz.welcome = welcome.clone(),
+        QuizChange::SetPronunciations { pronunciations } => quiz.pronunciations = pronunciations.clone(),
         QuizChange::SetCategories { categories } => {
             // As the editor makes it (`ai-changes.ts` `categoryEdits`): those kept stay where they were, changed; new ones go last.
             let listed: HashMap<&str, &Category> = categories.iter().map(|category| (category.id.as_str(), category)).collect();
@@ -805,7 +813,7 @@ fn without_unsafe_media(change: &mut QuizChange) {
         QuizChange::SetCategories { categories } => categories.iter_mut().for_each(Category::drop_unsafe_media),
         QuizChange::SetSounds { sounds } => sounds.drop_unsafe_media(),
         QuizChange::SetWelcome { welcome } => welcome.drop_unsafe_media(),
-        QuizChange::RemoveSlide { .. } | QuizChange::MoveSlide { .. } | QuizChange::SetTitle { .. } | QuizChange::SetTheme { .. } | QuizChange::SetSettings { .. } => {}
+        QuizChange::RemoveSlide { .. } | QuizChange::MoveSlide { .. } | QuizChange::SetTitle { .. } | QuizChange::SetTheme { .. } | QuizChange::SetSettings { .. } | QuizChange::SetPronunciations { .. } => {}
     }
 }
 
@@ -1133,6 +1141,7 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> Vec
             "sounds" => QuizChange::SetSounds { sounds: read.sounds },
             "welcome" => QuizChange::SetWelcome { welcome: read.welcome },
             "categories" => QuizChange::SetCategories { categories: read.categories },
+            "pronunciations" => QuizChange::SetPronunciations { pronunciations: read.pronunciations },
             _ => continue,
         });
     }
@@ -1564,6 +1573,18 @@ mod tests {
         // Removing it makes its slides forget it, as the editor does.
         let removed = apply(&changed, &resolve(&changed, &edits(json!([{ "action": "quiz", "set": { "categories": [] } }])), &[], None, &[], 1).changes);
         assert_eq!(removed.slides[3].category, None);
+    }
+
+    #[test]
+    fn an_ai_sets_the_pronunciation_list_as_a_whole_leaving_out_entries_that_do_not_read() {
+        let list = json!([{ "word": "Connery", "sayAs": "Koneri" }, { "word": "", "sayAs": "nic" }, { "word": "Goethe", "sayAs": "Gété" }]);
+        let done = resolve(&quiz(), &edits(json!([{ "action": "quiz", "set": { "pronunciations": list } }])), &[], None, &[], 1);
+        let changed = apply(&quiz(), &done.changes);
+        let words: Vec<_> = changed.pronunciations.iter().map(|entry| (entry.word.as_str(), entry.say_as.as_str())).collect();
+        assert_eq!(words, [("Connery", "Koneri"), ("Goethe", "Gété")]);
+        let cleared = apply(&changed, &resolve(&changed, &edits(json!([{ "action": "quiz", "set": { "pronunciations": [] } }])), &[], None, &[], 1).changes);
+        assert!(cleared.pronunciations.is_empty());
+        assert!(format_guide().contains("\"pronunciations\""));
     }
 
     #[test]

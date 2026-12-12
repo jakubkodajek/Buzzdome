@@ -27,6 +27,11 @@ pub const MAX_NOTES_CHARS: usize = 2_000;
 pub const MAX_WELCOME_HEADING_CHARS: usize = 80;
 /// Longest footer of the welcome screen.
 pub const MAX_WELCOME_FOOTER_CHARS: usize = 120;
+/// Longest word, or way to say it, in the quiz's pronunciation list
+/// (`Quiz::pronunciations`).
+pub const MAX_PRONUNCIATION_CHARS: usize = 80;
+/// Most entries of the quiz's pronunciation list.
+pub const MAX_PRONUNCIATIONS: usize = 200;
 
 /// A text of a quiz with a longest length (`TextField::max_chars`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS, JsonSchema)]
@@ -44,10 +49,12 @@ pub enum TextField {
     Notes,
     WelcomeHeading,
     WelcomeFooter,
+    /// A word of the quiz's pronunciation list, or the way to say it.
+    Pronunciation,
 }
 
 impl TextField {
-    pub const ALL: [TextField; 9] = [
+    pub const ALL: [TextField; 10] = [
         TextField::QuizTitle,
         TextField::Question,
         TextField::Answer,
@@ -57,6 +64,7 @@ impl TextField {
         TextField::Notes,
         TextField::WelcomeHeading,
         TextField::WelcomeFooter,
+        TextField::Pronunciation,
     ];
 
     /// The most characters the text can have.
@@ -71,6 +79,7 @@ impl TextField {
             TextField::Notes => MAX_NOTES_CHARS,
             TextField::WelcomeHeading => MAX_WELCOME_HEADING_CHARS,
             TextField::WelcomeFooter => MAX_WELCOME_FOOTER_CHARS,
+            TextField::Pronunciation => MAX_PRONUNCIATION_CHARS,
         }
     }
 
@@ -84,7 +93,8 @@ impl TextField {
             | TextField::ReadAs
             | TextField::Title
             | TextField::Text
-            | TextField::Notes => false,
+            | TextField::Notes
+            | TextField::Pronunciation => false,
         }
     }
 
@@ -101,6 +111,7 @@ impl TextField {
             TextField::Notes => "the slide's notes",
             TextField::WelcomeHeading => "welcome.heading",
             TextField::WelcomeFooter => "welcome.footer",
+            TextField::Pronunciation => "a pronunciations entry",
         }
     }
 

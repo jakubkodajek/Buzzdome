@@ -3,7 +3,7 @@
 
 import { sameSounds, withChoice } from "../audio/library";
 import { sameFields, settingsOf, soundsOf, welcomeOf } from "../quiz";
-import type { Category, Quiz, QuizSettings, QuizSounds, Slide, SoundChoice, SoundSlot, Welcome } from "../types";
+import type { Category, Pronunciation, Quiz, QuizSettings, QuizSounds, Slide, SoundChoice, SoundSlot, Welcome } from "../types";
 import { forgetCategory, formatLike } from "./slides";
 
 export type Edit =
@@ -20,6 +20,8 @@ export type Edit =
   | { type: "setWelcome"; welcome: Welcome }
   /** Applies `update` to the welcome screen as it is when the edit lands (a file picked after other changes keeps them). */
   | { type: "updateWelcome"; update: (welcome: Welcome) => Welcome }
+  /** How the voice says words it reads wrongly (`Quiz.pronunciations`), the whole list. */
+  | { type: "setPronunciations"; pronunciations: Pronunciation[] }
   | { type: "insertSlide"; index: number; slide: Slide }
   /** Applies `update` to the slide with this id as it is when the edit lands. */
   | { type: "updateSlide"; id: string; update: (slide: Slide) => Slide }
@@ -95,6 +97,8 @@ export function applyEdit(quiz: Quiz, edit: Edit): Quiz {
       return sameFields(welcomeOf(quiz), edit.welcome) ? quiz : { ...quiz, welcome: edit.welcome };
     case "updateWelcome":
       return applyEdit(quiz, { type: "setWelcome", welcome: edit.update(welcomeOf(quiz)) });
+    case "setPronunciations":
+      return JSON.stringify(quiz.pronunciations ?? []) === JSON.stringify(edit.pronunciations) ? quiz : { ...quiz, pronunciations: edit.pronunciations };
     case "insertSlide": {
       if (!inRange(edit.index, count + 1)) return quiz;
       const slides = [...quiz.slides];

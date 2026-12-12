@@ -73,6 +73,11 @@ pub struct GameView {
     /// The quiz's settings, for what the windows show: the projector hides
     /// what they say it hides.
     pub settings: QuizSettings,
+    /// How the voice says words it reads wrongly (`Quiz::pronunciations`),
+    /// for every line the Director reads out; left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::Pronunciation>>", optional)]
+    pub pronunciations: Vec<crate::Pronunciation>,
     /// What the Director reads out in this show (`Game::read_aloud`): the
     /// quiz's `settings.read_aloud` unless the quizmaster switched it.
     pub read_aloud: ReadAloud,
@@ -352,6 +357,7 @@ impl Game {
             }),
             step_held: self.step_held(),
             settings: self.quiz().settings,
+            pronunciations: self.quiz().pronunciations.clone(),
             read_aloud: self.read_aloud(),
             read_correct_answer: self.reads(ReadPart::CorrectAnswer),
             read_info_slides: self.reads(ReadPart::InfoSlides),

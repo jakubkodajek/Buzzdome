@@ -3,4 +3,4 @@
 /**
  * A text of a quiz with a longest length (`TextField::max_chars`).
  */
-export type TextField = "quizTitle" | "question" | "answer" | "readAs" | "title" | "text" | "notes" | "welcomeHeading" | "welcomeFooter";
+export type TextField = "quizTitle" | "question" | "answer" | "readAs" | "title" | "text" | "notes" | "welcomeHeading" | "welcomeFooter" | "pronunciation";

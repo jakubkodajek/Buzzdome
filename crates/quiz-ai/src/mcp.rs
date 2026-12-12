@@ -429,12 +429,12 @@ const TOOLS: [Tool; 13] = [
         title: "Change a quiz",
         description: "Changes the quiz.json of a quiz folder as the quizmaster asks, the way Buzzdome's editor does, without writing \
                       the whole quiz again: adds, edits, deletes and moves slides of every type, and changes the quiz's title, theme, \
-                      settings, sounds, welcome screen and categories. Slides are numbered from 1 in the order quiz.json lists them \
+                      settings, sounds, welcome screen, categories and pronunciation list. Slides are numbered from 1 in the order quiz.json lists them \
                       (read_quiz), before any of these changes. Each change is one of: \
                       {\"action\":\"add\",\"after\":N,\"slides\":[slide, ...]} (new slides after slide N, 0 for the start); \
                       {\"action\":\"edit\",\"slide\":N,\"set\":{fields}} (a merge patch of slide N: fields set to null are removed, \
                       the others stay); {\"action\":\"delete\",\"slide\":N}; {\"action\":\"move\",\"slide\":N,\"after\":M}; \
-                      {\"action\":\"quiz\",\"set\":{\"title\"|\"theme\"|\"settings\"|\"sounds\"|\"welcome\"|\"categories\": ...}}. \
+                      {\"action\":\"quiz\",\"set\":{\"title\"|\"theme\"|\"settings\"|\"sounds\"|\"welcome\"|\"categories\"|\"pronunciations\": ...}}. \
                       Slides and fields are written as quiz_format describes them. It returns how many changes were made, how many \
                       could not be read and were left out, and the check of the changed quiz; its leftOut names values quiz.json had \
                       that the app cannot read, which the rewritten quiz.json no longer has.",

@@ -7,6 +7,7 @@ pub mod layout;
 pub mod media;
 pub mod media_player;
 pub mod model;
+pub mod pronunciation;
 pub mod results;
 pub mod settings;
 pub mod sheet;
@@ -42,6 +43,7 @@ pub use model::{
     MIN_EVERYONE_ANSWERS, SCHEMA_VERSION,
 };
 pub use sheet::{defused, export_table, import_tables, rows_without_correct, CellType, ImportIssue, ImportNote, ImportedRows, Notes, Place, SheetError, Table, TypedCell};
+pub use pronunciation::Pronunciation;
 pub use text::file_key;
 pub use text_limits::TextField;
 pub use stage::{Stage, LAST_SECONDS_MS};
@@ -104,6 +106,7 @@ mod ui_constants {
             ("MAX_CATEGORY_NAME_CHARS", crate::MAX_CATEGORY_NAME_CHARS.to_string()),
             ("FULL_SHARE", crate::FULL_SHARE.to_string()),
             ("TEXT_LIMITS", text_limits()),
+            ("MAX_PRONUNCIATIONS", crate::text_limits::MAX_PRONUNCIATIONS.to_string()),
             ("DEFAULT_QUIZ_SETTINGS", format!("{} as const", serde_json::to_string(&crate::QuizSettings::default()).unwrap())),
             ("MAX_ALL_ANSWERED_DELAY_S", crate::MAX_ALL_ANSWERED_DELAY_S.to_string()),
             ("MAX_AFTER_REVEAL_DELAY_S", crate::MAX_AFTER_REVEAL_DELAY_S.to_string()),

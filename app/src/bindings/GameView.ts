@@ -6,6 +6,7 @@ import type { ClockView } from "./ClockView";
 import type { Controls } from "./Controls";
 import type { Phase } from "./Phase";
 import type { PlayerView } from "./PlayerView";
+import type { Pronunciation } from "./Pronunciation";
 import type { QuestionEndView } from "./QuestionEndView";
 import type { QuizSettings } from "./QuizSettings";
 import type { ReadAloud } from "./ReadAloud";
@@ -98,6 +99,11 @@ stepHeld: boolean,
  * what they say it hides.
  */
 settings: QuizSettings, 
+/**
+ * How the voice says words it reads wrongly (`Quiz::pronunciations`),
+ * for every line the Director reads out; left out when there are none.
+ */
+pronunciations?: Array<Pronunciation>, 
 /**
  * What the Director reads out in this show (`Game::read_aloud`): the
  * quiz's `settings.read_aloud` unless the quizmaster switched it.

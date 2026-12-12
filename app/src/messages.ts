@@ -293,6 +293,7 @@ const PROBLEM_KEYS: Record<Exclude<Problem["code"], ProblemApart>, StringKey> = 
   mediaOnRanking: "problemMediaOnRanking",
   layoutOnRanking: "problemLayoutOnRanking",
   tooManyLayoutItems: "problemTooManyLayoutItems",
+  tooManyPronunciations: "problemTooManyPronunciations",
   layoutItemUnread: "problemLayoutItemUnread",
   styleUnread: "problemStyleUnread",
   categoryStyleUnread: "problemCategoryStyleUnread",
@@ -343,6 +344,7 @@ const TEXT_FIELD_LABEL: Record<TextField, StringKey> = {
   notes: "notes",
   welcomeHeading: "textFieldWelcomeHeading",
   welcomeFooter: "textFieldWelcomeFooter",
+  pronunciation: "textFieldPronunciation",
 };
 
 /** What each file of the welcome screen is called. */
