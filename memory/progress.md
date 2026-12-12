@@ -484,3 +484,26 @@ Template:
 - Blockers / open questions: not done from the hunt: a larger minimum text
   frame (F7), type change covering own objects (F6), the Edit dialog over the
   text (F10), first move of a media question growing its text (F12).
+
+## 2026-12-12 - read-aloud-audit-fixes
+- Done: Fable's read-aloud audit, fixed in `crates/voice/src/speech/` and
+  `voice::Line::parts`: ordinals agree with more nouns and cases (kole, roce,
+  -ou, -em, léta, joined ordinals, "v 2. polovině 19. století"), rulers'
+  numerals follow the name's case, inner abbreviations ("např.", "tj.",
+  "e.g.") no longer end a sentence, new abbreviations and titles,
+  subtractions vs ranges vs scores, fractions, dotted Czech numbers, times
+  (h.mm, seconds, whole hours, ranges), ISO dates, more units and money,
+  spelled Czech acronyms and initials, text in capitals, signs (§ # ® ™ ©),
+  English decades, scales and single Roman numerals; parts with nothing to
+  say are passed over and parts end as sentences. UI (`read-aloud.ts`): an
+  info slide's lines are sentences, text boxes in reading order, the system
+  voice's fallback ends sentences the same way. Checked by ear: 342 test
+  lines re-rendered, 150 changed, all reviewed and heard with Whisper small
+  (`docs/design.md` 1.8).
+- Skipped on purpose: a spaced ":" between numbers stays (score or
+  division); the "jeden" noun list, ordinal gender guessing beyond the
+  lists, "1. Mistrovství" (a capital after an ordinal reads as a sentence
+  end), the audit's format question (C3).
+- State: branch `claude/project-thread-fohoh2`, merged with main at #102.
+- Next: PR, guardian review, merge and release with Jakub's go-ahead.
+

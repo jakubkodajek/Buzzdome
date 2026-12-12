@@ -1303,22 +1303,60 @@ its text, and the answers); `crates/voice` decides how it is said
 
 - **Words.** `speech/` (`mod.rs`, `czech.rs`, `english.rs`) writes the text as it is said in the quiz's
   language before the model reads it: numbers (Czech thousands grouped by
-  spaces, English by commas), decimals, ranges ("1914–1918"), minus signs,
-  times, Czech dates ("17. 11. 1989"), ordinals ("2. světová válka",
-  "21st"), Roman numerals after a ruler's name or before a noun ("Karel
-  IV.", "XX. století", "Henry VIII", "World War II"), units and
-  currencies after or before a number ("30 km/h", "$5"), a few operators
-  and common abbreviations ("např.", "tzv.", "e.g."). A Czech number
-  agrees with its unit's gender, an ordinal takes its gender from the
-  ending of the word after it and its case from a preposition before it
-  (locative after "v", "na", "po"…, genitive after "do", "od", "z"…), and
-  a saint's "sv." after another word is in the genitive. These are rules
-  of thumb; what they get wrong (a locative noun in -e, an unusual case,
-  a foreign name) the question's `readAs` says instead. Measured on
-  2026-11-07 with the model and Whisper small as the listener: before
-  this, "1945" came back as "de roce 45", "-5 °C" as "pět doce", "Karel
-  IV." as "Karel Ivé" and "B: London" as "London"; after it, the eight
-  test sentences came back as written.
+  spaces, or by dots when there are two groups, "1.300.000"; a Czech
+  decimal point is a comma, or a dot before one or two digits; English
+  thousands by commas), decimals, ranges ("1914–1918", "1939–45"),
+  subtractions ("10 - 3", a spaced hyphen or minus sign), scores ("3–2",
+  a tight dash to a smaller number as long, stay as written), minus signs
+  ("-5", "–5"), fractions ("½", "2 1/2"), times ("12:30", "1:05:30", "v
+  7.30" after a word that says a time comes, a Czech whole hour with its
+  word: "v osm hodin", "od osmi hodin"), time ranges, Czech dates ("17.
+  11. 1989") and dates written "2020-01-15", ordinals ("2. světová
+  válka", "1.–3. místo", "21st"), English decades ("the 1990s"), Roman
+  numerals after a ruler's name or before a noun ("Karel IV.", "XX.
+  století", "Henry VIII", "Elizabeth I", "World War II", "Epizoda IV"),
+  units and currencies after or before a number ("30 km/h", "5 m/s",
+  "$5", "3,50 Kč" as crowns and hellers, "99,-", "$1 million", "£5m",
+  "2.5k"), operators ("+", "=", "×", "*", "x", "÷", a spaced "/"), signs
+  ("§", "#1", "%"; "®", "™" and "©" are left out) and common
+  abbreviations and titles ("např.", "tzv.", "sv.", "r. 1945", "př. Kr.",
+  "m n. m.", "st.", "MUDr.", "Ing.", "e.g.", "Mt.", "No. 5"); an
+  abbreviation inside a sentence ("např.", "tj.", "e.g.") never ends it.
+  Czech capitals with no vowel are spelled out ("ČT" is "čé té", "BBC",
+  and "DNA", "HIV", "ODS"), as are "R.U.R." and initials before a name
+  ("T. G. Masaryk"); a text written all in capitals is read in small
+  letters ("KDO NAPSAL BABIČKU?"), a short acronym ("NATO") stays. A
+  Czech number agrees with its unit's gender; an ordinal takes its gender
+  from the noun after it (past a joined ordinal, "18. a 19. století", and
+  an adjective that does not show it, "2. nejvyšší hora"; "léta",
+  "let", "letech" and "lety" in the plural) and its case from a
+  preposition or a noun before it (locative after "v", "na", "po"…,
+  genitive after "do", "od", "z"… and after "polovině", "přelomu"…;
+  nouns such as "kole", "roce" and "dni" are not feminine); a word in
+  "-ou" takes "druhou", one in "-em" "druhým". A ruler's numeral follows
+  the case of the name ("Karla IV." is "čtvrtého", "Alžběty II." "druhé",
+  "Karlem IV." "čtvrtým"); a saint's "sv." after another word is in the
+  genitive, and before "válka" it is "světová". A part with no letter or
+  digit ("-", "?") is not said, and a part ends as a sentence even with a
+  comma or dash left at its end or its end inside quotes. These are rules
+  of thumb; what they get wrong (an unusual case, a feminine name outside
+  the list of queens, a capitalised word after an ordinal, "1.
+  Mistrovství", read as a sentence's end, a spaced ":" which may be a
+  score or a division and stays) the question's `readAs` says instead.
+  Measured on 2026-11-07 with the model and Whisper small as the
+  listener: before this, "1945" came back as "de roce 45", "-5 °C" as
+  "pět doce", "Karel IV." as "Karel Ivé" and "B: London" as "London";
+  after it, the eight test sentences came back as written. A second round
+  on 2026-12-12 over 342 lines of every kind of text (numbers, dates,
+  times, units, money, ordinals, rulers, abbreviations, acronyms,
+  capitals, symbols, punctuation; Czech and English) changed the words of
+  150 lines; Whisper then heard, for example, "druhou světovou válku"
+  (was "druhý"), "ve druhém kole" (was "druhé kole"), "devadesátých
+  letech", "Alžběty druhé", "roku 1378" (was "er ere"), "před Kristem"
+  (was "psy"), "nad mořem", "100 kW, 230 V, 50 Hz, 5 ha" and "half"
+  and "three quarters" (were "tattoo" and "three or four"). Czech
+  spelled acronyms are still heard unevenly ("HIV" read as "há í vé"
+  is often misheard); a quiz that cares writes them in `readAs`.
 - **Parts.** The question, each answer's letter and each answer are
   rendered on their own (Czech letters written as they sound, "Á", "Bé",
   so that "A" is not the word "a"), the silence the model leaves around
