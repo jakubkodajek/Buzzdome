@@ -423,3 +423,10 @@ Template:
 - Open: category sample slides cannot be placed (categories carry looks,
   not layouts); the frame of a part measured on the canvas is its drawn
   box, so the answers block can look slightly different once frozen.
+- Review fixes (BF253, BF254): the buzz bar and joker strip band at the
+  stage's foot (`footBand`, `answersClearOf` in `host/layout.ts`) keeps a
+  free question's answers above it on the projector, the editor shades it
+  and snaps to its top edge, the question's default frames end above y 910;
+  an explanation's question is selectable in its type's layout too.
+  BF255 (read-aloud text boxes) waits for whichever of #99 and #100 merges
+  second.
