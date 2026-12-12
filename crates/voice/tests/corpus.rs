@@ -527,6 +527,15 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Možnosti: a. 18.30 b. 19.30", "Možnosti: a. osmnáct.třicet b. devatenáct.třicet"),
     (Cs, "Do 20.30 palce držte!", "Do dvacet třicet palce držte!"),
     (Cs, "19.30 Promile, 20.45 Volt, 22.15 Tuna.", "devatenáct.třicet Promile, dvacet.čtyřicet pět Volt, dvacet dva.patnáct Tuna."),
+    // A preposition and N.00 before a form of bar, palec, atmosféra or pascal, or "b.", reads as
+    // main even where the text tells a time; a bare "bar" is a place (BF564, BF565).
+    (Cs, "Ventil se otevírá od 2.00 barů.", "Ventil se otevírá od dva.nula nula barů."),
+    (Cs, "V 2.00 barech se ventil otevírá.", "V dva.nula nula barech se ventil otevírá."),
+    (Cs, "Do 8.00 palců se vejde do kapsy, kurz začne v 9.00.", "Do osm.nula nula palců se vejde do kapsy, kurz začne v devět hodin."),
+    (Cs, "Od 15.00 b. začíná známka výborně.", "Od patnáct.nula nula b. začíná známka výborně."),
+    (Cs, "Od 2.00 atmosfér se ventil otevírá, kurz začne v 9.00.", "Od dva.nula nula atmosfér se ventil otevírá, kurz začne v devět hodin."),
+    (Cs, "Tlak od 1.00 do 2.00 barů, start v 9.30.", "Tlak od jedna.nula nula do dva.nula nula barů, start v devět třicet."),
+    (Cs, "Od 17.00 bar otevírá.", "Od sedmnácti hodin bar otevírá."),
     // An English measured range keeps "to" whichever way it runs (BF559).
     (En, "The price fell at 4.20-3.80 pounds.", "The price fell at four point two zero to three point eight zero pounds."),
     (En, "It went from 4.20–3.80 dollars.", "It went from four point two zero to three point eight zero dollars."),
@@ -577,6 +586,8 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     // "kolik" asks when only after "v", "kolika" only before hours (BF542).
     ("V kolika metrech?", &["2.00 - 3.00", "3.00 - 4.00"], &["V kolika metrech?", "Á.", "dva.nula nula - tři.nula nula.", "Bé.", "tři.nula nula - čtyři.nula nula."]),
     ("Kdy je roztok kyselý?", &["pH 0.00 - 7.00", "pH 7.00 - 14.00"], &["Kdy je roztok kyselý?", "Á.", "pH nula celých nula nula - sedm celých nula nula.", "Bé.", "pH sedm celých nula nula - čtrnáct celých nula nula."]),
+    // BF564: an answer's pressure is no hour, though the question asks when.
+    ("Kdy začne ventil pouštět?", &["od 2.00 barů", "od 15.00 b.", "od 17.00"], &["Kdy začne ventil pouštět?", "Á.", "od dva.nula nula barů.", "Bé.", "od patnáct.nula nula b.", "Cé.", "od sedmnácti hodin."]),
     ("Kdy je otevřeno?", &["Cena 5.00 - 7.00", "Od 9.00 - 17.00"], &["Kdy je otevřeno?", "Á.", "Cena pět.nula nula - sedm.nula nula.", "Bé.", "Od devíti hodin až sedmnáct hodin."]),
     ("Do kolika hodin je otevřeno?", &["17.00", "18.30"], &["Do kolika hodin je otevřeno?", "Á.", "sedmnáct nula nula.", "Bé.", "osmnáct třicet."]),
     ("Od kolika let se smí řídit?", &["15.00", "18.00"], &["Od kolika let se smí řídit?", "Á.", "patnáct.nula nula.", "Bé.", "osmnáct.nula nula."]),

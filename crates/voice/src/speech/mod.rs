@@ -2738,6 +2738,19 @@ impl Reader {
             if self.measure_after(i, minutes_end) {
                 return None;
             }
+            // "Ventil se otevírá od 2.00 barů", "Od 15.00 b. výborně": a preposition and N.00 before
+            // a pressure's or a length's word, or points, read as main even where the text tells
+            // a time (BF564, BF565); a bare "bar" is a place ("Od 17.00 bar otevírá").
+            let prepositioned = self.is_czech() && before.as_deref().is_some_and(|word| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&word));
+            // ... and so does the first of "od 1.00 do 2.00 barů".
+            let range_end = next_word(&self.chars[minutes_end..]).filter(|word| ["do", "až"].contains(&word.as_str())).and_then(|word| {
+                let start = self.past_space(self.past_space(minutes_end) + word.chars().count());
+                let (whole, whole_end) = self.digits(start);
+                (!whole.is_empty() && self.at(whole_end) == Some('.')).then(|| self.digits(whole_end + 1)).filter(|(fraction, _)| !fraction.is_empty()).map(|(_, end)| end)
+            });
+            if prepositioned && minutes == "00" && (self.czech_unit_like_after(minutes_end) || range_end.is_some_and(|end| self.czech_unit_like_after(end))) {
+                return None;
+            }
             // "Do 2.00.", "Hodnocení od 1.00 do 5.00": a preposition alone makes no whole hour;
             // the text has to tell a time (BF547), else it reads as written.
             let preposition_only = self.is_czech() && !czech_clock && before.as_deref().is_some_and(|word| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&word));
@@ -3112,6 +3125,26 @@ impl Reader {
                 measured(at) || ranged
             }
         }
+    }
+
+    /// Whether a Czech word in small letters after `at` is a form of bar,
+    /// palec, atmosféra or (kilo)pascal other than a bare "bar", or "b." for
+    /// points: no measure words (BF557), yet no hour's either (BF564, BF565).
+    fn czech_unit_like_after(&self, at: usize) -> bool {
+        const FORMS: &[&str] = &[
+            "baru", "barů", "bary", "barech", "barům", "palec", "palce", "palců", "palcích", "palcům", "atmosféra", "atmosféry", "atmosfér",
+            "atmosférách", "atmosférám", "pascal", "pascalu", "pascalů", "pascaly", "pascalech", "kilopascal", "kilopascalu", "kilopascalů",
+            "kilopascaly", "kilopascalech",
+        ];
+        let Some(word) = next_word(&self.chars[at..]) else { return false };
+        if word.chars().any(char::is_uppercase) {
+            return false;
+        }
+        if word == "b" {
+            let after = self.past_space(at) + 1;
+            return self.at(after) == Some('.');
+        }
+        FORMS.contains(&word.as_str())
     }
 
     /// `measured_at`, where after a preposition the measure's word is in a
