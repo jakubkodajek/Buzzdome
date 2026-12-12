@@ -5,7 +5,9 @@ import type { GameView, Quiz, QuizSettings, ReadAloud, Slide } from "../types";
 import {
   answerLine,
   infoLine,
+  lineText,
   mayTakeVoice,
+  momentOf,
   pickSystemVoice,
   READ_ALOUD_CHOICES,
   readingSwitchedOn,
@@ -86,7 +88,7 @@ function withRight(slide: Slide, right: [number, number][]): Slide {
   return { ...slide, correct: right.map(([answer, share]) => ({ answer, share })) } as Slide;
 }
 
-const said = { title: "", question: "", answers: [], correct: false, language: "cs", voice: 3, speed: 100 };
+const said = { title: "", question: "", answers: [], correct: false, language: "cs" as const, voice: 3, speed: 100 };
 
 describe("answerLine", () => {
   it("says the answers that give all the points, at their places", () => {
@@ -130,6 +132,29 @@ describe("showReading", () => {
     expect(at({ phase: "question", step: "revealed", winner: null }, { readCorrectAnswer: false })).toBeNull();
     expect(at({ phase: "question", step: "ready" }, { readAloud: "off" })).toBeNull();
     expect(at({ phase: "endOfRound" })).toBeNull();
+  });
+});
+
+describe("momentOf", () => {
+  const at = (phase: GameView["phase"]) => momentOf({ phase } as GameView);
+
+  it("keeps one moment for a question while it is asked, whatever its step", () => {
+    expect(at({ phase: "question", step: "ready" })).toBe("question");
+    expect(at({ phase: "question", step: "closed" })).toBe("question");
+    expect(at({ phase: "question", step: "revealed", winner: null })).toBe("answer");
+  });
+
+  it("has a moment for an info slide and none for the rest", () => {
+    expect(at({ phase: "billboard" })).toBe("info");
+    expect(at({ phase: "explanation" })).toBe("info");
+    expect(at({ phase: "endOfRound" })).toBeNull();
+    expect(momentOf(null)).toBeNull();
+  });
+});
+
+describe("lineText", () => {
+  it("joins the title, the question and the answers a system voice reads instead", () => {
+    expect(lineText({ ...said, title: "Kolo 2", question: "Kde?", answers: ["Brno", "", "Praha"] })).toBe("Kolo 2. Kde? Brno. Praha.");
   });
 });
 

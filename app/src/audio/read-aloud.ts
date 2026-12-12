@@ -313,8 +313,8 @@ async function say(line: VoiceLine, gain: number, system: SpeechSynthesisVoice |
   }
   const synth = speech();
   if (!synth || !system) return null;
-  // The words as the app's voice would say them; the question alone when even they did not come.
-  const utterance = new SpeechSynthesisUtterance(clip?.words ?? line.question);
+  // The words as the app's voice would say them; the line's own texts when even they did not come.
+  const utterance = new SpeechSynthesisUtterance(clip?.words ?? lineText(line));
   utterance.voice = system;
   utterance.lang = system.lang;
   utterance.rate = line.speed / 100;
@@ -328,6 +328,13 @@ async function say(line: VoiceLine, gain: number, system: SpeechSynthesisVoice |
       synth.cancel();
     },
   };
+}
+
+/** The texts of `line` in the order the voice says them, for a system voice without the app's words. */
+export function lineText(line: VoiceLine): string {
+  const texts = [line.title, line.question, ...line.answers].map((text) => text.trim()).filter((text) => text !== "");
+  // Each a sentence of its own, so that the voice pauses between them.
+  return texts.map((text) => (/[.!?…:]$/.test(text) ? text : `${text}.`)).join(" ");
 }
 
 /** What speaks: the show's question, the settings' try of a line, or a voice's sample (`sampleKey`). */
@@ -443,12 +450,15 @@ export function soundsItself(slide: Slide): boolean {
   return (slide.sound !== null && slide.sound.volume > 0) || (video !== null && video.autoplay && !video.muted && video.volume > 0);
 }
 
+/** How long after its answer is shown the right answer is read: past the reveal's cue, in the clear. */
+export const ANSWER_AFTER_REVEAL_MS = 700;
+
 /**
  * The moment of the show a reading belongs to: a question asked, its
  * answer shown, or an info slide up. Each is read out once as it comes
  * (a question asked again, again), whatever steps it takes meanwhile.
  */
-function momentOf(view: GameView | null): ReadingKind | null {
+export function momentOf(view: GameView | null): ReadingKind | null {
   const phase = view?.phase.phase;
   if (view?.phase.phase === "question") return view.phase.step === "revealed" ? "answer" : "question";
   return phase === "billboard" || phase === "explanation" ? "info" : null;
@@ -486,9 +496,11 @@ export function useReadAloud(view: GameView | null): ReadAloudControl {
   const readFor = useRef<number | null>(null);
   useEffect(() => {
     if (moment === null) return;
-    arrived.current();
+    // A right answer waits for the reveal's own sound and picture to land first.
+    const wait = moment === "answer" ? window.setTimeout(() => arrived.current(), ANSWER_AFTER_REVEAL_MS) : (arrived.current(), undefined);
     if (moment === "question") readFor.current = slideIndex;
     return () => {
+      window.clearTimeout(wait);
       readFor.current = null;
       stop();
     };
@@ -577,9 +589,14 @@ export function useReadPartSwitch(view: GameView | null, part: ReadPart): ReadPa
   return { on, toggle: () => void steps.flip(`read ${part}`, () => dispatch({ type: "setReading", part, on: !on })) };
 }
 
-/** How loud the voice reads: the quizmaster's voice level (`useSoundLevels`) at the player's volume. */
-export function useVoiceGain(): number {
-  return playerLevel(useSoundLevels().voice) * playerLevel(usePlayerVolume());
+/**
+ * How loud the voice reads: at the player's volume and, `withLevel`, the
+ * quizmaster's voice level (`useSoundLevels`), which Studio, without the
+ * Director's sliders, leaves out.
+ */
+export function useVoiceGain(withLevel = true): number {
+  const level = useSoundLevels().voice;
+  return (withLevel ? playerLevel(level) : 1) * playerLevel(usePlayerVolume());
 }
 
 /** Whether the window's voice speaks anything now (a question, a try or a sample), so the show's music makes way. */

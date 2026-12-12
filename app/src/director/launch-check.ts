@@ -9,7 +9,7 @@ import type { Lang, Translate } from "../i18n";
 import { receiverStatusText } from "../messages";
 import { readPreference, writePreference } from "../preferences";
 import type { Preparing } from "../audio/read-aloud";
-import type { GameView, MonitorInfo, ProjectorWindow, ReadAloud, ReceiverInfo } from "../types";
+import type { GameView, MonitorInfo, ProjectorWindow, ReceiverInfo } from "../types";
 import { receiverReady } from "./hardware-status";
 
 export type CheckPart = "receiver" | "buzzers" | "projector" | "sound" | "voice" | "disk";
@@ -33,8 +33,8 @@ export interface CheckItem {
 /** How far the quizmaster got with the test sound: played it, and heard it in the hall. */
 export type SoundTry = "notPlayed" | "played" | "heard";
 
-/** Why the show's sounds play at no volume: the media player's volume, or the quiz's effects. */
-export type Muted = "player" | "quiz" | null;
+/** Why the show's sounds play at no volume: the media player's volume, the quiz's effects, or the effects' level in the Director. */
+export type Muted = "player" | "quiz" | "level" | null;
 
 export interface LaunchFacts {
   /** Null until loaded. */
@@ -56,6 +56,8 @@ export interface VoiceFacts {
   systemVoice: string | null | undefined;
   /** The quiz's language, in words. */
   language: string;
+  /** The voice's level in the Director (`SoundLevels.voice`), in percent. */
+  level: number;
 }
 
 const MB = 1024 ** 2;
@@ -76,7 +78,7 @@ export function launchCheck(t: Translate, lang: Lang, facts: LaunchFacts): Check
     buzzersCheck(t, facts.view),
     projectorCheck(t, facts.projector),
     soundCheck(t, facts.muted, facts.sound),
-    voiceCheck(t, facts.view.readAloud, facts.voice),
+    voiceCheck(t, facts.view, facts.voice),
     diskCheck(t, lang, facts.freeDiskBytes),
   ];
   return parts.filter((item) => item !== null);
@@ -131,6 +133,7 @@ function projectorCheck(t: Translate, place: ProjectorWindow | null | undefined)
 function soundCheck(t: Translate, muted: Muted, sound: SoundTry): CheckItem {
   if (muted === "player") return { part: "sound", state: "warn", text: t("launchSoundPlayerMuted"), fixes: ["mediaTab"] };
   if (muted === "quiz") return { part: "sound", state: "warn", text: t("launchSoundQuizMuted"), fixes: [] };
+  if (muted === "level") return { part: "sound", state: "warn", text: t("launchSoundLevelMuted"), fixes: [] };
   switch (sound) {
     case "notPlayed":
       return { part: "sound", state: "todo", text: t("launchSoundTry"), fixes: ["playSound"] };
@@ -142,14 +145,16 @@ function soundCheck(t: Translate, muted: Muted, sound: SoundTry): CheckItem {
 }
 
 /**
- * Reading out is switched on or off here for the show (`reading`), the
+ * Reading the questions out is switched on or off here for the show, the
  * quiz's settings deciding only how the show starts. A show that reads
- * its questions out should have each one's clip rendered before the show
- * reaches it.
+ * anything out (questions, right answers, info slides) should have each
+ * clip rendered before the show reaches it, and a voice that is heard.
  */
-function voiceCheck(t: Translate, reading: ReadAloud, { preparing, systemVoice, language }: VoiceFacts): CheckItem {
-  if (reading === "off") return { part: "voice", state: "ok", text: t("launchVoiceOff"), fixes: ["readAloudOn"] };
-  const fixes: CheckFix[] = ["readAloudOff"];
+function voiceCheck(t: Translate, view: Pick<GameView, "readAloud" | "readCorrectAnswer" | "readInfoSlides">, { preparing, systemVoice, language, level }: VoiceFacts): CheckItem {
+  const questions = view.readAloud !== "off";
+  if (!questions && !view.readCorrectAnswer && !view.readInfoSlides) return { part: "voice", state: "ok", text: t("launchVoiceOff"), fixes: ["readAloudOn"] };
+  const fixes: CheckFix[] = [questions ? "readAloudOff" : "readAloudOn"];
+  if (level === 0) return { part: "voice", state: "warn", text: t("launchVoiceMuted"), fixes };
   switch (preparing.state) {
     case "off":
       // Switched on a moment ago: its clips are about to be looked at.

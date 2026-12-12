@@ -47,7 +47,7 @@ const ready: LaunchFacts = {
   muted: null,
   sound: "heard",
   freeDiskBytes: 50 * GB,
-  voice: { preparing: { state: "off" }, systemVoice: "Microsoft Jakub", language: "Czech" },
+  voice: { preparing: { state: "off" }, systemVoice: "Microsoft Jakub", language: "Czech", level: 100 },
 };
 
 /** The check's item for `part` with `facts` changed from a ready show. */
@@ -127,6 +127,7 @@ describe("launchCheck", () => {
     expect(item("sound", { sound: "played" })).toMatchObject({ state: "todo", fixes: ["soundHeard", "playSound"] });
     expect(item("sound", { muted: "player" })).toMatchObject({ state: "warn", fixes: ["mediaTab"] });
     expect(item("sound", { muted: "quiz" })).toMatchObject({ state: "warn", fixes: [] });
+    expect(item("sound", { muted: "level" })).toMatchObject({ state: "warn", text: "The effects are muted with the Effects slider at the bottom left." });
   });
 
   it("warns below a gigabyte free, calls below 100 MB a problem, and leaves the disk out when the system does not say", () => {
@@ -137,13 +138,25 @@ describe("launchCheck", () => {
   });
 
   it("offers to switch reading out on when the show does not read", () => {
-    expect(item("voice", {})).toEqual({ part: "voice", state: "ok", text: "Off: the questions are not read aloud.", fixes: ["readAloudOn"] });
+    expect(item("voice", {})).toEqual({ part: "voice", state: "ok", text: "Off: nothing is read aloud.", fixes: ["readAloudOn"] });
+  });
+
+  it("checks the clips of a show that reads only right answers or info slides, still offering to read the questions", () => {
+    for (const view of [{ ...ready.view, readCorrectAnswer: true }, { ...ready.view, readInfoSlides: true }]) {
+      expect(item("voice", { view, voice: { ...ready.voice, preparing: { state: "rendering", done: 1, total: 4 } } })).toMatchObject({ state: "todo", fixes: ["readAloudOn"] });
+    }
+  });
+
+  it("warns that a reading will not be heard while the voice's level is at zero", () => {
+    const view = { ...ready.view, readAloud: "question" } as const;
+    expect(item("voice", { view, voice: { ...ready.voice, preparing: { state: "ready", total: 4 }, level: 0 } })).toMatchObject({ state: "warn", fixes: ["readAloudOff"] });
+    expect(item("voice", { voice: { ...ready.voice, level: 0 } })?.state).toBe("ok");
   });
 
   it("tells how far the clips are when the show reads, and offers to switch it off", () => {
     const reading = { ...ready.view, readAloud: "question" } as const;
     const voice = (preparing: LaunchFacts["voice"]["preparing"], ...system: [string | null | undefined] | []) =>
-      item("voice", { view: reading, voice: { preparing, systemVoice: system.length > 0 ? system[0] : "Microsoft Jakub", language: "Czech" } });
+      item("voice", { view: reading, voice: { preparing, systemVoice: system.length > 0 ? system[0] : "Microsoft Jakub", language: "Czech", level: 100 } });
     expect(voice({ state: "off" })).toMatchObject({ state: "todo", fixes: ["readAloudOff"] });
     expect(voice({ state: "rendering", done: 3, total: 20 })).toMatchObject({ state: "todo", text: "Preparing the questions to be read: 3 of 20." });
     expect(voice({ state: "ready", total: 20 })?.state).toBe("ok");

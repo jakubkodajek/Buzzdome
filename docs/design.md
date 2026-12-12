@@ -1171,6 +1171,9 @@ packages users will install are read the same way.
   set from the Director's command panel during a show (`sound_set_level`)
   and kept in the same file the same way; the effects and the music play
   at the quiz's own volume times their level, the voice at its level.
+  A tap on a level's name mutes it and a second tap brings it back. Studio
+  has no such sliders, so its tries of the quiz's sounds and of the voice
+  play without the levels, at the player's volume only.
 
 ### 1.7 AI assistants
 
@@ -1404,7 +1407,12 @@ its text, and the answers); `crates/voice` decides how it is said
   section and explanation slides as they come on are switched the same way
   (`settings.readCorrectAnswer`, `readInfoSlides`; `SetReading { part, on }`,
   `Game::reads`, `GameView.readCorrectAnswer`, `readInfoSlides`); what is
-  read at each moment is `showReading`. The three switches and the levels
+  read at each moment is `showReading`. The right answer starts 700 ms
+  after the reveal (`ANSWER_AFTER_REVEAL_MS`), so that the reveal's cue is
+  heard first; a step the show takes by itself after the reveal
+  (`nextAfterReveal`) still ends the reading when it comes. The system
+  voice, without the app's words, reads the line's title, question and
+  answers (`lineText`). The three switches and the levels
   of the voice, the effects and the music sit at the foot of the command
   panel (`director/SoundControls.tsx`), large enough for a touch screen.
 - **Start of a reading.** After a while of silence the start of a

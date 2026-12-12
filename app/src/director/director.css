@@ -314,16 +314,37 @@
   grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 40px;
   padding: 0 12px;
   color: #f2f2f2;
   font-size: 13px;
 }
 
+/* The level's name mutes it: a plain word until it is muted. */
+.director .sound-level-name {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.director .sound-level-name:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.director .sound-level-name[aria-pressed="true"] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .sound-level input {
   width: 100%;
   min-width: 0;
-  height: 28px;
+  height: 36px;
   margin: 0;
   accent-color: var(--accent);
 }

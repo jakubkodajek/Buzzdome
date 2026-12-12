@@ -58,6 +58,7 @@ import { useStore } from "../store";
 import { useHardwareStatus, type HardwareChip } from "./hardware-status";
 import { QuestionsTab } from "./QuestionsTab";
 import { LaunchCheck } from "./LaunchCheck";
+import { CommandButton } from "./CommandButton";
 import { SoundControls } from "./SoundControls";
 import { useLaunchCheckSetting, type LaunchCheckSetting } from "./launch-check";
 import { LightsTab } from "./LightsTab";
@@ -400,38 +401,6 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
   );
 }
 
-/**
- * A command; `pressed`: a toggle, pressed while what it shows is on (the
- * ranking on the projector); `compact`: one of a row, its label under its
- * icon and in full as its tooltip.
- */
-function CommandButton(props: {
-  icon: ReactNode;
-  label: string;
-  hint?: string;
-  tone?: "good" | "bad";
-  pressed?: boolean;
-  disabled?: boolean;
-  compact?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      className={`command ${props.tone ?? ""} ${props.compact ? "compact" : ""}`}
-      aria-pressed={props.pressed}
-      title={props.compact ? props.label : undefined}
-      aria-label={props.compact ? props.label : undefined}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      <span className="command-icon">{props.icon}</span>
-      <span className="command-label">
-        {props.label}
-        {props.hint && <small>{props.hint}</small>}
-      </span>
-    </button>
-  );
-}
 
 /**
  * The step the show takes by itself once everyone answered, with a bar

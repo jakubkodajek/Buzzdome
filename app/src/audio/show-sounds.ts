@@ -27,11 +27,11 @@ function useSlotSources(sounds: QuizSounds): SlotSources {
 
 /**
  * Audio to play the quiz's `sounds` with while mounted, at their volumes
- * times the quizmaster's level of the effects or the music
- * (`useSoundLevels`) and the player's volume. It is made by the first
+ * times the player's volume and, `withLevels`, the quizmaster's level of
+ * the effects or the music (`useSoundLevels`). It is made by the first
  * effect, so the effects after it find it.
  */
-function useShowAudio(sounds: QuizSounds): RefObject<ShowAudio | null> {
+function useShowAudio(sounds: QuizSounds, withLevels = true): RefObject<ShowAudio | null> {
   const audio = useRef<ShowAudio | null>(null);
   useEffect(() => {
     const made = new ShowAudio();
@@ -43,8 +43,8 @@ function useShowAudio(sounds: QuizSounds): RefObject<ShowAudio | null> {
   }, []);
   const level = playerLevel(usePlayerVolume());
   const levels = useSoundLevels();
-  const effects = linearGain(sounds.effectsVolume, 0) * playerLevel(levels.effects) * level;
-  const music = linearGain(sounds.musicVolume, 0) * playerLevel(levels.music) * level;
+  const effects = linearGain(sounds.effectsVolume, 0) * (withLevels ? playerLevel(levels.effects) : 1) * level;
+  const music = linearGain(sounds.musicVolume, 0) * (withLevels ? playerLevel(levels.music) : 1) * level;
   useEffect(() => audio.current?.setVolumes(effects, music), [effects, music]);
   return audio;
 }
@@ -129,10 +129,14 @@ export interface SoundPreview {
   stop: () => void;
 }
 
-/** Tries out the sound each moment takes by the quiz's `sounds`, as loud as the show plays it. */
-export function useSoundPreview(sounds: QuizSounds): SoundPreview {
+/**
+ * Tries out the sound each moment takes by the quiz's `sounds`, as loud as
+ * the show plays it; `withLevels` false leaves out the quizmaster's levels,
+ * as Studio does, which has no sliders for them.
+ */
+export function useSoundPreview(sounds: QuizSounds, withLevels = true): SoundPreview {
   const fileUrl = useMediaUrl();
-  const audio = useShowAudio(sounds);
+  const audio = useShowAudio(sounds, withLevels);
   const [playing, setPlaying] = useState<SoundSlot | null>(null);
   const effect = useRef<Playing | null>(null);
 

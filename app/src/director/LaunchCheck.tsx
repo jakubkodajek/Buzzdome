@@ -4,7 +4,7 @@ import { useApp, useRun } from "../app-context";
 import { defaultChoice } from "../audio/library";
 import { useSoundPreview } from "../audio/show-sounds";
 import { DEFAULT_QUIZ_SETTINGS, DEFAULT_QUIZ_SOUNDS } from "../bindings/Constants";
-import { useBackendEvent, usePlayerVolume, useProjectorWindow, useReceiverInfo, useShowDiskSpace } from "../hooks";
+import { useBackendEvent, usePlayerVolume, useProjectorWindow, useReceiverInfo, useShowDiskSpace, useSoundLevels } from "../hooks";
 import type { StringKey, Translate } from "../i18n";
 import { CheckIcon, CrossIcon, QuestionIcon, WarningIcon } from "../icons";
 import { LANGUAGE_LABEL, settingsOf, soundsOf } from "../quiz";
@@ -98,13 +98,14 @@ function useLaunchItems(view: GameView, quiz: Quiz | null): LaunchItems {
   // The test sound plays as loud as the show's effects.
   const preview = useSoundPreview(sounds);
   const playerVolume = usePlayerVolume();
-  const muted: Muted = playerVolume === 0 ? "player" : sounds.effectsVolume === 0 ? "quiz" : null;
+  const levels = useSoundLevels();
+  const muted: Muted = playerVolume === 0 ? "player" : sounds.effectsVolume === 0 ? "quiz" : levels.effects === 0 ? "level" : null;
   const [sound, setSound] = useState<SoundTry>("notPlayed");
 
   const preparing = usePreparing();
   const language = quiz ? settingsOf(quiz).language : DEFAULT_QUIZ_SETTINGS.language;
   const systemVoice = useSystemVoice(language);
-  const voice = { preparing, systemVoice: systemVoice && systemVoice.name, language: t(LANGUAGE_LABEL[language]) };
+  const voice = { preparing, systemVoice: systemVoice && systemVoice.name, language: t(LANGUAGE_LABEL[language]), level: levels.voice };
   const items = launchCheck(t, lang, { receiver, view, projector: projectorWindow, muted, sound, freeDiskBytes, voice });
   // The app's own sound, so a quiz whose sound for the moment is missing still tests the speakers.
   return { items, setSound, playTestSound: () => preview.play("correct", defaultChoice("correct")) };

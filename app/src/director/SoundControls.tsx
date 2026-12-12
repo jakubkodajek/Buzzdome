@@ -3,15 +3,16 @@
 // answers, the right answer once shown, info slides), and the levels of
 // the voice, the effects and the music on this computer.
 
-import type { ReactNode } from "react";
+import { useRef } from "react";
 import { api } from "../api";
 import { useApp, useRun } from "../app-context";
-import { useReadPartSwitch, type ReadAloudSwitch, type ReadPartSwitch } from "../audio/read-aloud";
+import { useReadPartSwitch, type ReadAloudSwitch } from "../audio/read-aloud";
 import { MAX_PLAYER_VOLUME } from "../bindings/Constants";
 import { useSoundLevels } from "../hooks";
 import type { StringKey } from "../i18n";
 import { CheckIcon, QuestionIcon, TextIcon } from "../icons";
 import type { GameView, ReadAloud, SoundChannel } from "../types";
+import { CommandButton } from "./CommandButton";
 
 /** How far one step of a level slider moves it, in percent. */
 const LEVEL_STEP = 5;
@@ -32,40 +33,51 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
   return (
     <div className="sound-controls" role="group" aria-label={t("soundControls")}>
       <div className="command-row">
-        <ReadSwitch
+        <CommandButton
+          compact
           icon={<QuestionIcon />}
           label={t("readSwitchQuestions")}
           title={`${t("readSwitchQuestionsHint")} · ${t(READING_NOW[reading.what])}`}
-          on={reading.what !== "off"}
-          toggle={reading.toggle}
+          pressed={reading.what !== "off"}
+          onClick={reading.toggle}
         />
-        {answer && <ReadSwitch icon={<CheckIcon />} label={t("readSwitchAnswer")} title={t("readSwitchAnswerHint")} on={answer.on} toggle={answer.toggle} />}
-        {info && <ReadSwitch icon={<TextIcon />} label={t("readSwitchInfo")} title={t("readSwitchInfoHint")} on={info.on} toggle={info.toggle} />}
+        {answer && <CommandButton compact icon={<CheckIcon />} label={t("readSwitchAnswer")} title={t("readSwitchAnswerHint")} pressed={answer.on} onClick={answer.toggle} />}
+        {info && <CommandButton compact icon={<TextIcon />} label={t("readSwitchInfo")} title={t("readSwitchInfoHint")} pressed={info.on} onClick={info.toggle} />}
       </div>
       <SoundLevelSliders />
     </div>
   );
 }
 
-function ReadSwitch({ icon, label, title, on, toggle }: { icon: ReactNode; label: string; title: string } & ReadPartSwitch) {
-  return (
-    <button className="command compact" aria-pressed={on} title={title} aria-label={title} onClick={toggle}>
-      <span className="command-icon">{icon}</span>
-      <span className="command-label">{label}</span>
-    </button>
-  );
-}
-
-/** The levels of the voice, the effects and the music, each a slider that acts at once. */
+/**
+ * The levels of the voice, the effects and the music, each a slider that
+ * acts at once; a tap on a level's name mutes it, and a second one brings
+ * back the level it had.
+ */
 function SoundLevelSliders() {
   const { t } = useApp();
   const run = useRun();
   const levels = useSoundLevels();
+  // The level each muted channel had, to bring back.
+  const before = useRef<Partial<Record<SoundChannel, number>>>({});
+  const set = (channel: SoundChannel, level: number) => run(api.soundSetLevel(channel, level));
+  const mute = (channel: SoundChannel) => {
+    const level = levels[channel];
+    if (level > 0) before.current[channel] = level;
+    set(channel, level > 0 ? 0 : (before.current[channel] ?? MAX_PLAYER_VOLUME));
+  };
   return (
     <>
       {LEVELS.map(([channel, name, hint]) => (
-        <label key={channel} className="sound-level" title={t(hint)}>
-          <span className="sound-level-name">{t(name)}</span>
+        <div key={channel} className="sound-level" title={t(hint)}>
+          <button
+            className="sound-level-name"
+            aria-pressed={levels[channel] === 0}
+            aria-label={t(levels[channel] === 0 ? "soundLevelUnmute" : "soundLevelMute", { name: t(name) })}
+            onClick={() => mute(channel)}
+          >
+            {t(name)}
+          </button>
           <input
             type="range"
             min={0}
@@ -73,10 +85,10 @@ function SoundLevelSliders() {
             step={LEVEL_STEP}
             value={levels[channel]}
             aria-label={t(hint)}
-            onChange={(e) => run(api.soundSetLevel(channel, Number(e.target.value)))}
+            onChange={(e) => set(channel, Number(e.target.value))}
           />
           <span className="sound-level-value">{t("percent", { n: levels[channel] })}</span>
-        </label>
+        </div>
       ))}
     </>
   );

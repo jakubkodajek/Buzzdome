@@ -275,7 +275,8 @@ function ReadAloudSettings({ quiz, settings, set }: { quiz: Quiz; settings: Quiz
   const model = useVoiceModel();
   const preview = useVoicePreview();
   const sample = useVoiceSample();
-  const gain = useVoiceGain();
+  // As loud as a sample (`useVoiceSample`): Studio has none of the Director's sliders.
+  const gain = useVoiceGain(false);
   const reads = READ_ALOUD_CHOICES.map((value): [ReadAloud, string] => [value, t(READ_ALOUD_LABEL[value])]);
   const languages = QUIZ_LANGUAGES.map((value): [QuizLanguage, string] => [value, t(LANGUAGE_LABEL[value])]);
   const voices = VOICES.map((value): [number, string] => [value, voiceName(t, value)]);
