@@ -507,3 +507,16 @@ Template:
 - State: branch `claude/project-thread-fohoh2`, merged with main at #102.
 - Next: PR, guardian review, merge and release with Jakub's go-ahead.
 
+
+## 2026-12-12 - pronunciation-list
+- Done: a per-quiz pronunciation list (`Quiz::pronunciations`, `{word, sayAs}`,
+  optional, no schema bump: older builds list it as not read and drop it on
+  save, as with `settings` before). Read leniently, limits 200 entries of 80
+  characters (`tooManyPronunciations`, `textTooLong`; keep from saving, not
+  from playing). `GameView.pronunciations` carries it to the show's reading;
+  `audio/pronunciation.ts` `pronounce` is applied in `read-aloud.ts` `said`,
+  the one place every voice line is made. Studio: File › Settings, after the
+  voice, rows of word / say as / try / remove / "N× v kvízu", an empty last
+  row adds one. AI: `{"action":"quiz","set":{"pronunciations":[...]}}`.
+- State: make check green; branch `claude/project-thread-fohoh2`.
+- Next: listen to a few entries with the real voice model in the app.

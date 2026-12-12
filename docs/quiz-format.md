@@ -130,6 +130,7 @@ app.
 | `settings` | object | How the show runs; see [Settings](#settings). Left out when every setting is its default. |
 | `sounds` | object | What the show sounds like; see [Sounds](#sounds). Left out when every moment plays its default at the default volumes. |
 | `welcome` | object | The screen the show opens on; see [Welcome screen](#welcome-screen). Left out while it is off with nothing on it. |
+| `pronunciations` | list | How the voice says words it reads wrongly; see [Pronunciation list](#pronunciation-list). Left out when empty. |
 
 A field of the quiz that the format does not have (such as `timeLimit`, which
 belongs to a question), and a value of `settings`, `sounds` or `welcome` that
@@ -158,6 +159,7 @@ the slide.
 | a slide's `notes` | 2000 |
 | `welcome.heading` | 80 |
 | `welcome.footer` | 120 |
+| each `word` and `sayAs` of `pronunciations` (at most 200 entries) | 80 |
 
 The editor's fields take no more and count the characters as the limit
 nears. A longer text keeps the quiz from being saved, and the AI tools'
@@ -476,6 +478,35 @@ A quiz file whose logo is not a picture, or whose intro is neither a
 picture nor a video, in its media folder does not play, and the editor
 lists the problem (`welcomeMedia`).
 
+### Pronunciation list
+
+```json
+"pronunciations": [{ "word": "Connery", "sayAs": "Koneri" }, { "word": "Sean Connery", "sayAs": "Šón Koneri" }]
+```
+
+Words or phrases the voice reads wrongly, such as foreign names, each with
+how to say it, written as it sounds in the quiz's language (spec SN-10).
+Everything the voice reads goes through the list: questions (their `readAs`
+too), answers, the right answer said after the reveal, and section and
+explanation slides with their text boxes; the voice's clips are rendered
+with it, so a change renders them again.
+
+- A `word` is found only as a whole word: no letter or digit right before
+  or after it, so `Connery` is not found inside `Conneryho`. An inflected
+  form needs an entry of its own.
+- Case does not matter, accents do (`Dvořák` is not `Dvorak`). The spaces
+  of a phrase match any run of spaces.
+- Where two entries start at one place the longest wins, and each place is
+  replaced once: what an entry says is not looked up again. Of two entries
+  for one word the first wins.
+- `sayAs` is said as written. An entry with an empty `sayAs` changes nothing.
+
+An entry that is not an object with the texts `word` and `sayAs`, or whose
+`word` is blank, is left out on reading and listed under File › Info
+(`valueUnread`, such as `pronunciations.2`); the rest are kept. More than 200
+entries, or a text over 80 characters, keep the quiz from being saved
+(`tooManyPronunciations`, `textTooLong`) but not from being played.
+
 ## Spreadsheets
 
 Questions can also be written in a spreadsheet and imported into a quiz
@@ -672,7 +703,7 @@ type's other parts over the rest in their default frames.
 | 2 | Adds `explanation` slides and, later within version 2, the quiz `theme` (builds from before that drop it when they save). Version 1 files read as version 2 unchanged. |
 | 3 | `background` becomes an object with video options; sounds get `part`, `gainDb` and `replay`. Version 1 and 2 files read as version 3 unchanged. Later within version 3, a `fastestFinger` question may have up to 6 answers instead of 4; earlier builds list such a question as a problem. |
 | 4 | Adds `final` slides. Version 1 to 3 files read as version 4 unchanged. Later within version 4, videos get `introPauseMs`, `volume`, `speed`, `part`, `effect` and `replay`; a video without them plays as before. Later still, slides get `style`; builds before it show the theme's look and drop the style when they save. |
-| 5 | A question's `correct` becomes a list of right answers, each with a `share` of the points. A version 1 to 4 question with `correct: n` reads as `[{ "answer": n, "share": 100 }]`, and one without as `[]`. Later within version 5, the quiz gets `categories` and slides `category`; builds before it drop them when they save, and the slides keep the look they took on. Later still, a slide's `style` gets `timer`; builds before it draw a ring and drop it when they save. Later still, the quiz gets `settings`; builds before it play as with the defaults and drop them when they save. Later still, `settings` gets `nextAfterReveal`, `nextAfterRevealDelayS`, `runClockOut`, `changeAnswer`, `oneBuzz`, `noAnswerPenalty`, `hideAnswer`, `hideBuzzPoints` and `jokers`; builds before it play as with the defaults and drop them when they save. Later still, the quiz gets `sounds`; builds before it play their own sounds and drop it when they save. Later still, `settings` gets `answerChart`; builds before it show the counts only and drop it when they save. Later still, the quiz gets `welcome`; builds before it open on the registration and drop it when they save. Later still, `settings` gets `startOnNext`; builds before it always wait for Next and drop it when they save. Later still, `settings` gets `language`, `readAloud`, `voice` and `clockAfterReading`; builds before it read nothing out and drop them when they save. Later still, `settings` gets `voiceSpeed` and a question `readAs`; builds before it read at the voice's own pace and the question as written, and drop them when they save. Later still, texts have [longest lengths](#text-lengths); a longer text in a file written before plays, and the editor lists it to shorten before saving. Later still, `settings` gets `readCorrectAnswer` and `readInfoSlides`; builds before it read neither and drop them when they save. |
+| 5 | A question's `correct` becomes a list of right answers, each with a `share` of the points. A version 1 to 4 question with `correct: n` reads as `[{ "answer": n, "share": 100 }]`, and one without as `[]`. Later within version 5, the quiz gets `categories` and slides `category`; builds before it drop them when they save, and the slides keep the look they took on. Later still, a slide's `style` gets `timer`; builds before it draw a ring and drop it when they save. Later still, the quiz gets `settings`; builds before it play as with the defaults and drop them when they save. Later still, `settings` gets `nextAfterReveal`, `nextAfterRevealDelayS`, `runClockOut`, `changeAnswer`, `oneBuzz`, `noAnswerPenalty`, `hideAnswer`, `hideBuzzPoints` and `jokers`; builds before it play as with the defaults and drop them when they save. Later still, the quiz gets `sounds`; builds before it play their own sounds and drop it when they save. Later still, `settings` gets `answerChart`; builds before it show the counts only and drop it when they save. Later still, the quiz gets `welcome`; builds before it open on the registration and drop it when they save. Later still, `settings` gets `startOnNext`; builds before it always wait for Next and drop it when they save. Later still, `settings` gets `language`, `readAloud`, `voice` and `clockAfterReading`; builds before it read nothing out and drop them when they save. Later still, `settings` gets `voiceSpeed` and a question `readAs`; builds before it read at the voice's own pace and the question as written, and drop them when they save. Later still, texts have [longest lengths](#text-lengths); a longer text in a file written before plays, and the editor lists it to shorten before saving. Later still, `settings` gets `readCorrectAnswer` and `readInfoSlides`; builds before it read neither and drop them when they save. Later still, the quiz gets `pronunciations`; builds before it read words as written, list the field under File › Info as not read, and drop it when they save. |
 | 6 | Slides may have a free [`layout`](#free-layout). Only a quiz that has one is written as version 6, so apps from before it refuse it rather than show its slides without the pictures and texts placed on them; a quiz without one is still written as version 5. Version 1 to 5 files read as version 6 unchanged. |
 
 Fields may be added within a version as long as older files keep their

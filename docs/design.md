@@ -1357,6 +1357,22 @@ its text, and the answers); `crates/voice` decides how it is said
   and "three quarters" (were "tattoo" and "three or four"). Czech
   spelled acronyms are still heard unevenly ("HIV" read as "há í vé"
   is often misheard); a quiz that cares writes them in `readAs`.
+- **Pronunciation list.** A quiz's `pronunciations` (`docs/quiz-format.md`)
+  say how the voice reads words it gets wrong, such as foreign names
+  ("Connery" said "Koneri"), wherever they are: every voice line is made
+  in one place (`read-aloud.ts` `said`), which runs each of its texts
+  through `audio/pronunciation.ts` `pronounce` before the line is
+  rendered, played by a system voice (`lineText`) or prepared
+  (`showLines`). The show takes the list from `GameView.pronunciations`,
+  so a resumed show reads with it from its first view; Studio's voice
+  try and clips use the quiz's. Whole words only, case ignored, accents
+  not, longest entry first, each place once; inflected forms need their
+  own rows, which the editor's per-row count ("3× v kvízu", from
+  `readTexts`) shows at a glance: a word found nowhere is greyed, often a
+  typo or a form the quiz does not use. The list is applied in the UI,
+  not in the voice crate, so the system voice's fallback says the same
+  words as the rendered clip. A question's `readAs` still replaces the
+  whole question; the list applies over it.
 - **Parts.** The question, each answer's letter and each answer are
   rendered on their own (Czech letters written as they sound, "Á", "Bé",
   so that "A" is not the word "a"), the silence the model leaves around
