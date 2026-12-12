@@ -47,6 +47,14 @@
   user-select: none;
 }
 
+/* A window wide enough, as the event laptop's: a wider command panel, so
+   that its level sliders are long enough for a finger's fine steps. */
+@media (min-width: 1280px) {
+  .director {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+}
+
 /* The dark look (Settings tab, `look.ts`): dim enough for a darkened hall.
    The command panel, toolbars and sound board are dark in both looks.
    Only on screen: paper stays white (the printed results, SF-11). */
@@ -328,6 +336,7 @@
 .director .sound-controls .command[aria-pressed] {
   --switch: #b3261e;
   --switch-hover: #9c2019;
+  --switch-active: #7d1913;
   background: var(--switch);
   box-shadow: none;
   color: #fff;
@@ -336,6 +345,7 @@
 .director .sound-controls .command[aria-pressed="true"] {
   --switch: #1e7d45;
   --switch-hover: #1a6e3c;
+  --switch-active: #135a30;
 }
 
 .director .sound-controls .command[aria-pressed="false"] .command-icon {
@@ -345,6 +355,11 @@
 .director .sound-controls .command[aria-pressed]:hover:not(:disabled) {
   background: var(--switch-hover);
   box-shadow: none;
+}
+
+/* Pressed by a finger or the mouse: darker still, so that the press shows. */
+.director .sound-controls .command[aria-pressed]:active:not(:disabled) {
+  background: var(--switch-active);
 }
 
 /* The levels: each its name and value over a slider as wide as the panel;
@@ -392,6 +407,11 @@
 
 .director .sound-controls .command[aria-pressed]:focus-visible {
   outline-color: #fff;
+}
+
+/* The level's name: its ring clear of its text. */
+.director .sound-level-name:focus-visible {
+  outline-offset: 2px;
 }
 
 .director .sound-level-name:hover:not(:disabled) {
@@ -481,10 +501,16 @@
 
   /* Each level in one row 44 px high: its name and value, then its slider;
      the names' column as wide as the widest, so that the sliders line up. */
+  /* The sliders as long as the panel allows, for a finger's fine steps. */
   .sound-levels {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 10px;
+    column-gap: 8px;
+    padding: 0 8px 0 12px;
+  }
+
+  .director .sound-level-name {
+    gap: 4px;
   }
 
   .sound-level {

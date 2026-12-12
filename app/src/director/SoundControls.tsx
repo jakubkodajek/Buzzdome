@@ -10,7 +10,7 @@ import { useReadPartSwitch, type ReadAloudSwitch } from "../audio/read-aloud";
 import { MAX_PLAYER_VOLUME } from "../bindings/Constants";
 import { useSoundLevels } from "../hooks";
 import type { StringKey } from "../i18n";
-import { CheckIcon, QuestionIcon, SoundIcon, TextIcon } from "../icons";
+import { CheckIcon, MutedIcon, QuestionIcon, SoundIcon, TextIcon } from "../icons";
 import { readPreference, writePreference } from "../preferences";
 import type { GameView, ReadAloud, SoundChannel, SoundLevels } from "../types";
 import { CommandButton } from "./CommandButton";
@@ -69,7 +69,7 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
         {info && <CommandButton compact icon={<TextIcon />} label={t("readSwitchInfo")} title={t("readSwitchInfoHint")} pressed={info.on} onClick={info.toggle} />}
         <CommandButton
           compact
-          icon={<SoundIcon />}
+          icon={muted.length > 0 ? <MutedIcon /> : <SoundIcon />}
           label={t("soundLevels")}
           title={muted.length > 0 ? `${t("soundLevelsHint")} · ${t("soundLevelsMuted", { names: muted.join(", ") })}` : t("soundLevelsHint")}
           tone={muted.length > 0 ? "bad" : undefined}
