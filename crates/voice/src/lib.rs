@@ -140,6 +140,32 @@ fn has_own_letter(answer: &str, index: usize) -> bool {
     matches!((letter, chars.next(), chars.next(), chars.next()), (Some(letter), Some(first), Some('.'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace())
 }
 
+/// The label of answers that each are one word and one capital letter
+/// after it ("Série M;;Série X;;Série Z"), the same word in each, with at
+/// least one letter that is no Roman numeral: a series of letters.
+fn letter_series(typed: &[(usize, &String)]) -> Option<String> {
+    if typed.len() < 2 {
+        return None;
+    }
+    let mut label: Option<String> = None;
+    let mut roman_only = true;
+    for (_, answer) in typed {
+        let (word, letter) = answer.trim().rsplit_once(' ')?;
+        let mut chars = letter.chars();
+        let one = chars.next().filter(|c| c.is_uppercase())?;
+        if chars.next().is_some() || word.contains(' ') || !word.chars().all(char::is_alphabetic) {
+            return None;
+        }
+        match &label {
+            Some(seen) if seen.to_lowercase() != word.to_lowercase() => return None,
+            Some(_) => {}
+            None => label = Some(word.to_string()),
+        }
+        roman_only &= "IVXLCDM".contains(one);
+    }
+    label.filter(|_| !roman_only)
+}
+
 /// `answer` without the letter and dot it starts with (`has_own_letter`);
 /// any other answer, a blank one too, as it is.
 fn own_letter_dropped(answer: &str) -> &str {
@@ -229,11 +255,17 @@ impl Line {
             chars.next().is_some_and(char::is_uppercase) && chars.next() == Some('.')
         };
         let lettered_list = typed.len() >= 2 && typed.iter().all(|(i, answer)| has_own_letter(answer, *i) && !named(own_letter_dropped(answer)));
+        // "Série M;;Série X;;Série Z", "Part V;;Part W;;Part X": one label and a
+        // letter each, some not Roman: the letters name, so "X" is no ten (BF521).
+        let series = letter_series(&typed);
         let answers: Vec<(usize, String)> = self
             .answers
             .iter()
             .enumerate()
-            .map(|(i, answer)| (i, spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })))
+            .map(|(i, answer)| match series.as_ref().and_then(|_| answer.trim().rsplit_once(' ')) {
+                Some((label, letter)) => (i, format!("{} {letter}", spoken(label))),
+                None => (i, spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })),
+            })
             .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
             .collect();
         let lettered = |parts: &mut Vec<Part>, answers: &[(usize, String)]| {

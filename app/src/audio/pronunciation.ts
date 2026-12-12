@@ -269,9 +269,14 @@ export function atLimit(entry: Pronunciation, longest: number): boolean {
   return charCount(entry.word) >= longest || charCount(entry.sayAs) >= longest;
 }
 
-/** `entry` with its word and way to say it cut at `longest` characters (code points), as a field takes them. */
+/** `entry` with its word and way to say it cut at `longest` characters (code points), as a pasted list is taken. */
 export function fitted(entry: Pronunciation, longest: number): Pronunciation {
   return { word: firstChars(entry.word, longest), sayAs: firstChars(entry.sayAs, longest) };
+}
+
+/** Whether `entry`'s word and way to say it are each at most `longest` characters (code points), as Rust counts them. */
+export function fits(entry: Pronunciation, longest: number): boolean {
+  return charCount(entry.word) <= longest && charCount(entry.sayAs) <= longest;
 }
 
 /** Characters (code points) of `text`, as Rust's limits count them (`TextLimit::too_long`). */

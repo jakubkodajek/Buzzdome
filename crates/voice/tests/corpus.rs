@@ -393,10 +393,33 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "JDE K MOŘI A S PSEM", "Jde k moři a s psem"),
     (En, "WHERE IS THE NEAREST ATM?", "Where is the nearest ATM?"),
     (Cs, "RYCHLOST 90 KM/H.", "Rychlost devadesát kilometrů za hodinu."),
+    // Guardian round 9 (BF518-BF525): hours after H.MM, letter series, fractions with units, capitals.
+    (Cs, "Začínáme 19.00 h", "Začínáme devatenáct hodin"),
+    (Cs, "Jsme tu od 20.15 h.", "Jsme tu od dvacet patnáct."),
+    (Cs, "V 8.00 - 16.30 h", "V osm hodin až šestnáct třicet"),
+    (Cs, "Do 20.00 h.", "Do dvaceti hodin."),
+    (Cs, "V 1:00 hodinu ráno", "V jednu hodinu ráno"),
+    (Cs, "Kolo V: Sport", "Kolo pět: Sport"),
+    (En, "Round X, Y or Z?", "Round X, Y or Z?"),
+    (Cs, "Řada V, W nebo Z?", "Řada V, W nebo Z?"),
+    (Cs, "Díl X, S tebou.", "Díl deset, S tebou."),
+    (Cs, "1/2 mil. Kč", "půl milionu korun"),
+    (Cs, "Má 1/2 Kč a 2 Kč.", "Má půl koruny a dvě koruny."),
+    (Cs, "2 1/2 l", "dva a půl litru"),
+    (Cs, "KDO JE MR. BEAN?", "Kdo je Mr. Bean?"),
+    (Cs, "ODPOVĚĎ: MS. MARVEL", "Odpověď: Ms. Marvel"),
+    (Cs, "KDO JE ŠÉFEM NSA?", "Kdo je šéfem NSA?"),
+    (Cs, "CO UKÁŽE MRI?", "Co ukáže MRI?"),
+    (Cs, "Má titul Ing. Pak odešel.", "Má titul Ing. Pak odešel."),
+    (Cs, "doc. dr. Novák", "docent doktor Novák"),
+    (Cs, "Kolik je 10 - 3 - 2?", "Kolik je deset minus tři minus dva?"),
 ];
 
 /// Answers and the letters written before them (BF368).
 const ANSWERS: &[(&str, &[&str], &[&str])] = &[
+    // Answers that name one label with single letters read the letters, also I, V and X (BF521).
+    ("Který díl je poslední?", &["Díl X", "Díl Y", "Díl Z"], &["Který díl je poslední?", "Á.", "Díl X.", "Bé.", "Díl Y.", "Cé.", "Díl Z."]),
+    ("Která série aut je sportovní?", &["Série M", "Série X", "Série Z"], &["Která série aut je sportovní?", "Á.", "Série M.", "Bé.", "Série X.", "Cé.", "Série Z."]),
     ("Kdo to byl?", &["A. Lincoln", "C. S. Lewis"], &["Kdo to byl?", "Á.", "A. Lincoln.", "Bé.", "cé es Lewis."]),
     ("Který klub?", &["A. C. Milán", "B. Mnichov"], &["Který klub?", "Á.", "á cé Milán.", "Bé.", "B. Mnichov."]),
     ("Kolik?", &["a. s.", "b) dvě", "C: tři", "d. čtyři"], &["Kolik?", "Á.", "a. s.", "Bé.", "dvě.", "Cé.", "tři.", "Dé.", "čtyři."]),
