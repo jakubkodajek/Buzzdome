@@ -714,7 +714,12 @@ impl Reader {
                 return Some(i + 1 + usize::from(doubled));
             }
             '§' => {
-                self.out.push_str(if czech { "paragraf" } else { "section" });
+                let word = if czech { "paragraf" } else { "section" };
+                // "Paragraf § 5" says the word once.
+                if self.out.trim_end().to_lowercase().ends_with(word) {
+                    return Some(i + 1 + usize::from(self.at(i + 1) == Some(' ')));
+                }
+                self.out.push_str(word);
                 if self.at(i + 1).is_some_and(|c| !is_space(c)) {
                     self.out.push(' ');
                 }
@@ -1608,6 +1613,7 @@ mod tests {
         assert_eq!(cs("v letech 1939–45"), "v letech tisíc devět set třicet devět až čtyřicet pět");
         assert_eq!(cs("Bylo –5 °C."), "Bylo minus pět stupňů Celsia.");
         assert_eq!(cs("§ 5 a #1"), "paragraf pět a číslo jedna");
+        assert_eq!(cs("Paragraf § 5"), "Paragraf pět");
         assert_eq!(cs("Coca-Cola® je"), "Coca-Cola je");
         assert_eq!(cs("Kolik % lidí?"), "Kolik procent lidí?");
         assert_eq!(en("10 / 2 and #1"), "ten divided by two and number one");
