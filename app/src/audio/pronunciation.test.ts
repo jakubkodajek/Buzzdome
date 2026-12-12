@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pronunciation } from "../types";
-import { occurrences, pronounce } from "./pronunciation";
+import { occurrences, otherForms, pastedEntries, pronounce } from "./pronunciation";
 
 const entry = (word: string, sayAs: string): Pronunciation => ({ word, sayAs });
 
@@ -52,5 +52,43 @@ describe("occurrences", () => {
     expect(occurrences(["Sean Connery hrál Bonda.", "Connery, connery", "Conneryho"], dictionary)).toEqual([2, 1, 0]);
     expect(occurrences(["Connery"], [])).toEqual([]);
     expect(occurrences(["Connery"], [entry("", "Koneri")])).toEqual([0]);
+  });
+});
+
+describe("otherForms", () => {
+  it("finds the forms of a word that its entry does not", () => {
+    expect(otherForms(["Film se Seanem", "Role Conneryho byla", "Connery"], "connery")).toEqual(["Conneryho"]);
+    expect(otherForms(["Báseň od Goetha a Goethovi", "Goethe"], "Goethe")).toEqual(["Goetha", "Goethovi"]);
+    expect(otherForms(["Connery"], "Connery")).toEqual([]);
+    expect(otherForms(["Praha"], "")).toEqual([]);
+    // A phrase has none.
+    expect(otherForms(["Sean Connery"], "Sean Connery")).toEqual([]);
+  });
+});
+
+describe("matching", () => {
+  it("finds a word with any apostrophe, and a sign after a number", () => {
+    expect(pronounce("Rock’n’roll a rock'n'roll", [entry("rock'n'roll", "rokenrol")])).toBe("rokenrol a rokenrol");
+    expect(pronounce("Ujel 5 km, má 50%", [entry("km", "kilometrů"), entry("%", "procent")])).toBe("Ujel 5 kilometrů, má 50procent");
+    expect(pronounce("Bach2 a 12", [entry("2", "dva")])).toBe("Bach2 a 12");
+  });
+
+  it("finds a word of one letter or in capitals only as written", () => {
+    expect(pronounce("A a B a Áčko", [entry("A", "Á")])).toBe("Á a B a Áčko");
+    expect(pronounce("NATO a Nato", [entry("NATO", "Nato")])).toBe("Nato a Nato");
+    expect(pronounce("goethe a GOETHE", [entry("Goethe", "Géte")])).toBe("Géte a Géte");
+  });
+});
+
+describe("pastedEntries", () => {
+  it("reads a pasted list a line an entry, by tab, ' = ' or ';'", () => {
+    expect(pastedEntries("Connery\tKoneri\r\nGoethe = Géte\nBach;Bach\n\n  \tnic")).toEqual([entry("Connery", "Koneri"), entry("Goethe", "Géte"), entry("Bach", "Bach")]);
+    expect(pastedEntries("Connery\nGoethe")).toEqual([entry("Connery", ""), entry("Goethe", "")]);
+    expect(pastedEntries("Connery\tKoneri")).toEqual([entry("Connery", "Koneri")]);
+  });
+
+  it("leaves a single word to be typed", () => {
+    expect(pastedEntries("Sean Connery")).toBeNull();
+    expect(pastedEntries("a-b")).toBeNull();
   });
 });

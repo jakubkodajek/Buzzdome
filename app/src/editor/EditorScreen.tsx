@@ -34,6 +34,8 @@ import type { Checked, EditorDraft, Quiz, QuizChange, Slide, ValidationError, We
 import type { DraftOperation } from "./draft-session";
 import { actionButton, tooltip, useActionKeys, withNote, type Action, type ActionId, type Actions } from "./actions";
 import { Backstage, type BackstagePage } from "./Backstage";
+import { pronunciationAsk } from "./PronunciationSettings";
+import { MAX_PRONUNCIATIONS } from "../bindings/Constants";
 import { CategoryView } from "./CategoryView";
 import { ContextMenu } from "./controls";
 import { DesignArea, NotesBox, ScreenArea } from "./DesignArea";
@@ -192,6 +194,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const tab = useStore(shownTab);
   const setTab = shownTab.set;
   const [backstage, setBackstage] = useState<BackstagePage | null>(null);
+  const [pronunciationGoTo, setPronunciationGoTo] = useState<{ word: string; n: number } | null>(null);
   const view = useStore(shownView);
   const setView = shownView.set;
   const panel = useStore(panelShown);
@@ -240,7 +243,22 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     trimSound: () => sound.trim(s.id, "sound"),
     trimVideo: () => sound.trim(s.id, "video"),
     normalizeSound: () => sound.normalize(s.id),
+    openPronunciations,
   });
+
+  /** The quiz's pronunciation list in Settings, at `word`: added to it when new (blank: the list's empty row). */
+  function openPronunciations(word: string) {
+    if (!quiz) return;
+    const list = quiz.pronunciations ?? [];
+    const said = word.normalize("NFC").trim().replace(/\s+/gu, " ");
+    const known = list.some((entry) => entry.word.normalize("NFC").trim().toLowerCase() === said.toLowerCase());
+    if (said !== "" && !known && list.length < MAX_PRONUNCIATIONS) {
+      const pronunciations = [...list, { word: said, sayAs: "" }];
+      editor.edit({ type: "setPronunciations", pronunciations }, fieldsMerge("pronunciations", list, pronunciations));
+    }
+    setPronunciationGoTo(pronunciationAsk(said));
+    setBackstage("settings");
+  }
 
   const insertLayout = (layout: SlideLayout) => {
     if (!quiz) return;
@@ -559,6 +577,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
               onPronunciations={(pronunciations) =>
                 quiz && editor.edit({ type: "setPronunciations", pronunciations }, fieldsMerge("pronunciations", quiz.pronunciations ?? [], pronunciations))
               }
+              pronunciationAsk={pronunciationGoTo}
               onPickMedia={(kinds) => editor.pickMedia(kinds)}
               onShowSlide={(id) => {
                 list.setSelection(selectIds([id], 0));

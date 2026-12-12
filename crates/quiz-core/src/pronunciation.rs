@@ -33,6 +33,15 @@ impl Pronunciation {
     }
 }
 
+/// `list` as a quiz file keeps it: an entry with a blank word (a row the
+/// editor left empty) left out, and each word without spaces around it.
+pub fn written(list: &[Pronunciation]) -> Vec<Pronunciation> {
+    list.iter()
+        .filter(|entry| !entry.word.trim().is_empty())
+        .map(|entry| Pronunciation { word: entry.word.trim().to_owned(), say_as: entry.say_as.clone() })
+        .collect()
+}
+
 /// The list as `#[serde(with)]` module: an entry that does not read
 /// (`Pronunciation::from_value`) is left out and the rest kept, and a value
 /// that is no list reads as an empty one (`ReadQuiz::dropped` says so).
@@ -41,7 +50,7 @@ pub(crate) mod lenient_list {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<S: Serializer>(list: &[Pronunciation], serializer: S) -> Result<S::Ok, S::Error> {
-        list.serialize(serializer)
+        super::written(list).serialize(serializer)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Pronunciation>, D::Error> {

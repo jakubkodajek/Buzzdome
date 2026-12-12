@@ -13,7 +13,10 @@ import {
   MAX_VIDEO_SPEED,
   MIN_GAIN_DB,
   MIN_VIDEO_SPEED,
+  TEXT_LIMITS,
 } from "../bindings/Constants";
+import { useRef } from "react";
+import { useApp } from "../app-context";
 import { sameSpan, WHOLE_FILE } from "../audio/clip-player";
 import { trackTime } from "../format";
 import type { StringKey, Translate } from "../i18n";
@@ -75,12 +78,14 @@ export interface SlideEditing {
   trimVideo: () => void;
   /** Measures the slide's sound and sets its loudness gain to the remembered target. */
   normalizeSound: () => void;
+  /** Opens the quiz's pronunciation list at `word`, added to it when new (blank: just the list); none where it cannot open (a category's sample slide). */
+  openPronunciations?: (word: string) => void;
 }
 
 const SLIDE_TYPES: SlideType[] = ["question", "billboard", "explanation", "endOfRound", "final"];
 
 /** Every property row of the slide being edited. */
-export function slideProperties(t: Translate, { slide, context, categories, update, chooseMedia, trimSound, trimVideo, normalizeSound }: SlideEditing) {
+export function slideProperties(t: Translate, { slide, context, categories, update, chooseMedia, trimSound, trimVideo, normalizeSound, openPronunciations }: SlideEditing) {
   const question = (change: (q: QuestionSlide) => QuestionSlide, field?: string) => update((s) => (s.type === "question" ? change(s) : s), field);
   const { row, limitedText, mediaRow: media, numberRow, flagRow, choiceRow } = rowBuilders(t);
   /** A media file of the slide: choose, remove, and Copy and Paste between slides. */
@@ -270,7 +275,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "readAs",
         "readAsField",
         "descReadAs",
-        limitedText("readAsField", "readAs", q.readAs ?? "", (text) => question((s) => setReadAs(s, text), "readAs")),
+        <div className="read-as">
+          {limitedText("readAsField", "readAs", q.readAs ?? "", (text) => question((s) => setReadAs(s, text), "readAs"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     title: (s: TitledSlide) =>
@@ -517,3 +525,40 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
 }
 
 export type SlideProperties = ReturnType<typeof slideProperties>;
+
+/** The text the quizmaster has selected, in a text field or on a slide: a word to add to the pronunciation list. */
+function selectedWord(): string {
+  const field = document.activeElement;
+  const text =
+    field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement
+      ? field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)
+      : (window.getSelection()?.toString() ?? "");
+  const word = text.trim().replace(/\s+/gu, " ");
+  // A word or a short phrase, not a whole sentence picked by mistake.
+  return word.length <= TEXT_LIMITS.pronunciation && !/[\r\n]/u.test(text.trim()) ? word : "";
+}
+
+/**
+ * The way from a question to the quiz's pronunciation list: the word
+ * selected (in the question or on the slide) is added there, ready for how
+ * to say it; with none selected, the list opens.
+ */
+function PronunciationLink({ onOpen }: { onOpen: (word: string) => void }) {
+  const { t } = useApp();
+  // Read as the press starts, before the button takes the focus from the text field.
+  const word = useRef("");
+  return (
+    <button
+      type="button"
+      className="link pronunciations-link"
+      title={t("pronunciationsLinkHint")}
+      onMouseDown={() => (word.current = selectedWord())}
+      onClick={() => {
+        onOpen(word.current);
+        word.current = "";
+      }}
+    >
+      {t("pronunciationsFromSlide")}
+    </button>
+  );
+}

@@ -4,9 +4,12 @@
 // list applies to titles, questions, answers and info slides alike.
 //
 // Matching: a whole word or phrase only (no letter or digit right before or
-// after it, so "Connery" is not found inside "Conneryho"), ignoring case
-// but not accents ("Dvořák" is not "Dvorak", which sounds different), any
-// run of spaces in a phrase matching any other. Where two entries could
+// after it, so "Connery" is not found inside "Conneryho"; a sign at its
+// start or end may touch anything, so "%" is found in "50%"), ignoring case but not accents ("Dvořák" is not
+// "Dvorak", which sounds different), any run of spaces in a phrase matching
+// any other and any apostrophe any other. A word of one letter ("A") or in
+// capitals ("NATO") is found only as written, so the entry "A" leaves the
+// word "a" alone. Where two entries could
 // start at one place the longest wins, and each place is replaced once:
 // what an entry puts in is never matched again. An inflected form needs an
 // entry of its own.
@@ -27,13 +30,40 @@ export function pronounces(entry: Pronunciation): boolean {
   return entry.word.trim() !== "" && entry.sayAs.trim() !== "";
 }
 
-function escaped(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const APOSTROPHES = "'’‘ʼ";
+
+/** Whether `word` is found only as written: one letter, or capitals. */
+function caseSensitive(word: string): boolean {
+  const letters = [...word].filter((c) => /\p{L}/u.test(c));
+  return letters.length === 1 || (letters.length >= 2 && letters.every((c) => c !== c.toLowerCase() && c === c.toUpperCase()));
 }
 
-/** The word as the pattern finds it: its spaces any run of spaces. */
+/** `c` as the pattern finds it: in either case unless `exact`, any apostrophe for one. */
+function charPattern(c: string, exact: boolean): string {
+  if (APOSTROPHES.includes(c)) return `[${APOSTROPHES}]`;
+  const lower = c.toLowerCase();
+  const upper = c.toUpperCase();
+  if (!exact && lower !== upper && [...lower].length === 1 && [...upper].length === 1) return `[${lower}${upper}]`;
+  return c.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+}
+
+/**
+ * The word as the pattern finds it: its spaces any run of spaces, a letter
+ * or digit at its start or end not beside another (the pattern has no `i` flag: each letter is matched in either case
+ * itself, or as written for `caseSensitive` words).
+ */
 function wordPattern(word: string): string {
-  return word.normalize("NFC").trim().split(/\s+/u).map(escaped).join("\\s+");
+  const text = word.normalize("NFC").trim();
+  const exact = caseSensitive(text);
+  const body = text
+    .split(/\s+/u)
+    .map((part) => [...part].map((c) => charPattern(c, exact)).join(""))
+    .join("\\s+");
+  const edge = (c: string | undefined) => (c === undefined || !/[\p{L}\p{N}]/u.test(c) ? "" : "[\\p{L}\\p{N}]");
+  const chars = [...text];
+  const before = edge(chars[0]);
+  const after = edge(chars[chars.length - 1]);
+  return `${before ? `(?<!${before})` : ""}${body}${after ? `(?!${after})` : ""}`;
 }
 
 function matcherOf(dictionary: readonly Pronunciation[]): Matcher | null {
@@ -48,7 +78,7 @@ function matcherOf(dictionary: readonly Pronunciation[]): Matcher | null {
     used.length === 0
       ? null
       : {
-          pattern: new RegExp(`(?<![\\p{L}\\p{N}])(?:${used.map(({ entry }) => `(${wordPattern(entry.word)})`).join("|")})(?![\\p{L}\\p{N}])`, "giu"),
+          pattern: new RegExp(used.map(({ entry }) => `(${wordPattern(entry.word)})`).join("|"), "gu"),
           entries: used.map(({ index }) => index),
         };
   matchers.set(dictionary, matcher);
@@ -86,4 +116,43 @@ export function occurrences(texts: readonly string[], dictionary: readonly Pronu
     for (const match of text.normalize("NFC").matchAll(matcher.pattern)) counts[entryOf(matcher, match.slice(1))]++;
   }
   return counts;
+}
+
+/**
+ * Other forms of `word` that `texts` have, which its entry does not find
+ * ("Conneryho" for "Connery", "Goetha" for "Goethe"): words that start
+ * with it, or with it less a last vowel, and go on, as written there, each
+ * once, at most `most`. A word of one letter or a phrase has none.
+ */
+export function otherForms(texts: readonly string[], word: string, most = 3): string[] {
+  const text = word.normalize("NFC").trim();
+  if ([...text].length < 3 || /\s/u.test(text)) return [];
+  const stem = text.replace(/[aeiouyáéěíóúůý]$/iu, "");
+  const pattern = new RegExp(`(?<!\\p{L})${[...stem].map((c) => charPattern(c, false)).join("")}\\p{L}+`, "gu");
+  const found = new Set<string>();
+  for (const one of texts) {
+    for (const match of one.normalize("NFC").matchAll(pattern)) {
+      if (match[0].toLowerCase() !== text.toLowerCase()) found.add(match[0]);
+      if (found.size >= most) return [...found];
+    }
+  }
+  return [...found];
+}
+
+/**
+ * The entries of a pasted list, one a line: the word, then a tab (as a
+ * spreadsheet's two columns paste), " = " or ";", then how to say it. A
+ * line with no word is passed over. Null for a text of one line with none
+ * of those: it is one word, typed into its field as it is.
+ */
+export function pastedEntries(text: string): Pronunciation[] | null {
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+  const split = (line: string) => line.match(/^(.*?)(?:\t|\s=\s|;)(.*)$/u);
+  if (lines.length < 2 && !(lines.length === 1 && split(lines[0]))) return null;
+  return lines.flatMap((line) => {
+    const parts = split(line);
+    const word = (parts ? parts[1] : line).trim();
+    const sayAs = (parts ? parts[2] : "").trim();
+    return word === "" ? [] : [{ word, sayAs }];
+  });
 }
