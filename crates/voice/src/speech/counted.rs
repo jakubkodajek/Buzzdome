@@ -163,10 +163,17 @@ pub(crate) fn takes(word: &str, case: Case) -> bool {
     is_preposition(word) && cases_after(Some(&lower)).contains(&case)
 }
 
-/// Whether the word right after a number is a noun of the list, in the
-/// number `n` asks for ("Odpověď 1 bod" counts; "Otázka 1 zní" names).
-pub(crate) fn names_a_noun(n: u64, word: &str) -> bool {
-    find(&word.to_lowercase(), n).is_some()
+/// Whether the words right after a number are a noun of the list, in the
+/// number `n` asks for, or an adjective and such a noun ("Odpověď 1 bod",
+/// "Ledecká 2 zlaté medaile" count; "Otázka 1 zní" names).
+pub(crate) fn names_a_noun(n: u64, words: &[&str]) -> bool {
+    let lower: Vec<String> = words.iter().take(2).map(|word| word.to_lowercase()).collect();
+    match lower.as_slice() {
+        [first, ..] if find(first, n).is_some() => true,
+        // "ČT 1 vysílá film", "ČT 1 uvádí hru": a verb in "-á" or "-í" is no adjective here.
+        [first, second] => first.chars().count() >= 3 && is_adjective(first) && !first.ends_with(['á', 'í']) && find(second, n).is_some(),
+        _ => false,
+    }
 }
 
 /// Whether `word` is a preposition `cases_after` knows.
@@ -229,19 +236,11 @@ pub(crate) fn one_or_two(n: u64, preposition: Option<&str>, words: &[&str]) -> O
                 _ => None,
             };
         }
-        // "1 poslední otázka", but not "Praha 1 má hrad": an adjective has four letters at least.
-        [first, second] if first.chars().count() >= 4 && is_adjective(first) && find(second, n).is_some() => second,
-        // "2 alba", but not "2 zleva" (an adverb) or "2 natočena" (a participle).
-        [first, ..]
-            if n == 2
-                && preposition.is_none()
-                && first.ends_with('a')
-                && first.chars().count() > 3
-                && !["la", "ena", "ána", "ata", "eta", "ita", "ota"].iter().any(|end| first.ends_with(end))
-                && !["zleva", "zprava", "shora", "zdola", "doleva", "doprava", "zvenčí", "dokola", "znova", "zase", "teprva"].contains(&first.as_str()) =>
-        {
-            return Some("dvě")
-        }
+        // "1 poslední otázka", "2 zlé sestry", but not "Praha 1 má hrad": an
+        // adjective has three letters at least, and a noun of the list after it.
+        [first, second] if first.chars().count() >= 3 && is_adjective(first) && find(second, n).is_some() => second,
+        // Before any other word ("2 doma", "2 zleva", "2 natočena") the number
+        // stays as it is said alone.
         _ => return None,
     };
     let (kind, forms) = find(noun, n)?;

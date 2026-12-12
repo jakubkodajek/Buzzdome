@@ -343,9 +343,9 @@ cs	AC/DC	AC/DC
 cs	U2 A AC/DC	U2 A AC/DC
 cs	R.E.M.	er é em.
 cs	WHO	WHO
-cs	NHL, NBA, NFL	en há el, nba, en ef el
+cs	NHL, NBA, NFL	en há el, NBA, en ef el
 cs	ČT1, ČT2 A NOVA	ČT1, ČT2 a nova
-en	NHL, NBA, NFL	NHL, nba, NFL
+en	NHL, NBA, NFL	NHL, NBA, NFL
 en	HTTPS	HTTPS
 en	WHO IS IT?	Who is it?
 cs	Kolik je 1/2 + 1/4?	Kolik je půl plus jedna čtvrtina?
@@ -768,17 +768,17 @@ cs	Má 10-15 let.	Má deset až patnáct let.
 cs	Na str. 5-7.	Na strana pět až sedm.
 cs	Hrají 3-4 hráči.	Hrají tři až čtyři hráči.
 cs	Praha 5-Smíchov.	Praha pět-Smíchov.
-cs	Bylo to 2-3krát.	Bylo to dva až tři krát.
-cs	Je to 15letý chlapec.	Je to patnáct letý chlapec.
+cs	Bylo to 2-3krát.	Bylo to dva až třikrát.
+cs	Je to 15letý chlapec.	Je to patnáctletý chlapec.
 cs	Je to 20% sleva.	Je to dvacet procent sleva.
-cs	Je to 5násobný mistr.	Je to pět násobný mistr.
+cs	Je to 5násobný mistr.	Je to pětnásobný mistr.
 cs	Slaví 18. narozeniny.	Slaví osmnácté narozeniny.
 cs	Slavil 50. narozeniny.	Slavil padesáté narozeniny.
 cs	Běh na 100m.	Běh na sto metrů.
-cs	Je to 30denní lhůta.	Je to třicet denní lhůta.
+cs	Je to 30denní lhůta.	Je to třicetdenní lhůta.
 cs	Bylo jich 5ti.	Bylo jich pět ti.
-cs	Vyhrál 2x a pak 3krát a 1x.	Vyhrál dva x a pak tři krát a jedna x.
-cs	Je to 24hodinový závod.	Je to dvacet čtyři hodinový závod.
+cs	Vyhrál 2x a pak 3krát a 1x.	Vyhrál dva x a pak třikrát a jedna x.
+cs	Je to 24hodinový závod.	Je to dvacet čtyřihodinový závod.
 cs	Dne 20. 7. 1969 přistáli.	Dne dvacátého sedmého tisíc devět set šedesát devět přistáli.
 cs	Od r. 1993.	Od roku tisíc devět set devadesát tři.
 cs	Dne 17. 11. 1989.	Dne sedmnáctého jedenáctého tisíc devět set osmdesát devět.
@@ -857,7 +857,7 @@ en	It is 1,000.5 and 0.05.	It is one thousand point five and zero point zero fiv
 en	It costs £1.50 and €2.50.	It costs one pound fifty and two euros fifty.
 en	It is 1.5 billion.	It is one point five billion.
 en	It costs $2bn and $5m and 5k.	It costs two billion dollars and five million dollars and five thousand.
-en	He ran 100m in 9.58s.	He ran one hundred metres in nine point five eight seconds.
+en	He ran 100m in 9.58s.	He ran one hundred metres in nine point five eights.
 en	He is 6ft tall.	He is six feet tall.
 en	It is 5 miles.	It is five miles.
 en	On 1 January 2000.	On one January two thousand.
@@ -1062,7 +1062,7 @@ cs	lui XIV. byl král.	lui čtrnáctý byl král.
 cs	Lui XIV. byl král.	Lui čtrnáctý byl král.
 cs	SNJEŠKA je hora.	SNJEŠKA je hora.
 cs	Kapela bítls 2 vydala.	Kapela bítls dva vydala.
-cs	C\xcc\x8cR a Sne\xcc\x8cz\xcc\x8cka 2. nejvyšší	C\xcc\x8cR a Sne\xcc\x8cz\xcc\x8cka druhý nejvyšší
+cs	C\u{30c}R a Sne\u{30c}z\u{30c}ka 2. nejvyšší	C\u{30c}R a Sne\u{30c}z\u{30c}ka druhý nejvyšší
 cs	Která hora je 2. nejvyšší?	Která hora je druhý nejvyšší?
 cs	Kdo vyhrál 1. ročník?	Kdo vyhrál první ročník?
 cs	Kdo získal 3 medaile?	Kdo získal tři medaile?
@@ -1397,17 +1397,17 @@ en	Apollo 11 000.	Apollo eleven zero zero zero.
 en	There were 5 in. Then 3 out.	There were five inches. Then three out.
 en	1 in 10 people.	one in ten people.
 en	At 5 in the morning.	At five in the morning.
-en	Born in 1990 in. London.	Born in one thousand nine hundred and ninety inches. London.
+en	Born in 1990 in. London.	Born in nineteen ninety in. London.
 en	Rule 5 in. the book.	Rule five inches the book.
 en	Wall St. Journal.	Wall Street Journal.
-en	On 5th St. and Elm St.	On fifth Saint and Elm Street.
+en	On 5th St. and Elm St.	On fifth Street and Elm Street.
 en	Baker St. is in London.	Baker Street is in London.
 en	Downing St. No. 10.	Downing Street number ten.
 en	St. Louis and St. Paul.	Saint Louis and Saint Paul.
 en	Mr. St. John.	Mister Saint John.
 en	Sesame St.	Sesame Street.
 en	Where is Wall St.?	Where is Wall Street?
-en	The E St. Band.	The E Saint Band.
+en	The E St. Band.	The E Street Band.
 cs	Karel IV.	Karel čtvrtý.
 cs	Jindřich VIII.	Jindřich osmý.
 cs	Rocky IV	Rocky čtyři
@@ -1531,8 +1531,8 @@ cs	1. KOLO	jedna. KOLO
 cs	2. KOLO: SPORT	druhé kolo: sport
 cs	FILMY 80. LET	Filmy osmdesátých let
 cs	KAREL IV.	Karel čtvrtý.
-cs	KAREL IV. A JEHO DOBA	Karel čtvrtý. A jeho doba
-cs	II. SVĚTOVÁ VÁLKA	II. Světová válka
+cs	KAREL IV. A JEHO DOBA	Karel čtvrtý a jeho doba
+cs	II. SVĚTOVÁ VÁLKA	druhá světová válka
 cs	CO JE TO DNA?	Co je to dé en á?
 cs	KDO JE DJ?	Kdo je dé jé?
 cs	TV A FILM	té vé A FILM
@@ -1800,7 +1800,7 @@ cs	Kolik je 7 × 8?	Kolik je sedm krát osm?
 cs	Kolik je 15 % ze 60?	Kolik je patnáct procent ze šedesát?
 cs	Kolik je 2⁴?	Kolik je dva na čtvrtou?
 cs	Kolik je 3² + 4²?	Kolik je tři na druhou plus čtyři na druhou?
-cs	Kolik stran má 6úhelník?	Kolik stran má šest úhelník?
+cs	Kolik stran má 6úhelník?	Kolik stran má šestúhelník?
 cs	Kolik je 1/3 z 90?	Kolik je jedna třetina z devadesát?
 cs	Kolik je ¾ ze 100?	Kolik je tři čtvrtiny ze sto?
 cs	Co je víc: 1/2, nebo 2/3?	Co je víc: půl, nebo dva/tři?
@@ -1819,10 +1819,10 @@ cs	Tým č. 5 vede o 2 body před týmem č. 3.	Tým číslo pět vede o dva bod
 cs	Na 1. místě je tým Kvízoví králové se 42 body.	Na prvním místě je tým Kvízoví králové se čtyřicet dva body.
 cs	Na 2. místě tým č. 7 s 38 body.	Na druhém místě tým číslo sedm s třicet osm body.
 cs	Kdo je na obrázku?\nA co drží v ruce?	Kdo je na obrázku?\nA co drží v ruce?
-cs	První řádek.\nDruhý řádek 5 km\n3. řádek	První řádek.\nDruhý řádek pět kilometrů\n3. řádek
-cs	Seznam:\n1. Praha\n2. Brno\n3. Ostrava	Seznam:\n1. Praha\n2. Brno\n3. Ostrava
-cs	Karel IV.\nVáclav IV.	Karel čtvrtý\nVáclav IV.
-cs	Kolik?\n5 km\n\n10 km	Kolik?\n5 km\n\n10 km
+cs	První řádek.\nDruhý řádek 5 km\n3. řádek	První řádek.\nDruhý řádek pět kilometrů\ntřetí řádek
+cs	Seznam:\n1. Praha\n2. Brno\n3. Ostrava	Seznam:\njedna. Praha\ndva. Brno\ntři. Ostrava
+cs	Karel IV.\nVáclav IV.	Karel čtvrtý.\nVáclav čtvrtý.
+cs	Kolik?\n5 km\n\n10 km	Kolik?\npět kilometrů\n\ndeset kilometrů
 cs	V roce 1348 založil Karel IV. v Praze univerzitu, která dnes nese jeho jméno, a o 9 let později, v r. 1357, nechal položit základní kámen mostu, který měří 516 m a má 16 oblouků; která z následujících staveb vznikla také za jeho vlády v 2. pol. 14. stol.?	V roce tisíc tři sta čtyřicet osm založil Karel čtvrtý v Praze univerzitu, která dnes nese jeho jméno, a o devět let později, v roce tisíc tři sta padesát sedm, nechal položit základní kámen mostu, který měří pět set šestnáct metrů a má šestnáct oblouků; která z následujících staveb vznikla také za jeho vlády v druhý pol. čtrnácté století?
 en	The Nile is 6,650 km long.	The Nile is six thousand six hundred and fifty kilometres long.
 en	Mount Everest is 8,849 m high.	Mount Everest is eight thousand eight hundred and forty-nine metres high.
@@ -1859,7 +1859,7 @@ en	Formula 1 and the Indy 500.	Formula one and the Indy five hundred.
 en	Boeing 747-400 and F-16.	Boeing seven hundred and forty-seven-four hundred and F-sixteen.
 en	The G7 and G20 and the UN.	The G7 and G20 and the UN.
 en	pH 7 and vitamin B12 and H2O and CO2.	pH seven and vitamin B12 and H2O and CO2.
-en	First line.\nSecond line 5 km\n3rd line	First line.\nSecond line five kilometres\n3rd line
+en	First line.\nSecond line 5 km\n3rd line	First line.\nSecond line five kilometres\nthird line
 cs	L. Messi a C. Ronaldo.	L. Messi a C. Ronaldo.
 cs	M. Jordan a D. Hašek.	M. Jordan a D. Hašek.
 cs	V. Havel a I. Lendl.	V. Havel a I. Lendl.
@@ -1907,7 +1907,7 @@ cs	Za 5 s začínáme.	Za pět sekund začínáme.
 cs	Zbývá 5 s do konce.	Zbývá pět sekund do konce.
 cs	Limit 20 s na otázku.	Limit dvacet sekund na otázku.
 cs	Limit je 20 s (ne víc).	Limit je dvacet sekund (ne víc).
-cs	Odpovídejte do 15 s od zaznění.	Odpovídejte do patnáct sekund od zaznění.
+cs	Odpovídejte do 15 s od zaznění.	Odpovídejte do patnáct s od zaznění.
 cs	10 s	deset sekund
 csL	Za jak dlouho?;;10 s;;20 s;;1 min;;2 h	Za jak dlouho? | Á. | deset sekund. | Bé. | dvacet sekund. | Cé. | jedna minuta. | Dé. | dvě hodiny.
 csL	Kdo to řekl?;;A. Lincoln;;B. Franklin;;C. Darwin;;D. Trump	Kdo to řekl? | Á. | A. Lincoln. | Bé. | B. Franklin. | Cé. | C. Darwin. | Dé. | D. Trump.
@@ -1922,10 +1922,10 @@ csL	Co?;;a)Praha;;b)Brno	Co? | Á. | a)Praha. | Bé. | b)Brno.
 csL	Co?;;A.Praha;;B.Brno	Co? | Á. | A.Praha. | Bé. | B.Brno.
 csL	Co?;;A) ;;B)	Co? | Á. | A). | Bé. | B).
 csL	Co?;;A;;B	Co? | Á. | A. | Bé. | B.
-csL	Kdo je na obrázku?\nA co drží?;;Meč\na štít;;Kopí	Kdo je na obrázku?\nA co drží? | Á. | Meč\na štít. | Bé. | Kopí.
-csL	Seznam:\n1. Praha\n2. Brno;;x	Seznam:\n1. Praha\n2. Brno. | Á. | x.
-csL	Kolik?\n5 km\n\n10 km;;x	Kolik?\n5 km\n\n10 km. | Á. | x.
-csL	První řádek.\nDruhý řádek 5 km\n3. řádek;;x	První řádek.\nDruhý řádek pět kilometrů\n3. řádek. | Á. | x.
+csL	Kdo je na obrázku?\nA co drží?;;Meč\na štít;;Kopí	Kdo je na obrázku? A co drží? | Á. | Meč a štít. | Bé. | Kopí.
+csL	Seznam:\n1. Praha\n2. Brno;;x	Seznam: jedna. Praha dva. Brno. | Á. | x.
+csL	Kolik?\n5 km\n\n10 km;;x	Kolik? pět kilometrů deset kilometrů. | Á. | x.
+csL	První řádek.\nDruhý řádek 5 km\n3. řádek;;x	První řádek. Druhý řádek pět kilometrů třetí řádek. | Á. | x.
 enL	Who?;;A. Lincoln;;B. Franklin;;C. Darwin;;D. Trump	Who? | A. | A. Lincoln. | B. | B. Franklin. | C. | C. Darwin. | D. | D. Trump.
 enL	Which?;;A: Paris;;B: London;;c. Rome	Which? | A. | Paris. | B. | London. | C. | c. Rome.
 enL	Which?;;A Paris;;B London	Which? | A. | A Paris. | B. | B London.
@@ -2044,7 +2044,7 @@ cs	2 poločasy po 45 minutách.	dva poločasy po čtyřicet pět minutách.
 cs	2 třetiny po 20 minutách? Ne, 3 třetiny.	dvě třetiny po dvacet minutách? Ne, tři třetiny.
 cs	Mají 2 nůžky, 2 kalhoty a 2 brýle.	Mají dva nůžky, dva kalhoty a dva brýle.
 cs	Má 2 housle a 1 varhany.	Má dva housle a jedna varhany.
-cs	Otevřel 2 ústa.	Otevřel dvě ústa.
+cs	Otevřel 2 ústa.	Otevřel dva ústa.
 cs	2 vrata a 1 dveře.	dva vrata a jedna dveře.
 cs	Vyhrál o 1 gól.	Vyhrál o jeden gól.
 cs	Vyhrál 1 gólem.	Vyhrál jedna gólem.
@@ -2307,7 +2307,7 @@ cs	ZOO PRAHA	Zoo praha
 cs	KDO NAPSAL R.U.R.?	Kdo napsal er ú er?
 cs	KDO ZALOŽIL IKEA?	Kdo založil IKEA?
 cs	ŠKODA AUTO A BMW	Škoda auto a bé em vé
-cs	ČEZ, ČSOB A ČD	ČEZ, čsob a čé dé
+cs	ČEZ, ČSOB A ČD	ČEZ, ČSOB a čé dé
 cs	KOLIK HRÁČŮ MÁ TÝM NHL NA LEDĚ?	Kolik hráčů má tým en há el na ledě?
 cs	ROUND 3: HUDBA 80. LET	Round tři: hudba osmdesátých let
 cs	KOLO 2: SPORT	Kolo dva: sport
@@ -2432,8 +2432,8 @@ cs	Skupina 4 s Českem a Polskem.	Skupina čtyři s Českem a Polskem.
 cs	Praha 6 s letištěm.	Praha šest s letištěm.
 cs	Byl 3 s náskokem minuty.	Byl tři s náskokem minuty.
 cs	Čas 9,58 s Usain Bolt zaběhl v Berlíně.	Čas devět celých padesát osm s Usain Bolt zaběhl v Berlíně.
-cs	Rekord 9,58 s drží Usain Bolt.	Rekord devět celých padesát osm sekundy drží Usain Bolt.
-cs	Za 10 s zazvoní zvonek.	Za deset sekund zazvoní zvonek.
+cs	Rekord 9,58 s drží Usain Bolt.	Rekord devět celých padesát osm s drží Usain Bolt.
+cs	Za 10 s zazvoní zvonek.	Za deset s zazvoní zvonek.
 cs	Limit je 30 s na otázku.	Limit je třicet sekund na otázku.
 cs	5 s po startu a 10 s před koncem.	pět sekund po startu a deset sekund před koncem.
 cs	Zrychlení z 0 na 100 km/h za 3 s nebo méně.	Zrychlení z nula na sto kilometrů za hodinu za tři sekundy nebo méně.
@@ -2494,7 +2494,7 @@ cs	Teplota -10 °C až -5 °C.	Teplota minus deset stupňů Celsia až minus pě
 cs	Absolutní nula je −273,15 °C.	Absolutní nula je minus dvě stě sedmdesát tři celých patnáct stupně Celsia.
 cs	Teplota klesla na –20 °C.	Teplota klesla na minus dvacet stupňů Celsia.
 cs	Bylo +30 °C.	Bylo plus třicet stupňů Celsia.
-cs	1–2 hodiny, 2–3 dny, 3–5krát.	jedna až dvě hodiny, dva až tři dny, tři až pět krát.
+cs	1–2 hodiny, 2–3 dny, 3–5krát.	jedna až dvě hodiny, dva až tři dny, tři až pětkrát.
 cs	O 1–2 body.	O jedna až dva body.
 cs	1-2 góly na zápas.	jedna až dva góly na zápas.
 cs	Věk 15–18 let.	Věk patnáct až osmnáct let.
@@ -2618,7 +2618,7 @@ cs	2^10.	dva^deset.
 cs	3 × 4 = 12.	tři krát čtyři rovná se dvanáct.
 cs	3 x 4 = 12.	tři krát čtyři rovná se dvanáct.
 cs	2x víc a 10× méně.	dva x víc a deset krát méně.
-cs	5krát a 3násobek.	pět krát a tři násobek.
+cs	5krát a 3násobek.	pětkrát a třinásobek.
 cs	C++ a C#.	C++ a C#.
 cs	Tónina Fis dur a c moll.	Tónina Fis dur a c moll.
 cs	AT&T a M&M's.	AT&T a M&M's.
@@ -2778,7 +2778,7 @@ en	-5 °C and −5 °C.	minus five degrees Celsius and minus five degrees Celsiu
 en	32 °F and 100 °C.	thirty-two degrees Fahrenheit and one hundred degrees Celsius.
 en	5–10 years and 1914–1918.	five to ten years and nineteen fourteen to nineteen eighteen.
 en	1939-45.	nineteen thirty-nine to forty-five.
-en	A 3-2 win and a 2–1 defeat.	A three-two win and a two–one defeat.
+en	A 3-2 win and a 2–1 defeat.	A three-two win and a two to one defeat.
 en	They won 3:2.	They won three to two.
 en	At 5:30 pm and at 7.30.	At five thirty pm and at seven thirty.
 en	At 12:00 noon and 00:00.	At twelve o'clock noon and zero o'clock.
@@ -2853,7 +2853,7 @@ csL	Kdy?;;1945;;1948;;1968;;1989	Kdy? | Á. | tisíc devět set čtyřicet pět.
 csL	Kdy?;;v 18. století;;v 19. století;;ve 20. století;;ve 21. století	Kdy? | Á. | v osmnáctém století. | Bé. | v devatenáctém století. | Cé. | ve dvacátém století. | Dé. | ve dvacátém prvním století.
 csL	Kdy?;;Ve 2. světové válce;;V 1. světové válce	Kdy? | Á. | Ve druhé světové válce. | Bé. | V první světové válce.
 csL	Kdo?;;A. C. Doyle;;A. Christie;;E. A. Poe;;S. King	Kdo? | Á. | á cé Doyle. | Bé. | A. Christie. | Cé. | é á Poe. | Dé. | S. King.
-csL	Která bakterie?;;A. thaliana;;B. subtilis;;C. elegans;;E. coli	Která bakterie? | Á. | A. thaliana. | Bé. | B. subtilis. | Cé. | stý elegans. | Dé. | E. coli.
+csL	Která bakterie?;;A. thaliana;;B. subtilis;;C. elegans;;E. coli	Která bakterie? | Á. | A. thaliana. | Bé. | B. subtilis. | Cé. | C. elegans. | Dé. | E. coli.
 csL	Která firma?;;A. s.;;S. r. o.;;K. s.;;V. o. s.	Která firma? | Á. | A. s. | Bé. | S. r. o. | Cé. | K. s. | Dé. | páté o. s.
 csL	Co?;;C. a k. armáda;;C. k. armáda	Co? | Á. | stá a k. armáda. | Bé. | Císařsko-královská armáda.
 csL	Kolik?;;A. 1. místo;;B. 2. místo;;C. 3. místo	Kolik? | Á. | první místo. | Bé. | druhé místo. | Cé. | třetí místo.
@@ -2865,7 +2865,7 @@ csL	Jak rychle?;;5 m/s;;5 km/h;;5 km/s;;5 mph	Jak rychle? | Á. | pět metrů za
 csL	Kolikáté místo?;;1.;;2.;;3.;;4.	Kolikáté místo? | Á. | jedna. | Bé. | dva. | Cé. | tři. | Dé. | čtyři.
 csL	Kolikátý byl?;;1. místo;;2. místo;;3. místo;;4. místo	Kolikátý byl? | Á. | první místo. | Bé. | druhé místo. | Cé. | třetí místo. | Dé. | čtvrté místo.
 enL	Which?;;A. 5;;B. 10;;C. 15;;D. 20	Which? | A. | five. | B. | ten. | C. | fifteen. | D. | twenty.
-enL	Which animal?;;A. a dog;;B. an owl;;C. a cat;;D. a duck	Which animal? | A. | A. a dog. | B. | B. an owl. | C. | C. a cat. | D. | D. a duck.
+enL	Which animal?;;A. a dog;;B. an owl;;C. a cat;;D. a duck	Which animal? | A. | a dog. | B. | an owl. | C. | a cat. | D. | a duck.
 enL	How many?;;a) 1;;b) 2;;c) 3;;d) 4	How many? | A. | one. | B. | two. | C. | three. | D. | four.
 enL	True or false?;;A: True;;B: False	True or false? | A. | True. | B. | False.
 enL	Which numeral?;;I;;II;;III;;IV	Which numeral? | A. | I. | B. | II. | C. | III. | D. | IV.
@@ -2894,17 +2894,17 @@ cs	Kdy vznikla ČLR?	Kdy vznikla čé el er?
 cs	Hlavní město KLDR je Pchjongjang.	Hlavní město ká el dé er je Pchjongjang.
 cs	NDR a SRN se sjednotily v roce 1990.	en dé er a es er en se sjednotily v roce tisíc devět set devadesát.
 cs	Kdo vyhrál MLB a kdo WRC?	Kdo vyhrál em el bé a kdo vé er cé?
-cs	PLR, MLR a BLR byly lidové republiky.	PLR, MLR a BLR byly lidové republiky.
+cs	PLR, MLR a BLR byly lidové republiky.	pé el er, em el er a bé el er byly lidové republiky.
 cs	KDY VZNIKLA KLDR A KDY SRN?	Kdy vznikla ká el dé er a kdy es er en?
 cs	KTERÝ TÝM VYHRÁL MLB?	Který tým vyhrál em el bé?
 cs	Soutěž WRC se jezdí od roku 1973.	Soutěž vé er cé se jezdí od roku tisíc devět set sedmdesát tři.
 cs	Zkratka HDP a zkratka DPH.	Zkratka há dé pé a zkratka dé pé há.
-cs	Zkratka SRPŠ.	Zkratka SRPŠ.
+cs	Zkratka SRPŠ.	Zkratka es er pé eš.
 cs	Televize CNN, BBC a HBO.	Televize cé en en, bé bé cé a HBO.
 cs	Formát HTML a jazyk SQL.	Formát há té em el a jazyk es kvé el.
-cs	Strana SLD a strana SPD.	Strana SLD a strana es pé dé.
+cs	Strana SLD a strana SPD.	Strana es el dé a strana es pé dé.
 cs	Organizace NKVD, KGB a FSB.	Organizace en ká vé dé, ká gé bé a ef es bé.
-cs	Kód letiště PRG a BRQ.	Kód letiště PRG a BRQ.
+cs	Kód letiště PRG a BRQ.	Kód letiště pé er gé a bé er kvé.
 cs	Chybí nám. Co s tím?	Chybí nám. Co s tím?
 cs	Stačí nám. A vám?	Stačí nám. A vám?
 cs	Bylo nám. 15 let.	Bylo nám. patnáct let.
@@ -2921,10 +2921,10 @@ cs	Skončil s bilancí 10 výher a v roce 2001 s bilancí 5 výher.	Skončil s b
 cs	Číslo 7 s jeho podpisem.	Číslo sedm s jeho podpisem.
 cs	Tramvaj 22 s výlukou.	Tramvaj dvacet dva s výlukou.
 cs	Do roku 2020 s výjimkou roku 2000.	Do roku dva tisíce dvacet s výjimkou roku dva tisíce.
-cs	Světový rekord 9,58 s platí od roku 2009.	Světový rekord devět celých padesát osm sekundy platí od roku dva tisíce devět.
+cs	Světový rekord 9,58 s platí od roku 2009.	Světový rekord devět celých padesát osm s platí od roku dva tisíce devět.
 cs	Čas pod 10 s zaběhl jako první Jim Hines.	Čas pod deset sekund zaběhl jako první Jim Hines.
 cs	Trvalo to 5 s, nebo 10 s?	Trvalo to pět sekund, nebo deset sekund?
-cs	Každých 5 s kontrola.	Každých pět sekund kontrola.
+cs	Každých 5 s kontrola.	Každých pět s kontrola.
 cs	Kolik měří Sněžka? 1.603	Kolik měří Sněžka? tisíc šest set tři
 cs	Mount Everest (8.848 m) a K2 (8.611).	Mount Everest (osm tisíc osm set čtyřicet osm metrů) a K2 (osm tisíc šest set jedenáct).
 cs	Délka Nilu je 6.650 km, Amazonky 6.992.	Délka Nilu je šest tisíc šest set padesát kilometrů, Amazonky šest tisíc devět set devadesát dva.
@@ -2956,8 +2956,8 @@ cs	NAPŘ. PRAHA, BRNO ATD.	Například Praha, brno a tak dále.
 cs	TZV. SAMETOVÁ REVOLUCE	té zet vé. Sametová revoluce
 cs	DŮM Č. 5 NA STR. 10	Dům číslo pět na es té er. deset
 cs	KDO BYL LUDVÍK XIV.?	Kdo byl ludvík XIV.?
-cs	KDY ZAČALA II. SVĚTOVÁ VÁLKA?	Kdy začala II. Světová válka?
-cs	CO SE STALO VE XX. STOLETÍ?	Co se stalo ve XX. Století?
+cs	KDY ZAČALA II. SVĚTOVÁ VÁLKA?	Kdy začala druhá světová válka?
+cs	CO SE STALO VE XX. STOLETÍ?	Co se stalo ve dvacátém století?
 cs	KDO BYLA ALŽBĚTA II.?	Kdo byla alžběta II.?
 cs	CO SE STALO V 19. STOLETÍ?	Co se stalo v devatenáctém století?
 cs	BYLO JICH 12. KOLIK JICH ZBYLO?	Bylo jich dvanáct. Kolik jich zbylo?
@@ -2976,7 +2976,7 @@ en	WHO WAS ELIZABETH II?	Who was elizabeth II?
 en	WHAT IS 10 KM IN MILES?	What is ten kilometres in miles?
 en	WHO WON THE UEFA CUP IN 1999?	Who won the UEFA cup in nineteen ninety-nine?
 en	WHAT DOES THE FBI DO?	What does the FBI do?
-en	WHO IS THE CEO OF IBM?	Who is the CEO of ibm?
+en	WHO IS THE CEO OF IBM?	Who is the CEO of IBM?
 en	IS THE UK IN THE EU?	Is the UK in the EU?
 en	WHAT DOES DVD STAND FOR?	What does DVD stand for?
 en	WHAT IS HIV?	What is HIV?
@@ -3013,7 +3013,7 @@ cs	Basketbal skončil 112–98.	Basketbal skončil sto dvanáct devadesát osm.
 cs	Skóre 110-98 a 101–99.	Skóre sto deset devadesát osm a sto jedna devadesát devět.
 cs	Prohrál 3-6, 4-6.	Prohrál tři šest, čtyři šest.
 cs	Vyhrál 6-3, 6-4.	Vyhrál šest tři, šest čtyři.
-cs	Prohrál 1-2 po prodloužení.	Prohrál jedna dva po prodloužení.
+cs	Prohrál 1-2 po prodloužení.	Prohrál jedna až dva po prodloužení.
 cs	Boeing 737-800 a Airbus A320-200.	Boeing sedm set třicet sedm až osm set a Airbus A320-dvě stě.
 cs	Praha 5-Smíchov a Praha 10 - Strašnice.	Praha pět-Smíchov a Praha deset - Strašnice.
 cs	Tel. 555-1234.	Tel. pět set padesát pět až tisíc dvě stě třicet čtyři.
@@ -3041,7 +3041,7 @@ en	London's St. Pancras station.	London's Saint Pancras station.
 en	Lake St. Clair.	Lake Saint Clair.
 en	Yves St. Laurent.	Yves Saint Laurent.
 en	Old St. Nick.	Old Saint Nick.
-en	Which St. is the patron of Ireland? St. Patrick.	Which Saint is the patron of Ireland? Saint Patrick.
+en	Which St. is the patron of Ireland? St. Patrick.	Which St. is the patron of Ireland? Saint Patrick.
 en	New York's Wall St. Crash.	New York's Wall Street Crash.
 en	Xbox Series X and Tesla Model X.	Xbox Series X and Tesla Model X.
 en	USB Type C and Type I diabetes.	USB Type C and Type one diabetes.
@@ -3093,7 +3093,7 @@ cs	Sparta porazila Slavii 3:1 (1:0).	Sparta porazila Slavii tři jedna (jedna nu
 cs	Česko – Kanada 1:0, Nagano 1998.	Česko – Kanada jedna:nula, Nagano tisíc devět set devadesát osm.
 cs	Remizovali 1:1 s domácími.	Remizovali jedna jedna s domácími.
 cs	Remíza 2:2 s Brazílií byla úspěch.	Remíza dva dva s Brazílií byla úspěch.
-cs	Po remíze 0:0 následovaly penalty 4:2.	Po remíze nula:nula následovaly penalty čtyři dva.
+cs	Po remíze 0:0 následovaly penalty 4:2.	Po remíze nula nula následovaly penalty čtyři dva.
 cs	Skóre po první třetině: 2:0.	Skóre po první třetině: dva nula.
 cs	Budík zvoní v 6:30, zápas je až v 18:00.	Budík zvoní v šest třicet, zápas je až v osmnáct hodin.
 cs	Hokejový zápas trvá 60–90 minut čistého času?	Hokejový zápas trvá šedesát až devadesát minut čistého času?
@@ -3146,7 +3146,7 @@ en	Finally, at 5:30, the show began.	Finally, at five thirty, the show began.
 en	Wonderwall reached number 2 in 1995-96.	Wonderwall reached number two in nineteen ninety-five to ninety-six.
 en	The score was 40-15, then deuce.	The score was forty to fifteen, then deuce.
 en	England won 4-2 in 1966.	England won four to two in nineteen sixty-six.
-en	Scoreline 5:0, ratio 5:1.	Scoreline five:zero, ratio five:one.
+en	Scoreline 5:0, ratio 5:1.	Scoreline five to zero, ratio five to one.
 en	Bake at 180 for 20-25 minutes.	Bake at one hundred and eighty for twenty to twenty-five minutes.
 en	The settlers arrived 1620-1630.	The settlers arrived sixteen twenty to sixteen thirty.
 en	Which film has a running time of 3:21?	Which film has a running time of three twenty-one?
@@ -3233,15 +3233,15 @@ cs	Námořní míle má 1.852 km.	Námořní míle má tisíc osm set padesát d
 cs	Sněžka měří 1.603 m.	Sněžka měří tisíc šest set tři metrů.
 cs	Lomnický štít má 2.634 m.	Lomnický štít má dva tisíce šest set třicet čtyři metrů.
 cs	Zlatý řez je přibližně 1.618.	Zlatý řez je přibližně jedna celá šest set osmnáct.
-cs	Odmocnina ze dvou je 1.414.	Odmocnina ze dvou je tisíc čtyři sta čtrnáct.
-cs	Eulerovo číslo e je 2.718.	Eulerovo číslo e je dva tisíce sedm set osmnáct.
+cs	Odmocnina ze dvou je 1.414.	Odmocnina ze dvou je jedna celá čtyři sta čtrnáct.
+cs	Eulerovo číslo e je 2.718.	Eulerovo číslo e je dvě celé sedm set osmnáct.
 cs	Číslo e ≈ 2.718.	Číslo e ≈ dvě celé sedm set osmnáct.
 cs	Hodnota čísla pí je přibližně 3.142.	Hodnota čísla pí je přibližně tři celé sto čtyřicet dva.
 cs	Ludolfovo číslo je 3.14159.	Ludolfovo číslo je tři celé jedna čtyři jedna pět devět.
 cs	Pí = 3.142.	Pí rovná se tři celé sto čtyřicet dva.
 cs	Planckova konstanta je 6.626 krát deset na minus třicátou čtvrtou.	Planckova konstanta je šest celých šest set dvacet šest krát deset na minus třicátou čtvrtou.
 cs	Avogadrova konstanta: 6.022×10²³.	Avogadrova konstanta: šest celých nula dva dva krát deset na dvacátou třetí.
-cs	Gravitační zrychlení je 9.807 m/s².	Gravitační zrychlení je devět tisíc osm set sedm metrů/s na druhou.
+cs	Gravitační zrychlení je 9.807 m/s².	Gravitační zrychlení je devět celých osm set sedm metru/s na druhou.
 cs	Hustota vzduchu je 1.293 kg/m³.	Hustota vzduchu je tisíc dvě stě devadesát tři kilogramů/m na třetí.
 cs	Hustota lihu je 0.789 g/cm³.	Hustota lihu je nula celých sedm set osmdesát devět gramu/cm na třetí.
 cs	Krev má pH 7.365.	Krev má pH sedm celých tři sta šedesát pět.
@@ -3276,7 +3276,7 @@ cs	Skok 8.95 m vydržel 23 let.	Skok osm celých devadesát pět metru vydržel 
 cs	Duplantis skočil 6.21 m.	Duplantis skočil šest celých dvacet jedna metru.
 cs	Koeficient 1.234 se zaokrouhlí.	Koeficient tisíc dvě stě třicet čtyři se zaokrouhlí.
 cs	Výsledek je 0.001.	Výsledek je nula celých nula nula jedna.
-cs	Obvod = 2 · π · r, tedy 6.283 r.	Obvod rovná se dva · π · r, tedy šest tisíc dvě stě osmdesát tři r.
+cs	Obvod = 2 · π · r, tedy 6.283 r.	Obvod rovná se dva · π · r, tedy šest celých dvě stě osmdesát tři r.
 cs	Hmotnost protonu je 1.673 · 10⁻²⁷ kg.	Hmotnost protonu je jedna celá šest set sedmdesát tři krát deset na minus dvacátou sedmou kg.
 cs	Nadmořská výška 3.500 m.	Nadmořská výška tři tisíce pět set metrů.
 cs	Vzdálenost 384.400 km dělí Zemi a Měsíc.	Vzdálenost tři sta osmdesát čtyři tisíc čtyři sta kilometrů dělí Zemi a Měsíc.
@@ -3293,7 +3293,7 @@ cs	Šel tam 5 s ním.	Šel tam pět s ním.
 cs	Byly 2 s ní a 3 s nimi.	Byly dva s ní a tři s nimi.
 cs	Kolik jich půjde 10 s tebou?	Kolik jich půjde deset s tebou?
 cs	Za 5 s ním bylo hotovo.	Za pět s ním bylo hotovo.
-cs	Čas 10 s byl tehdy rekord.	Čas deset sekund byl tehdy rekord.
+cs	Čas 10 s byl tehdy rekord.	Čas deset s byl tehdy rekord.
 cs	9,58 s je světový rekord.	devět celých padesát osm s je světový rekord.
 cs	Reakční doba 0,1 s je hranice.	Reakční doba nula celých jedna s je hranice.
 cs	Každý tým má 30 s času.	Každý tým má třicet sekund času.
@@ -3320,23 +3320,23 @@ cs	Apollo 13 s Tomem Hanksem.	Apollo třináct s Tomem Hanksem.
 cs	Skupina 4 s Brazílií a Švýcarskem.	Skupina čtyři s Brazílií a Švýcarskem.
 cs	Hráli 2 s 2.	Hráli dva s dva.
 cs	Vyhrál o 5 s před Boltem.	Vyhrál o pět sekund před Boltem.
-cs	Limit 30 s každý hráč.	Limit třicet sekund každý hráč.
+cs	Limit 30 s každý hráč.	Limit třicet s každý hráč.
 cs	Časomíra ukazuje 24 s na útok.	Časomíra ukazuje dvacet čtyři sekund na útok.
-cs	Pravidlo 3 s v basketbalu.	Pravidlo tři sekundy v basketbalu.
+cs	Pravidlo 3 s v basketbalu.	Pravidlo tři s v basketbalu.
 cs	Pravidlo 24 s platí od roku 1954.	Pravidlo dvacet čtyři s platí od roku tisíc devět set padesát čtyři.
-cs	Běžel 400 m za 43,03 s v Riu.	Běžel čtyři sta metrů za čtyřicet tři celých nula tři sekundy v Riu.
-cs	Zrychlení z 0 na 100 za 2,5 s má Tesla.	Zrychlení z nula na sto za dvě celé pět sekundy má Tesla.
+cs	Běžel 400 m za 43,03 s v Riu.	Běžel čtyři sta metrů za čtyřicet tři celých nula tři s v Riu.
+cs	Zrychlení z 0 na 100 za 2,5 s má Tesla.	Zrychlení z nula na sto za dvě celé pět s má Tesla.
 cs	Výdrž 5 min 30 s pod vodou.	Výdrž pět minut třicet s pod vodou.
 cs	Byl tam 3 dny s 2 přáteli.	Byl tam tři dny s dva přáteli.
 cs	Skončil 2. s 5 body.	Skončil druhý s pět body.
 cs	Windows 10 s novým menu.	Windows deset s novým menu.
 cs	Porazil 3 s přehledem.	Porazil tři s přehledem.
-cs	Trvá 90 s celkem.	Trvá devadesát sekund celkem.
+cs	Trvá 90 s celkem.	Trvá devadesát s celkem.
 cs	Trvalo 15 s, než odpověděl.	Trvalo patnáct sekund, než odpověděl.
 cs	Kolo za 1:20,5 s zajel Verstappen.	Kolo za jedna dvacet,pět s zajel Verstappen.
-cs	Za 60 s kolem světa?	Za šedesát sekund kolem světa?
+cs	Za 60 s kolem světa?	Za šedesát s kolem světa?
 cs	Film 60 s natočil Dominic Sena.	Film šedesát s natočil Dominic Sena.
-cs	Ohřívejte 30 s v mikrovlnce.	Ohřívejte třicet sekund v mikrovlnce.
+cs	Ohřívejte 30 s v mikrovlnce.	Ohřívejte třicet s v mikrovlnce.
 cs	Stačí 20 s a je hotovo.	Stačí dvacet sekund a je hotovo.
 cs	V roce 2000 s ním hrál.	V roce dva tisíce s ním hrál.
 cs	Rok 1500 s sebou přinesl změny.	Rok tisíc pět set s sebou přinesl změny.
@@ -3375,8 +3375,8 @@ cs	Slovo má 2 slabiky a 1 přízvuk.	Slovo má dva slabiky a jeden přízvuk.
 cs	Jména mají 2 slova.	Jména mají dvě slova.
 cs	Stát má 2 hlavní města.	Stát má dvě hlavní města.
 cs	Má 2 kola a 1 sedlo.	Má dvě kola a jedna sedlo.
-cs	Auto má 2 okna.	Auto má dvě okna.
-cs	Zbývají 2 jména.	Zbývají dvě jména.
+cs	Auto má 2 okna.	Auto má dva okna.
+cs	Zbývají 2 jména.	Zbývají dva jména.
 cs	Zapište 2 čísla.	Zapište dvě čísla.
 cs	Získala 2 zlaté medaile.	Získala dvě zlaté medaile.
 cs	Je jen 1 správná odpověď.	Je jen jedna správná odpověď.
@@ -3396,7 +3396,7 @@ cs	Obrázek 2 ukazuje hrad.	Obrázek dva ukazuje hrad.
 cs	Otázka 2 zněla jinak.	Otázka dva zněla jinak.
 cs	Mafia 2 vyšla v roce 2010.	Mafia dva vyšla v roce dva tisíce deset.
 cs	Shrek 2 vydělal miliardu.	Shrek dva vydělal miliardu.
-cs	Mám 2 doma.	Mám dvě doma.
+cs	Mám 2 doma.	Mám dva doma.
 cs	Top 2 místa obsadili Češi.	Top dvě místa obsadili Češi.
 cs	V ČR žijí 2 medvědi.	V čé er žijí dva medvědi.
 cs	Do NHL odešli 2 hráči.	Do en há el odešli dva hráči.
@@ -3423,7 +3423,7 @@ cs	Vypil 1 pivo a snědl 2 rohlíky.	Vypil jedno pivo a snědl dva rohlíky.
 cs	Koupil 2 piva.	Koupil dvě piva.
 cs	Má 2 srdce.	Má dva srdce.
 cs	Měl 2 křídla.	Měl dva křídla.
-cs	Mají 2 mužstva.	Mají dvě mužstva.
+cs	Mají 2 mužstva.	Mají dva mužstva.
 cs	Vlajka má 2 pole.	Vlajka má dva pole.
 cs	Sraz na Karlově nám. v pět.	Sraz na Karlově nám. v pět.
 cs	Stanice Karlovo nám. je na lince B.	Stanice Karlovo náměstí je na lince B.
@@ -3448,10 +3448,10 @@ cs	Zelný trh a nám. Svobody.	Zelný trh a nám. Svobody.
 csL	Kde stojí orloj?;;Václavské nám.;;nám. Míru;;Karlovo nám.;;Staroměstské nám.	Kde stojí orloj? | Á. | Václavské náměstí. | Bé. | náměstí Míru. | Cé. | Karlovo náměstí. | Dé. | Staroměstské náměstí.
 en	Sherlock Holmes lived at 221B Baker St.	Sherlock Holmes lived at two hundred and twenty-one B Baker Street.
 en	Who lived on Baker St.?	Who lived on Baker Street?
-en	The Baker St. Irregulars helped Holmes.	The Baker Street Irregulars helped Holmes.
+en	The Baker St. Irregulars helped Holmes.	The Baker St. Irregulars helped Holmes.
 en	Coronation St. first aired in 1960.	Coronation Street first aired in nineteen sixty.
-en	Carnaby St. London was the place to be.	Carnaby Street London was the place to be.
-en	Downing St. Cat Larry.	Downing Street Cat Larry.
+en	Carnaby St. London was the place to be.	Carnaby St. London was the place to be.
+en	Downing St. Cat Larry.	Downing St. Cat Larry.
 en	A Nightmare on Elm St.	A Nightmare on Elm Street.
 en	Bourbon St. is in which city?	Bourbon Street is in which city?
 en	Wall St. Journal or Wall St. Crash?	Wall Street Journal or Wall Street Crash?
@@ -3491,24 +3491,24 @@ en	Dr. Pepper was created in 1885.	Doctor Pepper was created in eighteen eighty-
 en	Who played Dr. Who first?	Who played Doctor Who first?
 en	Harley St. is famous for what?	Harley Street is famous for what?
 en	Is Harley St. in London?	Is Harley Street in London?
-en	Jermyn St. Shirts are famous.	Jermyn Street Shirts are famous.
+en	Jermyn St. Shirts are famous.	Jermyn St. Shirts are famous.
 en	He lives on Elm Dr. now.	He lives on Elm Drive now.
 en	She moved to Abbey Rd. Studios.	She moved to Abbey Rd. Studios.
 en	St. Patrick's Day is 17 March.	Saint Patrick's Day is seventeen March.
 en	Bond St. Station is on which line?	Bond Street Station is on which line?
-en	Oxford St. Shops close at 9.	Oxford Street Shops close at nine.
-en	King St. Manchester.	King Street Manchester.
+en	Oxford St. Shops close at 9.	Oxford St. Shops close at nine.
+en	King St. Manchester.	King St. Manchester.
 en	Church St. Market is in London.	Church Street Market is in London.
 en	What is the capital of St. Lucia?	What is the capital of Saint Lucia?
 en	St. Louis hosted in 1904.	Saint Louis hosted in nineteen oh four.
 en	Name the Dr. who wrote Sherlock Holmes.	Name the Doctor who wrote Sherlock Holmes.
-en	In which St. was the Great Fire started?	In which Saint was the Great Fire started?
+en	In which St. was the Great Fire started?	In which St. was the Great Fire started?
 en	Queen St. and King St.	Queen Street and King Street.
-en	Is it St. or Ave.?	Is it Saint or Ave.?
+en	Is it St. or Ave.?	Is it St. or Ave.?
 enL	Where did Holmes live?;;Baker St.;;Downing St.;;Wall St.;;Fleet St.	Where did Holmes live? | A. | Baker Street. | B. | Downing Street. | C. | Wall Street. | D. | Fleet Street.
 enL	Which is a volcano?;;Mt. Etna;;Mt. Blanc;;St. Moritz;;Dr. No	Which is a volcano? | A. | Mount Etna. | B. | Mount Blanc. | C. | Saint Moritz. | D. | Doctor No.
 enL	How tall?;;6 ft.;;7 ft.;;12 in.;;5 ft. 9 in.	How tall? | A. | six feet. | B. | seven feet. | C. | twelve inches. | D. | five feet nine inches.
-enL	Who?;;Dr.;;St.;;Mt.;;Jr.	Who? | A. | Doctor. | B. | Saint. | C. | Mount. | D. | Jr.
+enL	Who?;;Dr.;;St.;;Mt.;;Jr.	Who? | A. | Doctor. | B. | St. | C. | Mount. | D. | Jr.
 enL	Which city?;;St. Louis;;St. Paul;;St. Petersburg;;St. Albans	Which city? | A. | Saint Louis. | B. | Saint Paul. | C. | Saint Petersburg. | D. | Saint Albans.
 en	The prize was 10 000 dollars.	The prize was ten thousand dollars.
 en	In 2012 80 000 fans watched.	In twenty twelve eighty thousand fans watched.
@@ -3529,17 +3529,17 @@ en	Flight 93 300 miles away.	Flight ninety-three three hundred miles away.
 en	Of 12 000 present, 3 000 left.	Of twelve thousand present, three thousand left.
 en	Around 1 000 000 people.	Around one million people.
 en	Studio 54 300 guests.	Studio fifty-four three hundred guests.
-en	Windows 95 000 copies sold.	Windows ninety-five thousand copies sold.
+en	Windows 95 000 copies sold.	Windows ninety-five zero zero zero copies sold.
 en	Blink 182 300 fans waited.	Blink one hundred and eighty-two three hundred fans waited.
 en	District 9 200 aliens.	District nine two hundred aliens.
 en	Covers 70 800 square miles.	Covers seventy eight hundred square miles.
 en	Level 42 100 club shows.	Level forty-two one hundred club shows.
 en	He scored 50 100 times.	He scored fifty one hundred times.
 en	UB40 500 000 sales.	UB40 five hundred thousand sales.
-en	Fahrenheit 451 000 copies.	Fahrenheit four hundred and fifty-one thousand copies.
+en	Fahrenheit 451 000 copies.	Fahrenheit four hundred and fifty-one zero zero zero copies.
 en	Year 7 150 pupils.	Year seven one hundred and fifty pupils.
 en	Apollo 11 240 000 miles away.	Apollo eleven two hundred and forty thousand miles away.
-en	Take 5 000 steps.	Take five thousand steps.
+en	Take 5 000 steps.	Take five zero zero zero steps.
 cs	VRH KOULÍ JE ATLETICKÁ DISCIPLÍNA.	Vrh koulí je atletická disciplína.
 cs	KTERÁ PRAŽSKÁ ČTVRŤ JE NEJSTARŠÍ?	Která pražská čtvrť je nejstarší?
 cs	PROJDI SKRZ ZEĎ.	Projdi skrz zeď.
@@ -3559,7 +3559,7 @@ cs	TY JSI BLB.	Ty jsi blb.
 cs	DÁMA SRDCOVÁ A KRÁL SRDC.	Dáma srdcová a král srdc.
 cs	KLDR A ČLR SOUSEDÍ.	ká el dé er a čé el er sousedí.
 cs	SRN SE ROZDĚLILA?	es er en se rozdělila?
-cs	MLB, NHL, NBA A NFL.	em el bé, en há el, nba a en ef el.
+cs	MLB, NHL, NBA A NFL.	em el bé, en há el, NBA a en ef el.
 cs	WRC JE RALLYE.	vé er cé je rallye.
 cs	VLK A KRK A PRST.	Vlk a krk a prst.
 cs	Zkratka VRH nic neznamená.	Zkratka VRH nic neznamená.
@@ -3581,9 +3581,9 @@ csL	Která země?;;KLDR;;ČLR;;SRN;;SSSR	Která země? | Á. | ká el dé er. | 
 csL	Které zvíře?;;VLK;;CHRT;;PLCH;;KRTEK	Které zvíře? | Á. | VLK. | Bé. | CHRT. | Cé. | PLCH. | Dé. | Krtek.
 cs	NAPIŠTE ČÍSLO 7. POTÉ ODEVZDEJTE.	Napište číslo sedmé poté odevzdejte.
 cs	JE JICH 5. DALŠÍ OTÁZKA.	Je jich pět. Další otázka.
-cs	HRÁČŮ JE 11. KAŽDÝ MÁ DRES.	Hráčů je jedenáctý každý má dres.
-cs	KRAJŮ JE 14. NEJMENŠÍ JE PRAHA.	Krajů je čtrnácté nejmenší je praha.
-cs	JE TO 10. DRUHÁ OTÁZKA ZNÍ.	Je to desátá druhá otázka zní.
+cs	HRÁČŮ JE 11. KAŽDÝ MÁ DRES.	Hráčů je jedenáct. Každý má dres.
+cs	KRAJŮ JE 14. NEJMENŠÍ JE PRAHA.	Krajů je čtrnáct. Nejmenší je praha.
+cs	JE TO 10. DRUHÁ OTÁZKA ZNÍ.	Je to deset. Druhá otázka zní.
 cs	ODPOVĚĎ JE 42. SPRÁVNĚ.	Odpověď je čtyřicet dva. Správně.
 cs	SKONČIL 2. KDO VYHRÁL?	Skončil dva. Kdo vyhrál?
 cs	2. SVĚTOVÁ VÁLKA.	druhá světová válka.
@@ -3604,9 +3604,9 @@ cs	BĚH NA 100 M PŘEKÁŽEK.	Běh na sto metrů překážek.
 cs	SKOK 2 M 45 CM.	SKOK dva M čtyřicet pět CM.
 cs	CENA 100 KČ.	CENA sto KČ.
 cs	VÁŽÍ 5 KG.	VÁŽÍ pět KG.
-cs	VÝKON 50 KW A 68 K.	Výkon padesát kilowattů a šedesát osm k.
+cs	VÝKON 50 KW A 68 K.	Výkon padesát kilowattů a šedesát osm K.
 cs	FREKVENCE 50 HZ.	Frekvence padesát hertzů.
-cs	NAPĚTÍ 230 V A PROUD 16 A.	Napětí dvě stě třicet v a proud šestnáct a.
+cs	NAPĚTÍ 230 V A PROUD 16 A.	Napětí dvě stě třicet v a proud šestnáct A.
 cs	ŽÁROVKA 60 W.	Žárovka šedesát wattů.
 cs	RYCHLOST 90 KM/H.	Rychlost devadesát kilometrů za hodinu.
 cs	TEPLOTA 30 °C.	Teplota třicet stupňů Celsia.
@@ -3621,7 +3621,7 @@ cs	TV 4 K A SÍŤ 5 G.	té vé čtyři K A SÍŤ pět G.
 cs	IPHONE 5 S A IPHONE 6.	Iphone pět S a iphone šest.
 cs	WINDOWS 10 S NOVÝM MENU.	Windows deset s novým menu.
 cs	1 A 2 JSOU PRVOČÍSLA?	jedna a dva jsou prvočísla?
-cs	TŘÍDA 3 A, TŘÍDA 3 B, TŘÍDA 3 C.	Třída tři a, třída tři B, třída tři C.
+cs	TŘÍDA 3 A, TŘÍDA 3 B, TŘÍDA 3 C.	Třída tři A, třída tři B, třída tři C.
 cs	DÁLNICE D 1 A D 5.	Dálnice d jedna a d pět.
 cs	VITAMIN B 12 A VITAMIN C.	Vitamin b dvanáct a vitamin C.
 cs	20 M POD MOŘEM.	dvacet metrů pod mořem.
@@ -3663,7 +3663,7 @@ en	WHO WON THE FA CUP IN 1966?	Who won the FA cup in nineteen sixty-six?
 en	WHAT DOES DNA STAND FOR?	What does DNA stand for?
 en	AC/DC OR ABBA?	AC/DC or ABBA?
 en	WHO IS THE CEO OF BMW?	Who is the CEO of BMW?
-en	THE RAF AND THE SAS.	The RAF and the sas.
+en	THE RAF AND THE SAS.	The RAF and the SAS.
 en	WHO HAS AN IQ OF 160?	Who has an IQ of one hundred and sixty?
 en	MI5 AND MI6 ARE SPY AGENCIES.	Mi5 and mi6 are spy agencies.
 en	WHICH MP BECAME PM IN 2010?	Which MP became PM in twenty ten?
@@ -3876,7 +3876,7 @@ cs	Kdy vyšel první Python? 20.2.1991.	Kdy vyšel první Python? dvacátého dr
 cs	Za 5 s tebou budu.	Za pět s tebou budu.
 cs	Limit je 10 s na otázku, celkem 60 s na kolo.	Limit je deset sekund na otázku, celkem šedesát sekund na kolo.
 cs	Nejrychlejší kolo: 1 min 15 s zajel Hamilton.	Nejrychlejší kolo: jedna minuta patnáct s zajel Hamilton.
-cs	Kolik je 120 s v minutách?	Kolik je sto dvacet sekund v minutách?
+cs	Kolik je 120 s v minutách?	Kolik je sto dvacet s v minutách?
 cs	Kolik s má hodina?	Kolik sekund má hodina?
 cs	100 m za 10 s uběhne málokdo.	sto metrů za deset sekund uběhne málokdo.
 cs	Na odpověď máte 20 s času.	Na odpověď máte dvacet sekund času.
@@ -3893,12 +3893,597 @@ en	Year 9 120 students took part.	Year nine one hundred and twenty students took
 en	The 4 400 m relay.	The four four hundred metres relay.
 en	Gate 12 200 passengers waited.	Gate twelve two hundred passengers waited.
 en	He hit 6 100 mph serves.	He hit six one hundred miles per hour serves.
-en	The Carnaby St. Boutique opened in 1960.	The Carnaby Street Boutique opened in nineteen sixty.
-en	Downing St. Christmas party.	Downing Street Christmas party.
-en	Fleet St. London EC4.	Fleet Street London EC4.
-en	Coronation St. Christmas special.	Coronation Street Christmas special.
-en	Sesame St. Muppets.	Sesame Street Muppets.
-en	The 21 Jump St. Movie.	The twenty-one Jump Street Movie.
+en	The Carnaby St. Boutique opened in 1960.	The Carnaby St. Boutique opened in nineteen sixty.
+en	Downing St. Christmas party.	Downing St. Christmas party.
+en	Fleet St. London EC4.	Fleet St. London EC4.
+en	Coronation St. Christmas special.	Coronation St. Christmas special.
+en	Sesame St. Muppets.	Sesame St. Muppets.
+en	The 21 Jump St. Movie.	The twenty-one Jump St. Movie.
 en	Kendrick Lamar ft. Rihanna.	Kendrick Lamar ft. Rihanna.
 en	Blink 182 ft. Robert Smith.	Blink one hundred and eighty-two ft. Robert Smith.
 en	U2 ft. B.B. King.	U2 ft. B.B. King.
+cs	Ve kterém roce skončila třicetiletá válka?	Ve kterém roce skončila třicetiletá válka?
+cs	Kolik obyvatel měla Praha v roce 2021?	Kolik obyvatel měla Praha v roce dva tisíce dvacet jedna?
+cs	Který panovník založil Karlovu univerzitu v roce 1348?	Který panovník založil Karlovu univerzitu v roce tisíc tři sta čtyřicet osm?
+cs	Jak se jmenoval první československý prezident?	Jak se jmenoval první československý prezident?
+cs	V jakém roce se rozpadlo Československo?	V jakém roce se rozpadlo Československo?
+cs	Kolik kilometrů měří řeka Vltava?	Kolik kilometrů měří řeka Vltava?
+cs	Vltava je dlouhá 430 km.	Vltava je dlouhá čtyři sta třicet kilometrů.
+cs	Sněžka je vysoká 1 603 m n. m.	Sněžka je vysoká tisíc šest set tři metrů nad mořem.
+cs	Nejvyšší hora Česka měří 1603 metrů.	Nejvyšší hora Česka měří tisíc šest set tři metrů.
+cs	Kolik je 12 × 12?	Kolik je dvanáct krát dvanáct?
+cs	Kolik je 144 : 12?	Kolik je sto čtyřicet čtyři : dvanáct?
+cs	Vypočítejte 15 % z 200.	Vypočítejte patnáct procent z dvě stě.
+cs	Kolik je 3/4 ze 100?	Kolik je tři čtvrtiny ze sto?
+cs	Kolik stupňů má pravý úhel?	Kolik stupňů má pravý úhel?
+cs	Pravý úhel má 90°.	Pravý úhel má devadesát stupňů.
+cs	Voda vře při 100 °C.	Voda vře při sto stupňů Celsia.
+cs	Teplota klesla na -15 °C.	Teplota klesla na minus patnáct stupňů Celsia.
+cs	Kolik minut má 2,5 hodiny?	Kolik minut má dvě celé pět hodiny?
+cs	Za kolik let oběhne Saturn Slunce?	Za kolik let oběhne Saturn Slunce?
+cs	Saturn oběhne Slunce zhruba za 29,5 roku.	Saturn oběhne Slunce zhruba za dvacet devět celých pět roku.
+cs	Kdo napsal román Babička?	Kdo napsal román Babička?
+cs	Božena Němcová napsala Babičku v roce 1855.	Božena Němcová napsala Babičku v roce tisíc osm set padesát pět.
+cs	Kdo složil Mou vlast?	Kdo složil Mou vlast?
+cs	Bedřich Smetana zkomponoval cyklus Má vlast v letech 1874–1879.	Bedřich Smetana zkomponoval cyklus Má vlast v letech tisíc osm set sedmdesát čtyři až tisíc osm set sedmdesát devět.
+cs	Antonín Dvořák napsal Novosvětskou symfonii (9. symfonii) v roce 1893.	Antonín Dvořák napsal Novosvětskou symfonii (devátý symfonii) v roce tisíc osm set devadesát tři.
+cs	Kolikátý prezident byl Václav Havel?	Kolikátý prezident byl Václav Havel?
+cs	Václav Havel byl 1. prezidentem České republiky.	Václav Havel byl první prezidentem České republiky.
+cs	Kdy začala 1. světová válka?	Kdy začala první světová válka?
+cs	První světová válka začala 28. července 1914.	První světová válka začala dvacátého osmého července tisíc devět set čtrnáct.
+cs	Druhá světová válka skončila v Evropě 8. 5. 1945.	Druhá světová válka skončila v Evropě osmého pátého tisíc devět set čtyřicet pět.
+cs	Den vzniku samostatného československého státu je 28. října.	Den vzniku samostatného československého státu je dvacátého osmého října.
+cs	17. listopadu 1989 začala sametová revoluce.	sedmnáctého listopadu tisíc devět set osmdesát devět začala sametová revoluce.
+cs	Kdo byl Karel IV.?	Kdo byl Karel čtvrtý?
+cs	Karel IV. byl římský císař a český král.	Karel čtvrtý byl římský císař a český král.
+cs	Za vlády Karla IV. vznikl Karlův most.	Za vlády Karla čtvrtého vznikl Karlův most.
+cs	Rudolf II. sídlil v Praze.	Rudolf druhý sídlil v Praze.
+cs	Přemysl Otakar II. padl v bitvě na Moravském poli v roce 1278.	Přemysl Otakar druhý padl v bitvě na Moravském poli v roce tisíc dvě stě sedmdesát osm.
+cs	Marie Terezie vládla v letech 1740–1780.	Marie Terezie vládla v letech tisíc sedm set čtyřicet až tisíc sedm set osmdesát.
+cs	Josef II. zrušil nevolnictví v roce 1781.	Josef druhý zrušil nevolnictví v roce tisíc sedm set osmdesát jedna.
+cs	Kolik vojáků měl Napoleon u Slavkova?	Kolik vojáků měl Napoleon u Slavkova?
+cs	Bitva u Slavkova proběhla 2. prosince 1805.	Bitva u Slavkova proběhla druhého prosince tisíc osm set pět.
+cs	Kolik nohou má hmyz?	Kolik nohou má hmyz?
+cs	Hmyz má 6 nohou.	Hmyz má šest nohou.
+cs	Pavouk má 8 nohou a 8 očí.	Pavouk má osm nohou a osm očí.
+cs	Kolik srdcí má chobotnice?	Kolik srdcí má chobotnice?
+cs	Chobotnice má 3 srdce.	Chobotnice má tři srdce.
+cs	Kolik zubů má dospělý člověk?	Kolik zubů má dospělý člověk?
+cs	Dospělý člověk má 32 zubů.	Dospělý člověk má třicet dva zubů.
+cs	Kolik kostí má lidské tělo?	Kolik kostí má lidské tělo?
+cs	Jak rychle letí světlo?	Jak rychle letí světlo?
+cs	Světlo letí rychlostí asi 300 000 km/s.	Světlo letí rychlostí asi tři sta tisíc kilometrů/s.
+cs	Kolik váží slon africký?	Kolik váží slon africký?
+cs	Slon africký váží až 6 t.	Slon africký váží až šest tun.
+cs	Kolik litrů krve má člověk?	Kolik litrů krve má člověk?
+cs	Člověk má asi 5 l krve.	Člověk má asi pět litrů krve.
+cs	Kdo vyhrál MS v hokeji 2024?	Kdo vyhrál em es v hokeji dva tisíce dvacet čtyři?
+cs	Česko vyhrálo MS v hokeji 2024 v Praze.	Česko vyhrálo em es v hokeji dva tisíce dvacet čtyři v Praze.
+cs	Finále MS 2024 skončilo 2:0 pro Česko.	Finále em es dva tisíce dvacet čtyři skončilo dva nula pro Česko.
+cs	Kolik gólů dal Jaromír Jágr v NHL?	Kolik gólů dal Jaromír Jágr v en há el?
+cs	Jaromír Jágr dal v NHL 766 gólů.	Jaromír Jágr dal v en há el sedm set šedesát šest gólů.
+cs	Kolik měří fotbalová branka?	Kolik měří fotbalová branka?
+cs	Fotbalová branka je 7,32 m široká a 2,44 m vysoká.	Fotbalová branka je sedm celých třicet dva metru široká a dvě celé čtyřicet čtyři metru vysoká.
+cs	Kdo drží světový rekord na 100 m?	Kdo drží světový rekord na sto metrů?
+cs	Usain Bolt zaběhl 100 m za 9,58 sekundy.	Usain Bolt zaběhl sto metrů za devět celých padesát osm sekundy.
+cs	Emil Zátopek vyhrál v Helsinkách 3 zlaté medaile.	Emil Zátopek vyhrál v Helsinkách tři zlaté medaile.
+cs	Věra Čáslavská získala 7 zlatých olympijských medailí.	Věra Čáslavská získala sedm zlatých olympijských medailí.
+cs	Martina Navrátilová vyhrála Wimbledon 9krát.	Martina Navrátilová vyhrála Wimbledon devětkrát.
+cs	Kolik hráčů má volejbalový tým na hřišti?	Kolik hráčů má volejbalový tým na hřišti?
+cs	Na hřišti je 6 hráčů z každého týmu.	Na hřišti je šest hráčů z každého týmu.
+cs	Kolik trvá hokejová třetina?	Kolik trvá hokejová třetina?
+cs	Hokejová třetina trvá 20 minut čistého času.	Hokejová třetina trvá dvacet minut čistého času.
+cs	Jak dlouhý je basketbalový útok?	Jak dlouhý je basketbalový útok?
+cs	Útok v basketbalu trvá 24 sekund.	Útok v basketbalu trvá dvacet čtyři sekund.
+cs	Kolik stojí známka na dopis?	Kolik stojí známka na dopis?
+cs	Známka stojí 27 Kč.	Známka stojí dvacet sedm korun.
+cs	Lístek do kina stojí 180,- Kč.	Lístek do kina stojí sto osmdesát korun.
+cs	Cena je 1 299 Kč.	Cena je tisíc dvě stě devadesát devět korun.
+cs	Cena je 2.499 Kč včetně DPH.	Cena je dva tisíce čtyři sta devadesát devět korun včetně dé pé há.
+cs	Kolik je 1 € v korunách?	Kolik je jedno euro v korunách?
+cs	Euro stojí asi 25 Kč.	Euro stojí asi dvacet pět korun.
+cs	Dolar stál 23,50 Kč.	Dolar stál dvacet tři korun padesát.
+cs	Kolik eur stojí pivo v Mnichově?	Kolik eur stojí pivo v Mnichově?
+cs	Pivo na Oktoberfestu stojí 15 €.	Pivo na Oktoberfestu stojí patnáct eur.
+cs	Kolik GB má DVD?	Kolik gigabajtů má dé vé dé?
+cs	DVD pojme 4,7 GB dat.	dé vé dé pojme čtyři celé sedm gigabajtu dat.
+cs	Disketa měla kapacitu 1,44 MB.	Disketa měla kapacitu jedna celá čtyřicet čtyři megabajtu.
+cs	Kolik W má rychlovarná konvice?	Kolik wattů má rychlovarná konvice?
+cs	Konvice má příkon 2000 W.	Konvice má příkon dva tisíce wattů.
+cs	Kolik voltů je v zásuvce?	Kolik voltů je v zásuvce?
+cs	V zásuvce je 230 V.	V zásuvce je dvě stě třicet voltů.
+cs	Kolik hektarů má Šumava?	Kolik hektarů má Šumava?
+cs	Národní park Šumava má rozlohu 680 km².	Národní park Šumava má rozlohu šest set osmdesát čtverečních kilometrů.
+cs	Rozloha Česka je 78 871 km².	Rozloha Česka je sedmdesát osm tisíc osm set sedmdesát jedna čtverečních kilometrů.
+cs	Kolik krajů má Česko?	Kolik krajů má Česko?
+cs	Česko má 14 krajů.	Česko má čtrnáct krajů.
+cs	Kolik obcí má Česko?	Kolik obcí má Česko?
+cs	Česko má přes 6 250 obcí.	Česko má přes šest tisíc dvě stě padesát obcí.
+cs	Praha má asi 1,3 mil. obyvatel.	Praha má asi jedna celá tři milionu obyvatel.
+cs	Brno má přes 380 tis. obyvatel.	Brno má přes tři sta osmdesát tisíc obyvatel.
+cs	Na Zemi žije přes 8 mld. lidí.	Na Zemi žije přes osm miliard lidí.
+cs	Kdo namaloval Monu Lisu?	Kdo namaloval Monu Lisu?
+cs	Mona Lisa visí v Louvru od roku 1797.	Mona Lisa visí v Louvru od roku tisíc sedm set devadesát sedm.
+cs	Kdo vynalezl žárovku?	Kdo vynalezl žárovku?
+cs	Edison si nechal patentovat žárovku v r. 1880.	Edison si nechal patentovat žárovku v roce tisíc osm set osmdesát.
+cs	Kdo objevil penicilin?	Kdo objevil penicilin?
+cs	Alexander Fleming objevil penicilin v roce 1928.	Alexander Fleming objevil penicilin v roce tisíc devět set dvacet osm.
+cs	Kolik je π na dvě desetinná místa?	Kolik je π na dvě desetinná místa?
+cs	Číslo π je přibližně 3,14.	Číslo π je přibližně tři celé čtrnáct.
+cs	Kolik je odmocnina ze 144?	Kolik je odmocnina ze sto čtyřicet čtyři?
+cs	Odmocnina ze 144 je 12.	Odmocnina ze sto čtyřicet čtyři je dvanáct.
+cs	Kolik je 2⁸?	Kolik je dva na osmou?
+cs	2¹⁰ je 1024.	dva na desátou je tisíc dvacet čtyři.
+cs	Plocha čtverce o straně 5 cm je 25 cm².	Plocha čtverce o straně pět centimetrů je dvacet pět čtverečních centimetrů.
+cs	Objem krychle o hraně 2 m je 8 m³.	Objem krychle o hraně dva metry je osm krychlových metrů.
+cs	Kolik je 7 + 8 · 2?	Kolik je sedm plus osm krát dva?
+cs	Výsledek 7 + 8 · 2 je 23.	Výsledek sedm plus osm krát dva je dvacet tři.
+cs	Je 0,5 víc než 1/3?	Je nula celých pět víc než jedna třetina?
+cs	Polovina z 50 je 25.	Polovina z padesát je dvacet pět.
+cs	Kdy byl založen Spotify?	Kdy byl založen Spotify?
+cs	Spotify vznikl v roce 2006 ve Švédsku.	Spotify vznikl v roce dva tisíce šest ve Švédsku.
+cs	Kdy vyšel první iPhone?	Kdy vyšel první iPhone?
+cs	První iPhone vyšel 29. června 2007.	První iPhone vyšel dvacátého devátého června dva tisíce sedm.
+cs	Windows 95 vyšly v srpnu 1995.	Windows devadesát pět vyšly v srpnu tisíc devět set devadesát pět.
+cs	Kdo založil firmu Microsoft?	Kdo založil firmu Microsoft?
+cs	Bill Gates a Paul Allen založili Microsoft v roce 1975.	Bill Gates a Paul Allen založili Microsoft v roce tisíc devět set sedmdesát pět.
+cs	Kolik bitů má bajt?	Kolik bitů má bajt?
+cs	Kdo zpívá píseň Holubí dům?	Kdo zpívá píseň Holubí dům?
+cs	Holubí dům zpívá Jiří Schelinger.	Holubí dům zpívá Jiří Schelinger.
+cs	Kdo napsal Švejka?	Kdo napsal Švejka?
+cs	Jaroslav Hašek napsal Osudy dobrého vojáka Švejka za světové války.	Jaroslav Hašek napsal Osudy dobrého vojáka Švejka za světové války.
+cs	Ve kterém století žil Jan Hus?	Ve kterém století žil Jan Hus?
+cs	Jan Hus byl upálen 6. 7. 1415 v Kostnici.	Jan Hus byl upálen šestého sedmého tisíc čtyři sta patnáct v Kostnici.
+cs	Ve 14. století vládli Lucemburkové.	Ve čtrnáctém století vládli Lucemburkové.
+cs	V 19. století proběhlo národní obrození.	V devatenáctém století proběhlo národní obrození.
+cs	Ve 20. letech 20. století vznikla první republika.	Ve dvacátých letech dvacátého století vznikla první republika.
+cs	V 60. letech vládl v Československu Novotný.	V šedesátých letech vládl v Československu Novotný.
+cs	Pražské jaro skončilo 21. srpna 1968.	Pražské jaro skončilo dvacátého prvního srpna tisíc devět set šedesát osm.
+cs	Kolik let trvala stoletá válka?	Kolik let trvala stoletá válka?
+cs	Stoletá válka trvala 116 let.	Stoletá válka trvala sto šestnáct let.
+cs	Kolik lidí bylo na Měsíci?	Kolik lidí bylo na Měsíci?
+cs	Na Měsíci bylo 12 lidí.	Na Měsíci bylo dvanáct lidí.
+cs	Apollo 11 přistálo na Měsíci 20. 7. 1969.	Apollo jedenáct přistálo na Měsíci dvacátého sedmého tisíc devět set šedesát devět.
+cs	Neil Armstrong vystoupil na Měsíc jako 1. člověk.	Neil Armstrong vystoupil na Měsíc jako první člověk.
+cs	Jurij Gagarin letěl do vesmíru 12. 4. 1961.	Jurij Gagarin letěl do vesmíru dvanáctého čtvrtého tisíc devět set šedesát jedna.
+cs	Vladimír Remek letěl do vesmíru v roce 1978.	Vladimír Remek letěl do vesmíru v roce tisíc devět set sedmdesát osm.
+cs	Kolik planet má Sluneční soustava?	Kolik planet má Sluneční soustava?
+cs	Sluneční soustava má 8 planet.	Sluneční soustava má osm planet.
+cs	Jupiter má přes 90 měsíců.	Jupiter má přes devadesát měsíců.
+cs	Vzdálenost Země od Slunce je 150 mil. km.	Vzdálenost Země od Slunce je sto padesát milionů kilometrů.
+cs	Měsíc je od Země vzdálen 384 400 km.	Měsíc je od Země vzdálen tři sta osmdesát čtyři tisíc čtyři sta kilometrů.
+cs	Kolik dní má přestupný rok?	Kolik dní má přestupný rok?
+cs	Přestupný rok má 366 dní.	Přestupný rok má tři sta šedesát šest dní.
+cs	Únor má 28 nebo 29 dní.	Únor má dvacet osm nebo dvacet devět dní.
+cs	Kolik hodin má týden?	Kolik hodin má týden?
+cs	Týden má 168 hodin.	Týden má sto šedesát osm hodin.
+cs	Začátek je v 19:30.	Začátek je v devatenáct třicet.
+cs	Kvíz začíná v 18.00 a končí ve 21.30.	Kvíz začíná v osmnáct hodin a končí ve dvacet jedna třicet.
+cs	Otevřeno je od 9 do 17 hodin.	Otevřeno je od devět do sedmnáct hodin.
+cs	Přestávka bude 15 min.	Přestávka bude patnáct minut.
+cs	Na odpověď máte 30 sekund.	Na odpověď máte třicet sekund.
+cs	Kolo 1: Historie	Kolo jedna: Historie
+cs	Kolo 2: Zeměpis	Kolo dva: Zeměpis
+cs	3. kolo: Sport	třetí kolo: Sport
+cs	Otázka 5	Otázka pět
+cs	Otázka č. 12	Otázka číslo dvanáct
+cs	Bonusová otázka za 2 body	Bonusová otázka za dva body
+cs	Za správnou odpověď získáte 1 bod.	Za správnou odpověď získáte jeden bod.
+cs	Každá správná odpověď = 2 body.	Každá správná odpověď rovná se dva body.
+cs	Tým s nejvíce body vyhrává.	Tým s nejvíce body vyhrává.
+cs	Po 3. kole vede tým Mozkomoři s 25 body.	Po třetím kole vede tým Mozkomoři s dvacet pět body.
+cs	Pořadí po 2. kole: 1. Mozkomoři, 2. Kvízoví, 3. Bažanti.	Pořadí po druhém kole: jedna. Mozkomoři, dva. Kvízoví, tři. Bažanti.
+cs	Na 1. místě je tým Bažanti.	Na prvním místě je tým Bažanti.
+cs	Vítěz získá poukaz na 1 000 Kč.	Vítěz získá poukaz na tisíc korun.
+cs	Startovné je 50 Kč za osobu.	Startovné je padesát korun za osobu.
+cs	Tým může mít max. 6 členů.	Tým může mít max. šest členů.
+cs	Mobilní telefony prosím vypněte.	Mobilní telefony prosím vypněte.
+cs	Kolik je hodin, když velká ručička ukazuje na 12 a malá na 3?	Kolik je hodin, když velká ručička ukazuje na dvanáct a malá na tři?
+cs	Ve kterém městě stojí Eiffelova věž?	Ve kterém městě stojí Eiffelova věž?
+cs	Eiffelova věž je vysoká 330 m.	Eiffelova věž je vysoká tři sta třicet metrů.
+cs	Eiffelova věž byla dostavěna v r. 1889.	Eiffelova věž byla dostavěna v roce tisíc osm set osmdesát devět.
+cs	Socha svobody stojí v New Yorku od roku 1886.	Socha svobody stojí v New Yorku od roku tisíc osm set osmdesát šest.
+cs	Kolik pater má Burdž Chalífa?	Kolik pater má Burdž Chalífa?
+cs	Burdž Chalífa má 163 pater a měří 828 m.	Burdž Chalífa má sto šedesát tři pater a měří osm set dvacet osm metrů.
+cs	Velká čínská zeď je dlouhá přes 21 000 km.	Velká čínská zeď je dlouhá přes dvacet jedna tisíc kilometrů.
+cs	Amazonka je dlouhá asi 6 400 km.	Amazonka je dlouhá asi šest tisíc čtyři sta kilometrů.
+cs	Nil měří 6 650 km.	Nil měří šest tisíc šest set padesát kilometrů.
+cs	Bajkal je hluboký 1 642 m.	Bajkal je hluboký tisíc šest set čtyřicet dva metrů.
+cs	Mariánský příkop je hluboký skoro 11 km.	Mariánský příkop je hluboký skoro jedenáct kilometrů.
+cs	Kolik států má USA?	Kolik států má ú es á?
+cs	USA mají 50 států.	ú es á mají padesát států.
+cs	Kolik členů má EU?	Kolik členů má é ú?
+cs	EU má 27 členských států.	é ú má dvacet sedm členských států.
+cs	OSN vznikla v roce 1945.	ó es en vznikla v roce tisíc devět set čtyřicet pět.
+cs	NATO vzniklo 4. dubna 1949.	NATO vzniklo čtvrtého dubna tisíc devět set čtyřicet devět.
+cs	ČR vstoupila do NATO v r. 1999 a do EU v r. 2004.	čé er vstoupila do NATO v roce tisíc devět set devadesát devět a do é ú v roce dva tisíce čtyři.
+cs	Hlavním městem SRN je Berlín.	Hlavním městem es er en je Berlín.
+cs	Kdo vede ODS?	Kdo vede ó dé es?
+cs	ČEZ je největší energetická firma v ČR.	ČEZ je největší energetická firma v čé er.
+cs	ČT 24 vysílá zprávy nonstop.	čé té dvacet čtyři vysílá zprávy nonstop.
+cs	Na ČT 2 běží dokumenty.	Na čé té dva běží dokumenty.
+cs	Rádio Impuls vysílá na 98,4 MHz.	Rádio Impuls vysílá na devadesát osm celých čtyři MHz.
+cs	Kdo hraje v seriálu Most!?	Kdo hraje v seriálu Most!?
+cs	Film Pelíšky natočil Jan Hřebejk v roce 1999.	Film Pelíšky natočil Jan Hřebejk v roce tisíc devět set devadesát devět.
+cs	Pelíšky mají 116 min.	Pelíšky mají sto šestnáct minut.
+cs	Kolik dílů má seriál Návštěvníci?	Kolik dílů má seriál Návštěvníci?
+cs	Návštěvníci mají 15 dílů.	Návštěvníci mají patnáct dílů.
+cs	Star Wars: Epizoda IV vyšla v roce 1977.	Star Wars: Epizoda čtyři vyšla v roce tisíc devět set sedmdesát sedm.
+cs	Rocky IV měl premiéru v roce 1985.	Rocky čtyři měl premiéru v roce tisíc devět set osmdesát pět.
+cs	Kolikátý díl Harryho Pottera je Ohnivý pohár?	Kolikátý díl Harryho Pottera je Ohnivý pohár?
+cs	Ohnivý pohár je 4. díl série.	Ohnivý pohár je čtvrtý díl série.
+cs	Pán prstenů má 3 díly.	Pán prstenů má tři díly.
+cs	Kdo hrál Jamese Bonda v 60. letech?	Kdo hrál Jamese Bonda v šedesátých letech?
+cs	Sean Connery hrál Bonda v 6 filmech.	Sean Connery hrál Bonda v šest filmech.
+cs	Kdo napsal Hamleta?	Kdo napsal Hamleta?
+cs	Shakespeare napsal Hamleta kolem roku 1600.	Shakespeare napsal Hamleta kolem roku tisíc šest set.
+cs	Kdo složil 9. symfonii?	Kdo složil devátý symfonii?
+cs	Beethoven složil 9 symfonií.	Beethoven složil devět symfonií.
+cs	Mozart zemřel ve 35 letech.	Mozart zemřel ve třicet pět letech.
+cs	Mozart žil v letech 1756–1791.	Mozart žil v letech tisíc sedm set padesát šest až tisíc sedm set devadesát jedna.
+cs	Kolik strun má kytara?	Kolik strun má kytara?
+cs	Klasická kytara má 6 strun.	Klasická kytara má šest strun.
+cs	Klavír má 88 kláves.	Klavír má osmdesát osm kláves.
+cs	Kolik hráčů je v orchestru?	Kolik hráčů je v orchestru?
+cs	Jaký je chemický vzorec vody?	Jaký je chemický vzorec vody?
+cs	Voda je H₂O.	Voda je H₂O.
+cs	Oxid uhličitý je CO₂.	Oxid uhličitý je CO₂.
+cs	Kuchyňská sůl je NaCl.	Kuchyňská sůl je NaCl.
+cs	Jaké je pH čisté vody?	Jaké je pH čisté vody?
+cs	Čistá voda má pH 7.	Čistá voda má pH sedm.
+cs	Kolik protonů má uhlík?	Kolik protonů má uhlík?
+cs	Uhlík má 6 protonů.	Uhlík má šest protonů.
+cs	Zlato má značku Au a protonové číslo 79.	Zlato má značku Au a protonové číslo sedmdesát devět.
+cs	Železo taje při 1 538 °C.	Železo taje při tisíc pět set třicet osm stupňů Celsia.
+cs	Kolik je 1 km v metrech?	Kolik je jeden kilometr v metrech?
+cs	1 km = 1000 m.	jeden kilometr rovná se tisíc metrů.
+cs	1 míle je 1,609 km.	jedna míle je jedna celá šest set devět kilometru.
+cs	1 palec je 2,54 cm.	jedna palec je dvě celé padesát čtyři centimetru.
+cs	1 libra je asi 0,45 kg.	jedna libra je asi nula celých čtyřicet pět kilogramu.
+cs	Kolik dkg je 1 kg?	Kolik dekagramů je jeden kilogram?
+cs	1 kg je 100 dkg.	jeden kilogram je sto dekagramů.
+cs	Recept: 250 g mouky, 2 vejce a 3 dl mléka.	Recept: dvě stě padesát gramů mouky, dva vejce a tři decilitry mléka.
+cs	Přidejte 1 lžíci cukru a 2 lžíce oleje.	Přidejte jedna lžíci cukru a dva lžíce oleje.
+cs	Pečte 45 min při 180 °C.	Pečte čtyřicet pět minut při sto osmdesát stupňů Celsia.
+cs	Kolik kalorií má banán?	Kolik kalorií má banán?
+cs	Banán má asi 90 kcal.	Banán má asi devadesát kcal.
+cs	Kdo vyhrál Tour de France nejvíckrát?	Kdo vyhrál Tour de France nejvíckrát?
+cs	Kolik etap má Tour de France?	Kolik etap má Tour de France?
+cs	Tour de France má 21 etap.	Tour de France má dvacet jedna etap.
+cs	Kdo vyhrál Wimbledon v roce 1998?	Kdo vyhrál Wimbledon v roce tisíc devět set devadesát osm?
+cs	Jana Novotná vyhrála Wimbledon v r. 1998.	Jana Novotná vyhrála Wimbledon v roce tisíc devět set devadesát osm.
+cs	Petra Kvitová vyhrála Wimbledon 2× (2011 a 2014).	Petra Kvitová vyhrála Wimbledon dva krát (dva tisíce jedenáct a dva tisíce čtrnáct).
+cs	Kolik setů se hraje ve finále Wimbledonu mužů?	Kolik setů se hraje ve finále Wimbledonu mužů?
+cs	Hraje se na 3 vítězné sety.	Hraje se na tři vítězné sety.
+cs	Lehečka vyhrál 7:6, 6:4.	Lehečka vyhrál sedm šest, šest čtyři.
+cs	Finále skončilo 3:2 po nájezdech.	Finále skončilo tři dva po nájezdech.
+cs	Sparta porazila Slavii 2:1.	Sparta porazila Slavii dva jedna.
+cs	Zápas skončil remízou 1:1.	Zápas skončil remízou jedna jedna.
+cs	V poločase byl stav 0:0.	V poločase byl stav nula:nula.
+cs	Kolik týmů hraje v Chance lize?	Kolik týmů hraje v Chance lize?
+cs	V Chance lize hraje 16 týmů.	V Chance lize hraje šestnáct týmů.
+cs	Sezóna 2023/24 skončila titulem Sparty.	Sezóna dva tisíce dvacet tři/dvacet čtyři skončila titulem Sparty.
+cs	Kolikrát vyhrál Jágr Stanley Cup?	Kolikrát vyhrál Jágr Stanley Cup?
+cs	Jágr vyhrál Stanley Cup 2krát.	Jágr vyhrál Stanley Cup dvakrát.
+cs	Hašek chytal v Naganu 1998.	Hašek chytal v Naganu tisíc devět set devadesát osm.
+cs	Nagano 1998: Česko porazilo Rusko 1:0.	Nagano tisíc devět set devadesát osm: Česko porazilo Rusko jedna nula.
+cs	Kdo dal gól ve finále v Naganu?	Kdo dal gól ve finále v Naganu?
+cs	Gól dal Petr Svoboda ve 49. minutě.	Gól dal Petr Svoboda ve čtyřicáté deváté minutě.
+cs	Sleva 20 % z ceny 500 Kč je 100 Kč.	Sleva dvacet procent z ceny pět set korun je sto korun.
+cs	Úrok 3,5 % ročně.	Úrok tři celé pět procenta ročně.
+cs	Inflace v roce 2022 byla 15,1 %.	Inflace v roce dva tisíce dvacet dva byla patnáct celých jedna procenta.
+cs	Nezaměstnanost klesla na 2,6 %.	Nezaměstnanost klesla na dvě celé šest procenta.
+cs	HDP vzrostl o 0,2 %.	há dé pé vzrostl o nula celých dva procenta.
+csL	Kdo napsal Babičku?;;Božena Němcová;;Karel Čapek;;Alois Jirásek;;Jan Neruda	Kdo napsal Babičku? | Á. | Božena Němcová. | Bé. | Karel Čapek. | Cé. | Alois Jirásek. | Dé. | Jan Neruda.
+csL	Kolik je 7 × 8?;;54;;56;;63;;48	Kolik je sedm krát osm? | Á. | padesát čtyři. | Bé. | padesát šest. | Cé. | šedesát tři. | Dé. | čtyřicet osm.
+csL	Ve kterém roce vzniklo Československo?;;1914;;1918;;1920;;1938	Ve kterém roce vzniklo Československo? | Á. | tisíc devět set čtrnáct. | Bé. | tisíc devět set osmnáct. | Cé. | tisíc devět set dvacet. | Dé. | tisíc devět set třicet osm.
+csL	Kolik nohou má pavouk?;;6;;8;;10;;12	Kolik nohou má pavouk? | Á. | šest. | Bé. | osm. | Cé. | deset. | Dé. | dvanáct.
+csL	Které město je hlavním městem Austrálie?;;Sydney;;Melbourne;;Canberra;;Perth	Které město je hlavním městem Austrálie? | Á. | Sydney. | Bé. | Melbourne. | Cé. | Canberra. | Dé. | Perth.
+csL	Jak vysoká je Sněžka?;;1 603 m;;1 492 m;;1 215 m;;2 655 m	Jak vysoká je Sněžka? | Á. | tisíc šest set tři metrů. | Bé. | tisíc čtyři sta devadesát dva metrů. | Cé. | tisíc dvě stě patnáct metrů. | Dé. | dva tisíce šest set padesát pět metrů.
+csL	Kolik stojí známka?;;17 Kč;;27 Kč;;35 Kč;;42 Kč	Kolik stojí známka? | Á. | sedmnáct korun. | Bé. | dvacet sedm korun. | Cé. | třicet pět korun. | Dé. | čtyřicet dva korun.
+csL	Kdo byl 1. prezident ČR?;;Václav Havel;;Václav Klaus;;Miloš Zeman;;T. G. Masaryk	Kdo byl první prezident čé er? | Á. | Václav Havel. | Bé. | Václav Klaus. | Cé. | Miloš Zeman. | Dé. | té gé Masaryk.
+csL	Kdy začala 2. světová válka?;;1. 9. 1939;;28. 7. 1914;;22. 6. 1941;;7. 12. 1941	Kdy začala druhá světová válka? | Á. | prvního devátého tisíc devět set třicet devět. | Bé. | dvacátého osmého sedmého tisíc devět set čtrnáct. | Cé. | dvacátého druhého šestého tisíc devět set čtyřicet jedna. | Dé. | sedmého dvanáctého tisíc devět set čtyřicet jedna.
+csL	Kolik je 15 % z 200?;;15;;20;;30;;45	Kolik je patnáct procent z dvě stě? | Á. | patnáct. | Bé. | dvacet. | Cé. | třicet. | Dé. | čtyřicet pět.
+csL	Jaký je vzorec vody?;;H₂O;;CO₂;;NaCl;;O₂	Jaký je vzorec vody? | Á. | H₂O. | Bé. | CO₂. | Cé. | NaCl. | Dé. | O₂.
+csL	Kdo vládl za vzniku Karlova mostu?;;Karel IV.;;Václav IV.;;Rudolf II.;;Přemysl Otakar II.	Kdo vládl za vzniku Karlova mostu? | Á. | Karel čtvrtý. | Bé. | Václav čtvrtý. | Cé. | Rudolf druhý. | Dé. | Přemysl Otakar druhý.
+csL	Který panovník byl „otcem vlasti“?;;Karel IV.;;Jiří z Poděbrad;;Josef II.;;Marie Terezie	Který panovník byl „otcem vlasti“? | Á. | Karel čtvrtý. | Bé. | Jiří z Poděbrad. | Cé. | Josef druhý. | Dé. | Marie Terezie.
+csL	Kolik planet má Sluneční soustava?;;7;;8;;9;;10	Kolik planet má Sluneční soustava? | Á. | sedm. | Bé. | osm. | Cé. | devět. | Dé. | deset.
+csL	Kde leží Machu Picchu?;;v Peru;;v Chile;;v Bolívii;;v Mexiku	Kde leží Machu Picchu? | Á. | v Peru. | Bé. | v Chile. | Cé. | v Bolívii. | Dé. | v Mexiku.
+csL	Jaký je nejdelší řeka světa?;;Nil;;Amazonka;;Jang-c’-ťiang;;Mississippi	Jaký je nejdelší řeka světa? | Á. | Nil. | Bé. | Amazonka. | Cé. | Jang-c’-ťiang. | Dé. | Mississippi.
+csL	Kolik minut trvá fotbalový zápas?;;60 min;;80 min;;90 min;;120 min	Kolik minut trvá fotbalový zápas? | Á. | šedesát minut. | Bé. | osmdesát minut. | Cé. | devadesát minut. | Dé. | sto dvacet minut.
+csL	Kolik je 2⁵?;;10;;16;;25;;32	Kolik je dva na pátou? | Á. | deset. | Bé. | šestnáct. | Cé. | dvacet pět. | Dé. | třicet dva.
+csL	Kolik stupňů má trojúhelník?;;90°;;180°;;270°;;360°	Kolik stupňů má trojúhelník? | Á. | devadesát stupňů. | Bé. | sto osmdesát stupňů. | Cé. | dvě stě sedmdesát stupňů. | Dé. | tři sta šedesát stupňů.
+csL	Při jaké teplotě mrzne voda?;;0 °C;;-10 °C;;4 °C;;32 °C	Při jaké teplotě mrzne voda? | Á. | nula stupňů Celsia. | Bé. | minus deset stupňů Celsia. | Cé. | čtyři stupně Celsia. | Dé. | třicet dva stupňů Celsia.
+csL	Kolik je ½ ze 100?;;25;;50;;75;;100	Kolik je půl ze sto? | Á. | dvacet pět. | Bé. | padesát. | Cé. | sedmdesát pět. | Dé. | sto.
+csL	Který film natočil Miloš Forman?;;Amadeus;;Kolja;;Obecná škola;;Pelíšky	Který film natočil Miloš Forman? | Á. | Amadeus. | Bé. | Kolja. | Cé. | Obecná škola. | Dé. | Pelíšky.
+csL	Kolik dílů má Pán prstenů?;;2;;3;;4;;5	Kolik dílů má Pán prstenů? | Á. | dva. | Bé. | tři. | Cé. | čtyři. | Dé. | pět.
+csL	Kdo hrál Bonda nejdéle?;;Sean Connery;;Roger Moore;;Daniel Craig;;Pierce Brosnan	Kdo hrál Bonda nejdéle? | Á. | Sean Connery. | Bé. | Roger Moore. | Cé. | Daniel Craig. | Dé. | Pierce Brosnan.
+csL	Ve kterém století žil Jan Hus?;;13. století;;14. století;;15. století;;16. století	Ve kterém století žil Jan Hus? | Á. | třinácté století. | Bé. | čtrnácté století. | Cé. | patnácté století. | Dé. | šestnácté století.
+csL	Kdo složil Mou vlast?;;Antonín Dvořák;;Bedřich Smetana;;Leoš Janáček;;Bohuslav Martinů	Kdo složil Mou vlast? | Á. | Antonín Dvořák. | Bé. | Bedřich Smetana. | Cé. | Leoš Janáček. | Dé. | Bohuslav Martinů.
+csL	Jaké je hlavní město Slovenska?;;Bratislava;;Košice;;Žilina;;Nitra	Jaké je hlavní město Slovenska? | Á. | Bratislava. | Bé. | Košice. | Cé. | Žilina. | Dé. | Nitra.
+csL	Kolik krajů má ČR?;;13;;14;;15;;16	Kolik krajů má čé er? | Á. | třináct. | Bé. | čtrnáct. | Cé. | patnáct. | Dé. | šestnáct.
+csL	Co znamená zkratka EU?;;Evropská unie;;Evropský úřad;;Euro unie;;Evropská úmluva	Co znamená zkratka é ú? | Á. | Evropská unie. | Bé. | Evropský úřad. | Cé. | Euro unie. | Dé. | Evropská úmluva.
+csL	Kdy padla Berlínská zeď?;;9. listopadu 1989;;17. listopadu 1989;;3. října 1990;;1. ledna 1993	Kdy padla Berlínská zeď? | Á. | devátého listopadu tisíc devět set osmdesát devět. | Bé. | sedmnáctého listopadu tisíc devět set osmdesát devět. | Cé. | třetího října tisíc devět set devadesát. | Dé. | prvního ledna tisíc devět set devadesát tři.
+csL	Kolik hráčů má hokejový tým na ledě?;;4;;5;;6;;7	Kolik hráčů má hokejový tým na ledě? | Á. | čtyři. | Bé. | pět. | Cé. | šest. | Dé. | sedm.
+csL	Kdo vyhrál Wimbledon 1998?;;Jana Novotná;;Martina Hingis;;Steffi Graf;;Petra Kvitová	Kdo vyhrál Wimbledon tisíc devět set devadesát osm? | Á. | Jana Novotná. | Bé. | Martina Hingis. | Cé. | Steffi Graf. | Dé. | Petra Kvitová.
+csL	Jaká je rychlost světla?;;300 000 km/s;;150 000 km/s;;30 000 km/s;;1 000 000 km/s	Jaká je rychlost světla? | Á. | tři sta tisíc kilometrů/s. | Bé. | sto padesát tisíc kilometrů/s. | Cé. | třicet tisíc kilometrů/s. | Dé. | milion kilometrů/s.
+csL	Kolik dní má přestupný rok?;;364;;365;;366;;367	Kolik dní má přestupný rok? | Á. | tři sta šedesát čtyři. | Bé. | tři sta šedesát pět. | Cé. | tři sta šedesát šest. | Dé. | tři sta šedesát sedm.
+csL	Kdy je Štědrý den?;;24. prosince;;25. prosince;;26. prosince;;31. prosince	Kdy je Štědrý den? | Á. | dvacátého čtvrtého prosince. | Bé. | dvacátého pátého prosince. | Cé. | dvacátého šestého prosince. | Dé. | třicátého prvního prosince.
+csL	Kolik je 0,25 jako zlomek?;;1/2;;1/3;;1/4;;1/5	Kolik je nula celých dvacet pět jako zlomek? | Á. | půl. | Bé. | jedna třetina. | Cé. | jedna čtvrtina. | Dé. | jedna/pět.
+csL	Jaké číslo je π zaokrouhleno?;;3,14;;2,72;;1,41;;1,62	Jaké číslo je π zaokrouhleno? | Á. | tři celé čtrnáct. | Bé. | dvě celé sedmdesát dva. | Cé. | jedna celá čtyřicet jedna. | Dé. | jedna celá šedesát dva.
+csL	Kolik eur stojí pivo?;;3 €;;5 €;;10 €;;15 €	Kolik eur stojí pivo? | Á. | tři eura. | Bé. | pět eur. | Cé. | deset eur. | Dé. | patnáct eur.
+csL	Kolik GB má DVD?;;0,7 GB;;4,7 GB;;25 GB;;50 GB	Kolik gigabajtů má dé vé dé? | Á. | nula celých sedm gigabajtu. | Bé. | čtyři celé sedm gigabajtu. | Cé. | dvacet pět gigabajtů. | Dé. | padesát gigabajtů.
+csL	Který tým vyhrál MS 2024?;;Česko;;Švýcarsko;;Kanada;;Švédsko	Který tým vyhrál em es dva tisíce dvacet čtyři? | Á. | Česko. | Bé. | Švýcarsko. | Cé. | Kanada. | Dé. | Švédsko.
+csL	Jak skončilo finále MS 2024?;;1:0;;2:0;;3:2;;4:1	Jak skončilo finále em es dva tisíce dvacet čtyři? | Á. | jedna:nula. | Bé. | dva:nula. | Cé. | tři:dva. | Dé. | čtyři:jedna.
+csL	Kdo dal gól v Naganu?;;Petr Svoboda;;Jaromír Jágr;;Robert Reichel;;Dominik Hašek	Kdo dal gól v Naganu? | Á. | Petr Svoboda. | Bé. | Jaromír Jágr. | Cé. | Robert Reichel. | Dé. | Dominik Hašek.
+csL	Které zvíře je savec?;;velryba;;žralok;;tuňák;;losos	Které zvíře je savec? | Á. | velryba. | Bé. | žralok. | Cé. | tuňák. | Dé. | losos.
+csL	Která barva vznikne smícháním modré a žluté?;;zelená;;fialová;;oranžová;;hnědá	Která barva vznikne smícháním modré a žluté? | Á. | zelená. | Bé. | fialová. | Cé. | oranžová. | Dé. | hnědá.
+csL	Je rajče ovoce?;;ano;;ne	Je rajče ovoce? | Á. | ano. | Bé. | ne.
+csL	Pravda, nebo lež: Slunce je hvězda.;;pravda;;lež	Pravda, nebo lež: Slunce je hvězda. | Á. | pravda. | Bé. | lež.
+enL	What is the capital of Canada?;;Toronto;;Ottawa;;Vancouver;;Montreal	What is the capital of Canada? | A. | Toronto. | B. | Ottawa. | C. | Vancouver. | D. | Montreal.
+enL	How many legs does a spider have?;;6;;8;;10;;12	How many legs does a spider have? | A. | six. | B. | eight. | C. | ten. | D. | twelve.
+enL	Who wrote Hamlet?;;Charles Dickens;;William Shakespeare;;Jane Austen;;Mark Twain	Who wrote Hamlet? | A. | Charles Dickens. | B. | William Shakespeare. | C. | Jane Austen. | D. | Mark Twain.
+enL	When did World War II end?;;1943;;1944;;1945;;1946	When did World War two end? | A. | nineteen forty-three. | B. | nineteen forty-four. | C. | nineteen forty-five. | D. | nineteen forty-six.
+enL	How tall is Mount Everest?;;8,849 m;;8,611 m;;8,586 m;;8,516 m	How tall is Mount Everest? | A. | eight thousand eight hundred and forty-nine metres. | B. | eight thousand six hundred and eleven metres. | C. | eight thousand five hundred and eighty-six metres. | D. | eight thousand five hundred and sixteen metres.
+enL	What is 12 × 12?;;124;;144;;148;;154	What is twelve times twelve? | A. | one hundred and twenty-four. | B. | one hundred and forty-four. | C. | one hundred and forty-eight. | D. | one hundred and fifty-four.
+enL	Which planet is the largest?;;Mars;;Jupiter;;Saturn;;Neptune	Which planet is the largest? | A. | Mars. | B. | Jupiter. | C. | Saturn. | D. | Neptune.
+enL	What is H₂O?;;salt;;water;;oxygen;;hydrogen	What is H₂O? | A. | salt. | B. | water. | C. | oxygen. | D. | hydrogen.
+enL	How many players in a football team?;;9;;10;;11;;12	How many players in a football team? | A. | nine. | B. | ten. | C. | eleven. | D. | twelve.
+enL	Who painted the Mona Lisa?;;Michelangelo;;Leonardo da Vinci;;Raphael;;Donatello	Who painted the Mona Lisa? | A. | Michelangelo. | B. | Leonardo da Vinci. | C. | Raphael. | D. | Donatello.
+enL	What year did the Titanic sink?;;1905;;1912;;1915;;1920	What year did the Titanic sink? | A. | nineteen oh five. | B. | nineteen twelve. | C. | nineteen fifteen. | D. | nineteen twenty.
+enL	Which king had six wives?;;Henry VIII;;Edward VI;;Richard III;;George III	Which king had six wives? | A. | Henry the eighth. | B. | Edward the sixth. | C. | Richard the third. | D. | George the third.
+enL	What is the boiling point of water?;;90 °C;;100 °C;;110 °C;;120 °C	What is the boiling point of water? | A. | ninety degrees Celsius. | B. | one hundred degrees Celsius. | C. | one hundred and ten degrees Celsius. | D. | one hundred and twenty degrees Celsius.
+enL	How many minutes in 2 hours?;;100;;120;;140;;160	How many minutes in two hours? | A. | one hundred. | B. | one hundred and twenty. | C. | one hundred and forty. | D. | one hundred and sixty.
+enL	Which band sang Yesterday?;;The Beatles;;The Rolling Stones;;Queen;;ABBA	Which band sang Yesterday? | A. | The Beatles. | B. | The Rolling Stones. | C. | Queen. | D. | ABBA.
+enL	What does NASA stand for?;;National Aeronautics and Space Administration;;North American Space Agency;;National Air and Space Agency;;None of these	What does NASA stand for? | A. | National Aeronautics and Space Administration. | B. | North American Space Agency. | C. | National Air and Space Agency. | D. | None of these.
+en	What is the capital of Australia?	What is the capital of Australia?
+en	Canberra became the capital in 1913.	Canberra became the capital in nineteen thirteen.
+en	How many states are in the USA?	How many states are in the USA?
+en	The USA has 50 states.	The USA has fifty states.
+en	Who was the first man on the Moon?	Who was the first man on the Moon?
+en	Neil Armstrong walked on the Moon on July 20, 1969.	Neil Armstrong walked on the Moon on July twenty, nineteen sixty-nine.
+en	Apollo 11 launched on 16 July 1969.	Apollo eleven launched on sixteen July nineteen sixty-nine.
+en	How fast does light travel?	How fast does light travel?
+en	Light travels at about 300,000 km per second.	Light travels at about three hundred thousand kilometres per second.
+en	The speed of sound is 343 m/s.	The speed of sound is three hundred and forty-three metres per second.
+en	Mount Everest is 8,849 m tall.	Mount Everest is eight thousand eight hundred and forty-nine metres tall.
+en	The Nile is about 6,650 km long.	The Nile is about six thousand six hundred and fifty kilometres long.
+en	Who wrote Pride and Prejudice?	Who wrote Pride and Prejudice?
+en	Jane Austen published Pride and Prejudice in 1813.	Jane Austen published Pride and Prejudice in eighteen thirteen.
+en	Which king had six wives?	Which king had six wives?
+en	Henry VIII ruled England from 1509 to 1547.	Henry the eighth ruled England from fifteen oh nine to fifteen forty-seven.
+en	Queen Elizabeth II reigned for 70 years.	Queen Elizabeth the second reigned for seventy years.
+en	Elizabeth II died on 8 September 2022.	Elizabeth the second died on eight September twenty twenty-two.
+en	World War I began in 1914.	World War one began in nineteen fourteen.
+en	World War II ended in 1945.	World War two ended in nineteen forty-five.
+en	The Berlin Wall fell on 9 November 1989.	The Berlin Wall fell on nine November nineteen eighty-nine.
+en	How many bones are in the human body?	How many bones are in the human body?
+en	An adult has 206 bones.	An adult has two hundred and six bones.
+en	What is 15% of 200?	What is fifteen percent of two hundred?
+en	15% of 200 is 30.	fifteen percent of two hundred is thirty.
+en	What is 2 + 2 × 2?	What is two plus two times two?
+en	The answer is 6, not 8.	The answer is six, not eight.
+en	What is the square root of 81?	What is the square root of eighty-one?
+en	The square root of 81 is 9.	The square root of eighty-one is nine.
+en	Pi is about 3.14.	Pi is about three point one four.
+en	Absolute zero is -273.15 °C.	Absolute zero is minus two hundred and seventy-three point one five degrees Celsius.
+en	A marathon is 42.195 km long.	A marathon is forty-two point one nine five kilometres long.
+en	Usain Bolt ran 100 m in 9.58 seconds.	Usain Bolt ran one hundred metres in nine point five eight seconds.
+en	The 2022 World Cup final ended 3-3.	The twenty twenty-two World Cup final ended three to three.
+en	Argentina beat France 4-2 on penalties.	Argentina beat France four to two on penalties.
+en	England won the World Cup in 1966.	England won the World Cup in nineteen sixty-six.
+en	Liverpool won 4-0 at Anfield.	Liverpool won four to zero at Anfield.
+en	The score was 2-1 at half-time.	The score was two to one at half-time.
+en	Federer won Wimbledon 8 times.	Federer won Wimbledon eight times.
+en	Serena Williams won 23 Grand Slam titles.	Serena Williams won twenty-three Grand Slam titles.
+en	Michael Phelps won 23 Olympic gold medals.	Michael Phelps won twenty-three Olympic gold medals.
+en	The Olympics are held every 4 years.	The Olympics are held every four years.
+en	Round 1: History	Round one: History
+en	Round 2: Geography	Round two: Geography
+en	Question 5	Question five
+en	Question 10 is worth 2 points.	Question ten is worth two points.
+en	Each correct answer scores 1 point.	Each correct answer scores one point.
+en	You have 30 seconds to answer.	You have thirty seconds to answer.
+en	The quiz starts at 7:30 pm.	The quiz starts at seven thirty pm.
+en	The break will be 15 minutes.	The break will be fifteen minutes.
+en	Doors open at 6.30 pm.	Doors open at six thirty pm.
+en	Tickets cost £5 per person.	Tickets cost five pounds per person.
+en	The prize is $100.	The prize is one hundred dollars.
+en	The first prize is €500.	The first prize is five hundred euros.
+en	Teams may have up to 6 players.	Teams may have up to six players.
+en	After round 3, the Brainiacs lead with 25 points.	After round three, the Brainiacs lead with twenty-five points.
+en	Dr. Watson was Holmes's friend.	Doctor Watson was Holmes's friend.
+en	Sherlock Holmes lived at 221B Baker Street.	Sherlock Holmes lived at two hundred and twenty-one B Baker Street.
+en	Mr. Bean was played by Rowan Atkinson.	Mister Bean was played by Rowan Atkinson.
+en	Martin Luther King Jr. gave his speech in 1963.	Martin Luther King Junior gave his speech in nineteen sixty-three.
+en	St. Patrick's Day is on 17 March.	Saint Patrick's Day is on seventeen March.
+en	St. Petersburg was once called Leningrad.	Saint Petersburg was once called Leningrad.
+en	Who sang Like a Rolling Stone?	Who sang Like a Rolling Stone?
+en	Bob Dylan released it in 1965.	Bob Dylan released it in nineteen sixty-five.
+en	The Beatles released 13 studio albums.	The Beatles released thirteen studio albums.
+en	Queen's Bohemian Rhapsody is 5 min 55 s long.	Queen's Bohemian Rhapsody is five minutes fifty-five s long.
+en	The iPhone 15 came out in 2023.	The iPhone fifteen came out in twenty twenty-three.
+en	Windows 11 was released in 2021.	Windows eleven was released in twenty twenty-one.
+en	A byte has 8 bits.	A byte has eight bits.
+en	A DVD holds 4.7 GB.	A DVD holds four point seven gigabytes.
+en	The 1980s gave us the Walkman.	The nineteen eighties gave us the Walkman.
+en	In the '90s grunge was popular.	In the 'nineties grunge was popular.
+en	She was in her 20s when she won.	She was in her twenties when she won.
+en	He scored 3 goals in 10 minutes.	He scored three goals in ten minutes.
+en	The film runs for 2 h 15 min.	The film runs for two hours fifteen minutes.
+en	The Eiffel Tower is 330 m tall.	The Eiffel Tower is three hundred and thirty metres tall.
+en	The Great Wall is over 21,000 km long.	The Great Wall is over twenty-one thousand kilometres long.
+en	Tokyo has about 14 million people.	Tokyo has about fourteen million people.
+en	India has over 1.4 billion people.	India has over one point four billion people.
+en	The Earth is about 4.5 billion years old.	The Earth is about four point five billion years old.
+en	The Moon is 384,400 km away.	The Moon is three hundred and eighty-four thousand four hundred kilometres away.
+en	UNESCO was founded in 1945.	UNESCO was founded in nineteen forty-five.
+en	The FBI was founded in 1908.	The FBI was founded in nineteen oh eight.
+en	The BBC began broadcasting in 1922.	The BBC began broadcasting in nineteen twenty-two.
+en	NATO has 32 members.	NATO has thirty-two members.
+en	WHO IS THE PRIME MINISTER OF THE UK?	Who is the prime minister of the UK?
+en	ROUND 3: MUSIC	Round three: music
+en	FINAL ROUND	Final round
+en	WHICH COUNTRY WON THE 2018 WORLD CUP?	Which country won the twenty eighteen world cup?
+cs	KOLO 1: HISTORIE	Kolo jedna: historie
+cs	KOLO 2: ZEMĚPIS A PŘÍRODA	Kolo dva: zeměpis a příroda
+cs	3. KOLO: SPORT	třetí kolo: sport
+cs	FINÁLOVÉ KOLO	Finálové kolo
+cs	OTÁZKA ZA 2 BODY	Otázka za dva body
+cs	BONUSOVÉ KOLO – HUDBA 80. LET	Bonusové kolo – hudba osmdesátých let
+cs	KDY SKONČILA 2. SVĚTOVÁ VÁLKA?	Kdy skončila druhá světová válka?
+cs	KOLIK OBYVATEL MÁ PRAHA?	Kolik obyvatel má praha?
+cs	KTERÝ KRÁL ZALOŽIL UNIVERZITU?	Který král založil univerzitu?
+cs	VÝSLEDKY PO 3. KOLE	Výsledky po třetím kole
+cs	PŘESTÁVKA 15 MINUT	Přestávka patnáct minut
+cs	VÍTĚZ ZÍSKÁ 1 000 KČ	Vítěz získá tisíc korun
+cs	ČESKÁ REPUBLIKA A EU	Česká republika a é ú
+cs	NATO A OSN	NATO A ó es en
+cs	SPORT V ČT	Sport v čé té
+cs	HUDBA 60. A 70. LET	Hudba šedesátých a sedmdesátých let
+cs	FILMY Z 90. LET	Filmy z devadesátých let
+cs	ROK 1968	ROK tisíc devět set šedesát osm
+cs	17. LISTOPAD 1989	sedmnáctý listopad tisíc devět set osmdesát devět
+cs	KOLIK JE 5 + 7?	Kolik je pět plus sedm?
+cs	MĚSTA V USA	Města v ú es á
+cs	HLAVNÍ MĚSTA EVROPY	Hlavní města evropy
+cs	ZVÍŘATA A ROSTLINY	Zvířata a rostliny
+cs	KDO JE NA OBRÁZKU?	Kdo je na obrázku?
+cs	POZNEJ PÍSNIČKU	Poznej písničku
+cs	SPRÁVNÁ ODPOVĚĎ JE B.	Správná odpověď je b.
+cs	SPRÁVNĚ ODPOVĚDĚLY 4 TÝMY.	Správně odpověděly čtyři týmy.
+cs	NEJLEPŠÍ TÝM: BAŽANTI	Nejlepší tým: bažanti
+cs	Kolo 4 – Hudba 80. let	Kolo čtyři – Hudba osmdesátých let
+cs	Hudba 80. let	Hudba osmdesátých let
+cs	Filmy 90. let	Filmy devadesátých let
+cs	Česko ve 20. století	Česko ve dvacátém století
+cs	Otázka 7/20	Otázka sedm/dvacet
+cs	Snímek 3 z 10	Snímek tři z deset
+cs	1. otázka	první otázka
+cs	10. otázka	desátá otázka
+cs	Poslední otázka kola	Poslední otázka kola
+cs	Tip: Odpověď začíná písmenem P.	Tip: Odpověď začíná písmenem P.
+cs	Nápověda: je to hlavní město.	Nápověda: je to hlavní město.
+cs	Pozor, otázka má 2 správné odpovědi!	Pozor, otázka má dvě správné odpovědi!
+cs	Odpověď: Praha	Odpověď: Praha
+cs	Správně: Karel IV.	Správně: Karel čtvrtý.
+cs	Správná odpověď je C – Canberra.	Správná odpověď je C – Canberra.
+cs	Věděli jste, že Praha má 22 městských částí?	Věděli jste, že Praha má dvacet dva městských částí?
+cs	Zajímavost: Karlův most má 16 oblouků.	Zajímavost: Karlův most má šestnáct oblouků.
+cs	Karlův most je dlouhý 515,76 m.	Karlův most je dlouhý pět set patnáct celých sedmdesát šest metru.
+cs	Karlův most stojí od roku 1357.	Karlův most stojí od roku tisíc tři sta padesát sedm.
+cs	Stavba začala 9. 7. 1357 v 5:31.	Stavba začala devátého sedmého tisíc tři sta padesát sedm v pět třicet jedna.
+cs	Na mostě je 30 soch.	Na mostě je třicet soch.
+cs	Most měří 515 m a je široký 9,5 m.	Most měří pět set patnáct metrů a je široký devět celých pět metru.
+cs	Pražský hrad je největší hradní komplex na světě.	Pražský hrad je největší hradní komplex na světě.
+cs	Hrad má rozlohu 7 ha.	Hrad má rozlohu sedm hektarů.
+cs	Katedrála sv. Víta se stavěla téměř 600 let.	Katedrála svatého Víta se stavěla téměř šest set let.
+cs	Katedrála sv. Víta byla dokončena v roce 1929.	Katedrála svatého Víta byla dokončena v roce tisíc devět set dvacet devět.
+cs	Svatováclavská koruna je z roku 1347.	Svatováclavská koruna je z roku tisíc tři sta čtyřicet sedm.
+cs	Sv. Václav je patronem české země.	Svatý Václav je patronem české země.
+cs	Svátek sv. Václava je 28. září.	Svátek svatého Václava je dvacátého osmého září.
+cs	Václavské nám. je dlouhé 750 m.	Václavské náměstí je dlouhé sedm set padesát metrů.
+cs	Staroměstské nám. je v centru Prahy.	Staroměstské náměstí je v centru Prahy.
+cs	Na nám. Míru stojí kostel sv. Ludmily.	Na náměstí Míru stojí kostel svaté Ludmily.
+cs	Tramvaj č. 22 jede na Pražský hrad.	Tramvaj číslo dvacet dva jede na Pražský hrad.
+cs	Linka č. 9 jede přes Václavské náměstí.	Linka číslo devět jede přes Václavské náměstí.
+cs	Metro C jede do Háje.	Metro C jede do Háje.
+cs	Stanice metra Můstek je na lince A a B.	Stanice metra Můstek je na lince A a B.
+cs	Dálnice D1 vede z Prahy do Brna.	Dálnice D1 vede z Prahy do Brna.
+cs	D1 měří přes 370 km.	D1 měří přes tři sta sedmdesát kilometrů.
+cs	Vlak EC 172 jede z Prahy do Hamburku.	Vlak EC sto sedmdesát dva jede z Prahy do Hamburku.
+cs	Let OK 610 odlétá v 10:15.	Let OK šest set deset odlétá v deset patnáct.
+cs	Kód letiště Praha je PRG.	Kód letiště Praha je pé er gé.
+cs	Pivo Plzeň vaří od r. 1842.	Pivo Plzeň vaří od roku tisíc osm set čtyřicet dva.
+cs	Budvar se vaří v Českých Budějovicích.	Budvar se vaří v Českých Budějovicích.
+cs	Becherovka má 38 % alkoholu.	Becherovka má třicet osm procent alkoholu.
+cs	Pivo má obvykle 4–5 % alkoholu.	Pivo má obvykle čtyři až pět procent alkoholu.
+cs	Pražská šunka váží 100 g.	Pražská šunka váží sto gramů.
+cs	Tatra 603 se vyráběla v letech 1956–1975.	Tatra šest set tři se vyráběla v letech tisíc devět set padesát šest až tisíc devět set sedmdesát pět.
+cs	Škoda Octavia je nejprodávanější auto v ČR.	Škoda Octavia je nejprodávanější auto v čé er.
+cs	Škoda 120 L byla oblíbená v 80. letech.	Škoda sto dvacet L byla oblíbená v osmdesátých letech.
+cs	Jawa 350 je legendární motocykl.	Jawa tři sta padesát je legendární motocykl.
+cs	Zetor 25 byl první traktor značky Zetor.	Zetor dvacet pět byl první traktor značky Zetor.
+cs	Baťa založil firmu v r. 1894 ve Zlíně.	Baťa založil firmu v roce tisíc osm set devadesát čtyři ve Zlíně.
+cs	Tomáš Baťa zemřel 12. 7. 1932.	Tomáš Baťa zemřel dvanáctého sedmého tisíc devět set třicet dva.
+cs	TGM byl prezidentem 17 let.	té gé em byl prezidentem sedmnáct let.
+cs	Edvard Beneš byl 2. prezidentem.	Edvard Beneš byl druhý prezidentem.
+cs	Klement Gottwald byl prezidentem v letech 1948–1953.	Klement Gottwald byl prezidentem v letech tisíc devět set čtyřicet osm až tisíc devět set padesát tři.
+cs	Gustáv Husák byl prezidentem do roku 1989.	Gustáv Husák byl prezidentem do roku tisíc devět set osmdesát devět.
+cs	Kolik prezidentů mělo Česko?	Kolik prezidentů mělo Česko?
+cs	Česko mělo zatím 4 prezidenty.	Česko mělo zatím čtyři prezidenty.
+cs	Petr Pavel je 4. prezidentem ČR.	Petr Pavel je čtvrtý prezidentem čé er.
+cs	Volby se konají každých 5 let.	Volby se konají každých pět let.
+cs	Poslanecká sněmovna má 200 poslanců.	Poslanecká sněmovna má dvě stě poslanců.
+cs	Senát má 81 senátorů.	Senát má osmdesát jedna senátorů.
+cs	Ústava ČR platí od 1. 1. 1993.	Ústava čé er platí od prvního prvního tisíc devět set devadesát tři.
+cs	Česko má 10,9 mil. obyvatel.	Česko má deset celých devět milionu obyvatel.
+cs	Průměrná mzda je přes 45 tis. Kč.	Průměrná mzda je přes čtyřicet pět tisíc korun.
+cs	Minimální mzda v roce 2024 je 18 900 Kč.	Minimální mzda v roce dva tisíce dvacet čtyři je osmnáct tisíc devět set korun.
+cs	Kolik stojí litr benzínu?	Kolik stojí litr benzínu?
+cs	Litr benzínu stojí asi 38 Kč.	Litr benzínu stojí asi třicet osm korun.
+cs	1 l vody váží 1 kg.	jeden litr vody váží jeden kilogram.
+cs	Kolik ml má čajová lžička?	Kolik mililitrů má čajová lžička?
+cs	Čajová lžička má 5 ml.	Čajová lžička má pět mililitrů.
+cs	Rekord v pojídání knedlíků je 25 kusů.	Rekord v pojídání knedlíků je dvacet pět kusů.
+cs	Zátopek uběhl 10 km za 28:54,2.	Zátopek uběhl deset kilometrů za dvacet osm:padesát čtyři celých dva.
+cs	Čas 2:01:09 je rekord v maratonu.	Čas dva nula jedna nula devět je rekord v maratonu.
+cs	Kipchoge zaběhl maraton za 2:01:09.	Kipchoge zaběhl maraton za dva nula jedna nula devět.
+cs	Rekord ve skoku do výšky je 2,45 m.	Rekord ve skoku do výšky je dvě celé čtyřicet pět metru.
+cs	Rekord ve skoku o tyči je 6,26 m.	Rekord ve skoku o tyči je šest celých dvacet šest metru.
+cs	Hod oštěpem: Železný hodil 98,48 m.	Hod oštěpem: Železný hodil devadesát osm celých čtyřicet osm metru.
+cs	Jan Železný vyhrál 3 olympiády za sebou.	Jan Železný vyhrál tři olympiády za sebou.
+cs	Barbora Špotáková hodila 72,28 m.	Barbora Špotáková hodila sedmdesát dva celých dvacet osm metru.
+cs	Ester Ledecká vyhrála v Pchjongčchangu 2 zlaté.	Ester Ledecká vyhrála v Pchjongčchangu dva zlaté.
+cs	Martina Sáblíková je mistryně na 5 000 m.	Martina Sáblíková je mistryně na pět tisíc metrů.
+cs	Kolik kol má závod na 10 000 m?	Kolik kol má závod na deset tisíc metrů?
+cs	Závod na 10 000 m má 25 kol.	Závod na deset tisíc metrů má dvacet pět kol.
+cs	Bazén má 50 m.	Bazén má padesát metrů.
+cs	Plavec uplaval 100 m za 46,4 s.	Plavec uplaval sto metrů za čtyřicet šest celých čtyři sekundy.
+cs	Šachovnice má 64 polí.	Šachovnice má šedesát čtyři polí.
+cs	Každý hráč má 16 figurek.	Každý hráč má šestnáct figurek.
+cs	Rubikova kostka má 6 stran a 54 políček.	Rubikova kostka má šest stran a padesát čtyři políček.
+cs	Kostka má 43 trilionů kombinací.	Kostka má čtyřicet tři trilionů kombinací.
+cs	Lidský mozek váží asi 1,4 kg.	Lidský mozek váží asi jedna celá čtyři kilogramu.
+cs	Srdce udeří asi 100 000krát za den.	Srdce udeří asi sto tisíckrát za den.
+cs	Člověk má 23 párů chromozomů.	Člověk má dvacet tři párů chromozomů.
+cs	DNA objevili Watson a Crick v r. 1953.	dé en á objevili Watson a Crick v roce tisíc devět set padesát tři.
+cs	Mendel žil v Brně v 19. století.	Mendel žil v Brně v devatenáctém století.
+cs	Gregor Johann Mendel se narodil 20. 7. 1822.	Gregor Johann Mendel se narodil dvacátého sedmého tisíc osm set dvacet dva.
+cs	Kolik chromozomů má člověk?	Kolik chromozomů má člověk?
+cs	Člověk má 46 chromozomů.	Člověk má čtyřicet šest chromozomů.
+cs	Koronavirus se objevil v roce 2019.	Koronavirus se objevil v roce dva tisíce devatenáct.
+cs	Pandemie covidu-19 začala v r. 2020.	Pandemie covidu-devatenáct začala v roce dva tisíce dvacet.
+cs	Vakcína proti neštovicím je z roku 1796.	Vakcína proti neštovicím je z roku tisíc sedm set devadesát šest.
+cs	Penicilin se začal vyrábět ve 40. letech.	Penicilin se začal vyrábět ve čtyřicátých letech.
+cs	Rentgen objevil paprsky X v roce 1895.	Rentgen objevil paprsky X v roce tisíc osm set devadesát pět.
+cs	Marie Curie-Skłodowská získala 2 Nobelovy ceny.	Marie Curie-Skłodowská získala dva Nobelovy ceny.
+cs	Jaroslav Heyrovský získal Nobelovu cenu v r. 1959.	Jaroslav Heyrovský získal Nobelovu cenu v roce tisíc devět set padesát devět.
+cs	Jaroslav Seifert dostal Nobelovu cenu za literaturu 1984.	Jaroslav Seifert dostal Nobelovu cenu za literaturu tisíc devět set osmdesát čtyři.
+cs	Kolik Nobelových cen má Česko?	Kolik Nobelových cen má Česko?
+cs	Kolik je 1 000 000 v miliardách?	Kolik je milion v miliardách?
+cs	Milion má 6 nul.	Milion má šest nul.
+cs	Miliarda má 9 nul.	Miliarda má devět nul.
+cs	Kolik je 10 000 × 10?	Kolik je deset tisíc krát deset?
+cs	Kolik je 999 + 1?	Kolik je devět set devadesát devět plus jedna?
+cs	Kolik je 2 024 − 1 989?	Kolik je dva tisíce dvacet čtyři minus tisíc devět set osmdesát devět?
+cs	Rozdíl je 35 let.	Rozdíl je třicet pět let.
+cs	Je mi 25 let.	Je mi dvacet pět let.
+cs	Bylo mu 1 rok.	Bylo mu jeden rok.
+cs	Trvalo to 2 roky.	Trvalo to dva roky.
+cs	Za 3 dny budou Vánoce.	Za tři dny budou Vánoce.
+cs	Za 1 týden začíná sezóna.	Za jeden týden začíná sezóna.
+cs	Před 2 lety vyhrála Sparta.	Před dvěma lety vyhrála Sparta.
+cs	Za 1 hodinu začíná finále.	Za jednu hodinu začíná finále.
+cs	Mám 2 sestry a 1 bratra.	Mám dvě sestry a jednoho bratra.
+cs	Mají 2 děti.	Mají dvě děti.
+cs	Tým má 1 žolíka.	Tým má jedna žolíka.
+cs	Každý tým má 2 žolíky.	Každý tým má dva žolíky.
+cs	Vyhráli 2 zápasy a 1 prohráli.	Vyhráli dva zápasy a jedna prohráli.
+cs	Získali 1 bod za remízu.	Získali jeden bod za remízu.
+cs	Dostali 2 žluté karty.	Dostali dva žluté karty.
+cs	Kniha má 2 díly.	Kniha má dva díly.
+cs	Film má 2 pokračování.	Film má dva pokračování.
+cs	Ve hře zůstaly 2 týmy.	Ve hře zůstaly dva týmy.
+cs	Ze 2 možností vyber 1.	Ze dvou možností vyber jedna.
+cs	Odpovídá 1 tým za druhým.	Odpovídá jeden tým za druhým.

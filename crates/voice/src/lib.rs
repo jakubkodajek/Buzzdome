@@ -132,6 +132,20 @@ fn without_letter(answer: &str, index: usize) -> &str {
     }
 }
 
+/// Whether `answer` starts with the `index`th letter, in either case, a
+/// dot and a space ("C. žlutá").
+fn has_own_letter(answer: &str, index: usize) -> bool {
+    let letter = u8::try_from(index).ok().filter(|i| *i < 26).map(|i| char::from(b'A' + i));
+    let mut chars = answer.trim_start().chars();
+    matches!((letter, chars.next(), chars.next(), chars.next()), (Some(letter), Some(first), Some('.'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace())
+}
+
+/// `answer` without the letter and dot it starts with (`has_own_letter`).
+fn own_letter_dropped(answer: &str) -> &str {
+    let rest = answer.trim_start()[1..].strip_prefix('.').unwrap_or(answer).trim_start();
+    if rest.is_empty() { answer } else { rest }
+}
+
 /// `text` on one line, with no control characters, at most `MAX_TEXT_CHARS`.
 fn cleaned(text: &str) -> String {
     let cleaned: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(MAX_TEXT_CHARS).collect();
@@ -197,11 +211,21 @@ impl Line {
             parts.push(Part { words: sentence(title), pause_ms: PAUSE_AFTER_TITLE_MS });
         }
         // Each answer said, with its place: an empty one and one past the letters are passed over.
+        // "A. modrá;;B. zelená;;C. žlutá": every answer typed with its own letter
+        // and a dot; the letters go, as the voice says them.
+        let typed: Vec<(usize, &String)> = self.answers.iter().enumerate().filter(|(_, answer)| !answer.trim().is_empty()).collect();
+        // Before a name or an initial ("A. Lincoln;;B. Franklin", "A. C. Milan;;B.
+        // B. King") the letters may be initials too: kept.
+        let named = |rest: &str| {
+            let mut chars = rest.chars();
+            chars.next().is_some_and(char::is_uppercase) && chars.next().is_some_and(|c| c.is_lowercase() || c == '.')
+        };
+        let lettered_list = typed.len() >= 2 && typed.iter().all(|(i, answer)| has_own_letter(answer, *i) && !named(own_letter_dropped(answer)));
         let answers: Vec<(usize, String)> = self
             .answers
             .iter()
             .enumerate()
-            .map(|(i, answer)| (i, spoken(without_letter(answer, i))))
+            .map(|(i, answer)| (i, spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })))
             .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
             .collect();
         let lettered = |parts: &mut Vec<Part>, answers: &[(usize, String)]| {
