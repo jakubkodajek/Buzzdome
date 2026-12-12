@@ -44,7 +44,17 @@ function charPattern(c: string, exact: boolean): string {
   const lower = c.toLowerCase();
   const upper = c.toUpperCase();
   if (!exact && lower !== upper && [...lower].length === 1 && [...upper].length === 1) return `[${lower}${upper}]`;
-  return c.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+  // Any sign by its code ("-" in "Jean-Luc" escaped as "\-" is no valid pattern with the `u` flag).
+  return /[\p{L}\p{N}]/u.test(c) ? c : `\\u{${c.codePointAt(0)?.toString(16) ?? "0"}}`;
+}
+
+/** `source` as a pattern, or null when it is none: a word the list cannot find is passed over, never thrown during a show. */
+function patternOf(source: string, flags: string): RegExp | null {
+  try {
+    return new RegExp(source, flags);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -74,13 +84,10 @@ function matcherOf(dictionary: readonly Pronunciation[]): Matcher | null {
     .map((entry, index) => ({ entry, index, length: entry.word.trim().length }))
     .filter(({ entry }) => pronounces(entry))
     .sort((a, b) => b.length - a.length || a.index - b.index);
-  const matcher =
-    used.length === 0
-      ? null
-      : {
-          pattern: new RegExp(used.map(({ entry }) => `(${wordPattern(entry.word)})`).join("|"), "gu"),
-          entries: used.map(({ index }) => index),
-        };
+  // An entry whose pattern does not build (none should) is left out, not the whole list.
+  const found = used.filter(({ entry }) => patternOf(wordPattern(entry.word), "u") !== null);
+  const pattern = found.length === 0 ? null : patternOf(found.map(({ entry }) => `(${wordPattern(entry.word)})`).join("|"), "gu");
+  const matcher = pattern === null ? null : { pattern, entries: found.map(({ index }) => index) };
   matchers.set(dictionary, matcher);
   return matcher;
 }
@@ -128,7 +135,8 @@ export function otherForms(texts: readonly string[], word: string, most = 3): st
   const text = word.normalize("NFC").trim();
   if ([...text].length < 3 || /\s/u.test(text)) return [];
   const stem = text.replace(/[aeiouyáéěíóúůý]$/iu, "");
-  const pattern = new RegExp(`(?<!\\p{L})${[...stem].map((c) => charPattern(c, false)).join("")}\\p{L}+`, "gu");
+  const pattern = patternOf(`(?<!\\p{L})${[...stem].map((c) => charPattern(c, false)).join("")}\\p{L}+`, "gu");
+  if (!pattern) return [];
   const found = new Set<string>();
   for (const one of texts) {
     for (const match of one.normalize("NFC").matchAll(pattern)) {

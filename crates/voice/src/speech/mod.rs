@@ -88,6 +88,13 @@ const CZECH_QUEENS: &[&str] = &[
 /// "epizoda čtyři".
 const CZECH_COUNTED: &[&str] = &["Epizoda", "Díl", "Část", "Kapitola", "Řada", "Série", "Kolo", "Ročník", "Apollo", "Rocky", "Fantasy", "Impossible"];
 
+/// Nouns a number names rather than counts ("Otázka 1 zní", "Tým 2 vede").
+const CZECH_LABELS: &[&str] = &[
+    "otázka", "otázky", "otázce", "otázku", "odpověď", "odpovědi", "kolo", "kola", "kole", "tým", "týmu", "týmem", "skupina", "skupiny", "skupině", "číslo",
+    "čísla", "kapitola", "kapitoly", "strana", "straně", "stranu", "díl", "dílu", "část", "části", "série", "epizoda", "varianta", "hra", "hry", "stůl",
+    "stolu", "level", "úroveň", "verze", "sezóna", "sezona", "snímek", "snímku", "hráč", "hráče", "bod", "příklad", "úkol", "úkolu",
+];
+
 /// Club prefixes after an ordinal: "1. FC" is "první FC".
 const CZECH_CLUBS: &[&str] = &["FC", "FK", "SK", "SC", "AC", "BK", "HC", "TJ", "MFK", "SFC"];
 
@@ -261,8 +268,8 @@ enum Kind {
     Saint,
     /// A title before a name, never the end of a sentence.
     Title,
-    /// "St." after a name and before no other ("Main St."), which before a
-    /// name is "Saint".
+    /// "St." after a name ("Main St.", "Broad St. Station"), which first
+    /// or after "Mount" is "Saint".
     Street,
 }
 
@@ -508,9 +515,19 @@ fn is_czech_vowel(c: char) -> bool {
 /// Whether a word in capitals reads as an abbreviation even in text all in
 /// capitals: one spelled or kept, or of two to five letters with no vowel
 /// ("SSSR", "HTTPS").
-fn is_abbreviation(word: &str) -> bool {
+fn is_abbreviation(word: &str, language: QuizLanguage) -> bool {
     let letters = word.chars().count();
-    CZECH_SPELLED.contains(&word) || KEPT_IN_CAPITALS.contains(&word) || ((2..=5).contains(&letters) && !word.chars().any(is_czech_vowel))
+    let vowel = |c: char| if language == QuizLanguage::Cs { is_czech_vowel(c) } else { "AEIOUY".contains(c) };
+    let syllabic = language == QuizLanguage::Cs && has_syllabic_consonant(word);
+    CZECH_SPELLED.contains(&word) || KEPT_IN_CAPITALS.contains(&word) || ((2..=5).contains(&letters) && !word.chars().any(vowel) && !syllabic)
+}
+
+/// Whether a Czech word in capitals with no vowel is a word all the same:
+/// an R or L between consonants carries its syllable ("VLK", "KRK",
+/// "PRST", "SMRK", "ČTVRT", "STRČ"), but not one at its end ("ČR", "SSSR").
+fn has_syllabic_consonant(word: &str) -> bool {
+    let letters: Vec<char> = word.chars().collect();
+    letters.windows(3).any(|three| matches!(three[1], 'R' | 'L') && !is_czech_vowel(three[0]) && !is_czech_vowel(three[2]))
 }
 
 /// `text` in small letters when it is written all in capitals (more than
@@ -541,7 +558,7 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
         let word: String = chars[i..].iter().take_while(|c| c.is_alphabetic()).collect();
         let end = i + word.chars().count();
         let numeral = roman_value(&word).is_some() && chars.get(end).is_none_or(|c| *c == '.');
-        let small = if numeral || is_abbreviation(&word) || (language == QuizLanguage::En && word == "I") { word.clone() } else { word.to_lowercase() };
+        let small = if numeral || is_abbreviation(&word, language) || (language == QuizLanguage::En && word == "I") { word.clone() } else { word.to_lowercase() };
         out.push_str(&if starts_sentence { capitalized(&small) } else { small });
         starts_sentence = false;
         i = end;
@@ -598,13 +615,14 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
                     Kind::BeforeNumber if !number_after => continue,
                     Kind::Square
                         if !(previous.to_lowercase() == "na"
-                            || (previous.starts_with(char::is_uppercase) && (previous.ends_with('é') || previous.ends_with("ém")))
+                            || (previous.starts_with(char::is_uppercase) && names_a_square(&previous))
                             || (previous.is_empty() && word_after.starts_with(char::is_uppercase))) =>
                     {
                         continue
                     }
                     Kind::AfterName if !is_name(&previous) => continue,
-                    Kind::Street if !is_name(&previous) || word_after.starts_with(char::is_uppercase) => continue,
+                    // "Main St.", "Broad St. Station", but "Mount St. Helens".
+                    Kind::Street if !is_name(&previous) || previous == "Mount" => continue,
                     Kind::Gendered => long.push_str(czech::ending(gender_before(&word_after))),
                     // "2. sv. válka" is "druhá světová válka".
                     Kind::Saint if word_after.starts_with("válk") || word_after.starts_with("válc") => {
@@ -620,8 +638,10 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
                 }
                 out.push_str(&long);
                 // "Václavské nám. Kdo" ends one, "na nám. Míru" does not.
-                let named = previous.ends_with('é') || previous.ends_with("ém");
-                let ends_sentence = matches!(abbreviation.kind, Kind::Plain | Kind::AfterName | Kind::Street) || (abbreviation.kind == Kind::Square && named);
+                let named = names_a_square(&previous);
+                let ends_sentence = matches!(abbreviation.kind, Kind::Plain | Kind::AfterName)
+                    || (abbreviation.kind == Kind::Street && rest.iter().all(|c| is_space(*c)))
+                    || (abbreviation.kind == Kind::Square && named);
                 if ends_sentence && abbreviation.short.ends_with('.') && sentence_ends(rest) {
                     out.push('.');
                 }
@@ -633,6 +653,12 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
         i += 1;
     }
     out
+}
+
+/// Whether `word` names a square before "nám.": "Václavské", "Karlovo",
+/// "Palackého", "Husovo", "Staroměstském".
+fn names_a_square(word: &str) -> bool {
+    ["é", "ém", "o", "ého", "í"].iter().any(|end| word.ends_with(end))
 }
 
 /// Where `short` ends when it is written at `at`, its first letter in
@@ -880,7 +906,7 @@ impl Reader {
         // A Roman numeral stays one, but "CD", "XL" or "DC" (`roman`) is spelled.
         let ordinal = self.at(end) == Some('.') && next_word(&self.chars[end + 1..]).is_some_and(|word| word.starts_with(char::is_lowercase));
         let numeral = roman_value(&word).is_some() && (ordinal || !word.contains(['L', 'C', 'D', 'M']));
-        if !CZECH_SPELLED.contains(&word.as_str()) && (word.chars().any(is_czech_vowel) || numeral) {
+        if !CZECH_SPELLED.contains(&word.as_str()) && (word.chars().any(is_czech_vowel) || numeral || has_syllabic_consonant(&word)) {
             return None;
         }
         let letters: Vec<char> = word.chars().collect();
@@ -908,13 +934,21 @@ impl Reader {
         let (mut whole, mut end) = self.digits(i);
         let group = if self.is_czech() { [' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() } else { [',', ' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() };
         if whole.len() <= 3 {
+            let (start_whole, start_end) = (whole.clone(), end);
+            let mut spaced_groups = 0;
             while self.at(end).is_some_and(|c| group.contains(&c)) {
+                let spaced = self.at(end) != Some(',');
                 let (next, next_end) = self.digits(end + 1);
                 if next.len() != 3 {
                     break;
                 }
+                spaced_groups += usize::from(spaced);
                 whole.push_str(&next);
                 end = next_end;
+            }
+            // English groups by spaces only in a number of two groups or more ("1 000 000"): "Room 3 100 words".
+            if !self.is_czech() && spaced_groups == 1 {
+                (whole, end) = (start_whole, start_end);
             }
             if self.is_czech() && end == i + whole.len() {
                 let mut groups = String::new();
@@ -1054,8 +1088,10 @@ impl Reader {
         let words = match (&number, self.language) {
             (Number::Whole(n), QuizLanguage::En) if end - i == 4 => english::year(*n).unwrap_or_else(|| english::cardinal(*n)),
             // "1 rok", "2 hodiny": the noun after it sets its gender.
+            // "Otázka 1 zní" names the question: the number stays as it is said alone.
             (Number::Whole(n @ (1 | 2)), QuizLanguage::Cs) => next_word(&self.chars[end..])
                 .filter(|word| word.starts_with(char::is_lowercase))
+                .filter(|_| self.word_before(i).is_none_or(|word| !CZECH_LABELS.contains(&word.to_lowercase().as_str())))
                 .and_then(|word| czech::one_or_two(*n, &word))
                 .map_or_else(|| self.cardinal(&number, None), str::to_owned),
             _ => self.cardinal(&number, None),
@@ -1773,6 +1809,18 @@ mod tests {
         assert_eq!(cs("10³ a x² a √16"), "deset na třetí a x na druhou a odmocnina z šestnáct");
         assert_eq!(en("1 000 000 people, 5 in. on Main St."), "one million people, five inches on Main Street.");
         assert_eq!(en("St. Helens"), "Saint Helens");
+    }
+
+    #[test]
+    fn round_two_cases_read_right() {
+        assert_eq!(cs("VLK, KRK A SMRK V ČR"), "Vlk, krk a smrk v čé er");
+        assert_eq!(cs("Vlk a SSSR"), "Vlk a es es es er");
+        assert_eq!(en("WHAT IS HTTPS AND WHY?"), "What is HTTPS and why?");
+        assert_eq!(cs("Otázka 1 zní: kdo? Odpověď 2 patří Brnu."), "Otázka jedna zní: kdo? Odpověď dva patří Brnu.");
+        assert_eq!(cs("Mám 1 otázku a 2 odpovědi"), "Mám jednu otázku a dvě odpovědi");
+        assert_eq!(cs("Karlovo nám. a Palackého nám. Kde je Husovo nám.?"), "Karlovo náměstí a Palackého náměstí. Kde je Husovo náměstí?");
+        assert_eq!(en("Room 3 100 words long and 1 000 000 people"), "Room three one hundred words long and one million people");
+        assert_eq!(en("Broad St. Station and Mount St. Helens"), "Broad Street Station and Mount Saint Helens");
     }
 
     #[test]

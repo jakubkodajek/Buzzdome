@@ -16,7 +16,7 @@ import { useApp } from "../app-context";
 import { carriesFiles } from "../director/media-parts";
 import { AddIcon, ArrowUpIcon, CheckIcon, CopyIcon, CrossIcon, EditIcon, GlobeIcon, PictureIcon, SoundIcon, SparkleIcon, StopIcon, TextIcon, VideoIcon } from "../icons";
 import { diskSize } from "../format";
-import { errorNotice, errorText, isAppError, type Notice } from "../messages";
+import { errorNotice, errorText, isAppError, problemText, type Notice } from "../messages";
 import { NoticeBox } from "../notice";
 import { LocalModelPicker } from "./LocalModelPicker";
 import type { Translate } from "../i18n";
@@ -257,8 +257,10 @@ export function AiPanel({ draftId, language, quiz, selected, onChange, onChooseM
           const summary = made.summary === "" ? [] : [entry({ role: "assistant", text: made.summary, cutOff: false, sources: made.sources })];
           const done = t(changed.made > 0 ? "aiPanelChanged" : "aiPanelNothingChanged", { n: changed.made });
           const left = made.leftOut > 0 ? [t("aiPanelLeftOut", { n: made.leftOut })] : [];
+          // A value a change wrote that did not read (a size past its range, say), worded as a quiz problem.
+          const unread = made.dropped.map((dropped) => problemText(t, dropped.problem));
           const kept = changed.skipped > 0 ? [t("aiPanelKeptYours", { n: changed.skipped })] : [];
-          const note = [done, ...left, ...kept].join(" ");
+          const note = [done, ...left, ...unread, ...kept].join(" ");
           change({ entries: [...panelState.get().entries, ...summary, entry({ role: "note", text: note })] });
         }
       } else {

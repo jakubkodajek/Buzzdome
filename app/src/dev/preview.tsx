@@ -1348,7 +1348,7 @@ mockIPC(
           { type: "insertSlides", after, slides: SHEET_IMPORT.slides },
         ];
         const summary = "Přidal jsem 3 kola o Praze za vybraný snímek a kvíz jsem pojmenoval Praha.";
-        return new Promise((resolve) => setTimeout(() => resolve({ changes, leftOut: aiModel === "webpartly" ? 1 : 0, summary, sources, webFailed: aiModel === "webpartly" }), 800));
+        return new Promise((resolve) => setTimeout(() => resolve({ changes, leftOut: aiModel === "webpartly" ? 1 : 0, dropped: [], summary, sources, webFailed: aiModel === "webpartly" }), 800));
       }
       case "editor_chat_local_model": {
         called.push({ cmd, ...(payload as object) });

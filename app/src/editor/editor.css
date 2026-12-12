@@ -3099,7 +3099,7 @@
   max-width: 640px;
   margin: 8px 0 14px;
   /* A long list scrolls in its own box, its head staying in view. */
-  max-height: 480px;
+  max-height: min(480px, 55vh);
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -3116,15 +3116,15 @@
   margin-top: 4px;
 }
 
-/* The question's "read as" text, with the way to the quiz's pronunciation list under it. */
-.read-as {
+/* A text the voice reads, with the way to the quiz's pronunciation list under it. */
+.with-pronunciations {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
 }
 
-.read-as .pronunciations-link {
+.with-pronunciations .pronunciations-link {
   align-self: flex-start;
   white-space: normal;
   text-align: left;
@@ -3167,7 +3167,13 @@
   white-space: nowrap;
 }
 
-/* A word the quiz does not have (yet): often a typo, or a form of the word the quiz does not use. */
+/* What wants a look: a word twice, no word or no way to say it, a form of the word the entry misses. */
+.pronunciation-count.warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+/* A word the quiz does not have (yet): often a typo, or a word for a quiz still being written. */
 .pronunciation-count.none {
   color: var(--muted);
   font-style: italic;

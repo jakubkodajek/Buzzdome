@@ -48,7 +48,7 @@ const FILTER_FROM = 10;
 const same = (word: string) => word.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
 
 export function PronunciationSettings({ quiz, settings, onChange, preview, gain, canTry, tried, onTried, goTo }: PronunciationSettingsProps) {
-  const { t } = useApp();
+  const { t, caution } = useApp();
   const run = useRun();
   const list = useMemo(() => quiz.pronunciations ?? [], [quiz.pronunciations]);
   const texts = useMemo(() => readTexts(quiz), [quiz]);
@@ -97,10 +97,13 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goToN]);
 
-  const add = (entries: Pronunciation[]) => {
-    const room = entries.slice(0, MAX_PRONUNCIATIONS - list.length);
+  /** Adds `entries` after the list, as many as it has room for, saying how many it has not. */
+  const add = (entries: Pronunciation[], from: Pronunciation[] = list) => {
+    const room = entries.slice(0, Math.max(0, MAX_PRONUNCIATIONS - from.length));
+    if (room.length < entries.length) caution(t("pronunciationsNotAdded", { n: entries.length - room.length, max: MAX_PRONUNCIATIONS }));
     setKeys({ of: [...rowKeys.of, ...room.map((_, i) => rowKeys.next + i)], next: rowKeys.next + room.length });
-    onChange([...list, ...room]);
+    onChange([...from, ...room]);
+    return from.length + room.length - 1;
   };
   const change = (index: number, entry: Pronunciation) => {
     if (index >= list.length) return add([entry]);
@@ -127,14 +130,13 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   const paste = (index: number, text: string): boolean => {
     const entries = pastedEntries(text);
     if (!entries || entries.length === 0) return false;
-    // The row pasted into takes the first, when it is empty.
+    // The row pasted into takes the first, when it is empty; the rest go at the end, where the focus follows them.
     const empty = index < list.length && list[index].word.trim() === "" && list[index].sayAs.trim() === "";
-    if (empty) {
-      onChange([...list.slice(0, index), entries[0], ...list.slice(index + 1)]);
-      if (entries.length > 1) add(entries.slice(1));
-    } else {
-      add(entries);
-    }
+    const from = empty ? [...list.slice(0, index), entries[0], ...list.slice(index + 1)] : list;
+    const rest = empty ? entries.slice(1) : entries;
+    const last = rest.length > 0 ? add(rest, from) : index;
+    if (rest.length === 0) onChange(from);
+    setFocusTo({ index: last, field: "sayAs", n: (focusTo?.n ?? 0) + 1 });
     return true;
   };
   const tryRow = (index: number) => {
@@ -147,14 +149,14 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
     run(preview.play(line, gain));
   };
   /** What the quiz has of the entry at `index`, and whether that wants a look. */
-  const state = (entry: Pronunciation, index: number): { text: string; warn: boolean } | null => {
-    if (entry.word.trim() === "") return null;
+  const state = (entry: Pronunciation, index: number): { text: string; warn: boolean; none?: boolean } | null => {
+    if (entry.word.trim() === "") return entry.sayAs.trim() === "" ? null : { text: t("pronunciationNoWord"), warn: true };
     if (list.findIndex((other) => same(other.word) === same(entry.word)) < index) return { text: t("pronunciationTwice"), warn: true };
+    if (entry.sayAs.trim() === "") return { text: t("pronunciationNoSayAs"), warn: true };
     const count = counts[index] ?? 0;
     // Forms of the word the entry does not find, each needing a row of its own, unless one is there.
     const forms = otherForms(texts, entry.word).filter((form) => !list.some((other) => same(other.word) === same(form))).join(", ");
-    if (count === 0) return { text: forms ? t("pronunciationOtherForm", { form: forms }) : t("pronunciationNotInQuiz"), warn: true };
-    if (entry.sayAs.trim() === "") return { text: t("pronunciationNoSayAs"), warn: true };
+    if (count === 0) return forms ? { text: t("pronunciationOtherForm", { form: forms }), warn: true } : { text: t("pronunciationNotInQuiz"), warn: false, none: true };
     if (forms) return { text: t("pronunciationAlsoForms", { n: count, forms }), warn: true };
     return { text: t("pronunciationCount", { n: count }), warn: false };
   };
@@ -195,6 +197,8 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
                 title={entry.word || undefined}
                 aria-label={t("pronunciationWord")}
                 onChange={(e) => change(index, { ...entry, word: e.target.value })}
+                // A word typed in the empty row stays in view, whatever the filter says.
+                onFocus={() => blank && filter !== "" && setFilter("")}
                 onPaste={(e) => {
                   if (paste(index, e.clipboardData.getData("text/plain"))) e.preventDefault();
                 }}
@@ -214,6 +218,10 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
                 title={entry.sayAs || undefined}
                 aria-label={t("pronunciationSayAs")}
                 onChange={(e) => change(index, { ...entry, sayAs: e.target.value })}
+                onFocus={() => blank && filter !== "" && setFilter("")}
+                onPaste={(e) => {
+                  if (paste(index, e.clipboardData.getData("text/plain"))) e.preventDefault();
+                }}
                 onBlur={(e) => leave(index, e.relatedTarget)}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter") return;
@@ -256,7 +264,7 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
                     </span>
                   ) : (
                     shownState && (
-                      <span className={shownState.warn ? "pronunciation-count none" : "pronunciation-count"} title={shownState.text}>
+                      <span className={shownState.warn ? "pronunciation-count warn" : shownState.none ? "pronunciation-count none" : "pronunciation-count"} title={shownState.text}>
                         {shownState.text}
                       </span>
                     )
@@ -267,6 +275,7 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
           );
         })}
       </div>
+      {!canTry && list.length > 0 && <p className="backstage-hint">{t("pronunciationTryNoVoice")}</p>}
       {filtering && shown.length === 0 && <p className="backstage-hint">{t("pronunciationNoneFound")}</p>}
       {full && <p className="backstage-hint">{t("pronunciationsFull", { max: MAX_PRONUNCIATIONS })}</p>}
     </section>

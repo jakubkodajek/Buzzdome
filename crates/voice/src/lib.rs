@@ -107,13 +107,13 @@ const PAUSE_AFTER_TITLE_MS: u32 = 500;
 const PAUSE_AFTER_RIGHT_MS: u32 = 250;
 
 /// `answer`, the `index`th, without its letter written before it ("A) Praha",
-/// "B. Brno", "C: Ostrava"), which the voice says by itself.
+/// "C: Ostrava"), which the voice says by itself; "B. Obama" is a name.
 fn without_letter(answer: &str, index: usize) -> &str {
     let trimmed = answer.trim_start();
     let letter = u8::try_from(index).ok().filter(|i| *i < 26).map(|i| char::from(b'A' + i));
     let mut chars = trimmed.chars();
     match (letter, chars.next(), chars.next(), chars.next()) {
-        (Some(letter), Some(first), Some(')' | '.' | ':'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace() => {
+        (Some(letter), Some(first), Some(')' | ':'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace() => {
             let rest = trimmed[first.len_utf8() + 1..].trim_start();
             if rest.is_empty() { answer } else { rest }
         }
@@ -280,8 +280,9 @@ mod tests {
 
     #[test]
     fn an_answer_does_not_say_its_letter_twice() {
-        assert_eq!(words(&line("Kde?", &["A) Praha", "b. Brno", "C: Ostrava", "D)"]).parts()), ["Kde?", "Á.", "Praha.", "Bé.", "Brno.", "Cé.", "Ostrava.", "Dé.", "D)."]);
+        assert_eq!(words(&line("Kde?", &["A) Praha", "b) Brno", "C: Ostrava", "D)"]).parts()), ["Kde?", "Á.", "Praha.", "Bé.", "Brno.", "Cé.", "Ostrava.", "Dé.", "D)."]);
         assert_eq!(words(&line("Kde?", &["B) Praha"]).parts()), ["Kde?", "Á.", "B) Praha."], "another letter is the answer's own");
+        assert_eq!(words(&Line { language: QuizLanguage::En, ..line("Who?", &["", "B. Obama"]) }.parts()), ["Who?", "B.", "B. Obama."], "an initial stays");
     }
 
     #[test]

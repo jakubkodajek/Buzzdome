@@ -92,3 +92,15 @@ describe("pastedEntries", () => {
     expect(pastedEntries("a-b")).toBeNull();
   });
 });
+
+describe("signs in an entry", () => {
+  it("finds a word with any sign in it, and never throws", () => {
+    for (const sign of [..."-/'’.()[]+?*&\"!#$%,:;<=>@\\^_`{|}~"]) {
+      const word = `Jean${sign}Luc`;
+      expect(() => pronounce(`Hraje ${word} a Jean Luc.`, [entry(word, "Žan Lik")])).not.toThrow();
+      expect(pronounce(`Hraje ${word}.`, [entry(word, "Žan Lik")])).toBe(sign === "." ? "Hraje Žan Lik." : `Hraje Žan Lik.`);
+      expect(() => otherForms([`${word}ovi`], word)).not.toThrow();
+    }
+    expect(pronounce("Saint-Saëns a Rolls-Royce", [entry("Saint-Saëns", "Sen Sans"), entry("Rolls-Royce", "Rols Rojs")])).toBe("Sen Sans a Rols Rojs");
+  });
+});

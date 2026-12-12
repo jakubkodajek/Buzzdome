@@ -31,6 +31,34 @@ impl Pronunciation {
         let say_as = value.get("sayAs")?.as_str()?;
         (!word.trim().is_empty()).then(|| Pronunciation { word: word.to_owned(), say_as: say_as.to_owned() })
     }
+
+    /// What tells two entries' words apart, as the UI finds a word in a
+    /// text (`app/src/audio/pronunciation.ts`): composed accents (NFC),
+    /// without spaces around it and with each run of spaces one, every
+    /// apostrophe alike, and in small letters, but as written for a word
+    /// found only so: one letter ("A" is not the word "a"), or capitals
+    /// ("NATO" is not "nato"). Two entries with one key are one word.
+    pub fn key(word: &str) -> String {
+        use unicode_normalization::UnicodeNormalization;
+        let composed: String = word.nfc().collect();
+        let spaced = composed.split_whitespace().collect::<Vec<_>>().join(" ");
+        let text: String = spaced.chars().map(|c| if APOSTROPHES.contains(c) { '\'' } else { c }).collect();
+        if is_found_as_written(&text) {
+            text
+        } else {
+            text.to_lowercase()
+        }
+    }
+}
+
+/// The apostrophes a word may be written with, each found as any other.
+const APOSTROPHES: &str = "'’‘ʼ";
+
+/// Whether `word` is found only as written: one letter, or two or more
+/// all in capitals.
+fn is_found_as_written(word: &str) -> bool {
+    let letters: Vec<char> = word.chars().filter(|c| c.is_alphabetic()).collect();
+    letters.len() == 1 || (letters.len() >= 2 && letters.iter().all(|c| c.is_uppercase()))
 }
 
 /// `list` as a quiz file keeps it: an entry with a blank word (a row the
@@ -56,5 +84,21 @@ pub(crate) mod lenient_list {
     pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Pronunciation>, D::Error> {
         let value = Option::<serde_json::Value>::deserialize(deserializer)?;
         Ok(value.as_ref().and_then(serde_json::Value::as_array).into_iter().flatten().filter_map(Pronunciation::from_value).collect())
+    }
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::Pronunciation;
+
+    #[test]
+    fn a_words_key_is_how_the_ui_finds_it() {
+        let key = Pronunciation::key;
+        assert_eq!(key("Dvo\u{0159}\u{00e1}k"), key("Dvor\u{030c}a\u{0301}k"), "composed or not");
+        assert_eq!(key(" Sean   Connery "), key("sean connery"));
+        assert_eq!(key("O’Neill"), key("o'neill"));
+        assert_ne!(key("NATO"), key("nato"), "capitals are found only as written");
+        assert_ne!(key("A"), key("a"), "one letter is found only as written");
+        assert_eq!(key("Goethe"), "goethe");
     }
 }

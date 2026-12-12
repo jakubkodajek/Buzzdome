@@ -329,7 +329,9 @@ conversation: anything the editor can do (Jakub, 2026-11-24):
    selected. A slide or field of the quiz the quizmaster changed while the
    model wrote keeps the quizmaster's change. The panel shows the model's
    summary and how many changes were made, left out and kept as the
-   quizmaster had them. Changes asked for one quiz are not made in another
+   quizmaster had them, and each value a change wrote that the quiz could
+   not read (a size past its range, a pronunciation entry over its length
+   or past a full list), worded as File › Info words it. Changes asked for one quiz are not made in another
    opened meanwhile.
 
 A request stays small (at most 16 pictures and 20,000 characters of

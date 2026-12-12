@@ -1256,7 +1256,9 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
                 _ => None,
             })
             .unwrap_or_else(|| quiz.pronunciations.clone());
-        let same = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+        // One word as the UI finds it (`Pronunciation::key`).
+        let same = |a: &str, b: &str| Pronunciation::key(a) == Pronunciation::key(b);
+        let long = |text: &str| text.chars().count() > quiz_core::text_limits::MAX_PRONUNCIATION_CHARS;
         let entries = |value: Option<Value>| match value {
             Some(Value::Array(items)) => items,
             Some(Value::Null) | None => Vec::new(),
@@ -1269,12 +1271,17 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
             }
         }
         for (index, written) in entries(added).iter().enumerate() {
-            let Some(entry) = Pronunciation::from_value(written) else {
-                dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: format!("addPronunciations.{index}") }));
+            let unread = || ValidationError::of_quiz(Problem::ValueUnread { path: format!("addPronunciations.{index}") });
+            // An entry that does not read, or longer than an entry may be, is left out and said.
+            let Some(mut entry) = Pronunciation::from_value(written).filter(|entry| !long(entry.word.trim()) && !long(&entry.say_as)) else {
+                dropped.push(unread());
                 continue;
             };
-            match list.iter_mut().find(|old| same(&old.word, &entry.word)) {
-                Some(old) => *old = entry,
+            entry.word = entry.word.trim().to_owned();
+            match list.iter().position(|old| same(&old.word, &entry.word)) {
+                Some(at) => list[at] = entry,
+                // A full list takes no more: the rest are said as left out.
+                None if list.len() >= quiz_core::text_limits::MAX_PRONUNCIATIONS => dropped.push(unread()),
                 None => list.push(entry),
             }
         }
@@ -1758,7 +1765,7 @@ mod tests {
         let mut start = quiz();
         start.pronunciations = vec![Pronunciation { word: "Connery".into(), say_as: "Koneri".into() }, Pronunciation { word: "Goethe".into(), say_as: "Gete".into() }];
         let changes = json!([
-            { "action": "quiz", "set": { "addPronunciations": [{ "word": "goethe", "sayAs": "Gérte" }, { "word": "Dvořák", "sayAs": "Dvoržák" }, { "word": " " }], "removePronunciations": ["CONNERY"] } },
+            { "action": "quiz", "set": { "addPronunciations": [{ "word": "goethe", "sayAs": "Gérte" }, { "word": "Dvořák", "sayAs": "Dvoržák" }, { "word": " " }], "removePronunciations": ["connery"] } },
         ]);
         let done = resolve(&start, &edits(changes), &[], None, &[], 1);
         let changed = apply(&start, &done.changes);
@@ -1770,6 +1777,40 @@ mod tests {
         let changed = apply(&start, &resolve(&start, &edits(both), &[], None, &[], 1).changes);
         assert_eq!(changed.pronunciations.iter().map(|entry| entry.word.as_str()).collect::<Vec<_>>(), ["Bach", "Liszt"]);
         assert!(format_guide().contains("\"addPronunciations\""));
+    }
+
+    #[test]
+    fn a_single_entry_finds_its_word_as_the_ui_does_and_keeps_to_the_limits() {
+        use quiz_core::text_limits::{MAX_PRONUNCIATIONS, MAX_PRONUNCIATION_CHARS};
+        let entry = |word: &str, say_as: &str| Pronunciation { word: word.into(), say_as: say_as.into() };
+        let mut start = quiz();
+        start.pronunciations = vec![entry("Dvořák", "Dvoržák"), entry("Sean Connery", "Šón Koneri"), entry("NATO", "Nato")];
+        let changes = json!([{ "action": "quiz", "set": { "addPronunciations": [
+            { "word": "Dvor\u{030c}a\u{0301}k", "sayAs": "Dvoržáček" },
+            { "word": "Sean  Connery", "sayAs": "Šon" },
+            { "word": "nato", "sayAs": "nato" },
+            { "word": "x".repeat(MAX_PRONUNCIATION_CHARS + 1), "sayAs": "" },
+            { "word": "Bach", "sayAs": "b".repeat(MAX_PRONUNCIATION_CHARS + 1) },
+        ] } }]);
+        let done = resolve(&start, &edits(changes), &[], None, &[], 1);
+        let changed = apply(&start, &done.changes);
+        let words: Vec<_> = changed.pronunciations.iter().map(|e| (e.word.as_str(), e.say_as.as_str())).collect();
+        assert_eq!(words.len(), 4, "{words:?}");
+        assert_eq!(words[0].1, "Dvoržáček", "a decomposed word is the same word");
+        assert_eq!(words[1].1, "Šon", "a run of spaces is one");
+        assert_eq!(words[2], ("NATO", "Nato"), "capitals are another word than small letters");
+        assert_eq!(words[3], ("nato", "nato"));
+        let unread = |n: usize| ValidationError::of_quiz(Problem::ValueUnread { path: format!("addPronunciations.{n}") });
+        assert_eq!(done.dropped, [unread(3), unread(4)]);
+        // A full list takes a replaced entry but no new one.
+        let mut full = quiz();
+        full.pronunciations = (0..MAX_PRONUNCIATIONS).map(|n| entry(&format!("word{n}"), "x")).collect();
+        let more = json!([{ "action": "quiz", "set": { "addPronunciations": [{ "word": "Word0", "sayAs": "y" }, { "word": "new", "sayAs": "z" }] } }]);
+        let done = resolve(&full, &edits(more), &[], None, &[], 1);
+        let changed = apply(&full, &done.changes);
+        assert_eq!(changed.pronunciations.len(), MAX_PRONUNCIATIONS);
+        assert_eq!(changed.pronunciations[0].say_as, "y");
+        assert_eq!(done.dropped, [unread(1)]);
     }
 
     #[test]

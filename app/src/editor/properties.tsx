@@ -275,7 +275,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "readAs",
         "readAsField",
         "descReadAs",
-        <div className="read-as">
+        <div className="with-pronunciations">
           {limitedText("readAsField", "readAs", q.readAs ?? "", (text) => question((s) => setReadAs(s, text), "readAs"))}
           {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
         </div>,
@@ -294,7 +294,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "bodyText",
         "slideTextField",
         "descBodyText",
-        limitedText("slideTextField", "text", s.text, (text) => update((x) => setBodyText(x, text), "text")),
+        <div className="with-pronunciations">
+          {limitedText("slideTextField", "text", s.text, (text) => update((x) => setBodyText(x, text), "text"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     explanationText: (s: Extract<Slide, { type: "explanation" }>) =>
@@ -302,7 +305,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "explanationText",
         "explanationField",
         "descExplanation",
-        limitedText("explanationField", "text", s.text, (text) => update((x) => setHeadline(x, text), "text")),
+        <div className="with-pronunciations">
+          {limitedText("explanationField", "text", s.text, (text) => update((x) => setHeadline(x, text), "text"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     /** Which question an explanation slide explains; set by where it stands. */

@@ -37,8 +37,12 @@ const MASCULINE_PLURALS: &[&str] = &[
 /// Words after a number that are not what it counts ("10 / 2 a 8").
 const NOT_COUNTED: &[&str] = &[
     "nebo", "ale", "pro", "při", "před", "jako", "jsou", "byl", "byla", "bylo", "byli", "jen", "než", "krát", "plus", "minus", "děleno", "nad", "pod",
-    "mezi", "který", "která", "které", "což", "tak", "také", "pak", "už", "ještě", "proti", "podle",
+    "mezi", "který", "která", "které", "což", "tak", "také", "pak", "už", "ještě", "proti", "podle", "bude", "budou", "není", "nejsou", "mají", "zní",
+    "patří", "stojí", "platí", "vede", "vyhrál", "vyhrála", "dostal", "dostala", "získal", "získala",
 ];
+
+/// Feminine nouns whose plural ends in "-i" ("2 odpovědi" is "dvě").
+const FEMININE_I_PLURALS: &[&str] = &["ědi", "osti", "oci", "ěci", "ši", "ice", "aně"];
 
 /// Masculine living nouns in "-a" after "jeden" ("1 syna" is "jednoho
 /// syna"), which the rule of thumb takes for feminine.
@@ -59,13 +63,14 @@ pub(crate) fn one_or_two(n: u64, word: &str) -> Option<&'static str> {
         1 => Some(match last {
             'a' => "jedna",
             'u' => "jednu",
-            'o' | 'e' | 'ě' | 'í' => "jedno",
+            'o' | 'e' | 'ě' => "jedno",
             c if c.is_alphabetic() && !"áéiyýóúů".contains(c) => "jeden",
             _ => return None,
         }),
         2 if MASCULINE_PLURALS.contains(&word.as_str()) => Some("dva"),
+        2 if FEMININE_I_PLURALS.iter().any(|end| word.ends_with(end)) => Some("dvě"),
         2 => Some(match last {
-            'y' | 'e' | 'ě' | 'a' | 'í' => "dvě",
+            'y' | 'e' | 'ě' | 'a' => "dvě",
             'i' => "dva",
             _ => return None,
         }),
