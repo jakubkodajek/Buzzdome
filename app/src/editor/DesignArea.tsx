@@ -72,6 +72,8 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   const [drag, setDrag] = useState<Drag | null>(null);
   // The click that ends a drag selects nothing more.
   const dragged = useRef(false);
+  // A drag Escape cancelled, whose release is still to come.
+  const cancelled = useRef(false);
   // Where the parts of a slide laid out by its type are drawn, for the frame of the one selected.
   const [drawn, setDrawn] = useState<DrawnParts>({});
   useLayoutEffect(() => {
@@ -100,15 +102,23 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     if (band) others.push({ x: 0, y: bandLimit(band), w: STAGE_WIDTH, h: 0 });
     setDrag({ target: on, handle, start, from: { x: event.clientX, y: event.clientY }, scale: found.scale, drawn: measured, others, now: null });
   };
+  /** What a press means: the selected object anywhere in its frame (so its empty part moves it), else `pressedAt`. */
+  const pressAt = (event: MouseEvent | PointerEvent): ElementId => {
+    const selected = target ? area.current?.querySelector(`[data-element="${element}"]`) : null;
+    const box = selected?.getBoundingClientRect();
+    const inside = box && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    return inside ? element : pressedAt(event);
+  };
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return;
+    cancelled.current = false;
     const handle = event.target instanceof Element ? (event.target.closest<HTMLElement>("[data-handle]")?.dataset.handle as Handle | undefined) : undefined;
     if (handle && target) {
       event.preventDefault();
       begin(event, target, handle);
       return;
     }
-    const pressed = pressedAt(event);
+    const pressed = pressAt(event);
     const on = onPlace ? targetOf(slide, pressed) : null;
     if (!on) return;
     onSelect(pressed);
@@ -144,14 +154,16 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   // How much smaller than set the selected part's or text box's text is drawn to fit its box (`FreeSlide`), for a note.
   const [shrunk, setShrunk] = useState<number | null>(null);
   useLayoutEffect(() => {
-    const box = area.current?.querySelector<HTMLElement>(`[data-element="${element}"] > .free-fit`);
-    const texts = box?.querySelector(":scope > :is(.slide-title, .slide-text, .question-text, .explanation-text)");
-    const scale = box && texts ? Number(box.dataset.scale ?? 1) : null;
+    // The selected box's, or with the slide selected, the smallest of any box of text or answers.
+    const boxes = [...(area.current?.querySelectorAll<HTMLElement>(element === "slide" ? ".free-fit" : `[data-element="${element}"] > .free-fit`) ?? [])];
+    const scales = boxes
+      .filter((box) => box.querySelector(":scope > :is(.slide-title, .slide-text, .question-text, .explanation-text, .answers)"))
+      .map((box) => Number(box.dataset.scale ?? 1));
+    const scale = scales.length > 0 ? Math.min(...scales) : null;
     setShrunk(scale !== null && scale < SHRUNK_TEXT ? scale : null);
   }, [element, slide]);
   // Escape while an object is dragged puts it back where it was, before it deselects it.
   const dragging = drag !== null;
-  const cancelled = useRef(false);
   useEffect(() => {
     if (!dragging) return;
     const cancel = (event: KeyboardEvent) => {
@@ -213,12 +225,12 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
         onClick={(e) => {
           const handled = dragged.current || (e.target instanceof Element && e.target.closest(".layout-overlay"));
           dragged.current = false;
-          if (!handled) onSelect(pressedAt(e));
+          if (!handled) onSelect(pressAt(e));
         }}
-        onDoubleClick={(e) => onEdit(pressedAt(e))}
+        onDoubleClick={(e) => onEdit(pressAt(e))}
         onContextMenu={(e) => {
           e.preventDefault();
-          const target = pressedAt(e);
+          const target = pressAt(e);
           onSelect(target);
           onMenu(e, target);
         }}

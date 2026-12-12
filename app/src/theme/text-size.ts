@@ -41,7 +41,10 @@ export function shownSize(size: number | undefined, sizing: TextSizing): number 
   const stored = size ?? 100;
   const exact = (stored * TEXT_PX[sizing]) / NORMAL_TEXT_PX;
   const round = Math.round(exact / 5) * 5;
-  return (storedSize(round, sizing) ?? 100) === stored ? round : Math.round(exact);
+  const shown = (storedSize(round, sizing) ?? 100) === stored ? round : Math.round(exact);
+  // Within the range the size box offers, at the stored limits too.
+  const { min, max } = shownRange(sizing);
+  return Math.min(max, Math.max(min, shown));
 }
 
 /** The size a text is stored at to be drawn `shown` percent of the normal text, within what a quiz file holds; undefined for its theme size. */
@@ -50,9 +53,16 @@ export function storedSize(shown: number, sizing: TextSizing): number | undefine
   return size === 100 ? undefined : size;
 }
 
-/** The sizes a text can be drawn at, as shares of the normal text. */
+/**
+ * The sizes the size box offers for a text, as shares of the normal text:
+ * the multiples of 5 within what a quiz file holds, so its arrows step by
+ * 5 from round values and each step changes the size.
+ */
 export function shownRange(sizing: TextSizing): { min: number; max: number } {
-  return { min: Math.ceil((MIN_TEXT_SIZE * TEXT_PX[sizing]) / NORMAL_TEXT_PX), max: Math.floor((MAX_TEXT_SIZE * TEXT_PX[sizing]) / NORMAL_TEXT_PX) };
+  return {
+    min: Math.ceil((MIN_TEXT_SIZE * TEXT_PX[sizing]) / NORMAL_TEXT_PX / 5) * 5,
+    max: Math.floor((MAX_TEXT_SIZE * TEXT_PX[sizing]) / NORMAL_TEXT_PX / 5) * 5,
+  };
 }
 
 /** A text's level, as in Markdown: normal text, or a heading. */

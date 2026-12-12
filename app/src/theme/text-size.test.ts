@@ -37,7 +37,8 @@ describe("a text's size", () => {
     expect(storedSize(400, "text")).toBe(200);
     expect(storedSize(10, "title")).toBe(50);
     expect(shownRange("text")).toEqual({ min: 50, max: 200 });
-    expect(shownRange("title")).toEqual({ min: 115, max: 458 });
+    expect(shownRange("title")).toEqual({ min: 115, max: 455 });
+    expect(shownRange("question")).toEqual({ min: 70, max: 275 });
   });
 });
 
@@ -47,6 +48,29 @@ describe("a typed size", () => {
       const { min, max } = shownRange(sizing);
       for (let typed = Math.ceil(min / 5) * 5; typed <= max; typed += 5) {
         expect(shownSize(storedSize(typed, sizing), sizing), `${sizing} ${typed}`).toBe(typed);
+      }
+    }
+  });
+});
+
+describe("the size box", () => {
+  it("steps by 5 from round values, each step changing the size", () => {
+    for (const sizing of Object.keys(TEXT_PX) as TextSizing[]) {
+      const { min, max } = shownRange(sizing);
+      expect(min % 5, sizing).toBe(0);
+      expect(max % 5, sizing).toBe(0);
+      for (let shown = min; shown + 5 <= max; shown += 5) {
+        expect(storedSize(shown + 5, sizing) ?? 100, `${sizing} ${shown}`).toBeGreaterThan(storedSize(shown, sizing) ?? 100);
+      }
+    }
+  });
+
+  it("shows every stored size within its range", () => {
+    for (const sizing of Object.keys(TEXT_PX) as TextSizing[]) {
+      const { min, max } = shownRange(sizing);
+      for (let stored = 50; stored <= 200; stored++) {
+        const shown = shownSize(stored, sizing);
+        expect(shown >= min && shown <= max, `${sizing} ${stored}: ${shown}`).toBe(true);
       }
     }
   });

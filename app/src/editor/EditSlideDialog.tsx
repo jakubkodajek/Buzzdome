@@ -83,7 +83,8 @@ export function EditSlideDialog(props: {
         {hasTitle(draft) && (
           <label className="field">
             <span>{t("slideTitleField")}</span>
-            <input data-field="title" maxLength={TEXT_LIMITS.title} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            {/* Several lines, as the properties panel's: a line break typed in a title shows on the slide. */}
+            <textarea data-field="title" rows={2} maxLength={TEXT_LIMITS.title} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
           </label>
         )}
         {draft.type === "billboard" && (

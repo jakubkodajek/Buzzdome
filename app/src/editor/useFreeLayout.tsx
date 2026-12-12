@@ -35,9 +35,10 @@ type ClipboardActionId = Extract<SlideListActionId, "cut" | "copy" | "paste" | "
 /**
  * A picture or text box copied or cut, for the draft it came from (its
  * picture is in that draft's media); none while the clipboard's newest
- * content is slides, which then paste.
+ * content is slides, which then paste (the slide list clears it as it
+ * copies or cuts slides).
  */
-const copiedObjects = draftStore<LayoutItem>();
+export const copiedObjects = draftStore<LayoutItem>();
 
 /** Whether the slide list has the focus, where the clipboard keys take slides. */
 const inSlideList = () => document.activeElement?.closest(".thumbnails") != null;
@@ -212,10 +213,10 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
             actions.removeObject.run();
           },
         })
-      : { ...list.cut, run: () => (setCopied(null), list.cut.run()) },
+      : list.cut,
     copy: ownObject
       ? either(list.copy, { ...list.copy, label: t("copyObject"), disabled: false, run: () => setCopied(ownObject) })
-      : { ...list.copy, run: () => (setCopied(null), list.copy.run()) },
+      : list.copy,
     // Where no object can go (a ranking, several slides, a full layout), Paste takes the slides copied before it.
     paste: pastesObject && copied ? either(list.paste, { ...list.paste, label: t("pasteObject"), disabled: false, run: () => pasteOn(copied) }) : list.paste,
     duplicate: ownObject && one ? either(list.duplicate, { ...list.duplicate, label: t("duplicateObject"), disabled: !roomForObject(one), run: () => pasteOn(ownObject) }) : list.duplicate,
