@@ -45,6 +45,10 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
   const one = selected.length === 1 ? slide : null;
   const target = one ? targetOf(one, element) : null;
   const item = itemIndex(element);
+  const latestSlides = useRef(slides);
+  useEffect(() => {
+    latestSlides.current = slides;
+  });
   // Where the buzz bar or the joker strip comes over a question: the answers are kept clear of it.
   const band = one && settings ? editorBand(one, settings) : null;
 
@@ -65,7 +69,8 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
    * as it is now (the change applies to the slide as it is when it lands).
    */
   const changeAndSelect = (id: string, change: (s: Slide) => { slide: Slide; item: number } | null) => {
-    const now = slides.find((s) => s.id === id);
+    // The slides as they are now, not as they were when this began (a picture is added once its file loads).
+    const now = latestSlides.current.find((s) => s.id === id);
     const made = now ? change(now) : null;
     if (!made) return;
     update([id], (s) => change(s)?.slide ?? s);

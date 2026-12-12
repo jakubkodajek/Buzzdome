@@ -12,7 +12,7 @@ afterEach(() => document.body.replaceChildren());
 describe("measuring a question's answers on the canvas", () => {
   it("takes their tiles, not the block that fills the rest of the screen, with the gap a free layout draws", () => {
     const style = document.createElement("style");
-    style.textContent = ".free-fit > .answers { row-gap: 34px; }";
+    style.textContent = ".free-fit > .answers { row-gap: 34px; padding: 18px 18px 0; }";
     document.head.append(style);
     // A stage drawn at half its size: a stage pixel is half a screen pixel.
     document.body.innerHTML = `<div class="design-area"><div class="stage"><div class="question-screen"><div class="answers">

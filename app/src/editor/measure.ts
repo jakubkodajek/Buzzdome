@@ -55,30 +55,30 @@ export function measureParts(area: Element | null): DrawnParts {
   return drawn;
 }
 
-/** The padding of the answers in a free layout, above and at the sides (`.free-fit > .answers` in slide.css): room for the tiles' letters. */
-const FREE_ANSWERS_PADDING = 18;
-
 /**
  * The frame that draws a question's answers in a free layout where they
- * are drawn now: from their first tile, with the room a free layout keeps
- * around them (`FREE_ANSWERS_PADDING`), as tall as their rows at the
- * tiles' height and the gap between rows a free layout draws (which may
- * differ from the type's); the block itself when it has no tiles.
+ * are drawn now: their tiles at their height, with the padding and the gap
+ * between rows a free layout draws around and between them (`freeAnswers`,
+ * which may differ from the type's); the block itself when it has no tiles.
  */
 function tilesOf(answers: HTMLElement, scale: number): DOMRect {
   const tiles = [...answers.querySelectorAll<HTMLElement>(":scope > .answer")].map((tile) => tile.getBoundingClientRect());
   if (tiles.length === 0) return answers.getBoundingClientRect();
-  const room = FREE_ANSWERS_PADDING * scale;
-  const left = Math.min(...tiles.map((t) => t.left)) - room;
-  const right = Math.max(...tiles.map((t) => t.right)) + room;
-  const top = Math.min(...tiles.map((t) => t.top));
+  const free = freeAnswers(answers);
+  const left = Math.min(...tiles.map((t) => t.left)) - free.left * scale;
+  const right = Math.max(...tiles.map((t) => t.right)) + free.right * scale;
+  const top = Math.min(...tiles.map((t) => t.top)) - free.top * scale;
   const rows = new Set(tiles.map((t) => Math.round(t.top))).size;
-  const height = rows * tiles[0].height + (rows - 1) * freeRowGap(answers) * scale;
-  return new DOMRect(left, top - room, right - left, height + room);
+  const height = (free.top + (rows - 1) * free.rowGap + free.bottom) * scale + rows * tiles[0].height;
+  return new DOMRect(left, top, right - left, height);
 }
 
-/** The gap between the rows of `answers` drawn in a free layout: read from a probe laid out as one (slide.css). */
-function freeRowGap(answers: HTMLElement): number {
+/**
+ * The padding and the gap between rows of `answers` drawn in a free
+ * layout, in stage pixels: read from a probe laid out as one (slide.css
+ * `.free-fit > .answers`), so they are written once.
+ */
+function freeAnswers(answers: HTMLElement): { top: number; right: number; bottom: number; left: number; rowGap: number } {
   const fit = document.createElement("div");
   fit.className = "free-fit";
   fit.style.visibility = "hidden";
@@ -86,9 +86,11 @@ function freeRowGap(answers: HTMLElement): number {
   probe.className = answers.className;
   fit.append(probe);
   (answers.closest(".stage") ?? document.body).append(fit);
-  const gap = parseFloat(getComputedStyle(probe).rowGap) || 0;
+  const style = getComputedStyle(probe);
+  const px = (value: string) => parseFloat(value) || 0;
+  const free = { top: px(style.paddingTop), right: px(style.paddingRight), bottom: px(style.paddingBottom), left: px(style.paddingLeft), rowGap: px(style.rowGap) };
   fit.remove();
-  return gap;
+  return free;
 }
 
 /** A screen rectangle in stage pixels from the stage's top left. */
