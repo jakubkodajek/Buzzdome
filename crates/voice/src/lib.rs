@@ -140,9 +140,15 @@ fn has_own_letter(answer: &str, index: usize) -> bool {
     matches!((letter, chars.next(), chars.next(), chars.next()), (Some(letter), Some(first), Some('.'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace())
 }
 
-/// `answer` without the letter and dot it starts with (`has_own_letter`).
+/// `answer` without the letter and dot it starts with (`has_own_letter`);
+/// any other answer, a blank one too, as it is.
 fn own_letter_dropped(answer: &str) -> &str {
-    let rest = answer.trim_start()[1..].strip_prefix('.').unwrap_or(answer).trim_start();
+    let trimmed = answer.trim_start();
+    let mut chars = trimmed.chars();
+    let rest = match (chars.next(), chars.next()) {
+        (Some(first), Some('.')) => trimmed[first.len_utf8() + 1..].trim_start(),
+        _ => return answer,
+    };
     if rest.is_empty() { answer } else { rest }
 }
 
@@ -318,6 +324,39 @@ mod tests {
         assert_eq!(words(&line("Kde?", &["A) Praha", "b) Brno", "C: Ostrava", "D)"]).parts()), ["Kde?", "Á.", "Praha.", "Bé.", "Brno.", "Cé.", "Ostrava.", "Dé.", "D)."]);
         assert_eq!(words(&line("Kde?", &["B) Praha"]).parts()), ["Kde?", "Á.", "B) Praha."], "another letter is the answer's own");
         assert_eq!(words(&Line { language: QuizLanguage::En, ..line("Who?", &["", "B. Obama"]) }.parts()), ["Who?", "B.", "B. Obama."], "an initial stays");
+    }
+
+    #[test]
+    fn answers_typed_with_their_letters_and_blank_ones_between_are_said_without_a_panic() {
+        assert_eq!(words(&line("Jaká?", &["A. modrá", "", "C. žlutá"]).parts()), ["Jaká?", "Á.", "modrá.", "Cé.", "žlutá."]);
+        let right = Line { correct: true, ..line("Jaká?", &["A. modrá", "", "C. žlutá", ""]) };
+        assert!(!right.parts().is_empty());
+        let right = Line { correct: true, ..line("Jaká?", &["", "B. y", "", "D. w"]) };
+        assert!(!right.parts().is_empty());
+        assert!(!line("Kde?", &["Č. x", "", "Ř.", "ř"]).parts().is_empty());
+    }
+
+    #[test]
+    fn any_list_of_answers_is_said_without_a_panic() {
+        // Every list of up to four answers from pieces a quizmaster types: blank,
+        // a letter and a dot, a letter alone, non-ASCII letters, a word.
+        let pieces = ["", " ", "A.", "A. x", "a. modrá", "B. y", "B.", "C. Lincoln", "Č. x", "Ř", "ř.", ".", "D. w", "-", "E. coli", "A) z", "1. první"];
+        let mut said = 0;
+        for a in pieces {
+            for b in pieces {
+                for c in pieces {
+                    for d in ["", "D. w", "Ž. ž"] {
+                        for correct in [false, true] {
+                            for language in [QuizLanguage::Cs, QuizLanguage::En] {
+                                let one = Line { correct, language, ..line("Q?", &[a, b, c, d]) };
+                                said += one.parts().len() + one.checked().parts().len();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(said > 0);
     }
 
     #[test]
