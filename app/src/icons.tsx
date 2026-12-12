@@ -190,6 +190,16 @@ export function SoundIcon({ className }: IconProps) {
   );
 }
 
+/** A speaker with a cross for its sound: a sound level muted. */
+export function MutedIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <path d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
+    </svg>
+  );
+}
+
 /** A voice speaking: reading a question out. */
 export function SpeakIcon({ className }: IconProps) {
   return (

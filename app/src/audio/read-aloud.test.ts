@@ -4,6 +4,7 @@ import { translator } from "../i18n";
 import type { GameView, Quiz, QuizSettings, ReadAloud, Slide } from "../types";
 import {
   answerLine,
+  cueAtMoment,
   infoLine,
   lineText,
   mayTakeVoice,
@@ -162,6 +163,26 @@ describe("momentOf", () => {
     expect(at({ phase: "explanation" })).toBe("info");
     expect(at({ phase: "endOfRound" })).toBeNull();
     expect(momentOf(null)).toBeNull();
+  });
+});
+
+describe("cueAtMoment", () => {
+  const at = (phase: GameView["phase"]) => cueAtMoment({ phase } as GameView);
+  const clock = { kind: "running", startedAtMs: 0, durationMs: 30000 } as unknown as Extract<GameView["phase"], { step: "running" }>["clock"];
+
+  it("waits out the reveal's cue before a right answer", () => {
+    expect(at({ phase: "question", step: "revealed", winner: null })).toBe(true);
+  });
+
+  it("waits out the clock's start cue before a question that shows already running", () => {
+    expect(at({ phase: "question", step: "running", clock })).toBe(true);
+  });
+
+  it("reads at once a question waiting for its clock, an info slide and nothing", () => {
+    expect(at({ phase: "question", step: "ready" })).toBe(false);
+    expect(at({ phase: "billboard" })).toBe(false);
+    expect(at({ phase: "explanation" })).toBe(false);
+    expect(cueAtMoment(null)).toBe(false);
   });
 });
 

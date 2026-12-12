@@ -491,8 +491,24 @@ export function soundsItself(slide: Slide): boolean {
   return (slide.sound !== null && slide.sound.volume > 0) || (video !== null && video.autoplay && !video.muted && video.volume > 0);
 }
 
-/** How long after its answer is shown the right answer is read: past the reveal's cue, in the clear. */
-export const ANSWER_AFTER_REVEAL_MS = 700;
+/**
+ * How long a reading waits when its moment came with an effect (the reveal's
+ * cue, or the clock's start as a question shows already running), so that
+ * the effect is heard to its end first and the voice starts in the clear.
+ */
+export const READ_AFTER_CUE_MS = 1250;
+
+/**
+ * Whether `view`'s moment came with an effect of its own: a right answer
+ * comes with the reveal's cue, and a question that shows with its clock
+ * already running with the clock's start cue. A question that waits for
+ * its clock (`ready`, also while it waits for its reading) and an info
+ * slide come without one.
+ */
+export function cueAtMoment(view: GameView | null): boolean {
+  const phase = view?.phase;
+  return phase?.phase === "question" && (phase.step === "revealed" || phase.step === "running");
+}
 
 /**
  * The moment of the show a reading belongs to: a question asked, its
@@ -537,10 +553,21 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
   const speaking = useStore(speaker.speaking) === "show";
   useEffect(() => speaker.setGain("show", gain), [gain]);
 
+  // A reading that waits for its moment's effect to end (`READ_AFTER_CUE_MS`):
+  // the quizmaster's Read or Stop meanwhile takes its place.
+  const pending = useRef<number | undefined>(undefined);
+  const cancelPending = () => {
+    window.clearTimeout(pending.current);
+    pending.current = undefined;
+  };
   const read = () => {
+    cancelPending();
     if (reading) void speaker.say("show", reading.line, gain, system);
   };
-  const stop = useCallback(() => speaker.stopIf("show"), []);
+  const stop = useCallback(() => {
+    cancelPending();
+    speaker.stopIf("show");
+  }, []);
 
   // Each moment is read once as it comes, unless its slide sounds itself then.
   const slideIndex = view?.slideIndex ?? null;
@@ -549,19 +576,20 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
   const slide = view?.slide ?? null;
   const auto = slide !== null && !(moment === "answer" ? soundsAtAnswer(slide, slideSoundPlays) : soundsItself(slide));
   const arrived = useLatest(() => auto && read());
+  const cued = useLatest(cueAtMoment(view));
   // The slide whose question was read out (or had nothing to read) as it came on.
   const readFor = useRef<number | null>(null);
   useEffect(() => {
     if (moment === null) return;
-    // A right answer waits for the reveal's own sound and picture to land first.
-    const wait = moment === "answer" ? window.setTimeout(() => arrived.current(), ANSWER_AFTER_REVEAL_MS) : (arrived.current(), undefined);
+    // A moment that came with an effect (the reveal's cue, the clock's start) lets it finish first.
+    if (cued.current) pending.current = window.setTimeout(() => arrived.current(), READ_AFTER_CUE_MS);
+    else arrived.current();
     if (moment === "question") readFor.current = slideIndex;
     return () => {
-      window.clearTimeout(wait);
       readFor.current = null;
       stop();
     };
-  }, [slideIndex, asked, moment, arrived, stop]);
+  }, [slideIndex, asked, moment, arrived, cued, stop]);
 
   // A question waiting for its reading (`clockAfterReading`) starts once
   // nothing reads it any more: read to its end, stopped, or never read.
