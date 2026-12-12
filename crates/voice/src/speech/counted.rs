@@ -58,6 +58,10 @@ const NOUNS: &[Noun] = &[
     (T, "most mostu mostu most mostě mostem", "mosty mostů mostům mosty mostech mosty"),
     (T, "hrad hradu hradu hrad hradě hradem", "hrady hradů hradům hrady hradech hrady"),
     (T, "titul titulu titulu titul titulu titulem", "tituly titulů titulům tituly titulech tituly"),
+    (T, "román románu románu román románu románem", "romány románů románům romány románech romány"),
+    (T, "bajt bajtu bajtu bajt bajtu bajtem", "bajty bajtů bajtům bajty bajtech bajty"),
+    (T, "přízvuk přízvuku přízvuku přízvuk přízvuku přízvukem", "přízvuky přízvuků přízvukům přízvuky přízvucích přízvuky"),
+    (L, "senátor senátora senátorovi senátora senátorovi senátorem", "senátoři senátorů senátorům senátory senátorech senátory"),
     (T, "hrb hrbu hrbu hrb hrbu hrbem", "hrby hrbů hrbům hrby hrbech hrby"),
     (T, "tucet tuctu tuctu tucet tuctu tuctem", "tucty tuctů tuctům tucty tuctech tucty"),
     (T, "dílek dílku dílku dílek dílku dílkem", "dílky dílků dílkům dílky dílcích dílky"),
@@ -225,8 +229,19 @@ pub(crate) fn one_or_two(n: u64, preposition: Option<&str>, words: &[&str]) -> O
                 _ => None,
             };
         }
-        [first, second] if is_adjective(first) && find(second, n).is_some() => second,
-        [first, ..] if n == 2 && preposition.is_none() && first.ends_with('a') && first.chars().count() > 3 && !first.ends_with("la") => return Some("dvě"),
+        // "1 poslední otázka", but not "Praha 1 má hrad": an adjective has four letters at least.
+        [first, second] if first.chars().count() >= 4 && is_adjective(first) && find(second, n).is_some() => second,
+        // "2 alba", but not "2 zleva" (an adverb) or "2 natočena" (a participle).
+        [first, ..]
+            if n == 2
+                && preposition.is_none()
+                && first.ends_with('a')
+                && first.chars().count() > 3
+                && !["la", "ena", "ána", "ata", "eta", "ita", "ota"].iter().any(|end| first.ends_with(end))
+                && !["zleva", "zprava", "shora", "zdola", "doleva", "doprava", "zvenčí", "dokola", "znova", "zase", "teprva"].contains(&first.as_str()) =>
+        {
+            return Some("dvě")
+        }
         _ => return None,
     };
     let (kind, forms) = find(noun, n)?;

@@ -57,6 +57,15 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   const texts = useMemo(() => readTexts(slides, settings), [slides, settings]);
   const counts = useMemo(() => occurrences(texts, list), [texts, list]);
   const forms = (word: string) => knownForms(texts, word);
+  // Where each word's first row is: a row whose word is above is not used.
+  const firstRow = useMemo(() => {
+    const first = new Map<string, number>();
+    list.forEach((entry, index) => {
+      const key = same(entry.word);
+      if (!first.has(key)) first.set(key, index);
+    });
+    return first;
+  }, [list]);
   const section = useRef<HTMLElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState("");
@@ -104,7 +113,12 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   /** Adds `entries` after the list, as many as it has room for, saying how many it has not. */
   const add = (entries: Pronunciation[], from: Pronunciation[] = list) => {
     const room = entries.slice(0, Math.max(0, MAX_PRONUNCIATIONS - from.length));
-    if (room.length < entries.length) caution(t("pronunciationsNotAdded", { n: entries.length - room.length, max: MAX_PRONUNCIATIONS }));
+    if (room.length < entries.length) {
+      // The words left out, the first few by name.
+      const left = entries.slice(room.length).map((entry) => entry.word);
+      const words = left.length > 5 ? `${left.slice(0, 5).join(", ")} …` : left.join(", ");
+      caution(t("pronunciationsNotAdded", { words, max: MAX_PRONUNCIATIONS }));
+    }
     setKeys({ of: [...rowKeys.of, ...room.map((_, i) => rowKeys.next + i)], next: rowKeys.next + room.length });
     onChange([...from, ...room]);
     return from.length + room.length - 1;
@@ -146,6 +160,11 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
     setFocusTo({ index: last, field: "sayAs", n: (focusTo?.n ?? 0) + 1 });
     return true;
   };
+  // A row typed into the empty row stays in view, whatever the filter says; only then is the filter cleared.
+  const typed = (index: number, entry: Pronunciation) => {
+    if (index >= list.length && filter !== "") setFilter("");
+    change(index, entry);
+  };
   const tryRow = (index: number) => {
     if (preview.playing && tried === index) return preview.stop();
     const entry = list[index];
@@ -158,12 +177,13 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   /** What the quiz has of the entry at `index`, and whether that wants a look. */
   const state = (entry: Pronunciation, index: number): { text: string; warn: boolean; none?: boolean } | null => {
     if (entry.word.trim() === "") return entry.sayAs.trim() === "" ? null : { text: t("pronunciationNoWord"), warn: true };
-    if (list.findIndex((other) => same(other.word) === same(entry.word)) < index) return { text: t("pronunciationTwice"), warn: true };
+    const first = firstRow.get(same(entry.word)) ?? index;
+    if (first < index) return { text: t("pronunciationTwice", { word: list[first].word.trim() }), warn: true };
     if (entry.sayAs.trim() === "") return { text: t("pronunciationNoSayAs"), warn: true };
     if (loose(entry.sayAs) === loose(entry.word)) return { text: t("pronunciationSameAsWord"), warn: true };
     const count = counts[index] ?? 0;
     // Forms of the word the entry does not find, each needing a row of its own, unless one is there.
-    const missed = forms(entry.word).filter((form) => !list.some((other) => same(other.word) === same(form))).join(", ");
+    const missed = forms(entry.word).filter((form) => !firstRow.has(same(form))).join(", ");
     if (count === 0) return missed ? { text: t("pronunciationOtherForm", { form: missed }), warn: true } : { text: t("pronunciationNotInQuiz"), warn: false, none: true };
     if (missed) return { text: t("pronunciationAlsoForms", { n: count, forms: missed }), warn: true };
     return { text: t("pronunciationCount", { n: count }), warn: false };
@@ -204,9 +224,7 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
                 placeholder={blank ? t("pronunciationWordPlaceholder") : undefined}
                 title={entry.word || undefined}
                 aria-label={t("pronunciationWord")}
-                onChange={(e) => change(index, { ...entry, word: e.target.value })}
-                // A word typed in the empty row stays in view, whatever the filter says.
-                onFocus={() => blank && filter !== "" && setFilter("")}
+                onChange={(e) => typed(index, { ...entry, word: e.target.value })}
                 onPaste={(e) => {
                   if (paste(index, e.clipboardData.getData("text/plain"))) e.preventDefault();
                 }}
@@ -225,8 +243,7 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
                 placeholder={t("pronunciationSayAsPlaceholder")}
                 title={entry.sayAs || undefined}
                 aria-label={t("pronunciationSayAs")}
-                onChange={(e) => change(index, { ...entry, sayAs: e.target.value })}
-                onFocus={() => blank && filter !== "" && setFilter("")}
+                onChange={(e) => typed(index, { ...entry, sayAs: e.target.value })}
                 onPaste={(e) => {
                   if (paste(index, e.clipboardData.getData("text/plain"))) e.preventDefault();
                 }}

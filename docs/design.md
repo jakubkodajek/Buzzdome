@@ -1365,7 +1365,7 @@ its text, and the answers); `crates/voice` decides how it is said
   rendered, played by a system voice (`lineText`) or prepared
   (`showLines`). The show takes the list from `GameView.pronunciations`,
   so a resumed show reads with it from its first view; Studio's voice
-  try and clips use the quiz's. Whole words only, case ignored, accents
+  try and clips use the quiz's. Whole words only, in either case (a word of one letter or all in capitals only as written), accents
   not, longest entry first, each place once; inflected forms need their
   own rows, which the editor's per-row count ("3× v kvízu", from
   `readTexts`) shows at a glance: a word found nowhere is greyed, often a

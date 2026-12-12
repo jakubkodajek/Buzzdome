@@ -37,12 +37,13 @@ impl Pronunciation {
     /// What tells two entries' words apart, as the UI finds a word in a
     /// text (`app/src/audio/pronunciation.ts`): composed accents (NFC),
     /// without spaces around it and with each run of spaces one, every
-    /// apostrophe alike, and in small letters, but as written for a word
+    /// apostrophe alike, no U+FEFF, and in small letters, but as written for a word
     /// found only so: one letter ("A" is not the word "a"), or capitals
     /// ("NATO" is not "nato"). Two entries with one key are one word.
     pub fn key(word: &str) -> String {
         use unicode_normalization::UnicodeNormalization;
-        let composed: String = word.nfc().collect();
+        // U+FEFF is an invisible mark, no part of a word; the UI drops it too.
+        let composed: String = word.nfc().filter(|c| *c != '\u{feff}').collect();
         let spaced = composed.split_whitespace().collect::<Vec<_>>().join(" ");
         let text: String = spaced.chars().map(|c| if APOSTROPHES.contains(c) { '\'' } else { c }).collect();
         if is_found_as_written(&text) {
@@ -113,6 +114,8 @@ mod key_tests {
             let (a, b) = (case["a"].as_str().unwrap(), case["b"].as_str().unwrap());
             let same = case["same"].as_bool().unwrap();
             assert_eq!(Pronunciation::key(a) == Pronunciation::key(b), same, "{a:?} and {b:?}: {}", case["why"]);
+            // The very keys the UI's `keyOf` gives.
+            assert_eq!([Pronunciation::key(a), Pronunciation::key(b)], [case["keyA"].as_str().unwrap(), case["keyB"].as_str().unwrap()], "{}", case["why"]);
         }
     }
 }

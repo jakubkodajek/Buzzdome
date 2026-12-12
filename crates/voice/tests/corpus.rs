@@ -80,9 +80,10 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "VLK, KRK A SMRK V ČR", "Vlk, krk a smrk v čé er"),
     (Cs, "Honda CL a Mercedes CLS.", "Honda cé el a Mercedes cé el es."),
     (En, "MR SMITH AND DR NO", "Mr smith and Dr no"),
-    // One digit and one dot group is a decimal, a round or counted one thousands (BF375).
+    // One digit and one dot group is thousands, a decimal after a constant's
+    // name or before a time unit (BF375, BF422).
     (Cs, "Pí je 3.142.", "Pí je tři celé sto čtyřicet dva."),
-    (Cs, "Rekord je 9.580 s.", "Rekord je devět tisíc pět set osmdesát sekund."),
+    (Cs, "Rekord je 9.580 s.", "Rekord je devět celých pět set osmdesát sekundy."),
     (Cs, "Stojí 1.500 Kč.", "Stojí tisíc pět set korun."),
     (Cs, "Měří 8.848 m.", "Měří osm tisíc osm set čtyřicet osm metrů."),
     (Cs, "Má 10.000 obyvatel.", "Má deset tisíc obyvatel."),

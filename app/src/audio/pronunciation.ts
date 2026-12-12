@@ -5,7 +5,7 @@
 //
 // Matching: a whole word or phrase only (no letter or digit right before or
 // after it, so "Connery" is not found inside "Conneryho"; a sign at its
-// start or end may touch anything, so "%" is found in "50%"), ignoring case but not accents ("Dvořák" is not
+// start or end may touch anything, so "%" is found in "50%"), in either case but not without accents ("Dvořák" is not
 // "Dvorak", which sounds different), any run of spaces in a phrase matching
 // any other and any apostrophe any other. A word of one letter ("A") or in
 // capitals ("NATO") is found only as written, so the entry "A" leaves the
@@ -32,13 +32,14 @@ const matchers = new WeakMap<readonly Pronunciation[], Matcher | null>();
  * letters unless it is one letter or in capitals.
  */
 export function keyOf(word: string): string {
-  const text = word
-    .normalize("NFC")
-    .trim()
-    .replace(/\s+/gu, " ")
-    .replace(new RegExp(`[${APOSTROPHES}]`, "gu"), "'");
+  const text = word.normalize("NFC").replace(INVISIBLE, "").replace(SPACES, " ").trim().replace(ANY_APOSTROPHE, "'");
   return caseSensitive(text) ? text : text.toLowerCase();
 }
+
+/** U+FEFF, an invisible mark some editors put in: no part of a word. */
+const INVISIBLE = /\uFEFF/gu;
+/** Runs of white space as Rust's `char::is_whitespace` knows it (`\s` without U+FEFF, with U+0085). */
+const SPACES = /[\s\u0085]+/gu;
 
 /** Whether `entry` says anything in place of its word: a word and a way to say it, neither blank. */
 export function pronounces(entry: Pronunciation): boolean {
@@ -46,10 +47,12 @@ export function pronounces(entry: Pronunciation): boolean {
 }
 
 const APOSTROPHES = "'’‘ʼ";
+const ANY_APOSTROPHE = new RegExp(`[${APOSTROPHES}]`, "gu");
 
 /** Whether `word` is found only as written: one letter, or capitals. */
 function caseSensitive(word: string): boolean {
-  const letters = [...word].filter((c) => /\p{L}/u.test(c));
+  // Letters as Rust's `char::is_alphabetic` knows them, Roman numeral signs ("Ⅳ") too.
+  const letters = [...word].filter((c) => /\p{Alphabetic}/u.test(c));
   return letters.length === 1 || (letters.length >= 2 && letters.every((c) => c !== c.toLowerCase() && c === c.toUpperCase()));
 }
 

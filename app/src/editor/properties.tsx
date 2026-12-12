@@ -337,7 +337,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         `answer${i}.text`,
         "propAnswerText",
         "descAnswerText",
-        limitedText("propAnswerText", "answer", q.answers[i] ?? "", (text) => question((s) => setAnswer(s, i, text), `answer${i}`)),
+        <div className="with-pronunciations">
+          {limitedText("propAnswerText", "answer", q.answers[i] ?? "", (text) => question((s) => setAnswer(s, i, text), `answer${i}`))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     isCorrect: (q: QuestionSlide, i: number) =>
@@ -536,8 +539,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
 export type SlideProperties = ReturnType<typeof slideProperties>;
 
 /** The text the quizmaster has selected, in a text field or on a slide: a word to add to the pronunciation list. */
-function selectedWord(): string {
-  const field = document.activeElement;
+function selectedWord(field: Element | null = document.activeElement): string {
   const text =
     field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement
       ? field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)
@@ -554,7 +556,8 @@ function selectedWord(): string {
  */
 function PronunciationLink({ onOpen }: { onOpen: (word: string) => void }) {
   const { t } = useApp();
-  // Read as the press starts, before the button takes the focus from the text field.
+  // Read as the press starts, before the button takes the focus from the text field,
+  // or, reached with Tab, from the field it came from (a field keeps its selection when left).
   const word = useRef("");
   return (
     <button
@@ -562,6 +565,10 @@ function PronunciationLink({ onOpen }: { onOpen: (word: string) => void }) {
       className="link pronunciations-link"
       title={t("pronunciationsLinkHint")}
       onMouseDown={() => (word.current = selectedWord())}
+      onFocus={(e) => {
+        const from = e.relatedTarget;
+        if (from instanceof HTMLTextAreaElement || from instanceof HTMLInputElement) word.current = selectedWord(from);
+      }}
       onClick={() => {
         onOpen(word.current);
         word.current = "";

@@ -111,9 +111,13 @@ describe("signs in an entry", () => {
 
 describe("keyOf", () => {
   it("compares two words as quiz-core's Pronunciation::key does", async () => {
-    const { default: cases } = (await import("./pronunciation-keys.json")) as { default: { a: string; b: string; same: boolean }[] };
+    const { default: cases } = (await import("./pronunciation-keys.json")) as { default: { a: string; b: string; same: boolean; keyA: string; keyB: string }[] };
     expect(cases.length).toBeGreaterThan(5);
-    for (const { a, b, same } of cases) expect(keyOf(a) === keyOf(b), `${a} / ${b}`).toBe(same);
+    for (const { a, b, same, keyA, keyB } of cases) {
+      expect(keyOf(a) === keyOf(b), `${a} / ${b}`).toBe(same);
+      // The very keys Rust's `Pronunciation::key` gives (quiz-core reads the same file).
+      expect([keyOf(a), keyOf(b)]).toEqual([keyA, keyB]);
+    }
   });
 
   it("reads an entry 'A' as the letter but where it starts a sentence before a word", () => {
