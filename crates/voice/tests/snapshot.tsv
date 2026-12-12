@@ -2298,7 +2298,7 @@ cs	ODS, ANO A STAN	ó dé es, ano a stan
 cs	TOP 09 A KDU-ČSL	Top nula devět a kdu-čé es el
 cs	KOLIK MĚŘÍ SNĚŽKA V M N. M.?	Kolik měří sněžka v m n. M.?
 cs	OD KDY DO KDY TRVALA 2. SVĚTOVÁ VÁLKA?	Od kdy do kdy trvala druhá světová válka?
-cs	KDO JE MUDR. NOVÁK?	Kdo je doktor Novák?
+cs	KDO JE MUDR. NOVÁK?	Kdo je MUDR. novák?
 cs	CO JE TO IQ A EQ?	Co je to IQ a EQ?
 cs	TV NOVA A ČT 1	té vé nova a čé té jedna
 cs	KOLIK STOJÍ 1 KG BRAMBOR?	Kolik stojí jeden kilogram brambor?
@@ -4638,9 +4638,9 @@ cs	TZV. PRAŽSKÉ JARO 1968	Takzvané pražské jaro tisíc devět set šedesát
 cs	TJ. 5 BODŮ NAVÍC	To jest pět bodů navíc
 cs	NAPŘ. VLTAVA, LABE ATD.	Například vltava, labe a tak dále.
 cs	ATD.	A tak dále.
-cs	MUDR. JAN NOVÁK	doktor Jan novák
-cs	ING. PETR SVOBODA	inženýr Petr svoboda
-cs	PROF. VÁCLAV HAVEL	Profesor Václav havel
+cs	MUDR. JAN NOVÁK	MUDR. jan novák
+cs	ING. PETR SVOBODA	ING. petr svoboda
+cs	PROF. VÁCLAV HAVEL	PROF. václav havel
 cs	DR. WATSON	doktor Watson
 cs	PŘ. N. L.	Před naším letopočtem.
 cs	500 PŘ. N. L.	pět set před naším letopočtem.
@@ -4865,8 +4865,8 @@ cs	Rektorem byl prof. Václav Hampl.	Rektorem byl profesor Václav Hampl.
 cs	Bydlí v ul. Národní.	Bydlí v ul. Národní.
 cs	Zkratka ul. znamená ulice.	Zkratka ul. znamená ulice.
 cs	ul. 28. října	ulice dvacátého osmého října
-cs	MUDR. SVOBODA	doktor Svoboda
-cs	PRIMÁŘ MUDR. NOVÁK	Primář doktor Novák
+cs	MUDR. SVOBODA	MUDR. svoboda
+cs	PRIMÁŘ MUDR. NOVÁK	Primář MUDR. novák
 en	Mr. Smith and Mrs. Smith	Mister Smith and Missus Smith
 en	Dr. Watson	Doctor Watson
 en	Prof. Moriarty	Professor Moriarty
@@ -5378,3 +5378,59 @@ cs	5 - 5 = 0	pět minus pět rovná se nula
 cs	Otevřeno 9-9	Otevřeno devět až devět
 cs	v letech 1939-1939	v letech tisíc devět set třicet devět až tisíc devět set třicet devět
 en	It ended 1-1.	It ended one to one.
+csL	JAKÝ TITUL MÁ LÉKAŘ?;;MUDR.;;JUDR.;;ING.;;MGR.	Jaký titul má lékař? | Á. | MUDR. | Bé. | JUDR. | Cé. | ING. | Dé. | MGR.
+cs	ZKRATKA JUDR. ZNAMENÁ DOKTOR PRÁV.	Zkratka JUDR. znamená doktor práv.
+cs	JE TO MUDR. NEBO MVDR.?	Je to MUDR. nebo MVDR.?
+cs	PROF. A DOC. JSOU VĚDECKÉ HODNOSTI.	PROF. a DOC. jsou vědecké hodnosti.
+cs	ING. JAN NOVÁK VEDE FIRMU.	ING. jan novák vede firmu.
+cs	MUDR. JAN NOVÁK OPEROVAL.	MUDR. jan novák operoval.
+cs	DOC. MUDR. PETR SVOBODA, CSC.	DOC. MUDR. petr svoboda, CSC.
+cs	BC. A MGR. JSOU AKADEMICKÉ TITULY.	BC. a MGR. jsou akademické tituly.
+cs	CO ZNAMENÁ TITUL PHDR.?	Co znamená titul PHDR.?
+cs	TITUL RNDR. ZÍSKÁ PŘÍRODOVĚDEC.	Titul RNDR. získá přírodovědec.
+cs	KDO MÁ TITUL MVDR.?	Kdo má titul MVDR.?
+cs	PROF. ALBERT EINSTEIN BYL FYZIK.	PROF. albert einstein byl fyzik.
+cs	DR. HOUSE JE SERIÁL.	doktor House je seriál.
+cs	SERIÁL DR. HOUSE BĚŽEL OSM ŘAD.	Seriál doktor House běžel osm řad.
+en	DR. HOUSE IS A DOCTOR.	Doctor House is a doctor.
+en	MR. SMITH AND MRS. JONES	Mister Smith and Missus Jones
+en	WHO PLAYED DR. WHO?	Who played Doctor Who?
+en	MS. MARVEL IS A HERO.	Miz Marvel is a hero.
+cs	PAN ING. NOVOTNÝ PŘIŠEL.	Pan ING. novotný přišel.
+cs	ŘEDITEL ING. KOVÁŘ	Ředitel ING. kovář
+cs	MGR. ART. PETRA NOVÁKOVÁ	MGR. art. Petra nováková
+cs	JE ING. TITUL NEBO HODNOST?	Je ING. titul nebo hodnost?
+cs	OTÁZKA PRO MUDR.: KOLIK MÁ ČLOVĚK KOSTÍ?	Otázka pro MUDR.: kolik má člověk kostí?
+csL	KTERÝ TITUL MÁ ZVĚROLÉKAŘ?;;MVDR.;;MUDR.;;PHARMDR.;;JUDR.	Který titul má zvěrolékař? | Á. | MVDR. | Bé. | MUDR. | Cé. | PHARMDR. | Dé. | JUDR.
+cs	MUDr. Jan Novák operoval.	doktor Jan Novák operoval.
+cs	Je to MUDr. nebo MVDr.?	Je to MUDr. nebo MVDr.?
+cs	PROF. A DOC.	PROF. a DOC.
+cs	Schůzka je ve 13:00 hodinách.	Schůzka je ve třináct hodin.
+cs	Ve 13:00 hodinách začíná zápas.	Ve třináct hodin začíná zápas.
+cs	Ke 13:00 hodinám se blíží.	Ke třináct nula nula hodinám se blíží.
+cs	v 19:00 hodin	v devatenáct hodin
+cs	ve 13:00 hodině	ve třináct hodin
+cs	VE 13:00 HODINÁCH ZAČÍNÁ ZÁPAS.	Ve třináct hodin začíná zápas.
+cs	K 8:00 HODINÁM PŘIJEL VLAK.	K osm nula nula hodinám přijel vlak.
+cs	PRIMÁŘ MUDR. KAREL DVOŘÁK OPERUJE.	Primář MUDR. karel dvořák operuje.
+cs	MUDR. A MVDR. SE LIŠÍ.	MUDR. a MVDR. se liší.
+cs	JE MGR. VÍC NEŽ BC.?	Je MGR. víc než BC.?
+cs	KTERÝ TITUL JE VYŠŠÍ: ING. NEBO DOC.?	Který titul je vyšší: ING. nebo DOC.?
+cs	ODPOVĚĎ: JUDR.	Odpověď: JUDR.
+cs	TITUL PHARMDR. MÁ LÉKÁRNÍK.	Titul PHARMDR. má lékárník.
+cs	PROF. JE NEJVYŠŠÍ HODNOST.	PROF. je nejvyšší hodnost.
+cs	DR. WATSON BYL PŘÍTEL HOLMESE.	doktor Watson byl přítel holmese.
+cs	KDO NAPSAL DR. JEKYLL A MR. HYDE?	Kdo napsal doktor Jekyll a em er. Hyde?
+en	ST. LOUIS IS IN MISSOURI.	Saint Louis is in missouri.
+en	WHO WAS PROF. MORIARTY?	Who was Professor Moriarty?
+en	MRS. DOUBTFIRE IS A FILM.	Missus Doubtfire is a film.
+csL	KDO JE AUTOR?;;MUDR. NOVÁK;;ING. DVOŘÁK;;PROF. SVOBODA	Kdo je autor? | Á. | MUDR. novák. | Bé. | ING. dvořák. | Cé. | PROF. svoboda.
+csL	ZKRATKA PRO LÉKAŘE?;;MUDR.;;MVDR.;;PHARMDR.;;MDDR.	Zkratka pro lékaře? | Á. | MUDR. | Bé. | MVDR. | Cé. | PHARMDR. | Dé. | MDDR.
+cs	ING. ARCH. JAN NOVÁK	ING. arch. Jan novák
+cs	BC. PETRA NOVÁ VYHRÁLA.	BC. petra nová vyhrála.
+cs	MGR. ET MGR. NOVÁK	MGR. ET MGR. novák
+cs	RNDR. PHDR. A JUDR. JSOU DOKTORÁTY.	RNDR. PHDR. a JUDR. jsou doktoráty.
+cs	ZÁPAS ZAČNE VE 20:00 HODINÁCH.	Zápas začne ve dvacet hodin.
+cs	OD 8:00 HODIN DO 16:00 HODIN.	Od osmi hodin do šestnácti hodin.
+cs	Sraz je ve 14:00 hodinách u školy.	Sraz je ve čtrnáct hodin u školy.
+cs	Ve 12:00 hodině poledne.	Ve dvanáct hodin poledne.

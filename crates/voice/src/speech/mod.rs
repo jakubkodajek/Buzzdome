@@ -557,6 +557,9 @@ const ENGLISH_PARTICLES: &[&str] = &["van", "von", "de", "da", "di", "del", "del
 const ENGLISH_TIME_WORDS: &[&str] = &["at", "from", "until", "till", "to", "by", "before", "after", "around"];
 
 /// Czech words before a time written with a dot ("v 7.30").
+/// Czech academic degrees in capitals, without their dot: never spelled out (`Reader::spelled`).
+const CZECH_DEGREES: &[&str] = &["MGR", "MVDR", "MDDR", "MUDR", "JUDR", "PHDR", "RNDR", "PHARMDR", "THDR", "PAEDDR", "ICDR", "BC", "ING", "DOC", "PROF", "DR", "CSC", "DRSC", "PHD"];
+
 const CZECH_TIME_WORDS: &[&str] = &["v", "ve", "od", "do", "kolem", "okolo", "před", "po", "mezi", "až"];
 
 /// The longest number read as one (below a million million); longer ones
@@ -766,6 +769,13 @@ fn has_syllabic_consonant(word: &str) -> bool {
     })
 }
 
+/// Whether a name in capitals keeps its capital after the title `short`
+/// ("DR. HOUSE", "ST. LOUIS", "MR. SMITH"): every English title and "Dr.",
+/// but no Czech degree ("MUDR.", "ING."), which stays as written there.
+fn names_in_capitals(short: &str, language: QuizLanguage) -> bool {
+    language == QuizLanguage::En || short == "Dr."
+}
+
 /// `text` in small letters when it is written all in capitals (more than
 /// two words, or a word of five letters or more), each sentence then
 /// starting with a capital: the voice reads such words letter by letter.
@@ -865,14 +875,34 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
             })
             .flatten();
         if let Some(abbreviation) = known {
-            out.push_str(&if starts_sentence { capitalized(abbreviation.short) } else { abbreviation.short.to_string() });
+            let degree = !names_in_capitals(abbreviation.short, language) && table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title);
+            if degree {
+                // "MUDR.", "RNDR. PHDR.": a Czech degree in capitals stays in capitals, as main
+                // reads it, and is never expanded (`expand_abbreviations`).
+                out.extend(&chars[i..i + abbreviation.short.chars().count()]);
+            } else {
+                out.push_str(&if starts_sentence { capitalized(abbreviation.short) } else { abbreviation.short.to_string() });
+            }
             starts_sentence = false;
-            // "MUDR. NOVÁK", "DR. HOUSE": the name after a title keeps its capital.
-            name_next = table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title);
+            // "DR. HOUSE", "MR. SMITH": the name after an English title keeps its capital.
+            // A Czech degree ("MUDR.", "JUDR.", "ING.") gives no capital to the word after
+            // it, so it stays as written, as main reads it: in capitals a word after a
+            // degree cannot be told from a name ("ZKRATKA JUDR. ZNAMENÁ", "MUDR. NEBO MVDR.").
+            name_next = names_in_capitals(abbreviation.short, language)
+                && table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title);
             i += abbreviation.short.chars().count();
             continue;
         }
         let word: String = chars[i..].iter().take_while(|c| c.is_alphabetic()).collect();
+        // "MVDR.", "PHARMDR.": another Czech degree, with its dot, stays as written; its dot
+        // ends no sentence ("MUDR. A MVDR. SE LIŠÍ").
+        if language == QuizLanguage::Cs && chars.get(i + word.chars().count()) == Some(&'.') && CZECH_DEGREES.contains(&word.as_str()) {
+            out.push_str(&word);
+            out.push('.');
+            starts_sentence = false;
+            i += word.chars().count() + 1;
+            continue;
+        }
         let end = i + word.chars().count();
         // "HENRY VIII HAD", "KOLO III:": a Roman numeral of I, V and X stays as written.
         let numeral = roman_value(&word).is_some()
@@ -934,6 +964,8 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
             // abbreviation and stays as written, as main reads it (BF489).
             || (language == QuizLanguage::Cs && ENGLISH_ONLY_SHORT_WORDS.contains(&word.as_str()))
             || SHORT_ABBREVIATIONS.contains(&word.as_str())
+            // "PHARMDR.", "MVDR.": a Czech degree with its dot stays as written, as main reads it.
+            || (language == QuizLanguage::Cs && chars.get(end) == Some(&'.') && CZECH_DEGREES.contains(&word.as_str()))
             // "R.U.R.": dotted initials.
             || (word.chars().count() == 1 && chars.get(end) == Some(&'.') && chars.get(end + 1).is_some_and(|c| c.is_uppercase()))
             || (word.chars().count() == 1 && i >= 2 && chars[i - 1] == '.' && chars[i - 2].is_uppercase())
@@ -1112,8 +1144,20 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
                     // another title); with none after ("Zkratka JUDr. znamená", the answers
                     // "MUDr.;;JUDr.") it stays as written, as main reads it. Main's own
                     // English titles ("Mr.", "Mrs.", "Dr.") are read as before.
+                    // "MUDR.", "RNDR. PHDR.": a Czech degree written all in capitals stays as
+                    // written, as main reads it (BF518).
                     Kind::Title
-                        if !(word_after.starts_with(char::is_uppercase) || word_after == "et" || matches_as_written(&chars, i, abbreviation.short).is_none())
+                        if !names_in_capitals(abbreviation.short, language)
+                            && chars[i..].iter().take(abbreviation.short.chars().count()).filter(|c| c.is_alphabetic()).all(|c| c.is_uppercase()) =>
+                    {
+                        continue
+                    }
+                    Kind::Title
+                        if !(word_after.starts_with(char::is_uppercase)
+                            || word_after == "et"
+                            // Written otherwise ("DR.", "mr."): an English title expands as before; a
+                            // Czech degree in capitals ("MUDR.;;JUDR.") stays as written, as main reads it.
+                            || (matches_as_written(&chars, i, abbreviation.short).is_none() && names_in_capitals(abbreviation.short, language)))
                             && !(language == QuizLanguage::En && ["Mr.", "Mrs.", "Dr."].contains(&abbreviation.short)) =>
                     {
                         continue
@@ -1554,6 +1598,10 @@ impl Reader {
         // "VÁŽÍ 5 KG": a unit in capitals after a number stays as written.
         let after_number = self.chars[..i].iter().rev().find(|c| !is_space(**c)).is_some_and(char::is_ascii_digit);
         if after_number && UNITS.iter().any(|unit| unit.symbol.to_lowercase() == word.to_lowercase()) {
+            return None;
+        }
+        // "MGR.", "MVDR.": a Czech degree written in capitals with its dot stays as written, as main reads it.
+        if self.at(end) == Some('.') && CZECH_DEGREES.contains(&word.as_str()) {
             return None;
         }
         // A Roman numeral stays one, but "CD", "XL" or "DC" (`roman`) is spelled.
@@ -2459,10 +2507,10 @@ impl Reader {
         if let Some((_, unit_end)) = self.unit_at(end).filter(|(unit, _)| matches!(unit.symbol, "h" | "hod.")) {
             end = unit_end;
         } else if whole_hour {
-            // "v 19:00 hodin", "ve 2:00 hodiny": the hour's word is said already.
+            // "v 19:00 hodin", "ve 2:00 hodiny", "ve 13:00 hodinách": the hour's word is said already.
             let start = self.past_space(end);
             let word: String = self.chars[start..].iter().take_while(|c| c.is_alphabetic()).collect();
-            if start > end && ["hodin", "hodiny", "hodina", "hodině"].contains(&word.to_lowercase().as_str()) {
+            if start > end && ["hodin", "hodiny", "hodina", "hodině", "hodinách", "hodinám", "hodinu", "hodinou"].contains(&word.to_lowercase().as_str()) {
                 end = start + word.chars().count();
             }
         }

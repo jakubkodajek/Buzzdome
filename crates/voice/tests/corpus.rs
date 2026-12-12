@@ -350,7 +350,21 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr.", "Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr."),
     (Cs, "Ošetřil ho MUDr. Novák.", "Ošetřil ho doktor Novák."),
     (Cs, "doc. Ing. Petr Svoboda", "docent inženýr Petr Svoboda"),
-    (Cs, "KDO JE MUDR. NOVÁK?", "Kdo je doktor Novák?"),
+    // Known gap (BF518): in capitals a word after a Czech degree cannot be told from a
+    // name ("ZKRATKA JUDR. ZNAMENÁ"), so the degree stays as written, as main reads it.
+    (Cs, "KDO JE MUDR. NOVÁK?", "Kdo je MUDR. novák?"),
+    // BF518: degrees in capitals read as main, never expanded or spelled.
+    (Cs, "ZKRATKA JUDR. ZNAMENÁ DOKTOR PRÁV.", "Zkratka JUDR. znamená doktor práv."),
+    (Cs, "JE TO MUDR. NEBO MVDR.?", "Je to MUDR. nebo MVDR.?"),
+    (Cs, "PROF. A DOC. JSOU VĚDECKÉ HODNOSTI.", "PROF. a DOC. jsou vědecké hodnosti."),
+    (Cs, "KDO MÁ TITUL MVDR.?", "Kdo má titul MVDR.?"),
+    (Cs, "MUDR. A MVDR. SE LIŠÍ.", "MUDR. a MVDR. se liší."),
+    (Cs, "RNDR. PHDR. A JUDR. JSOU DOKTORÁTY.", "RNDR. PHDR. a JUDR. jsou doktoráty."),
+    (Cs, "DR. HOUSE JE SERIÁL.", "doktor House je seriál."),
+    (En, "DR. HOUSE IS A DOCTOR.", "Doctor House is a doctor."),
+    // BF519: the hour's word once.
+    (Cs, "Schůzka je ve 13:00 hodinách.", "Schůzka je ve třináct hodin."),
+    (Cs, "v 1:00 hodinu", "v jednu hodinu"),
     (Cs, "Bydlí v ul. Národní.", "Bydlí v ul. Národní."),
     (En, "The abbreviation Mt. stands for mount.", "The abbreviation Mt. stands for mount."),
     (En, "Mt. Everest is the highest.", "Mount Everest is the highest."),
@@ -393,6 +407,8 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     ("Jaká barva?", &["A. modrá", "B. Zelená", "C. červená"], &["Jaká barva?", "Á.", "modrá.", "Bé.", "Zelená.", "Cé.", "červená."]),
     ("Kde?", &["A. Praha", "B. Brno"], &["Kde?", "Á.", "Praha.", "Bé.", "Brno."]),
     ("Co?", &["A. E. coli", "B. Bacillus"], &["Co?", "Á.", "A. E. coli.", "Bé.", "B. Bacillus."]),
+    // Degrees in capitals stay as written, as main reads them (BF518).
+    ("JAKÝ TITUL MÁ LÉKAŘ?", &["MUDR.", "JUDR.", "ING.", "MGR."], &["Jaký titul má lékař?", "Á.", "MUDR.", "Bé.", "JUDR.", "Cé.", "ING.", "Dé.", "MGR."]),
 ];
 
 #[test]
