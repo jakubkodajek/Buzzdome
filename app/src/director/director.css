@@ -321,11 +321,13 @@
 }
 
 /* A reading switch is green while it is on and red while it is off (the
-   owner's choice of 2026-12-12), with white text on both (WCAG 1.4.3);
-   whether it is on is also its `aria-pressed` and its tooltip. */
+   owner's choice of 2026-12-12), with white text on both (WCAG 1.4.3).
+   An off switch's icon is also dimmed, so that on and off differ by more
+   than the hue (WCAG 1.4.1); it is also the switch's `aria-pressed` and
+   its tooltip. */
 .director .sound-controls .command[aria-pressed] {
   --switch: #b3261e;
-  --switch-hover: #c8352c;
+  --switch-hover: #9c2019;
   background: var(--switch);
   box-shadow: none;
   color: #fff;
@@ -333,11 +335,16 @@
 
 .director .sound-controls .command[aria-pressed="true"] {
   --switch: #1e7d45;
-  --switch-hover: #248f50;
+  --switch-hover: #1a6e3c;
+}
+
+.director .sound-controls .command[aria-pressed="false"] .command-icon {
+  opacity: 0.55;
 }
 
 .director .sound-controls .command[aria-pressed]:hover:not(:disabled) {
   background: var(--switch-hover);
+  box-shadow: none;
 }
 
 /* The levels: each its name and value over a slider as wide as the panel;
@@ -441,8 +448,12 @@
   background: #a0a0a0;
 }
 
+/* As wide as "100 %" always, so that the names' column, and with it the
+   sliders, keep their width while a level is dragged. */
 .sound-level-value {
+  min-width: 5ch;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 
