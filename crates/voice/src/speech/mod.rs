@@ -204,6 +204,25 @@ pub fn letter(index: usize, language: QuizLanguage) -> &'static str {
     letters.get(index).copied().unwrap_or("")
 }
 
+/// The words that say answer `index` (from 0) was the right one, its
+/// letter last: "Správná odpověď je za Bé".
+pub fn right_answer(index: usize, language: QuizLanguage) -> String {
+    let letter = letter(index, language);
+    match language {
+        QuizLanguage::Cs => format!("Správná odpověď je za {letter}"),
+        QuizLanguage::En => format!("The right answer is {letter}"),
+    }
+}
+
+/// The words before the right answers when several were right, each then
+/// said after its letter.
+pub fn right_answers(language: QuizLanguage) -> &'static str {
+    match language {
+        QuizLanguage::Cs => "Správné odpovědi jsou:",
+        QuizLanguage::En => "The right answers are:",
+    }
+}
+
 /// The form of a Czech ordinal between `before` (a preposition sets the
 /// case) and `after` (its ending tells the gender), by rules of thumb
 /// that hold for most nouns and adjectives after them.

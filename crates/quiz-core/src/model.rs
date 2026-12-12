@@ -1958,6 +1958,8 @@ mod tests {
             voice: 6,
             clock_after_reading: true,
             voice_speed: 90,
+            read_correct_answer: true,
+            read_info_slides: true,
         };
         quiz.sounds.effects_volume = 40;
         quiz.sounds.music_volume = 60;

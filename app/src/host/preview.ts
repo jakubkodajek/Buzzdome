@@ -51,6 +51,8 @@ function nobodyPlays(quizTitle: string, slideCount: number): Omit<GameView, "sli
     stepHeld: false,
     settings: DEFAULT_QUIZ_SETTINGS,
     readAloud: DEFAULT_QUIZ_SETTINGS.readAloud,
+    readCorrectAnswer: DEFAULT_QUIZ_SETTINGS.readCorrectAnswer,
+    readInfoSlides: DEFAULT_QUIZ_SETTINGS.readInfoSlides,
     music: null,
     welcome: null,
     introSound: false,

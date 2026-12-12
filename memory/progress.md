@@ -408,6 +408,24 @@ Template:
   as 1) get no import note; registration with very many buzzers above
   100 is not layout-checked.
 
+## 2026-12-12 - read-aloud feedback (colleague's test on the event laptop)
+- Done: the first words of a reading were lost after a pause. Likely
+  cause: a clip played as its own media element on an output that went
+  to sleep in the silence (Chromium's SilentSinkSuspender; HDMI, USB,
+  Bluetooth and power-saving sound chips). The clip now plays through the
+  window's audio context, and the Director keeps it sounding with noise at
+  -84 dBFS while a show runs (`audio/keep-awake.ts`). Not verified on the
+  event laptop yet.
+- Done: the voice says the right answer once shown ("Správná odpověď je
+  za Bé" + answer; `voice::Line::correct`) and reads section and
+  explanation slides (`Line::title`); quiz settings `readCorrectAnswer`,
+  `readInfoSlides`, per-show switches `Command::SetReading`. The Director's
+  command panel has three switches and sliders for the voice, effects and
+  music levels (`SoundLevels`, per computer in `library/player.json`).
+  The Questions switch now turns on the question with its answers.
+- Open: hear the fix on the Windows laptop with the projector's HDMI
+  sound; the voice is not tied to the quiz's effects volume any more.
+
 ## 2026-12-12 - free-slide-layout (QZ-15)
 - Done: a slide's parts, further pictures and text boxes placed freely,
   as in a presentation program (Jakub agreed to all eight design

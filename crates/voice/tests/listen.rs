@@ -17,8 +17,10 @@ fn the_listener_hears_what_the_voice_says() {
     let (heard_root, voice_root) = (std::path::PathBuf::from(heard_root), std::path::PathBuf::from(voice_root));
     assert!(voice::LISTENER.installed(&heard_root), "no listener under {}", heard_root.display());
     let line = Line {
+        title: String::new(),
         question: "Která řeka protéká Prahou? Je to Vltava, nejdelší řeka v Česku.".into(),
         answers: vec![],
+        correct: false,
         language: quiz_core::QuizLanguage::Cs,
         voice: 0,
         speed: quiz_core::DEFAULT_VOICE_SPEED,

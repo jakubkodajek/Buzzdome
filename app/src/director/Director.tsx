@@ -3,7 +3,8 @@ import { api } from "../api";
 import { AppProvider, useApp, useDispatch, useRun, useStepShown } from "../app-context";
 import { otherSoundPlays, useShowSounds } from "../audio/show-sounds";
 import { useSlideSound, type SlideSound } from "../audio/slide-sound";
-import { usePrepareVoice, useReadAloud, useReadAloudSwitch, useVoiceSpeaks, type ReadAloudControl, type ReadAloudSwitch } from "../audio/read-aloud";
+import { useKeepOutputAwake } from "../audio/keep-awake";
+import { usePrepareVoice, useReadAloud, useReadAloudSwitch, useVoiceSpeaks, type ReadAloudControl, type ReadAloudSwitch, type ReadingKind } from "../audio/read-aloud";
 import { clockSeconds } from "../format";
 import { EditorScreen } from "../editor/EditorScreen";
 import { ErrorBoundary, QuietBoundary, RenderFailed } from "../error-boundary";
@@ -51,12 +52,14 @@ import { RecentFileList } from "../recent-files";
 import { ThemeContext, ThemesProvider, useResolvedTheme, useThemes } from "../theme/context";
 import { isThemeMissing } from "../theme/themes";
 import type { StringKey } from "../i18n";
-import type { AutoStepView, GameView, Quiz, ReadAloud } from "../types";
+import type { AutoStepView, GameView, Quiz } from "../types";
 import { openDialogs } from "../confirm";
 import { useStore } from "../store";
 import { useHardwareStatus, type HardwareChip } from "./hardware-status";
 import { QuestionsTab } from "./QuestionsTab";
 import { LaunchCheck } from "./LaunchCheck";
+import { CommandButton } from "./CommandButton";
+import { SoundControls } from "./SoundControls";
 import { useLaunchCheckSetting, type LaunchCheckSetting } from "./launch-check";
 import { LightsTab } from "./LightsTab";
 import { useDirectorLook, type DirectorLook } from "./look";
@@ -181,7 +184,9 @@ function DirectorLayout({ testRun, onEditor }: { testRun: boolean; onEditor: (as
   const player = useMediaPlayer();
   // And the questions read out, with each one's clip rendered beforehand.
   usePrepareVoice(quiz, view);
-  const voice = useReadAloud(view, quiz);
+  const voice = useReadAloud(view, sound.playing);
+  // The output kept sounding while a show runs, so that a reading or an effect is heard from its start.
+  useKeepOutputAwake(view !== null);
   // The quizmaster's switch of reading out, for this show only.
   const reading = useReadAloudSwitch(view);
   const voiceSpeaks = useVoiceSpeaks();
@@ -396,38 +401,6 @@ function StartPane({ showStart, onEditor }: { showStart: ShowStart; onEditor: (a
   );
 }
 
-/**
- * A command; `pressed`: a toggle, pressed while what it shows is on (the
- * ranking on the projector); `compact`: one of a row, its label under its
- * icon and in full as its tooltip.
- */
-function CommandButton(props: {
-  icon: ReactNode;
-  label: string;
-  hint?: string;
-  tone?: "good" | "bad";
-  pressed?: boolean;
-  disabled?: boolean;
-  compact?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      className={`command ${props.tone ?? ""} ${props.compact ? "compact" : ""}`}
-      aria-pressed={props.pressed}
-      title={props.compact ? props.label : undefined}
-      aria-label={props.compact ? props.label : undefined}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      <span className="command-icon">{props.icon}</span>
-      <span className="command-label">
-        {props.label}
-        {props.hint && <small>{props.hint}</small>}
-      </span>
-    </button>
-  );
-}
 
 /**
  * The step the show takes by itself once everyone answered, with a bar
@@ -530,7 +503,7 @@ function CommandPanel(props: {
             <StepCommands view={view} onRestart={restartQuestion} />
             {view.autoStep && <AutoStepNote view={view} step={view.autoStep} />}
             {/* The slide's media side by side in one row (`.command-row`). */}
-            {(sound.available || voice.available || view.controls.playVideo) && (
+            {(sound.available || voice.kind !== null || view.controls.playVideo) && (
               <div className="command-row">
                 {sound.available &&
                   (sound.playing ? (
@@ -538,11 +511,11 @@ function CommandPanel(props: {
                   ) : (
                     <CommandButton compact icon={<SoundIcon />} label={t("playSound")} onClick={() => steps.flip("slideSound", sound.play)} />
                   ))}
-                {voice.available &&
+                {voice.kind !== null &&
                   (voice.speaking ? (
                     <CommandButton compact icon={<StopIcon />} label={t("stopReading")} onClick={() => steps.flip("reading", voice.stop)} />
                   ) : (
-                    <CommandButton compact icon={<SpeakIcon />} label={t("readQuestion")} onClick={() => steps.flip("reading", voice.read)} />
+                    <CommandButton compact icon={<SpeakIcon />} label={t(READ_LABEL[voice.kind])} onClick={() => steps.flip("reading", voice.read)} />
                   ))}
                 {view.controls.playVideo && <CommandButton compact icon={<VideoIcon />} label={t("playVideo")} onClick={() => dispatch({ type: "playVideo" })} />}
               </div>
@@ -558,16 +531,8 @@ function CommandPanel(props: {
         )}
       </div>
       <div className="command-footer">
-        {/* Here, always in reach whatever the list holds: reading switched for this show at any moment. */}
-        {reading && (
-          <CommandButton
-            icon={<SpeakIcon />}
-            label={t("settingsVoice")}
-            hint={t(READING_NOW[reading.what])}
-            pressed={reading.what !== "off"}
-            onClick={reading.toggle}
-          />
-        )}
+        {/* Here, always in reach whatever the list holds: what is read out in this show, and how loud each sound plays. */}
+        {view && reading && <SoundControls view={view} reading={reading} />}
         <CommandButton
           icon={<ScreenIcon />}
           label={t(projector.isOpen ? "closeProjectorWindow" : "openProjectorWindow")}
@@ -590,8 +555,8 @@ function CommandPanel(props: {
   );
 }
 
-/** What the show reads out, under the switch's name. */
-const READING_NOW: Record<ReadAloud, StringKey> = { off: "readingNowOff", question: "readingNowQuestion", questionAndAnswers: "readingNowQuestionAndAnswers" };
+/** The button that reads out again what there is to read now. */
+const READ_LABEL: Record<ReadingKind, StringKey> = { question: "readQuestion", answer: "readAnswer", info: "readSlide" };
 
 /**
  * The step commands, each in its place whether the step offers it or not:

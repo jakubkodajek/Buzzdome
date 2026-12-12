@@ -20,7 +20,7 @@
 
 use quiz_core::{
     AllAnswered, AnswerMode, Button, Command, CorrectAnswer, Effect, Game, GameError, Light, Phase, Question, QuestionStep, Quiz,
-    QuizSettings, ReadAloud, ShapeChange, Slide, SlideContent, Stamped, VideoClip, FULL_SHARE, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_ANSWERS, MAX_EVERYONE_ANSWERS,
+    QuizSettings, ReadAloud, ReadPart, ShapeChange, Slide, SlideContent, Stamped, VideoClip, FULL_SHARE, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_ANSWERS, MAX_EVERYONE_ANSWERS,
     MAX_JOKERS, MAX_POINTS, MAX_TEAMS, MIN_EVERYONE_ANSWERS, PRESS_GRACE_MS, REPLAYS_AS_PLAYED_FROM, RULES_VERSION,
 };
 use std::collections::BTreeMap;
@@ -565,6 +565,9 @@ impl Show {
         if let (Command::SetReadAloud { read_aloud }, Ok(_)) = (&stamped.command, result) {
             assert_eq!(after.read_aloud(), *read_aloud, "the switch did not take: {stamped:?}");
         }
+        if let (Command::SetReading { part, on }, Ok(_)) = (&stamped.command, result) {
+            assert_eq!(after.reads(*part), *on, "the switch did not take: {stamped:?}");
+        }
         self.check_view(after);
         self.check_scores(after, stamped);
         self.check_results(after, stamped);
@@ -746,7 +749,9 @@ impl Show {
             _ => match rng.between(0, 4) {
                 0 => Command::ShowLeaderboard { visible: rng.chance(50) },
                 // The quizmaster's quick switch of reading out, also while a question waits for its reading.
-                3 => Command::SetReadAloud { read_aloud: *rng.pick(&[ReadAloud::Off, ReadAloud::Question, ReadAloud::QuestionAndAnswers]) },
+                3 if rng.chance(50) => Command::SetReadAloud { read_aloud: *rng.pick(&[ReadAloud::Off, ReadAloud::Question, ReadAloud::QuestionAndAnswers]) },
+                // Its switches of reading the right answer and info slides out.
+                3 => Command::SetReading { part: *rng.pick(&[ReadPart::CorrectAnswer, ReadPart::InfoSlides]), on: rng.chance(50) },
                 1 => Command::PlayVideo,
                 // A reading that ended late, for any slide.
                 2 => Command::ReadingDone { slide: rng.index(game.quiz().slides.len() + 1) },

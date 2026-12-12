@@ -299,6 +299,120 @@
   overflow-wrap: break-word;
 }
 
+/* The show's sound at the foot of the command panel: the reading switches
+   in one row, then for each level its name and value over a slider as
+   wide as the panel, all large enough for a finger. */
+.sound-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--panel-hover);
+}
+
+.director .sound-controls .command.compact .command-label {
+  font-size: 11px;
+}
+
+/* A reading switch that is on: a light pill that stands out from the panel
+   (WCAG 1.4.11), with dark text on it. */
+.director .sound-controls .command[aria-pressed="true"],
+.director .sound-controls .command[aria-pressed="true"]:hover {
+  background: #8cc4ff;
+  box-shadow: none;
+  color: #10233a;
+}
+
+.sound-level {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+  color: #f2f2f2;
+  font-size: 13px;
+}
+
+/* The level's name and value: a tap mutes it, a second brings it back. */
+.director .sound-level-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+/* The Volume button while the sliders show: a bar under it. */
+.director .sound-controls .command[aria-expanded="true"] {
+  box-shadow: inset 0 -3px 0 #8cc4ff;
+}
+
+/* Where the keys are, also for a quizmaster who tabs: a ring on the dark panel. */
+.director .sound-controls button:focus-visible,
+.sound-level input:focus-visible {
+  outline: 2px solid #8cc4ff;
+  outline-offset: -2px;
+}
+
+.director .sound-level-name:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.director .sound-level-name[aria-pressed="true"] {
+  color: #a0a0a0;
+  text-decoration: line-through;
+}
+
+.sound-level input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.sound-level-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A small or scaled screen (see the commands above): smaller switch icons,
+   still 44 px high for a finger, so that the sound controls take less of
+   the height a running question's commands need (the sliders fold there). */
+@media (max-height: 800px) {
+  .director .sound-controls .command.compact {
+    min-height: 44px;
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .director .sound-controls .command.compact .command-icon,
+  .director .sound-controls .command.compact .command-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Each level in one row 44 px high: its name and value, then its slider. */
+  .sound-level {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .director .sound-level-name {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .sound-level input {
+    flex: 1 1 auto;
+  }
+}
+
 .director .command:hover:not(:disabled) {
   background: var(--panel-hover);
   border: none;

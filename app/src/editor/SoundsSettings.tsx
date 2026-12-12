@@ -26,7 +26,8 @@ interface SoundsSettingsProps {
 
 export function SoundsSettings({ sounds, onSounds, onChoice, onPickFile }: SoundsSettingsProps) {
   const { t } = useApp();
-  const preview = useSoundPreview(sounds);
+  // Studio has none of the Director's sliders, so the levels set there do not apply.
+  const preview = useSoundPreview(sounds, false);
   const choose = (slot: SoundSlot, choice: SoundChoice) => {
     onChoice(slot, choice);
     // Heard as it is picked.

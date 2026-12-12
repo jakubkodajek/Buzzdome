@@ -470,6 +470,13 @@ installer, then on the Mac, that nothing it should allow is blocked:
    show do not stall while it renders. On Windows, also open Reliability
    Monitor (`perfmon /rel`): no "Buzzdome stopped working" entry for the
    voice process, and no Windows error dialog appeared at any point.
+   With the sound going to the projector or speakers the show uses
+   (HDMI, USB or Bluetooth), wait a minute in silence on a slide before a
+   question, then go on to it. Expected: the voice's first word is heard
+   whole, as when questions follow quickly. With Answer and Info on at the
+   foot of the command panel, the voice says "Správná odpověď je za …"
+   after the reveal and reads a section slide; the Voice, Effects and Music
+   sliders change each sound at once and are kept after a restart.
 
 7. On Windows with Claude Desktop, ask the assistant to make a design over
    MCP (`save_theme`), then open Studio's Design gallery. Expected: the

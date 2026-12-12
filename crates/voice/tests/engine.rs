@@ -15,8 +15,10 @@ fn the_model_says_a_czech_question() {
     assert!(voice::MODEL.installed(&root), "no model under {}", root.display());
     let engine = Engine::load(&root).unwrap();
     let line = Line {
+        title: String::new(),
         question: "Kolik nohou má pavouk?".into(),
         answers: vec!["Šest".into(), "Osm".into()],
+        correct: false,
         language: quiz_core::QuizLanguage::Cs,
         voice: 3,
         speed: quiz_core::DEFAULT_VOICE_SPEED,

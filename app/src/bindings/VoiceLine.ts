@@ -2,18 +2,30 @@
 import type { QuizLanguage } from "./QuizLanguage";
 
 /**
- * What to say, and how: one clip, a question and its answers.
+ * What to say, and how: one clip, a question and its answers, which of
+ * them was right, or an info slide's title and text.
  */
 export type VoiceLine = { 
 /**
- * The question's words (`quiz_core::Question::read_as`, or its text).
+ * A heading said first, as a sentence of its own: a section slide's title.
+ */
+title: string, 
+/**
+ * The question's words (`quiz_core::Question::read_as`, or its text),
+ * or an info slide's text.
  */
 question: string, 
 /**
  * The answers read after it, each after its letter by its place: an
  * empty one is passed over and keeps its letter.
  */
-answers: Array<string>, language: QuizLanguage, 
+answers: Array<string>, 
+/**
+ * The answers are a question's right ones, each at its place and the
+ * others empty: the line says which answer was right ("the right
+ * answer is B: Paris", `speech::right_answer`) in place of the question.
+ */
+correct: boolean, language: QuizLanguage, 
 /**
  * The model's voice, from 0.
  */

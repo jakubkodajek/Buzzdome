@@ -1264,6 +1264,8 @@ pub fn run() {
             media_player::media_ended,
             media_player::media_volume,
             media_player::media_set_volume,
+            media_player::sound_levels,
+            media_player::sound_set_level,
             app_icon::app_icon,
             app_icon::set_app_icon,
             editor::editor_load,
