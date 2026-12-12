@@ -544,6 +544,15 @@ export function readingSwitchedOn(quiz: ReadAloud): ReadAloud {
   return quiz === "off" ? "questionAndAnswers" : quiz;
 }
 
+/**
+ * What a tap on the Director's Questions switch reads next: the question
+ * with its answers, from off or from the question alone (as a quiz may
+ * start), and off from there; so the switch reaches every answer too.
+ */
+export function readingTapped(what: ReadAloud): ReadAloud {
+  return what === "questionAndAnswers" ? "off" : "questionAndAnswers";
+}
+
 /** The quizmaster's switch of reading out in the running show (`Command::SetReadAloud`). */
 export interface ReadAloudSwitch {
   /** What the show reads now. */
@@ -551,7 +560,7 @@ export interface ReadAloudSwitch {
   /** What the quiz's settings read, which each new show starts with. */
   quiz: ReadAloud;
   set: (what: ReadAloud) => void;
-  /** Off, or on as `readingSwitchedOn` reads; a second toggle right after one is dropped (`StepGuard.flip`). */
+  /** The next of `readingTapped`; a second toggle right after one is dropped (`StepGuard.flip`). */
   toggle: () => void;
 }
 
@@ -565,7 +574,7 @@ export function useReadAloudSwitch(view: GameView | null): ReadAloudSwitch | nul
   const set = (readAloud: ReadAloud) => {
     if (readAloud !== what) dispatch({ type: "setReadAloud", readAloud });
   };
-  return { what, quiz, set, toggle: () => void steps.flip("readAloud", () => set(what === "off" ? readingSwitchedOn(quiz) : "off")) };
+  return { what, quiz, set, toggle: () => void steps.flip("readAloud", () => set(readingTapped(what))) };
 }
 
 /** A switch of what else the running show reads out (`Command::SetReading`). */

@@ -3,19 +3,34 @@
 // answers, the right answer once shown, info slides), and the levels of
 // the voice, the effects and the music on this computer.
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api";
 import { useApp, useRun } from "../app-context";
 import { useReadPartSwitch, type ReadAloudSwitch } from "../audio/read-aloud";
 import { MAX_PLAYER_VOLUME } from "../bindings/Constants";
 import { useSoundLevels } from "../hooks";
 import type { StringKey } from "../i18n";
-import { CheckIcon, QuestionIcon, TextIcon } from "../icons";
+import { CheckIcon, QuestionIcon, SoundIcon, TextIcon } from "../icons";
+import { readPreference, writePreference } from "../preferences";
 import type { GameView, ReadAloud, SoundChannel } from "../types";
 import { CommandButton } from "./CommandButton";
 
 /** How far one step of a level slider moves it, in percent. */
 const LEVEL_STEP = 5;
+
+/** Where this computer keeps whether the level sliders show. */
+const LEVELS_OPEN_KEY = "quiz-show.director.soundLevels";
+
+/**
+ * Whether the level sliders show at first: as this computer last left
+ * them, else on a window tall enough for them beside a running question's
+ * commands (the height `director.css` lowers the commands at).
+ */
+function levelsOpenAtFirst(): boolean {
+  const stored = readPreference(LEVELS_OPEN_KEY);
+  if (stored !== null) return stored === "true";
+  return !(typeof window !== "undefined" && window.matchMedia?.("(max-height: 800px)").matches);
+}
 
 /** What the show reads out, under the switch's name. */
 const READING_NOW: Record<ReadAloud, StringKey> = { off: "readingNowOff", question: "readingNowQuestion", questionAndAnswers: "readingNowQuestionAndAnswers" };
@@ -30,6 +45,11 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
   const { t } = useApp();
   const answer = useReadPartSwitch(view, "correctAnswer");
   const info = useReadPartSwitch(view, "infoSlides");
+  const [levelsOpen, setLevelsOpen] = useState(levelsOpenAtFirst);
+  const toggleLevels = () => {
+    writePreference(LEVELS_OPEN_KEY, String(!levelsOpen));
+    setLevelsOpen(!levelsOpen);
+  };
   return (
     <div className="sound-controls" role="group" aria-label={t("soundControls")}>
       <div className="command-row">
@@ -43,8 +63,9 @@ export function SoundControls({ view, reading }: { view: GameView; reading: Read
         />
         {answer && <CommandButton compact icon={<CheckIcon />} label={t("readSwitchAnswer")} title={t("readSwitchAnswerHint")} pressed={answer.on} onClick={answer.toggle} />}
         {info && <CommandButton compact icon={<TextIcon />} label={t("readSwitchInfo")} title={t("readSwitchInfoHint")} pressed={info.on} onClick={info.toggle} />}
+        <CommandButton compact icon={<SoundIcon />} label={t("soundLevels")} title={t("soundLevelsHint")} expanded={levelsOpen} onClick={toggleLevels} />
       </div>
-      <SoundLevelSliders />
+      {levelsOpen && <SoundLevelSliders />}
     </div>
   );
 }

@@ -14,6 +14,8 @@ export function CommandButton(props: {
   hint?: string;
   tone?: "good" | "bad";
   pressed?: boolean;
+  /** A button that shows or hides a part: whether the part shows. */
+  expanded?: boolean;
   disabled?: boolean;
   compact?: boolean;
   /** What a pointer over it says, and a screen reader; a compact button's label by default. */
@@ -24,6 +26,7 @@ export function CommandButton(props: {
     <button
       className={`command ${props.tone ?? ""} ${props.compact ? "compact" : ""}`}
       aria-pressed={props.pressed}
+      aria-expanded={props.expanded}
       title={props.title ?? (props.compact ? props.label : undefined)}
       aria-label={props.title ?? (props.compact ? props.label : undefined)}
       disabled={props.disabled}

@@ -1171,7 +1171,10 @@ packages users will install are read the same way.
   set from the Director's command panel during a show (`sound_set_level`)
   and kept in the same file the same way; the effects and the music play
   at the quiz's own volume times their level, the voice at its level.
-  A tap on a level's name mutes it and a second tap brings it back. Studio
+  A tap on a level's name mutes it and a second tap brings it back. The
+  sliders fold away under the Volume button beside the reading switches;
+  each computer keeps whether they show, folded at first on a window
+  under 800 px high, where a running question's commands need the room. Studio
   has no such sliders, so its tries of the quiz's sounds and of the voice
   play without the levels, at the player's volume only.
 
@@ -1398,7 +1401,9 @@ its text, and the answers); `crates/voice` decides how it is said
   The quiz's `readAloud` only says how a show starts: the quizmaster
   switches reading for the running show (the Questions switch at the
   foot of the command panel, the check before a show, Settings › Voices for
-  reading aloud), which journals `SetReadAloud { readAloud }` so a resumed
+  reading aloud; a tap on the Questions switch reads the question with its
+  answers, from off or from the question alone, and the next tap nothing,
+  `readingTapped`), which journals `SetReadAloud { readAloud }` so a resumed
   show reads as it did. `GameView.readAloud` is what the show reads
   (`Game::read_aloud`), and `waits_for_reading` goes by it; switched off
   while a question waits for its reading, the question's clock starts.

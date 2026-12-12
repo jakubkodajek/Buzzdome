@@ -11,6 +11,7 @@ import {
   pickSystemVoice,
   READ_ALOUD_CHOICES,
   readingSwitchedOn,
+  readingTapped,
   sampleUrl,
   showLines,
   showReading,
@@ -238,6 +239,14 @@ describe("soundsItself", () => {
     expect(soundsItself(slide({ video: video(true) }))).toBe(true);
     expect(soundsItself(slide({ video: video(false) }))).toBe(false);
     expect(soundsItself(slide({ video: video(true, true) }))).toBe(false);
+  });
+});
+
+describe("readingTapped", () => {
+  it("turns answers on from off or from the question alone, and everything off from there", () => {
+    expect(readingTapped("off")).toBe("questionAndAnswers");
+    expect(readingTapped("question")).toBe("questionAndAnswers");
+    expect(readingTapped("questionAndAnswers")).toBe("off");
   });
 });
 

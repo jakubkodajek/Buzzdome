@@ -356,6 +356,34 @@
   white-space: nowrap;
 }
 
+/* A small or scaled screen (see the commands above): smaller switch icons
+   and lower level rows, so that the sound controls take less of the
+   height a running question's commands need. */
+@media (max-height: 800px) {
+  .director .sound-controls .command.compact {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .director .sound-controls .command.compact .command-icon,
+  .director .sound-controls .command.compact .command-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .sound-level {
+    min-height: 30px;
+  }
+
+  .sound-level input {
+    height: 28px;
+  }
+
+  .director .sound-level-name {
+    min-height: 28px;
+  }
+}
+
 .director .command:hover:not(:disabled) {
   background: var(--panel-hover);
   border: none;

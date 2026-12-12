@@ -132,12 +132,19 @@ describe("the Director", () => {
   test("the sound controls switch what the show reads, and mute each level and bring it back", async () => {
     const before = (await app.view())!;
     const readSwitch = async (n: number) => app.page.click(await app.$(`.sound-controls .command-row button:nth-child(${n})`));
+    // The demo quiz reads nothing: a tap reads the questions with their answers, the next one nothing.
+    expect(before.readAloud).toBe("off");
     await readSwitch(1);
-    await app.waitView("questions read", (v) => (v.readAloud === "off") !== (before.readAloud === "off"));
+    await app.waitView("questions read with their answers", (v) => v.readAloud === "questionAndAnswers");
     await readSwitch(2);
     await app.waitView("the right answer read", (v) => v.readCorrectAnswer !== before.readCorrectAnswer);
     await readSwitch(3);
     await app.waitView("info slides read", (v) => v.readInfoSlides !== before.readInfoSlides);
+    // The level sliders show, folded first on a short window, and fold away again at the end.
+    const fold = async () => app.page.click(await app.$(".sound-controls .command-row button:nth-child(4)"));
+    const folded = (await app.count(".sound-level")) === 0;
+    if (folded) await fold();
+    await waitFor("the level sliders", async () => (await app.count(".sound-level")) === 3);
     const levels = () => app.invoke<SoundLevels>("sound_levels");
     const was = await levels();
     const channels: SoundChannel[] = ["voice", "effects", "music"];
@@ -151,6 +158,7 @@ describe("the Director", () => {
     }
     // The switches flipped back, so the show reads as it did; each was last flipped seconds ago, past its guard.
     for (const n of [1, 2, 3]) await readSwitch(n);
+    if (folded) await fold();
     await app.waitView("reading as before", (v) => v.readAloud === before.readAloud && v.readCorrectAnswer === before.readCorrectAnswer && v.readInfoSlides === before.readInfoSlides);
     await app.assertHealthy();
   });
