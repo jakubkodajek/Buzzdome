@@ -126,6 +126,17 @@ describe("infoLine", () => {
     // A slide whose own text is empty starts with its first text box.
     expect(infoLine({ ...explanation(""), layout: [box("Vltava")] }, settings)).toEqual({ ...said, question: "Vltava" });
   });
+
+  it("says each line of a text as a sentence, and text boxes from the top, then from the left", () => {
+    expect(infoLine(explanation("Kolo 2\nZeměpis"), settings)).toEqual({ ...said, question: "Kolo 2. Zeměpis" });
+    const box = (text: string, x: number, y: number) => ({ kind: "text" as const, text, x, y, w: 200, h: 100 });
+    const laidOut: Slide = { ...explanation(""), layout: [box("Dole", 0, 500), box("Vpravo", 600, 0), box("Vlevo", 0, 0)] };
+    expect(infoLine(laidOut, settings)).toEqual({ ...said, question: "Vlevo. Vpravo. Dole" });
+  });
+
+  it("says nothing for a text with no letter or digit", () => {
+    expect(infoLine(explanation(" – "), settings)).toBeNull();
+  });
 });
 
 describe("showReading", () => {
@@ -196,6 +207,7 @@ describe("lineText", () => {
 
   it("joins the title, the question and the answers a system voice reads instead", () => {
     expect(lineText({ ...said, title: "Kolo 2", question: "Kde?", answers: ["Brno", "", "Praha"] })).toBe("Kolo 2. Kde? Brno. Praha.");
+    expect(lineText({ ...said, question: "Hlavní město –", answers: ["Brno,", "Řekl „Ahoj!“", "x;"] })).toBe("Hlavní město. Brno. Řekl „Ahoj!“ x;");
   });
 });
 

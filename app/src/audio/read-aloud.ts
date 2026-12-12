@@ -58,9 +58,19 @@ function lineOf(settings: QuizSettings): VoiceLine {
   return { title: "", question: "", answers: [], correct: false, language: settings.language, voice: settings.voice, speed: settings.voiceSpeed };
 }
 
-/** `line` when it says anything at all, else null. */
+/** `line` when it says anything at all, else null: a text with no letter or digit ("-", "?") says nothing (`voice::Line::is_empty`). */
 function said(line: VoiceLine): VoiceLine | null {
-  return [line.title, line.question, ...line.answers].some((text) => text !== "") ? line : null;
+  return [line.title, line.question, ...line.answers].some((text) => /[\p{L}\p{N}]/u.test(text)) ? line : null;
+}
+
+/**
+ * `text` ending as a sentence ends, as the app's voice ends each part
+ * (`voice::sentence`): a comma or dash left at the end dropped, an end
+ * inside closing quotes or brackets counted.
+ */
+function asSentence(text: string): string {
+  const kept = text.replace(/[\s,\-–—]+$/u, "");
+  return /[.!?…:;]["“”'’)\]»«]*$/u.test(kept) ? kept : `${kept}.`;
 }
 
 /**
@@ -99,20 +109,25 @@ export function answerLine(slide: Slide | null | undefined, settings: QuizSettin
  */
 export function infoLine(slide: Slide | null | undefined, settings: QuizSettings): VoiceLine | null {
   if (slide?.type !== "billboard" && slide?.type !== "explanation") return null;
-  const boxes = (slide.layout ?? []).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+  // The text boxes as they are read on the slide: top to bottom, then left to right.
+  const boxes = (slide.layout ?? [])
+    .flatMap((item) => (item.kind === "text" ? [item] : []))
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map((item) => item.text);
   const text = sentences([slide.text, ...boxes]);
   if (slide.type === "billboard") return said({ ...lineOf(settings), title: slide.title.trim(), question: text });
   return said({ ...lineOf(settings), question: text });
 }
 
 /**
- * `texts` said one after another: the empty ones passed over, each but the
- * last ending as a sentence ends (the voice cleans a line break to a
- * space), so the voice falls between them.
+ * `texts` said one after another, each of their lines as a sentence of its
+ * own (the voice cleans a line break to a space, so a heading on a line
+ * would run into the next): the empty ones passed over, each but the last
+ * ending as a sentence ends, so the voice falls between them.
  */
 function sentences(texts: readonly string[]): string {
-  const said = texts.map((text) => text.trim()).filter((text) => text !== "");
-  return said.map((text, i) => (i < said.length - 1 && !/[.!?…:;]$/.test(text) ? `${text}.` : text)).join(" ");
+  const said = texts.flatMap((text) => text.split(/\r?\n/)).map((text) => text.trim()).filter((text) => text !== "");
+  return said.map((text, i) => (i < said.length - 1 ? asSentence(text) : text)).join(" ");
 }
 
 /** What the show reads out: a question as it is asked, its right answer once shown, or an info slide. */
@@ -375,7 +390,7 @@ export function lineText(line: VoiceLine): string {
       : [t("voiceRightAnswers"), ...answers.map((answer) => `${answer.letter}: ${answer.text}`)];
   const texts = said.map((text) => text.trim()).filter((text) => text !== "");
   // Each a sentence of its own, so that the voice pauses between them.
-  return texts.map((text) => (/[.!?…:]$/.test(text) ? text : `${text}.`)).join(" ");
+  return texts.map(asSentence).join(" ");
 }
 
 /** What speaks: the show's question, the settings' try of a line, or a voice's sample (`sampleKey`). */
