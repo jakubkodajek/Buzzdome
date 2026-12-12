@@ -466,3 +466,21 @@ Template:
   (`READ_AFTER_CUE_MS`, `cueAtMoment`): the right answer after the reveal's
   cue, and a question that shows with its clock running after the clock's
   start cue (was 0.7 s for the answer only).
+## 2026-12-12 - editor-headings-and-details
+- Done: presses go through the empty part of a free layout's box (an empty media
+  part, a text box frame) to what is drawn behind it, so a heading under them
+  moves again; new text boxes and pictures go where they cover nothing
+  (`clearSpot`); a text's size shows as a share of the slide's normal text
+  (`theme/text-size.ts`, the stored `TextStyle.size` keeps its meaning); Text
+  style row (theme's, normal, heading 1-4); most used fonts at the top of the
+  font list. Fable's detail hunt: line breaks in titles and questions, cut /
+  copy / paste / duplicate of a picture or text box, the clock bar kept whole on
+  the stage, Escape cancels a drag, pictures keep their shape by a corner, Tab
+  cycles the canvas parts, a note for a text drawn below 70 %, clearer disabled
+  reasons and labels.
+- State: branch `claude/project-thread-l840fy`.
+- Next: guardian review, then merge and release 1.9.0 with Jakub's go-ahead
+  (given 2026-12-12 13:05 UTC once everything is ready).
+- Blockers / open questions: not done from the hunt: a larger minimum text
+  frame (F7), type change covering own objects (F6), the Edit dialog over the
+  text (F10), first move of a media question growing its text (F12).

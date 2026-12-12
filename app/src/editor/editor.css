@@ -535,6 +535,32 @@
 }
 
 /* HOME's font group (Ribbon.tsx FontFields): the font box over two lines, colour and alignment on the third. */
+/* With the text's level (Ribbon.tsx FontFields): the level and the font share the first line, the font's
+   size and toggles and the colour line under them, in the group's width. */
+.ribbon-font.leveled {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  column-gap: 4px;
+  row-gap: 1px;
+  align-content: start;
+}
+
+.ribbon-font.leveled > .ribbon-font-part:has(> .font-box),
+.ribbon-font.leveled .font-box {
+  display: contents;
+}
+
+.ribbon-font.leveled select,
+.ribbon-font.leveled .font-name {
+  width: 100%;
+  min-width: 0;
+}
+
+.ribbon-font.leveled .font-row,
+.ribbon-font.leveled .ribbon-font-line {
+  grid-column: 1 / -1;
+}
+
 .ribbon-font {
   display: flex;
   flex-direction: column;
@@ -808,6 +834,16 @@
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* Tab and Shift+Tab select the slide's parts in turn while it has the focus (DesignArea.tsx). */
+.design-area:focus {
+  outline: none;
+}
+
+.design-area:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .design-stage {
@@ -2364,6 +2400,15 @@
 .studio .font-options button:hover,
 .studio .font-options button.selected {
   background: var(--hover);
+}
+
+/* The most used fonts, then all of them (FontPicker.tsx). */
+.font-group {
+  flex: none;
+  margin: 6px 8px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 /* A grouped property's name folds its parts open; the parts sit under it, indented. */

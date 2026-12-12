@@ -12,6 +12,7 @@ import { FontBox } from "./FontPicker";
 import { addMyGradient, GRADIENT_KINDS } from "./gradients";
 import { GradientBox } from "./GradientPicker";
 import type { FontValue, PropertyRow } from "./property-rows";
+import type { TextSizing } from "../theme/text-size";
 
 export type RowOptions = Pick<PropertyRow, "wide" | "rare">;
 
@@ -166,13 +167,13 @@ export function rowBuilders(t: Translate) {
     id: string,
     label: StringKey,
     description: StringKey,
-    font: { value: FontValue; themeBold: boolean; change: (change: Partial<FontValue>) => void },
+    font: { value: FontValue; themeBold: boolean; sizing: TextSizing; change: (change: Partial<FontValue>) => void; resize: (shown: number) => void },
     options: RowOptions = {},
   ) => {
-    const { value, themeBold, change } = font;
+    const { value, themeBold, sizing, change, resize } = font;
     // Every field, so what the pasted font leaves out goes back to the theme's.
     const set = ({ font, size, bold, italic, underline }: FontValue) => change({ font, size, bold, italic, underline });
-    return row(id, label, description, <FontBox label={t(label)} value={value} themeBold={themeBold} onChange={change} />, {
+    return row(id, label, description, <FontBox label={t(label)} value={value} themeBold={themeBold} sizing={sizing} onChange={change} onSize={resize} />, {
       wide: true,
       ...options,
       value: { kind: "font", value, initial: {}, set },

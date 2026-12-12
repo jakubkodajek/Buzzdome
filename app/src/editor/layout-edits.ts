@@ -76,6 +76,11 @@ export function placeTarget(slide: Slide, target: LayoutTarget, frame: Frame, dr
   return withLayout(slide, layout);
 }
 
+/** Whether the editor keeps all of `target` on the stage as it moves: the clock's bar, whose scores would be cut off (`keptOnStage`). */
+export function wholeOnStage(target: LayoutTarget): boolean {
+  return "part" in target && target.part === "timer";
+}
+
 /** Where `target` is in `layout`: a part at its first place; null when it is not there. */
 function indexOf(layout: LayoutItem[], target: LayoutTarget): number | null {
   if ("item" in target) return target.item < layout.length ? target.item : null;
@@ -118,15 +123,20 @@ export function roomForObject(slide: Slide): boolean {
   return takesLayout(slide.type) && (slide.layout?.length ?? partsOf(slide.type).length) < MAX_LAYOUT_ITEMS;
 }
 
-/** A new text box's frame: in the middle of the stage. */
-export const NEW_TEXT_BOX: Frame = { x: (STAGE_WIDTH - 800) / 2, y: (STAGE_HEIGHT - 200) / 2, w: 800, h: 200 };
+/** A new text box's frame: two lines of a slide's text high, in the middle of the stage (`clearSpot` finds it a free place). */
+export const NEW_TEXT_BOX: Frame = { x: (STAGE_WIDTH - 800) / 2, y: (STAGE_HEIGHT - 140) / 2, w: 800, h: 140 };
 
 /**
  * Adds a text box or a picture over the rest of the slide's free layout
  * (made first when the slide has none) and says its place, so it is
  * selected; null when the slide cannot take another.
  */
-export function addObject(slide: Slide, object: { kind: "text"; text: string } | { kind: "picture"; file: string }, frame: Frame, drawn: DrawnParts): { slide: Slide; item: number } | null {
+export function addObject(
+  slide: Slide,
+  object: { kind: "text"; text: string; style?: TextStyle } | { kind: "picture"; file: string },
+  frame: Frame,
+  drawn: DrawnParts,
+): { slide: Slide; item: number } | null {
   if (!roomForObject(slide)) return null;
   const before = freeLayout(slide, drawn);
   const layout = [...before, layoutItem(freeSpot(before, frame), object)];
@@ -146,6 +156,38 @@ export function freeSpot(layout: readonly LayoutItem[], frame: Frame): Frame {
     spot = next;
   }
   return spot;
+}
+
+/** How far apart, in stage pixels, the places `clearSpot` tries are, and how far from the stage's top and bottom they stay. */
+const CLEAR_STEP = 20;
+const CLEAR_MARGIN = 40;
+
+/**
+ * Where a new object of `frame` goes on the slide: the nearest place above
+ * or below `frame` where it covers nothing the slide draws (its parts as
+ * `drawn` measured them, its objects, and `band` at its foot), so it does
+ * not lie over a heading and take the presses meant for it; `frame` when
+ * no such place is free.
+ */
+export function clearSpot(slide: Slide, drawn: DrawnParts, frame: Frame, band: Frame | null = null): Frame {
+  if (!takesLayout(slide.type)) return frame;
+  const objects = placedObjects({ ...slide, layout: freeLayout(slide, drawn) } as Slide) ?? [];
+  // A slide without a picture or video draws no media part.
+  const taken = objects
+    .filter((object) => !(object.kind === "part" && object.part === "media" && !slide.picture && !slide.video))
+    .map((object) => object.frame);
+  if (band) taken.push(band);
+  const covers = (at: Frame) => taken.some((other) => at.x < other.x + other.w && other.x < at.x + at.w && at.y < other.y + other.h && other.y < at.y + at.h);
+  const top = CLEAR_MARGIN;
+  const bottom = STAGE_HEIGHT - CLEAR_MARGIN - frame.h;
+  for (let step = 0; step * CLEAR_STEP <= STAGE_HEIGHT; step++) {
+    for (const y of step === 0 ? [frame.y] : [frame.y + step * CLEAR_STEP, frame.y - step * CLEAR_STEP]) {
+      if (y < top || y > bottom) continue;
+      const at = { ...frame, y };
+      if (!covers(at)) return at;
+    }
+  }
+  return frame;
 }
 
 /**

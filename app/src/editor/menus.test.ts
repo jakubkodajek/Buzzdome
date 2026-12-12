@@ -16,6 +16,8 @@ function actionsNamed<T extends Actions | CategoryActions>(off: string[] = []): 
 function context(slide: Slide | null, off: string[] = [], changed: Slide[] = [], galleries: [number, number][] = []): MenuContext {
   return {
     actions: actionsNamed<Actions>(off),
+    slideActions: actionsNamed<Actions>(off),
+    pastesObject: false,
     categoryActions: actionsNamed<CategoryActions>(off),
     slide,
     update: (_ids, change) => slide && changed.push(change(slide)),
@@ -78,8 +80,7 @@ describe("the editor's context menus", () => {
     expect(menu({ kind: "canvas", element: "timer" })).toEqual(["edit", ...layout, "-", ...wholeSlide]);
   });
 
-  it("offer an object of the free layout its removal and arranging, leaving out what cannot be done now", () => {
-    const wholeSlide = [t("cutSlide"), t("copySlide"), t("pasteSlide")];
+  it("offer an object of the free layout its removal and arranging, leaving out what cannot be done now, and the clipboard for itself", () => {
     expect(menu({ kind: "canvas", element: "item-2" }, context(question, ["sendToBack"]))).toEqual([
       "edit",
       "removeObject",
@@ -87,8 +88,19 @@ describe("the editor's context menus", () => {
       "bringToFront",
       "resetLayout",
       "-",
-      ...wholeSlide,
+      "cut",
+      "copy",
+      "paste",
+      "duplicate",
     ]);
+    const wholeSlide = [t("cutSlide"), t("copySlide"), t("pasteSlide")];
     expect(menu({ kind: "canvas", element: "question" }, context(question, ["bringToFront", "sendToBack", "resetLayout"]))).toEqual(["edit", "-", ...wholeSlide]);
+  });
+
+  it("keep the slide list's clipboard on a thumbnail, and name a pasted object on a part", () => {
+    const slideClipboard = new Proxy({} as Actions, { get: (_, id) => ({ label: `slide ${String(id)}`, run: () => {} }) });
+    const ctx = { ...context(question), slideActions: slideClipboard, pastesObject: true };
+    expect(menu({ kind: "thumbnail" }, ctx).slice(0, 3)).toEqual(["slide cut", "slide copy", "slide paste"]);
+    expect(menu({ kind: "canvas", element: "question" }, ctx).slice(-3)).toEqual([t("cutSlide"), t("copySlide"), "paste"]);
   });
 });

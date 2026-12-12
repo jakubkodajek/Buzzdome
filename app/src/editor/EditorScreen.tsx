@@ -56,6 +56,7 @@ import type { CopiedValue } from "./property-rows";
 import { clickSlide, FIRST, moveToGap, selectFixed, selectIds } from "./selection";
 import { fixedItemStatus, fixedItemView, registrationHeader, registrationPages, welcomeHeader, welcomePages, welcomeProblemLevel, type FixedItem } from "./fixed-items";
 import { Ribbon, type RibbonTab } from "./Ribbon";
+import { fontsOfQuiz, quizFonts } from "./fonts";
 import { formatImported, freshSlideId, setEditedTexts, setNotes, withFreshIds } from "./slides";
 import { fontRows, lookTitle, styleProperties } from "./style-properties";
 import { TableView } from "./TableView";
@@ -360,6 +361,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     addQuestion: { label: t("addQuestion"), icon: <AddIcon />, keys: ["Ctrl+M"], disabled: !quiz, run: () => insertLayout(DEFAULT_LAYOUT) },
     ...media.actions,
     ...freeLayout.actions,
+    // A picture or text box selected on the canvas is what the clipboard takes.
+    ...(view === "graphical" ? freeLayout.clipboard(list.actions) : {}),
     graphical: { label: t("viewGraphical"), icon: <SlideIcon />, checked: view === "graphical", run: () => setView("graphical") },
     table: { label: t("viewTable"), icon: <TableIcon />, checked: view === "table", run: () => setView("table") },
     categories: { label: t("viewCategories"), icon: <CategoryIcon />, checked: view === "categories", run: () => setView("categories") },
@@ -442,6 +445,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const menuContext: MenuContext = {
     actions,
     categoryActions: categories.actions,
+    slideActions: list.actions,
+    pastesObject: view === "graphical" && freeLayout.pastesObject,
     slide,
     update: list.update,
     openGallery: (x, y) => setGallery({ x, y }),
@@ -496,6 +501,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
       : slide && style && fontPart
         ? { title: lookTitle(slide, fontPart), rows: fontRows(style.look(fontPart)) }
         : null;
+  // The font list offers the fonts this quiz uses most at its top.
+  useEffect(() => quizFonts.set(fontsOfQuiz(quiz)), [quiz]);
   useEffect(() => {
     if (!mediaShown && shownTab.get() === "media") shownTab.set("home");
   }, [mediaShown]);

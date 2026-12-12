@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useApp } from "../app-context";
 import { STAGE_HEIGHT, STAGE_WIDTH, TEXT_LIMITS } from "../bindings/Constants";
 import { FitReport } from "../host/fit-text";
@@ -12,10 +12,10 @@ import { NoticeBox } from "../notice";
 import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
-import { answerIndex, elementAt, isElementId, type ElementId } from "./elements";
+import { answerIndex, elementAtPoint, isElementId, type ElementId } from "./elements";
 import { selectionHeader } from "./PropertiesPanel";
 import { bandLimit, clampFrame, editorBand, heldAboveBand, placedObjects, takesLayout } from "../host/layout";
-import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
+import { freeLayout, frameOfTarget, placeTarget, targetOf, wholeOnStage, type DrawnParts, type LayoutTarget } from "./layout-edits";
 import { measureParts, stageOf } from "./measure";
 import { HANDLES, keptOnStage, moveFrame, NO_GUIDES, resizeFrame, type Guides, type Handle } from "./snapping";
 import type { Frame } from "../types";
@@ -38,6 +38,9 @@ interface DesignAreaProps {
    */
   onPlace?: (change: (slide: Slide) => Slide) => void;
 }
+
+/** Below this share of its set size, a selected text drawn smaller to fit its box gets a note. */
+const SHRUNK_TEXT = 0.7;
 
 /** How far, in screen pixels, the pointer moves before a press on an object drags it, and how near a guide draws it there. */
 const DRAG_START_PX = 4;
@@ -69,6 +72,8 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   const [drag, setDrag] = useState<Drag | null>(null);
   // The click that ends a drag selects nothing more.
   const dragged = useRef(false);
+  // A drag Escape cancelled, whose release is still to come.
+  const cancelled = useRef(false);
   // Where the parts of a slide laid out by its type are drawn, for the frame of the one selected.
   const [drawn, setDrawn] = useState<DrawnParts>({});
   useLayoutEffect(() => {
@@ -97,15 +102,18 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     if (band) others.push({ x: 0, y: bandLimit(band), w: STAGE_WIDTH, h: 0 });
     setDrag({ target: on, handle, start, from: { x: event.clientX, y: event.clientY }, scale: found.scale, drawn: measured, others, now: null });
   };
+  /** What a press means (`elementAtPoint`): the selected object anywhere in its frame, unless something is drawn over it there. */
+  const pressAt = (event: MouseEvent | PointerEvent): ElementId => pressedAt(event, target ? element : null);
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return;
+    cancelled.current = false;
     const handle = event.target instanceof Element ? (event.target.closest<HTMLElement>("[data-handle]")?.dataset.handle as Handle | undefined) : undefined;
     if (handle && target) {
       event.preventDefault();
       begin(event, target, handle);
       return;
     }
-    const pressed = elementAt(event.target);
+    const pressed = pressAt(event);
     const on = onPlace ? targetOf(slide, pressed) : null;
     if (!on) return;
     onSelect(pressed);
@@ -125,20 +133,67 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
       // Held only once it drags, so a plain click still lands on what it pressed.
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    // Alt places it freely, without the guides; Shift keeps a resized object's shape.
+    // Alt places it freely, without the guides; Shift keeps a resized object's shape, or for a picture
+    // or a video by a corner (which keeps its shape as an office suite does) lets it go.
     const reach = event.altKey ? null : SNAP_PX / drag.scale;
     // A question's answers stay above the bar's band.
     const answers = "part" in drag.target && drag.target.part === "answers";
     const limit = answers && band ? bandLimit(band) : null;
     const now = drag.handle
-      ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey, drag.others, reach, limit)
+      ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey !== keepsShape(slide, drag.target, drag.handle), drag.others, reach, limit)
       : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
     // Kept on the stage as it moves, as it will be once placed (`placeTarget`), with enough of it there to pick it up.
-    const kept = drag.handle ? clampFrame(now.frame) : keptOnStage(clampFrame(now.frame));
+    const kept = drag.handle ? clampFrame(now.frame) : keptOnStage(clampFrame(now.frame), wholeOnStage(drag.target));
     setDrag({ ...drag, now: { ...now, frame: answers && !drag.handle ? heldAboveBand(kept, band) : kept } });
   };
+  // How much smaller than set the selected part's or text box's text is drawn to fit its box (`FreeSlide`), for a note.
+  const [shrunk, setShrunk] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    // The selected box's, or with the slide selected, the smallest of any box of text or answers.
+    const boxes = [...(area.current?.querySelectorAll<HTMLElement>(element === "slide" ? ".free-fit" : `[data-element="${element}"] > .free-fit`) ?? [])];
+    const scales = boxes
+      .filter((box) => box.querySelector(":scope > :is(.slide-title, .slide-text, .question-text, .explanation-text, .answers)"))
+      .map((box) => Number(box.dataset.scale ?? 1));
+    const scale = scales.length > 0 ? Math.min(...scales) : null;
+    setShrunk(scale !== null && scale < SHRUNK_TEXT ? scale : null);
+  }, [element, slide]);
+  // Escape while an object is dragged puts it back where it was, before it deselects it.
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setDrag(null);
+      // The release that follows clicks no other part.
+      cancelled.current = true;
+    };
+    window.addEventListener("keydown", cancel, true);
+    return () => window.removeEventListener("keydown", cancel, true);
+  }, [dragging]);
+  /** Tab and Shift+Tab select the slide's parts and objects in turn while the canvas has the focus; past the last one the focus moves on. */
+  const onKeyDown = (event: ReactKeyboardEvent) => {
+    if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey) return;
+    const parts = [...new Set([...(area.current?.querySelectorAll<HTMLElement>("[data-element]") ?? [])].map((marked) => marked.dataset.element ?? ""))].filter(
+      (id): id is ElementId => isElementId(id) && id !== "slide",
+    );
+    const at = parts.indexOf(element);
+    const next = event.shiftKey ? (at === -1 ? parts.length - 1 : at - 1) : at + 1;
+    if (next < 0 || next >= parts.length) return;
+    event.preventDefault();
+    onSelect(parts[next]);
+  };
   const onPointerUp = () => {
-    if (!drag) return;
+    if (!drag) {
+      // A drag Escape cancelled: its release selects nothing either.
+      if (cancelled.current) {
+        cancelled.current = false;
+        dragged.current = true;
+        setTimeout(() => (dragged.current = false));
+      }
+      return;
+    }
     const { now, target: placed, drawn: measured } = drag;
     setDrag(null);
     // The click this release makes selects nothing more; one that never comes leaves the next click alone.
@@ -148,13 +203,15 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   };
 
   return (
-    <FitWarning slide={slide}>
+    <FitWarning slide={slide} shrunk={drag ? null : shrunk}>
       <div
         ref={area}
         className={drag?.now ? "design-area dragging" : "design-area"}
         data-selected={element}
         data-placing={frame ? "" : undefined}
         data-movable={onPlace && takesLayout(slide.type) ? "" : undefined}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -163,12 +220,12 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
         onClick={(e) => {
           const handled = dragged.current || (e.target instanceof Element && e.target.closest(".layout-overlay"));
           dragged.current = false;
-          if (!handled) onSelect(elementAt(e.target));
+          if (!handled) onSelect(pressAt(e));
         }}
-        onDoubleClick={(e) => onEdit(elementAt(e.target))}
+        onDoubleClick={(e) => onEdit(pressAt(e))}
         onContextMenu={(e) => {
           e.preventDefault();
-          const target = elementAt(e.target);
+          const target = pressAt(e);
           onSelect(target);
           onMenu(e, target);
         }}
@@ -184,6 +241,17 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   );
 }
 
+/** Whether resizing `target` by `handle` keeps its shape unless Shift is held: a picture or a video by a corner. */
+function keepsShape(slide: Slide, target: LayoutTarget, handle: Handle): boolean {
+  if (handle.length !== 2) return false;
+  return "part" in target ? target.part === "media" : slide.layout?.[target.item]?.kind === "picture";
+}
+
+/** The part of the slide a press means: through the empty part of a free layout's box (`elementAtPoint`). */
+function pressedAt(event: MouseEvent | PointerEvent, selected: ElementId | null): ElementId {
+  return elementAtPoint(document.elementsFromPoint(event.clientX, event.clientY), event.clientX, event.clientY, selected);
+}
+
 /**
  * Over the top of the canvas, a warning while the slide's text does not
  * fit even drawn as small as fit-text draws it (`FitReport`): the
@@ -194,17 +262,19 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
  * either: whether a text fits takes the drawn slide's layout, which
  * quiz-core cannot measure.
  */
-function FitWarning({ slide, children }: { slide?: Slide; children: ReactNode }) {
+function FitWarning({ slide, shrunk = null, children }: { slide?: Slide; shrunk?: number | null; children: ReactNode }) {
   const { t } = useApp();
   const [tooFull, setTooFull] = useState<string | null>(null);
   const element = tooFull !== null && isElementId(tooFull) ? tooFull : "slide";
   const text =
     tooFull === null ? null : slide && element !== "slide" ? t("boxTooFull", { box: answerIndex(element) !== null ? t("elementAnswers") : selectionHeader(t, slide, 1, element).title }) : t("slideTooFull");
+  // Else a note while the selected text is drawn much smaller than set, hard to read from the back of a hall.
+  const note = text ?? (shrunk !== null ? t("boxShrunk", { percent: Math.round(shrunk * 100) }) : null);
   return (
     <>
-      {text && (
+      {note && (
         <div className="fit-warning">
-          <NoticeBox tone="warn" notice={{ text }} />
+          <NoticeBox tone="warn" notice={{ text: note }} />
         </div>
       )}
       <FitReport value={setTooFull}>{children}</FitReport>

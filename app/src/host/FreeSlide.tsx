@@ -156,6 +156,8 @@ function overflows(box: HTMLElement): boolean {
 
 /** Draws `box` (a `.free-fit`) at `scale`: laid out larger by it and scaled down into its frame. */
 function setScale(box: HTMLElement, scale: number) {
+  // Read by the editor, which notes a text drawn much smaller than set.
+  box.dataset.scale = String(scale);
   box.style.width = `${Number(box.dataset.width) / scale}px`;
   box.style.height = `${Number(box.dataset.height) / scale}px`;
   box.style.transform = scale === 1 ? "" : `scale(${scale})`;

@@ -29,6 +29,7 @@ import {
 } from "./selection";
 import { heldIn } from "./draft-session";
 import { withFreshIds } from "./slides";
+import { copiedObjects } from "./useFreeLayout";
 import { draftStore, openDraftId, useDraftState, type QuizEditor } from "./useQuizEditor";
 
 // Kept while the editor is not shown (a test run, the Director), so it opens again where it was left.
@@ -60,6 +61,8 @@ export interface SlideList {
   /** Inserts slides at `at` as one change and selects them; whether they were inserted (`QuizEditor.edit`). */
   insert: (inserted: Slide[], at: number) => boolean;
   actions: Record<SlideListActionId, Action>;
+  /** The open draft, which owns the clipboards (`useDraftState`). */
+  draftId: string | null;
 }
 
 /** The quiz's slides as a list; `fixedShown` while the list shows the fixed items above them (the graphical view). */
@@ -94,6 +97,11 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
     setSelection(selectOne(slides, positions(slides, selected)[0] ?? index));
   };
 
+  /** Puts `copied` on the clipboard, newer than a picture or text box copied before, so Paste takes them. */
+  const copySlides = (copied: Slide[]) => {
+    setClipboard(copied);
+    copiedObjects.set({ draftId, value: null });
+  };
   const noSlide = selected.length === 0;
   const inOrder = slides.filter((s) => selected.includes(s.id));
   const moveUp = moveByOne(slides, selected, -1);
@@ -112,11 +120,11 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
       disabled: noSlide,
       run: () => {
         if (inOrder.length === 0) return;
-        setClipboard(inOrder);
+        copySlides(inOrder);
         removeSelected();
       },
     },
-    copy: { label: t(element === "slide" ? "copy" : "copySlide"), icon: <CopyIcon />, keys: ["Ctrl+C"], disabled: noSlide, run: () => inOrder.length > 0 && setClipboard(inOrder) },
+    copy: { label: t(element === "slide" ? "copy" : "copySlide"), icon: <CopyIcon />, keys: ["Ctrl+C"], disabled: noSlide, run: () => inOrder.length > 0 && copySlides(inOrder) },
     paste: {
       label: t(element === "slide" ? "paste" : "pasteSlide"),
       icon: <PasteIcon />,
@@ -173,5 +181,6 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
     update,
     insert,
     actions,
+    draftId,
   };
 }
