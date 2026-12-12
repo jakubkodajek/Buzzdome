@@ -4,7 +4,7 @@
 // slide's own layout.
 
 import { MAX_LAYOUT_ITEMS, STAGE_HEIGHT, STAGE_WIDTH } from "../bindings/Constants";
-import { clampFrame, frameOf, layoutItem, partsOf, placedObjects, takesLayout } from "../host/layout";
+import { answersClearOf, clampFrame, clearOfBand, frameOf, layoutItem, partsOf, placedObjects, takesLayout } from "../host/layout";
 import type { Frame, LayoutItem, Slide, SlidePart, TextStyle } from "../types";
 import { itemIndex, partOfElement, type ElementId } from "./elements";
 
@@ -23,9 +23,14 @@ export function targetOf(slide: Slide, element: ElementId): LayoutTarget | null 
   return part !== null && partsOf(slide.type).some((p) => p.part === part) ? { part } : null;
 }
 
-/** The frame an object is drawn in now: in the slide's free layout, else as `drawn` measured it (its default frame when not). */
-export function frameOfTarget(slide: Slide, target: LayoutTarget, drawn: DrawnParts = {}): Frame | null {
-  const placed = placedObjects(slide);
+/**
+ * The frame an object is drawn in now: in the slide's free layout (a
+ * question's answers clear of `band`, as they are drawn), else as `drawn`
+ * measured it (its default frame when not).
+ */
+export function frameOfTarget(slide: Slide, target: LayoutTarget, drawn: DrawnParts = {}, band: Frame | null = null): Frame | null {
+  const laidOut = placedObjects(slide);
+  const placed = laidOut && answersClearOf(laidOut, band);
   if (placed === null) return "part" in target ? (drawn[target.part] ?? partsOf(slide.type).find((p) => p.part === target.part)?.frame ?? null) : null;
   const found = placed.find((object) => ("part" in target ? object.kind === "part" && object.part === target.part : object.item === target.item));
   return found ? found.frame : null;
@@ -51,17 +56,20 @@ export function withLayout(slide: Slide, layout: LayoutItem[] | null): Slide {
 }
 
 /**
- * Puts `target` in `frame` (kept on the stage, `clampFrame`). A slide
+ * Puts `target` in `frame` (kept on the stage, `clampFrame`; a question's
+ * answers clear of `band`, so it stores where they are drawn). A slide
  * without a free layout gets one first (`freeLayout`); a part the layout
- * leaves out is added behind the rest, where it was drawn.
+ * leaves out is added behind the rest, where it was drawn, while the
+ * layout has room (`MAX_LAYOUT_ITEMS`).
  */
-export function placeTarget(slide: Slide, target: LayoutTarget, frame: Frame, drawn: DrawnParts = {}): Slide {
+export function placeTarget(slide: Slide, target: LayoutTarget, frame: Frame, drawn: DrawnParts = {}, band: Frame | null = null): Slide {
   if (!takesLayout(slide.type)) return slide;
   const layout = [...freeLayout(slide, drawn)];
   const at = indexOf(layout, target);
-  const placed = { ...clampFrame(frame) };
+  const clamped = clampFrame(frame);
+  const placed = "part" in target && target.part === "answers" ? clearOfBand(clamped, band) : clamped;
   if (at === null) {
-    if (!("part" in target)) return slide;
+    if (!("part" in target) || layout.length >= MAX_LAYOUT_ITEMS) return slide;
     return withLayout(slide, [layoutItem(placed, { kind: "part", part: target.part }), ...layout]);
   }
   layout[at] = { ...layout[at], ...placed };
@@ -90,8 +98,8 @@ export function arrangeTarget(slide: Slide, target: LayoutTarget, arrange: Arran
   let at = indexOf(layout, target);
   const listed = at !== null;
   if (at === null) {
-    // A part the layout leaves out is drawn behind the rest: list it there first.
-    if (!("part" in target)) return null;
+    // A part the layout leaves out is drawn behind the rest: list it there first, while there is room.
+    if (!("part" in target) || layout.length >= MAX_LAYOUT_ITEMS) return null;
     const frame = frameOfTarget(slide, target, drawn);
     if (!frame) return null;
     layout = [layoutItem(frame, { kind: "part", part: target.part }), ...layout];
@@ -156,4 +164,24 @@ export function changeTextBox(slide: Slide, item: number, change: { text?: strin
   const style = change.style ? { ...box.style, ...change.style } : box.style;
   const changed: LayoutItem = { ...frameOf(box), kind: "text", text: change.text ?? box.text, ...(style && Object.values(style).some((v) => v !== undefined) ? { style } : {}) };
   return withLayout(slide, slide.layout.map((other, i) => (i === item ? changed : other)));
+}
+
+/**
+ * Where the layout's own object selected at `item` of `before` is in
+ * `after`, a change of the slide's layout (an undo, an object brought to
+ * the front or taken off): at its place when it is still there, or
+ * changed there in place (moved, its text typed); at its new place when
+ * it moved there unchanged; null when it is gone, so the selection does
+ * not pass to another object.
+ */
+export function followItem(before: readonly LayoutItem[], after: readonly LayoutItem[], item: number): number | null {
+  const same = (a: LayoutItem, b: LayoutItem) => JSON.stringify(a) === JSON.stringify(b);
+  const was = before[item];
+  const now = after[item];
+  if (!was) return now && now.kind !== "part" ? item : null;
+  if (now && same(now, was)) return item;
+  const moved = after.findIndex((other) => same(other, was));
+  if (moved >= 0) return moved;
+  // Changed in place: the object there is of the same kind and no other object of before.
+  return now && now.kind === was.kind && now.kind !== "part" && !before.some((other) => same(other, now)) ? item : null;
 }

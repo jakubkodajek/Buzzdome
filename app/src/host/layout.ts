@@ -3,7 +3,7 @@
 // front. A slide without one is drawn as its type lays it out.
 
 import { MIN_FRAME_SIDE, SLIDE_PARTS, STAGE_HEIGHT, STAGE_WIDTH } from "../bindings/Constants";
-import type { Frame, ItemContent, LayoutItem, Slide, SlidePart, SlideType, TextStyle } from "../types";
+import type { Frame, ItemContent, LayoutItem, QuizSettings, Slide, SlidePart, SlideType, TextStyle } from "../types";
 
 /** An object of a free layout as it is drawn; `item` is its place in `Slide.layout`, null for a part the layout leaves out. */
 export type PlacedObject =
@@ -106,15 +106,29 @@ export function footBand(slide: Slide, jokers: boolean): Frame | null {
 }
 
 /**
+ * The band of a slide where the editor and its canvas keep the answers
+ * clear: the buzz bar's on a fastest-finger question, else the joker
+ * strip's when the quiz gives jokers, as it may come in the show.
+ */
+export function editorBand(slide: Slide, settings: QuizSettings): Frame | null {
+  return footBand(slide, settings.jokers > 0);
+}
+
+/** The line a question's answers end at above `band`: its top less the gap. */
+export function bandLimit(band: Frame): number {
+  return band.y - FOOT_GAP;
+}
+
+/**
  * `frame` kept clear of `band` and the gap above it: cut at the gap when
- * it keeps most of its height there, else lifted (and cut only where the
- * stage's top stops it).
+ * it keeps most of its height there (and no less than `MIN_FRAME_SIDE`),
+ * else lifted (and cut only where the stage's top stops it).
  */
 export function clearOfBand(frame: Frame, band: Frame | null): Frame {
   if (!band) return frame;
-  const limit = band.y - FOOT_GAP;
+  const limit = bandLimit(band);
   if (frame.y + frame.h <= limit) return frame;
-  if (limit - frame.y >= frame.h / 2) return { ...frame, h: limit - frame.y };
+  if (limit - frame.y >= Math.max(frame.h / 2, MIN_FRAME_SIDE)) return { ...frame, h: limit - frame.y };
   const y = Math.max(0, limit - frame.h);
   return { ...frame, y, h: limit - y };
 }
@@ -123,4 +137,17 @@ export function clearOfBand(frame: Frame, band: Frame | null): Frame {
 export function answersClearOf(objects: PlacedObject[], band: Frame | null): PlacedObject[] {
   if (!band) return objects;
   return objects.map((object) => (object.kind === "part" && object.part === "answers" ? { ...object, frame: clearOfBand(object.frame, band) } : object));
+}
+
+/**
+ * `frame` as the pointer or a key moves (or, `resizing`, resizes) the
+ * answers on a question: it stops at `band`'s limit rather than going
+ * into the band (`bandLimit`), so what is placed is what is drawn.
+ */
+export function heldAboveBand(frame: Frame, band: Frame | null, resizing: boolean): Frame {
+  if (!band) return frame;
+  const limit = bandLimit(band);
+  if (frame.y + frame.h <= limit) return frame;
+  if (resizing) return { ...frame, h: Math.max(MIN_FRAME_SIDE, limit - frame.y) };
+  return clearOfBand({ ...frame, y: Math.max(0, limit - frame.h) }, band);
 }

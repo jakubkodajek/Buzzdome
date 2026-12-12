@@ -17,7 +17,7 @@ import { chartShares, keepsChartRoom } from "./answer-chart";
 import { LEADERBOARD_LONG_NAME, LEADERBOARD_PAGE_MS, leaderboardPages, longestWord, queueStrip, registerCells, waitingBuzzers, waitingStrip } from "./crowd";
 import { useFitText } from "./fit-text";
 import { FreeSlide } from "./FreeSlide";
-import { answersClearOf, footBand, partElement, placedObjects } from "./layout";
+import { answersClearOf, editorBand, footBand, partElement, placedObjects } from "./layout";
 import { Timer } from "./Timer";
 import { WelcomeScreen } from "./WelcomeScreen";
 import "./slide.css";
@@ -277,9 +277,10 @@ function QuestionScreen(props: ScreenProps<QuestionSlide> & { position: Question
   const jokerOn = enabled.some((p) => p.joker.on);
   const barRoom = question.mode === "fastestFinger" ? "bar-room" : jokerOn ? "joker-room" : null;
   // A free layout places the parts itself (FreeSlide), so this screen's own fit has nothing to fit then;
-  // its answers stay clear of the bar's band all the same, wherever the layout puts them.
+  // its answers stay clear of the bar's band all the same, wherever the layout puts them. The editor's canvas
+  // keeps them clear of the band the editor shows (`editorBand`), so what it places is what it draws.
   const laidOut = placedObjects(question);
-  const objects = laidOut && answersClearOf(laidOut, footBand(question, jokerOn));
+  const objects = laidOut && answersClearOf(laidOut, mode === "show" ? footBand(question, jokerOn) : editorBand(question, view.settings));
   const fit = [question.text, question.answers, question.style ?? null, question.picture, question.video?.file ?? null, hasMedia, themeId, chartRoom, barRoom];
   useFitText(screen, { boxes: ".answer", texts: ".question-text" }, JSON.stringify([...fit, objects !== null]));
 

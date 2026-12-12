@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useApp } from "../app-context";
-import { TEXT_LIMITS } from "../bindings/Constants";
+import { STAGE_WIDTH, TEXT_LIMITS } from "../bindings/Constants";
 import { FitReport } from "../host/fit-text";
 import { previewView } from "../host/preview";
 import { SlideBoundary } from "../host/SlideBoundary";
@@ -13,7 +13,7 @@ import { NO_CONTEXT, settingsOf, type SlideContext } from "../quiz";
 import { screenOf } from "../theme/themes";
 import type { GameView, Quiz, Slide } from "../types";
 import { elementAt, type ElementId } from "./elements";
-import { clampFrame, footBand, placedObjects, takesLayout } from "../host/layout";
+import { bandLimit, clampFrame, editorBand, heldAboveBand, placedObjects, takesLayout } from "../host/layout";
 import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
 import { measureParts, stageOf } from "./measure";
 import { HANDLES, moveFrame, NO_GUIDES, resizeFrame, type Guides, type Handle } from "./snapping";
@@ -74,25 +74,26 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     const measured = measureParts(area.current);
     setDrawn((before) => (JSON.stringify(before) === JSON.stringify(measured) ? before : measured));
   }, [slide, element]);
+  // Where the buzz bar or the joker strip comes over a question: shown on a free layout, whose answers stay above it
+  // as they are placed and drawn (`heldAboveBand`, `placeTarget`, `answersClearOf`).
+  const band = editorBand(slide, settingsOf(quiz));
   const target = onPlace ? targetOf(slide, element) : null;
-  const moved = drag?.now ? placeTarget(slide, drag.target, drag.now.frame, drag.drawn) : slide;
-  const frame = drag?.now ? drag.now.frame : target ? frameOfTarget(slide, target, drawn) : null;
-  // Where the buzz bar or the joker strip comes over a question: shown on a free layout, whose answers the projector keeps above it.
-  const band = footBand(slide, settingsOf(quiz).jokers > 0);
+  const moved = drag?.now ? placeTarget(slide, drag.target, drag.now.frame, drag.drawn, band) : slide;
+  const frame = drag?.now ? drag.now.frame : target ? frameOfTarget(slide, target, drawn, band) : null;
 
   /** Begins to move `on` (or resize it by `handle`) from a press at `event`. */
   const begin = (event: PointerEvent, on: LayoutTarget, handle: Handle | null) => {
     const found = stageOf(area.current);
     if (!found) return;
     const measured = slide.layout ? {} : measureParts(area.current);
-    const start = frameOfTarget(slide, on, measured);
+    const start = frameOfTarget(slide, on, measured, band);
     if (!start) return;
     const objects = placedObjects({ ...slide, layout: freeLayout(slide, measured) } as Slide) ?? [];
     // A slide without a picture or video draws no media part: no guide comes to it.
     const drawnObjects = objects.filter((object) => !(object.kind === "part" && object.part === "media" && !slide.picture && !slide.video));
     const others = drawnObjects.filter((object) => ("part" in on ? !(object.kind === "part" && object.part === on.part) : object.item !== on.item)).map((object) => object.frame);
-    // The band's top edge is a guide too.
-    if (band) others.push(band);
+    // The line the answers stop at above the band is a guide too.
+    if (band) others.push({ x: 0, y: bandLimit(band), w: STAGE_WIDTH, h: 0 });
     setDrag({ target: on, handle, start, from: { x: event.clientX, y: event.clientY }, scale: found.scale, drawn: measured, others, now: null });
   };
   const onPointerDown = (event: PointerEvent) => {
@@ -111,6 +112,11 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   };
   const onPointerMove = (event: PointerEvent) => {
     if (!drag) return;
+    // Released where this area did not hear it (off it, before the drag held the pointer): the press is over.
+    if (event.buttons === 0) {
+      setDrag(null);
+      return;
+    }
     const dx = event.clientX - drag.from.x;
     const dy = event.clientY - drag.from.y;
     if (!drag.now) {
@@ -123,8 +129,10 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     const now = drag.handle
       ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey, drag.others, reach)
       : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
-    // Kept on the stage as it moves, as it will be once placed (`placeTarget`).
-    setDrag({ ...drag, now: { ...now, frame: clampFrame(now.frame) } });
+    // Kept on the stage as it moves, as it will be once placed (`placeTarget`); a question's answers above the band.
+    const kept = clampFrame(now.frame);
+    const answers = "part" in drag.target && drag.target.part === "answers";
+    setDrag({ ...drag, now: { ...now, frame: answers ? heldAboveBand(kept, band, drag.handle !== null) : kept } });
   };
   const onPointerUp = () => {
     if (!drag) return;
@@ -133,7 +141,7 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     // The click this release makes selects nothing more; one that never comes leaves the next click alone.
     dragged.current = now !== null;
     setTimeout(() => (dragged.current = false));
-    if (now) onPlace?.((s) => placeTarget(s, placed, now.frame, measured));
+    if (now) onPlace?.((s) => placeTarget(s, placed, now.frame, measured, band));
   };
 
   return (

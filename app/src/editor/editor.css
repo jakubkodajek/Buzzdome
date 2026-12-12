@@ -3824,3 +3824,20 @@
   margin-bottom: 8px;
   color: var(--muted);
 }
+
+/* A layout picture whose file does not load, named in its frame in the editor (host/FreeSlide.tsx). */
+.free-picture-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  font-size: 28px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: rgb(255 255 255 / 85%);
+  background: rgb(0 0 0 / 35%);
+  border: 3px dashed rgb(255 255 255 / 60%);
+}

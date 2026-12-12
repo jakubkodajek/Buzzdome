@@ -4,13 +4,15 @@
 // given back its own layout. Moving and resizing with the pointer is the
 // design area's (DesignArea.tsx).
 
+import { useEffect, useRef } from "react";
 import { useApp } from "../app-context";
+import { editorBand, heldAboveBand } from "../host/layout";
 import { BringFrontIcon, ResetLayoutIcon, SendBackIcon, TextBoxIcon, TrashIcon } from "../icons";
 import { mediaUrl } from "../media";
-import type { Slide } from "../types";
+import type { LayoutItem, QuizSettings, Slide } from "../types";
 import type { Action, FreeLayoutActionId } from "./actions";
 import { itemIndex, type ElementId } from "./elements";
-import { addObject, arrangeTarget, frameOfTarget, NEW_TEXT_BOX, pictureFrame, placeTarget, removeObject, roomForObject, targetOf, withLayout, type Arrange } from "./layout-edits";
+import { addObject, arrangeTarget, followItem, frameOfTarget, NEW_TEXT_BOX, pictureFrame, placeTarget, removeObject, roomForObject, targetOf, withLayout, type Arrange } from "./layout-edits";
 import { measureCanvas } from "./measure";
 import { nudgeFrame } from "./snapping";
 import type { SlideList } from "./useSlideList";
@@ -37,12 +39,14 @@ export interface FreeLayout {
   keys: Action[];
 }
 
-export function useFreeLayout(list: SlideList, mediaRoot: string | null): FreeLayout {
+export function useFreeLayout(list: SlideList, mediaRoot: string | null, settings: QuizSettings | null): FreeLayout {
   const { t } = useApp();
   const { slides, slide, selected, selectedSlides, element, update, setSelection } = list;
   const one = selected.length === 1 ? slide : null;
   const target = one ? targetOf(one, element) : null;
   const item = itemIndex(element);
+  // Where the buzz bar or the joker strip comes over a question: the answers are kept clear of it.
+  const band = one && settings ? editorBand(one, settings) : null;
 
   /** Selects `part` of the slide `id` once a change made it (the list's selection may still be of the slide before). */
   const selectOn = (id: string, part: ElementId) =>
@@ -82,10 +86,24 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null): FreeLa
   const nudge = (dx: number, dy: number) => {
     if (!one || !target) return;
     const drawn = measureCanvas();
-    const frame = frameOfTarget(one, target, drawn);
+    const frame = frameOfTarget(one, target, drawn, band);
+    if (!frame) return;
+    const answers = "part" in target && target.part === "answers";
+    const to = answers ? heldAboveBand(nudgeFrame(frame, dx, dy), band, false) : nudgeFrame(frame, dx, dy);
     // Held arrows on one object are one undo step.
-    if (frame) update([one.id], (s) => placeTarget(s, target, nudgeFrame(frame, dx, dy), drawn), `layout.${"part" in target ? target.part : target.item}`);
+    update([one.id], (s) => placeTarget(s, target, to, drawn, band), `layout.${"part" in target ? target.part : target.item}`);
   };
+
+  // An object of the layout's own is selected by its place: when the layout changes under the selection (an undo,
+  // a file taken off), the selection follows the object, or goes back to the slide when it is gone (`followItem`).
+  const seen = useRef<{ id: string; layout: LayoutItem[] | undefined; element: ElementId } | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = one ? { id: one.id, layout: one.layout, element } : null;
+    if (!before || !one || item === null || before.id !== one.id || before.element !== element || before.layout === one.layout) return;
+    const to = followItem(before.layout ?? [], one.layout ?? [], item);
+    if (to !== item) setSelection((current) => (current.kind === "slides" && current.id === one.id ? { ...current, element: to === null ? "slide" : `item-${to}` } : current));
+  });
 
   const actions: Record<FreeLayoutActionId, Action> = {
     insertTextBox: {

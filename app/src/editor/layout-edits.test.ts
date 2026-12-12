@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MAX_LAYOUT_ITEMS } from "../bindings/Constants";
-import { placedObjects } from "../host/layout";
-import type { QuestionSlide, Slide } from "../types";
+import { bandLimit, footBand, placedObjects } from "../host/layout";
+import type { LayoutItem, QuestionSlide, Slide } from "../types";
 import { hasElement } from "./elements";
 import {
   addObject,
   arrangeTarget,
   changeTextBox,
+  followItem,
   frameOfTarget,
   NEW_TEXT_BOX,
   pictureFrame,
@@ -106,5 +107,56 @@ describe("a slide's free layout", () => {
     const asQuestion = convertSlide(slide, "question");
     expect(asQuestion.layout?.map((item) => (item.kind === "part" ? item.part : item.kind))).toEqual(["media", "text"]);
     expect(convertSlide(slide, "endOfRound")).not.toHaveProperty("layout");
+  });
+});
+
+describe("a question's answers and the bar's band", () => {
+  const fastest: QuestionSlide = { ...question, mode: "fastestFinger" };
+  const band = footBand(fastest, false)!;
+
+  it("are stored where they are drawn, clear of the band, and shown so", () => {
+    const placed = placeTarget(fastest, { part: "answers" }, { x: 110, y: 800, w: 1700, h: 280 }, drawn, band);
+    const frame = frameOfTarget(placed, { part: "answers" }, drawn, band)!;
+    expect(frame.y + frame.h).toBe(bandLimit(band));
+    expect(placed.layout?.find((item) => item.kind === "part" && item.part === "answers")).toMatchObject(frame);
+    // Other objects may go into the band.
+    const media = placeTarget(fastest, { part: "media" }, { x: 0, y: 900, w: 400, h: 180 }, drawn, band);
+    expect(frameOfTarget(media, { part: "media" }, drawn, band)).toEqual({ x: 0, y: 900, w: 400, h: 180 });
+  });
+
+  it("are shown as drawn when a layout put them into the band", () => {
+    const slide: Slide = { ...fastest, layout: [{ kind: "part", part: "answers", x: 110, y: 800, w: 1700, h: 280 }] };
+    expect(frameOfTarget(slide, { part: "answers" }, {}, band)).toEqual({ x: 110, y: bandLimit(band) - 280, w: 1700, h: 280 });
+  });
+});
+
+describe("a full layout", () => {
+  it("takes no part it leaves out, moved or arranged", () => {
+    const full: Slide = { ...question, layout: Array.from({ length: MAX_LAYOUT_ITEMS }, (_, i): LayoutItem => ({ kind: "text", text: `${i}`, x: 0, y: 0, w: 100, h: 100 })) };
+    expect(placeTarget(full, { part: "answers" }, { x: 0, y: 0, w: 500, h: 300 })).toBe(full);
+    expect(arrangeTarget(full, { part: "answers" }, "front")).toBeNull();
+  });
+});
+
+describe("the selected object of a layout, as the layout changes", () => {
+  const a: LayoutItem = { kind: "text", text: "a", x: 0, y: 0, w: 100, h: 100 };
+  const b: LayoutItem = { kind: "picture", file: "media/b.png", x: 200, y: 0, w: 100, h: 100 };
+  const c: LayoutItem = { kind: "text", text: "c", x: 400, y: 0, w: 100, h: 100 };
+
+  it("stays when it is changed in place", () => {
+    expect(followItem([a, b], [{ ...a, text: "ab", x: 50 }, b], 0)).toBe(0);
+    expect(followItem([a, b], [a, b], 1)).toBe(1);
+  });
+
+  it("follows it to its new place", () => {
+    expect(followItem([a, b, c], [b, c, a], 0)).toBe(2);
+    expect(followItem([a, b, c], [c, a, b], 2)).toBe(0);
+  });
+
+  it("goes when it is gone rather than passing to another", () => {
+    expect(followItem([a, b, c], [a, c], 1)).toBeNull();
+    expect(followItem([a, c], [a], 1)).toBeNull();
+    // Another text box now at its place is not it.
+    expect(followItem([a, c], [c], 0)).toBeNull();
   });
 });

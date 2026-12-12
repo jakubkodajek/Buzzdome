@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useApp } from "../app-context";
-import { useMediaUrl } from "../media";
-import type { ScreenMode } from "../slide-media";
+import { mediaFileName, useMediaUrl } from "../media";
+import { firstFailure, useFailedFiles, type ScreenMode } from "../slide-media";
 import { useTheme } from "../theme/context";
 import { textStyleCss } from "../theme/slide-style";
 import type { Frame, SlidePart } from "../types";
@@ -73,7 +73,7 @@ export function FreeSlide(props: {
             );
           }
           case "picture":
-            return <FreePicture key={`item-${object.item}`} file={object.file} frame={object.frame} element={`item-${object.item}`} />;
+            return <FreePicture key={`item-${object.item}`} file={object.file} frame={object.frame} element={`item-${object.item}`} mode={mode} />;
           case "text":
             return (
               <FitBox key={`item-${object.item}`} className="free-box free-text-box" element={`item-${object.item}`} frame={object.frame}>
@@ -110,12 +110,30 @@ function FitBox({ className, element, frame, children }: { className: string; el
   );
 }
 
-/** A picture of the layout's own, whole within its frame; nothing when its file does not load. */
-function FreePicture({ file, frame, element }: { file: string; frame: Frame; element: string }) {
+/**
+ * A picture of the layout's own, whole within its frame. A file that does
+ * not load shows nothing in the show, where the Director is told once for
+ * each file (`firstFailure`, as `SlideMedia`); the editor names it in its
+ * frame, so it can be picked again.
+ */
+function FreePicture({ file, frame, element, mode }: { file: string; frame: Frame; element: string; mode: ScreenMode }) {
+  const { t, fail } = useApp();
   const url = useMediaUrl()(file);
+  const files = useFailedFiles();
+  const failed = url === null || files.failed(url);
+  const onError = () => {
+    if (url === null) return;
+    files.fail(url);
+    if (mode === "show" && firstFailure(files.root, url)) fail(t("slideMediaFailed", { file: mediaFileName(file) }));
+  };
   return (
     <div className="free-box free-picture" data-element={element} style={frameStyle(frame)}>
-      {url && <img key={url} src={url} alt="" onError={(event) => (event.currentTarget.style.visibility = "hidden")} />}
+      {!failed && <img key={url} src={url} alt="" onError={onError} />}
+      {failed && mode !== "show" && (
+        <span className="free-picture-missing">
+          {mediaFileName(file)}: {t("mediaMissing")}
+        </span>
+      )}
     </div>
   );
 }

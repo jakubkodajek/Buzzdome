@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STAGE_HEIGHT } from "../bindings/Constants";
 import { newSlide } from "../editor/slides";
 import type { QuestionSlide, Slide } from "../types";
-import { answersClearOf, BUZZ_BAR_HEIGHT, clearOfBand, footBand, FOOT_GAP, JOKER_STRIP_HEIGHT, partsOf, placedObjects } from "./layout";
+import { answersClearOf, BUZZ_BAR_HEIGHT, clearOfBand, heldAboveBand, footBand, FOOT_GAP, JOKER_STRIP_HEIGHT, partsOf, placedObjects } from "./layout";
 
 const everyone = newSlide("question", "q") as QuestionSlide;
 const fastest: QuestionSlide = { ...everyone, mode: "fastestFinger" };
@@ -37,6 +37,14 @@ describe("answers kept clear of the band", () => {
     expect(clearOfBand({ x: 110, y: 800, w: 1700, h: 280 }, band)).toEqual({ x: 110, y: limit - 280, w: 1700, h: 280 });
     // Lifted no higher than the stage's top: cut there.
     expect(clearOfBand({ x: 0, y: 600, w: 1920, h: 1080 }, band)).toEqual({ x: 0, y: 0, w: 1920, h: limit });
+    // Never cut below the smallest frame: a small one just under the limit is lifted.
+    expect(clearOfBand({ x: 0, y: limit - 12, w: 200, h: 24 }, band)).toEqual({ x: 0, y: limit - 24, w: 200, h: 24 });
+  });
+
+  it("stop at the band as they are moved or resized", () => {
+    expect(heldAboveBand({ x: 110, y: 800, w: 1700, h: 280 }, band, false)).toEqual({ x: 110, y: limit - 280, w: 1700, h: 280 });
+    expect(heldAboveBand({ x: 110, y: 700, w: 1700, h: 380 }, band, true)).toEqual({ x: 110, y: 700, w: 1700, h: limit - 700 });
+    expect(heldAboveBand({ x: 110, y: 300, w: 1700, h: 280 }, band, false)).toEqual({ x: 110, y: 300, w: 1700, h: 280 });
   });
 
   it("only the answers move, in a free layout", () => {

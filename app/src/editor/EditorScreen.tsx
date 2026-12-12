@@ -217,7 +217,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const showFixed = (item: FixedItem) => list.setSelection(selectFixed(list.selection, slides, item));
   const categories = useCategories(editor, quiz);
   const sound = useSoundTools(open, editor.edit);
-  const freeLayout = useFreeLayout(list, open?.mediaRoot ?? null);
+  const freeLayout = useFreeLayout(list, open?.mediaRoot ?? null, quiz ? settingsOf(quiz) : null);
   const media = useSlideMedia(editor, list, sound, freeLayout.addPicture);
   const contexts = useMemo(() => (quiz ? slideContexts(quiz) : []), [quiz]);
   const several = selected.length > 1;
