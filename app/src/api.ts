@@ -58,6 +58,8 @@ import type {
   RemoteKey,
   RemoteKeyAction,
   SavedDraft,
+  SoundChannel,
+  SoundLevels,
   SessionSummary,
   SettingsLost,
   SheetExport,
@@ -171,6 +173,9 @@ export const api = {
   /** The player's volume in percent, the level everything the show plays sounds at. */
   mediaVolume: () => invoke<number>("media_volume"),
   mediaSetVolume: (volume: number) => invoke<void>("media_set_volume", { volume }),
+  /** How loud the voice, the show's effects and its music play, each in percent of the player's volume. */
+  soundLevels: () => invoke<SoundLevels>("sound_levels"),
+  soundSetLevel: (channel: SoundChannel, level: number) => invoke<void>("sound_set_level", { channel, level }),
   /** The colour of the windows' icon. */
   appIcon: () => invoke<IconColor>("app_icon"),
   setAppIcon: (color: IconColor) => invoke<void>("set_app_icon", { color }),
@@ -375,6 +380,8 @@ export interface BackendEvents {
   "media-playing": MediaNow;
   /** The player's volume changed, in percent. */
   "media-volume": number;
+  /** The level of the voice, the effects or the music changed. */
+  "sound-levels": SoundLevels;
   /** The windows' icon took another colour. */
   "app-icon": IconColor;
   /** The installed themes changed: an AI app saved one, a quiz file brought one, or one was deleted. */

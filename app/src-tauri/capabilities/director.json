@@ -54,6 +54,8 @@
     "allow-media-ended",
     "allow-media-volume",
     "allow-media-set-volume",
+    "allow-sound-levels",
+    "allow-sound-set-level",
     "allow-app-icon",
     "allow-set-app-icon",
     "allow-editor-load",
