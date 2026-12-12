@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUIZ_SETTINGS } from "../bindings/Constants";
 import { translator } from "../i18n";
-import type { Quiz, QuizSettings, ReadAloud, Slide } from "../types";
+import type { GameView, Quiz, QuizSettings, ReadAloud, Slide } from "../types";
 import {
+  answerLine,
+  infoLine,
   mayTakeVoice,
   pickSystemVoice,
-  questionLines,
   READ_ALOUD_CHOICES,
   readingSwitchedOn,
   sampleUrl,
+  showLines,
+  showReading,
   soundsItself,
   VOICE_SPEEDS,
   VOICES,
@@ -47,7 +50,15 @@ describe("voiceLine", () => {
   // How the words are said (letters, numbers, pauses) is the app's: `voice::Line::parts`.
   it("reads the question as its read-as text says, or as written, and the answers when asked", () => {
     const q = { ...question(" Kolik nohou má pavouk? ", ["Šest", "", "Osm!"]), readAs: "" } as Slide;
-    expect(voiceLine(q, settings)).toEqual({ question: "Kolik nohou má pavouk?", answers: ["Šest", "", "Osm!"], language: "cs", voice: 3, speed: 100 });
+    expect(voiceLine(q, settings)).toEqual({
+      title: "",
+      question: "Kolik nohou má pavouk?",
+      answers: ["Šest", "", "Osm!"],
+      correct: false,
+      language: "cs",
+      voice: 3,
+      speed: 100,
+    });
     expect(voiceLine(q, settings, "question")?.answers).toEqual([]);
     expect(voiceLine(q, settings, "off")).toBeNull();
     expect(voiceLine({ ...q, readAs: " Kolik noh má pavůk? " } as Slide, settings)?.question).toBe("Kolik noh má pavůk?");
@@ -60,29 +71,86 @@ describe("voiceLine", () => {
   });
 });
 
-describe("voiceLine and questionLines", () => {
-  it("read questions only, each once, in the quiz's language and voice", () => {
+/** A section slide with `title` and `text`. */
+function billboard(title: string, text: string): Slide {
+  return { ...question("x", []), type: "billboard", title, text } as Slide;
+}
+
+/** An explanation slide with `text`. */
+function explanation(text: string): Slide {
+  return { ...question("x", []), type: "explanation", text } as Slide;
+}
+
+/** `question` with the answers at `right` marked right, each with its share. */
+function withRight(slide: Slide, right: [number, number][]): Slide {
+  return { ...slide, correct: right.map(([answer, share]) => ({ answer, share })) } as Slide;
+}
+
+const said = { title: "", question: "", answers: [], correct: false, language: "cs", voice: 3, speed: 100 };
+
+describe("answerLine", () => {
+  it("says the answers that give all the points, at their places", () => {
+    const q = withRight(question("Kde?", ["Brno", " Praha ", "Ostrava"]), [[1, 100], [2, 50]]);
+    expect(answerLine(q, settings)).toEqual({ ...said, answers: ["", "Praha", ""], correct: true });
+  });
+
+  it("says every right answer when none gives all the points, and nothing without one", () => {
+    const q = withRight(question("Kde?", ["Brno", "Praha"]), [[0, 50], [1, 30]]);
+    expect(answerLine(q, settings)?.answers).toEqual(["Brno", "Praha"]);
+    expect(answerLine(question("Kde?", ["Brno"]), settings)).toBeNull();
+    expect(answerLine(withRight(question("Kdo?", []), [[0, 100]]), settings)).toBeNull();
+    expect(answerLine(billboard("Kolo", ""), settings)).toBeNull();
+  });
+});
+
+describe("infoLine", () => {
+  it("says a section's title and text, and an explanation's text", () => {
+    expect(infoLine(billboard(" Kolo 2 ", " Zeměpis "), settings)).toEqual({ ...said, title: "Kolo 2", question: "Zeměpis" });
+    expect(infoLine(explanation("Praha leží na Vltavě."), settings)).toEqual({ ...said, question: "Praha leží na Vltavě." });
+    expect(infoLine(billboard(" ", ""), settings)).toBeNull();
+    expect(infoLine(question("Kdo?", []), settings)).toBeNull();
+  });
+});
+
+describe("showReading", () => {
+  const q = withRight(question("Kde?", ["Brno", "Praha"]), [[1, 100]]);
+  const base = { slide: q, settings, readAloud: "question", readCorrectAnswer: true, readInfoSlides: true } as const;
+  const at = (phase: GameView["phase"], change: Partial<GameView> = {}) => showReading({ ...base, phase, ...change } as GameView);
+
+  it("reads the question while it is asked, and its right answer once shown", () => {
+    expect(at({ phase: "question", step: "ready" })).toEqual({ kind: "question", line: { ...said, question: "Kde?" } });
+    expect(at({ phase: "question", step: "running", clock: {} } as GameView["phase"])?.kind).toBe("question");
+    expect(at({ phase: "question", step: "closed" })).toBeNull();
+    expect(at({ phase: "question", step: "revealed", winner: null })).toEqual({ kind: "answer", line: { ...said, answers: ["", "Praha"], correct: true } });
+  });
+
+  it("reads info slides, each part only while switched on", () => {
+    expect(at({ phase: "billboard" }, { slide: billboard("Kolo 2", "") })?.kind).toBe("info");
+    expect(at({ phase: "explanation" }, { slide: explanation("Proto."), readInfoSlides: false })).toBeNull();
+    expect(at({ phase: "question", step: "revealed", winner: null }, { readCorrectAnswer: false })).toBeNull();
+    expect(at({ phase: "question", step: "ready" }, { readAloud: "off" })).toBeNull();
+    expect(at({ phase: "endOfRound" })).toBeNull();
+  });
+});
+
+describe("showLines", () => {
+  it("prepares what the show reads, each once, in slide order", () => {
     const quiz = {
-      slides: [
-        question("Kdo?", ["Já"]),
-        {
-          ...question("x", []),
-          type: "billboard",
-          title: "Kolo 1",
-          text: "",
-        } as Slide,
-        question("Kdo?", ["Já"]),
-        question("Kde?", []),
-      ],
+      slides: [question("Kdo?", ["Já"]), billboard("Kolo 1", ""), withRight(question("Kdo?", ["Já"]), [[0, 100]]), question("Kde?", []), explanation("Proto.")],
       settings,
     } as unknown as Quiz;
-    expect(questionLines(quiz)).toEqual([
-      { question: "Kdo?", answers: ["Já"], language: "cs", voice: 3, speed: 100 },
-      { question: "Kde?", answers: [], language: "cs", voice: 3, speed: 100 },
+    const switches = { readAloud: "questionAndAnswers", readCorrectAnswer: false, readInfoSlides: false } as const;
+    expect(showLines(quiz, switches)).toEqual([
+      { ...said, question: "Kdo?", answers: ["Já"] },
+      { ...said, question: "Kde?" },
+    ]);
+    expect(showLines(quiz, { ...switches, readAloud: "off", readCorrectAnswer: true, readInfoSlides: true })).toEqual([
+      { ...said, title: "Kolo 1" },
+      { ...said, answers: ["Já"], correct: true },
+      { ...said, question: "Proto." },
     ]);
     expect(voiceLine(question("  ", []), settings)).toBeNull();
     expect(voiceLine(null, settings)).toBeNull();
-    expect(voiceLine(question("Kdo?", ["Já"]), settings, "question")?.question).toBe("Kdo?");
   });
 });
 
@@ -149,8 +217,8 @@ describe("soundsItself", () => {
 });
 
 describe("readingSwitchedOn", () => {
-  it("reads the question alone when the quiz reads nothing, else what the quiz reads", () => {
-    expect(readingSwitchedOn("off")).toBe("question");
+  it("reads the question with its answers when the quiz reads nothing, else what the quiz reads", () => {
+    expect(readingSwitchedOn("off")).toBe("questionAndAnswers");
     expect(readingSwitchedOn("question")).toBe("question");
     expect(readingSwitchedOn("questionAndAnswers")).toBe("questionAndAnswers");
   });
