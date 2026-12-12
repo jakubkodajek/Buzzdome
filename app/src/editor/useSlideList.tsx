@@ -60,6 +60,8 @@ export interface SlideList {
   /** Inserts slides at `at` as one change and selects them; whether they were inserted (`QuizEditor.edit`). */
   insert: (inserted: Slide[], at: number) => boolean;
   actions: Record<SlideListActionId, Action>;
+  /** The open draft, which owns the clipboards (`useDraftState`). */
+  draftId: string | null;
 }
 
 /** The quiz's slides as a list; `fixedShown` while the list shows the fixed items above them (the graphical view). */
@@ -173,5 +175,6 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
     update,
     insert,
     actions,
+    draftId,
   };
 }

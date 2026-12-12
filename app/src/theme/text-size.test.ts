@@ -25,19 +25,30 @@ describe("a text's size", () => {
 
   it("shows as a share of the slide's normal text, so a heading at its theme size reads more than 100 %", () => {
     expect(shownSize(undefined, "text")).toBe(100);
-    expect(shownSize(undefined, "title")).toBe(229);
+    expect(shownSize(undefined, "title")).toBe(230);
     expect(shownSize(150, "text")).toBe(150);
     expect(shownSize(50, "title")).toBe(115);
   });
 
   it("is stored as a share of the text's theme size, within what a quiz file holds", () => {
     expect(storedSize(100, "text")).toBeUndefined();
-    expect(storedSize(229, "title")).toBeUndefined();
+    expect(storedSize(230, "title")).toBeUndefined();
     expect(storedSize(200, "title")).toBe(87);
     expect(storedSize(400, "text")).toBe(200);
     expect(storedSize(10, "title")).toBe(50);
     expect(shownRange("text")).toEqual({ min: 50, max: 200 });
     expect(shownRange("title")).toEqual({ min: 115, max: 458 });
+  });
+});
+
+describe("a typed size", () => {
+  it("reads back as typed, for every text", () => {
+    for (const sizing of Object.keys(TEXT_PX) as TextSizing[]) {
+      const { min, max } = shownRange(sizing);
+      for (let typed = Math.ceil(min / 5) * 5; typed <= max; typed += 5) {
+        expect(shownSize(storedSize(typed, sizing), sizing), `${sizing} ${typed}`).toBe(typed);
+      }
+    }
   });
 });
 

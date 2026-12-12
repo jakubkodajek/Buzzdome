@@ -151,6 +151,7 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
   }, [element, slide]);
   // Escape while an object is dragged puts it back where it was, before it deselects it.
   const dragging = drag !== null;
+  const cancelled = useRef(false);
   useEffect(() => {
     if (!dragging) return;
     const cancel = (event: KeyboardEvent) => {
@@ -158,6 +159,8 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
       event.preventDefault();
       event.stopImmediatePropagation();
       setDrag(null);
+      // The release that follows clicks no other part.
+      cancelled.current = true;
     };
     window.addEventListener("keydown", cancel, true);
     return () => window.removeEventListener("keydown", cancel, true);
@@ -175,7 +178,15 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     onSelect(parts[next]);
   };
   const onPointerUp = () => {
-    if (!drag) return;
+    if (!drag) {
+      // A drag Escape cancelled: its release selects nothing either.
+      if (cancelled.current) {
+        cancelled.current = false;
+        dragged.current = true;
+        setTimeout(() => (dragged.current = false));
+      }
+      return;
+    }
     const { now, target: placed, drawn: measured } = drag;
     setDrag(null);
     // The click this release makes selects nothing more; one that never comes leaves the next click alone.

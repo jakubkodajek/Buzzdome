@@ -9,7 +9,6 @@ import { useApp } from "../app-context";
 import { editorBand, frameOf, heldAboveBand, takesLayout } from "../host/layout";
 import { BringFrontIcon, ResetLayoutIcon, SendBackIcon, TextBoxIcon, TrashIcon } from "../icons";
 import { mediaUrl } from "../media";
-import { createStore, useStore } from "../store";
 import type { LayoutItem, QuizSettings, Slide } from "../types";
 import type { Action, FreeLayoutActionId, SlideListActionId } from "./actions";
 import { itemIndex, type ElementId } from "./elements";
@@ -17,6 +16,7 @@ import { addObject, arrangeTarget, clearSpot, wholeOnStage, followItem, frameOfT
 import { measureCanvas } from "./measure";
 import { keptOnStage, nudgeFrame } from "./snapping";
 import type { SlideList } from "./useSlideList";
+import { draftStore, useDraftState } from "./useQuizEditor";
 
 /** How far an arrow key moves the selected object, in stage pixels; with Alt, one. */
 const NUDGE = 10;
@@ -33,10 +33,14 @@ const ARROWS: [string, number, number][] = [
 type ClipboardActionId = Extract<SlideListActionId, "cut" | "copy" | "paste" | "duplicate">;
 
 /**
- * A picture or text box copied or cut, with the media folder its picture is
- * in; null while the clipboard's newest content is slides (they then paste).
+ * A picture or text box copied or cut, for the draft it came from (its
+ * picture is in that draft's media); none while the clipboard's newest
+ * content is slides, which then paste.
  */
-const copiedObject = createStore<{ object: LayoutItem; mediaRoot: string | null } | null>(null);
+const copiedObjects = draftStore<LayoutItem>();
+
+/** Whether the slide list has the focus, where the clipboard keys take slides. */
+const inSlideList = () => document.activeElement?.closest(".thumbnails") != null;
 
 export interface FreeLayout {
   /** Puts the picture `file` on the slide `id` as one of its layout's own, in its own shape, and selects it. */
@@ -48,10 +52,13 @@ export interface FreeLayout {
    */
   keys: Action[];
   /**
-   * Cut, copy and duplicate of the selected picture or text box, and paste
-   * of one copied last, over the slide list's (`slides`) that take slides.
+   * Cut, copy and duplicate of the picture or text box selected on the
+   * canvas, and paste of one copied last, over the slide list's (`slides`)
+   * that take slides (and still do while the list has the focus).
    */
   clipboard: (slides: Record<ClipboardActionId, Action>) => Record<ClipboardActionId, Action>;
+  /** Whether Paste puts a copied picture or text box on the slide now. */
+  pastesObject: boolean;
 }
 
 export function useFreeLayout(list: SlideList, mediaRoot: string | null, settings: QuizSettings | null): FreeLayout {
@@ -181,7 +188,7 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
     { label: "", keys: target ? [`Alt+${key}`] : undefined, repeats: true, run: () => nudge(x, y) },
   ]);
 
-  const copied = useStore(copiedObject);
+  const [copied, setCopied] = useDraftState(copiedObjects, list.draftId);
   const object = one && item !== null ? one.layout?.[item] : undefined;
   const ownObject = object && object.kind !== "part" ? object : null;
   /** Puts a copy of `copy` on the selected slide, over the rest (set off from one at its place), and selects it. */
@@ -191,26 +198,28 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
     const drawn = measureCanvas();
     changeAndSelect(one.id, (s) => addObject(s, content, frameOf(copy), drawn));
   };
-  // A picture's file is in the quiz's media folder: it pastes into the quiz it came from.
-  const pastable = copied !== null && one !== null && roomForObject(one) && (copied.object.kind === "text" || copied.mediaRoot === mediaRoot);
+  const pastesObject = copied !== null && one !== null && roomForObject(one);
+  /** `object`'s action while the canvas has the focus, the list's `slides` one while the list has it. */
+  const either = (slides: Action, object: Action): Action => ({ ...object, run: () => (inSlideList() ? slides.run() : object.run()) });
   const clipboard = (list: Record<ClipboardActionId, Action>): Record<ClipboardActionId, Action> => ({
     cut: ownObject
-      ? {
+      ? either(list.cut, {
           ...list.cut,
           label: t("cutObject"),
           disabled: false,
           run: () => {
-            copiedObject.set({ object: ownObject, mediaRoot });
+            setCopied(ownObject);
             actions.removeObject.run();
           },
-        }
-      : { ...list.cut, run: () => (copiedObject.set(null), list.cut.run()) },
+        })
+      : { ...list.cut, run: () => (setCopied(null), list.cut.run()) },
     copy: ownObject
-      ? { ...list.copy, label: t("copyObject"), disabled: false, run: () => copiedObject.set({ object: ownObject, mediaRoot }) }
-      : { ...list.copy, run: () => (copiedObject.set(null), list.copy.run()) },
-    paste: copied ? { ...list.paste, label: t("pasteObject"), disabled: !pastable, run: () => pasteOn(copied.object) } : list.paste,
-    duplicate: ownObject ? { ...list.duplicate, label: t("duplicateObject"), disabled: !roomForObject(one!), run: () => pasteOn(ownObject) } : list.duplicate,
+      ? either(list.copy, { ...list.copy, label: t("copyObject"), disabled: false, run: () => setCopied(ownObject) })
+      : { ...list.copy, run: () => (setCopied(null), list.copy.run()) },
+    // Where no object can go (a ranking, several slides, a full layout), Paste takes the slides copied before it.
+    paste: pastesObject && copied ? either(list.paste, { ...list.paste, label: t("pasteObject"), disabled: false, run: () => pasteOn(copied) }) : list.paste,
+    duplicate: ownObject && one ? either(list.duplicate, { ...list.duplicate, label: t("duplicateObject"), disabled: !roomForObject(one), run: () => pasteOn(ownObject) }) : list.duplicate,
   });
 
-  return { addPicture, actions, keys, clipboard };
+  return { addPicture, actions, keys, clipboard, pastesObject };
 }

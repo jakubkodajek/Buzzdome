@@ -5,7 +5,7 @@
 import { MAX_TRANSPARENCY } from "../bindings/Constants";
 import type { StringKey, Translate } from "../i18n";
 import { THEME_TEXT, type StyledText } from "../theme/slide-style";
-import { levelFits, levelOf, levelStyle, type TextLevel, type TextSizing } from "../theme/text-size";
+import { levelFits, levelOf, levelStyle, storedSize, type TextLevel, type TextSizing } from "../theme/text-size";
 import { DEFAULT_TIMER, TIMER_DESIGNS, TIMER_LABEL } from "../timers";
 import type { Slide, TextAlign, TextStyle } from "../types";
 import type { ElementId } from "./elements";
@@ -67,6 +67,12 @@ export function sizingOf(slide: Slide, part: StyledPart): TextSizing {
   }
 }
 
+/** How slide.css draws a text, and at what size. */
+interface DrawnText {
+  drawn: StyledText;
+  sizing: TextSizing;
+}
+
 const LEVEL_LABEL: Record<TextLevel, StringKey> = {
   normal: "levelNormal",
   h1: "levelH1",
@@ -88,21 +94,27 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
   const textLook = (
     prefix: string,
     own: TextStyle | undefined,
-    drawn: StyledText,
-    sizing: TextSizing,
-    change: (change: (current: TextStyle | undefined) => Partial<TextStyle>, field?: string) => void,
+    drawnOn: (slide: Slide) => DrawnText,
+    change: (change: (current: TextStyle | undefined, slide: Slide) => Partial<TextStyle>, field?: string) => void,
     themeAlign: StringKey = "alignTheme",
   ): PropertyRow[] => {
+    const { drawn, sizing } = drawnOn(slide);
     const theme = THEME_TEXT[drawn];
     const level = levelOf(own, sizing, theme.bold);
+    // Normal text is offered where it differs from the theme's look (a heading's, an answer's).
+    const offered = (Object.keys(LEVEL_LABEL) as TextLevel[]).filter(
+      (l) => levelFits(l, sizing) && Object.values(levelStyle(l, sizing, theme.bold)).some((value) => value !== undefined),
+    );
     const levels: [TextLevel | "theme" | "custom", string][] = [
       ["theme", t("levelTheme")],
-      ...(Object.keys(LEVEL_LABEL) as TextLevel[]).filter((l) => levelFits(l, sizing)).map((l): [TextLevel, string] => [l, t(LEVEL_LABEL[l])]),
+      ...offered.map((l): [TextLevel, string] => [l, t(LEVEL_LABEL[l])]),
       ...(level === "custom" ? [["custom", t("levelCustom")] as ["custom", string]] : []),
     ];
     const answers = drawn === "answer";
     const id = (name: string) => `${prefix}.${name}`;
     const set = (values: Partial<TextStyle>, field?: string) => change(() => values, field);
+    /** A size or level, worked out for each slide it is set on, whose text may be drawn at another size. */
+    const sized = (style: (on: DrawnText) => Partial<TextStyle>, field?: string) => change((_, s) => style(drawnOn(s)), field);
     const aligns: [TextAlign | "theme", string][] = [
       ["theme", t(themeAlign)],
       ["left", t("alignLeft")],
@@ -116,7 +128,8 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
         options: levels,
         set: (picked) => {
           if (picked === "custom") return;
-          set(picked === "theme" ? { size: undefined, bold: undefined } : levelStyle(picked, sizing, theme.bold));
+          if (picked === "theme") set({ size: undefined, bold: undefined });
+          else sized((on) => levelStyle(picked, on.sizing, THEME_TEXT[on.drawn].bold));
         },
       }),
       fontRow(id("font"), "propFont", "descFont", {
@@ -124,6 +137,7 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
         themeBold: theme.bold,
         sizing,
         change: (change) => set(change, id("font")),
+        resize: (shown) => sized((on) => ({ size: storedSize(shown, on.sizing) }), id("font")),
       }),
       colorRow(id("color"), "propTextColor", "descTextColor", {
         value: own?.color ?? null,
@@ -172,14 +186,19 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
   };
   /** The look of one of the slide's texts. */
   const look = (part: StyledPart): PropertyRow[] =>
-    textLook(part, style?.[part], drawnAs(slide, part), sizingOf(slide, part), (change, field) => update((s) => setTextStyle(s, part, change(s.style?.[part])), field));
+    textLook(
+      part,
+      style?.[part],
+      (s) => ({ drawn: drawnAs(s, part), sizing: sizingOf(s, part) }),
+      (change, field) => update((s) => setTextStyle(s, part, change(s.style?.[part], s)), field),
+    );
   /** The look of the text box at `item` of the slide's free layout, over the theme's look of a slide's text. */
   const boxLook = (item: number): PropertyRow[] => {
     const box = slide.layout?.[item];
-    return textLook(`item${item}`, box?.kind === "text" ? box.style : undefined, "text", "text", (change, field) =>
+    return textLook(`item${item}`, box?.kind === "text" ? box.style : undefined, () => ({ drawn: "text", sizing: "text" }), (change, field) =>
       update((s) => {
         const now = s.layout?.[item];
-        return changeTextBox(s, item, { style: change(now?.kind === "text" ? now.style : undefined) });
+        return changeTextBox(s, item, { style: change(now?.kind === "text" ? now.style : undefined, s) });
       }, field),
       // A text box keeps to its left unless aligned (slide.css).
       "alignBoxDefault",

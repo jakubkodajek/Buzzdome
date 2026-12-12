@@ -30,9 +30,18 @@ export type TextSizing = keyof typeof TEXT_PX;
 /** A slide's normal text, the 100 % every text's size is shown as a share of. */
 export const NORMAL_TEXT_PX = TEXT_PX.text;
 
-/** The size a text stored at `size` percent of its theme size is drawn at, as a share of the normal text. */
+/**
+ * The size a text stored at `size` percent of its theme size is drawn at,
+ * as a share of the normal text: the round one (a multiple of 5) that is
+ * stored as the same, where there is one, so what was typed or a level
+ * set reads back as it was (200 % on a title is stored as 87 %, which is
+ * 199.4 %).
+ */
 export function shownSize(size: number | undefined, sizing: TextSizing): number {
-  return Math.round(((size ?? 100) * TEXT_PX[sizing]) / NORMAL_TEXT_PX);
+  const stored = size ?? 100;
+  const exact = (stored * TEXT_PX[sizing]) / NORMAL_TEXT_PX;
+  const round = Math.round(exact / 5) * 5;
+  return (storedSize(round, sizing) ?? 100) === stored ? round : Math.round(exact);
 }
 
 /** The size a text is stored at to be drawn `shown` percent of the normal text, within what a quiz file holds; undefined for its theme size. */

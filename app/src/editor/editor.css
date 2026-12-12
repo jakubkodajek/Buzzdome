@@ -535,14 +535,30 @@
 }
 
 /* HOME's font group (Ribbon.tsx FontFields): the font box over two lines, colour and alignment on the third. */
-/* The text's level, a column before its font (Ribbon.tsx FontFields). */
-.ribbon-font-level {
-  width: 116px;
-  padding-top: 1px;
+/* With the text's level (Ribbon.tsx FontFields): the level and the font share the first line, the font's
+   size and toggles and the colour line under them, in the group's width. */
+.ribbon-font.leveled {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  column-gap: 4px;
+  row-gap: 1px;
+  align-content: start;
 }
 
-.ribbon-font-level select {
+.ribbon-font.leveled > .ribbon-font-part:has(> .font-box),
+.ribbon-font.leveled .font-box {
+  display: contents;
+}
+
+.ribbon-font.leveled select,
+.ribbon-font.leveled .font-name {
   width: 100%;
+  min-width: 0;
+}
+
+.ribbon-font.leveled .font-row,
+.ribbon-font.leveled .ribbon-font-line {
+  grid-column: 1 / -1;
 }
 
 .ribbon-font {

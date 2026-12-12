@@ -8,7 +8,7 @@ import { MixedContext, NumberBox, Popup } from "./controls";
 import { mostUsedFonts, quizFonts, useInstalledFonts } from "./fonts";
 import { useStore } from "../store";
 import type { FontValue } from "./property-rows";
-import { shownRange, shownSize, storedSize, type TextSizing } from "../theme/text-size";
+import { shownRange, shownSize, type TextSizing } from "../theme/text-size";
 
 /**
  * The font property's control. What the value leaves out is the theme's:
@@ -17,8 +17,16 @@ import { shownRange, shownSize, storedSize, type TextSizing } from "../theme/tex
  * size shows as a share of the slide's normal text, the text drawn as
  * `sizing` (a heading at its theme size reads more than 100 %).
  */
-export function FontBox(props: { label: string; value: FontValue; themeBold: boolean; sizing: TextSizing; onChange: (change: Partial<FontValue>) => void }) {
-  const { label, value, themeBold, sizing, onChange } = props;
+export function FontBox(props: {
+  label: string;
+  value: FontValue;
+  themeBold: boolean;
+  sizing: TextSizing;
+  onChange: (change: Partial<FontValue>) => void;
+  /** The size typed, as a share of the normal text (each slide's text stores it for its own theme size). */
+  onSize: (shown: number) => void;
+}) {
+  const { label, value, themeBold, sizing, onChange, onSize } = props;
   const { t } = useApp();
   const mixed = useContext(MixedContext);
   const [open, setOpen] = useState<{ x: number; y: number; width: number } | null>(null);
@@ -59,7 +67,7 @@ export function FontBox(props: { label: string; value: FontValue; themeBold: boo
           max={range.max}
           step={5}
           unit="%"
-          onChange={(shown) => onChange({ size: storedSize(shown, sizing) })}
+          onChange={onSize}
         />
         {toggle("bold", bold, themeBold)}
         {toggle("italic", value.italic ?? false, false)}

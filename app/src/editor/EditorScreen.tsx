@@ -361,8 +361,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     addQuestion: { label: t("addQuestion"), icon: <AddIcon />, keys: ["Ctrl+M"], disabled: !quiz, run: () => insertLayout(DEFAULT_LAYOUT) },
     ...media.actions,
     ...freeLayout.actions,
-    // A selected picture or text box is what the clipboard takes.
-    ...freeLayout.clipboard(list.actions),
+    // A picture or text box selected on the canvas is what the clipboard takes.
+    ...(view === "graphical" ? freeLayout.clipboard(list.actions) : {}),
     graphical: { label: t("viewGraphical"), icon: <SlideIcon />, checked: view === "graphical", run: () => setView("graphical") },
     table: { label: t("viewTable"), icon: <TableIcon />, checked: view === "table", run: () => setView("table") },
     categories: { label: t("viewCategories"), icon: <CategoryIcon />, checked: view === "categories", run: () => setView("categories") },
@@ -445,6 +445,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
   const menuContext: MenuContext = {
     actions,
     categoryActions: categories.actions,
+    slideActions: list.actions,
+    pastesObject: view === "graphical" && freeLayout.pastesObject,
     slide,
     update: list.update,
     openGallery: (x, y) => setGallery({ x, y }),

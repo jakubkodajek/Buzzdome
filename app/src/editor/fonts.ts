@@ -55,18 +55,19 @@ const MOST_USED = 8;
 /** The fonts the open quiz's slides use, most used first (`fontsOfQuiz`). */
 export const quizFonts = createStore<readonly string[]>([]);
 
-/** The fonts the slides of `quiz` set for their texts and text boxes, the most used first. */
+/** The fonts the slides and categories of `quiz` set for their texts and text boxes, the most used first. */
 export function fontsOfQuiz(quiz: Quiz | null): string[] {
   const counts = new Map<string, number>();
   const count = (style: TextStyle | undefined) => {
     if (style?.font) counts.set(style.font, (counts.get(style.font) ?? 0) + 1);
   };
-  for (const slide of quiz?.slides ?? []) {
-    count(slide.style?.headline);
-    count(slide.style?.text);
-    count(slide.style?.answers);
-    for (const item of slide.layout ?? []) if (item.kind === "text") count(item.style);
+  // The slides' looks and their categories' (a category's look applies to its slides).
+  for (const owner of [...(quiz?.slides ?? []), ...(quiz?.categories ?? [])]) {
+    count(owner.style?.headline);
+    count(owner.style?.text);
+    count(owner.style?.answers);
   }
+  for (const slide of quiz?.slides ?? []) for (const item of slide.layout ?? []) if (item.kind === "text") count(item.style);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([font]) => font);
 }
 

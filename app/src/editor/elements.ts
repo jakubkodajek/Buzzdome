@@ -90,8 +90,8 @@ export function elementAt(target: EventTarget | null): ElementId {
 
 /** A text a box of a free layout draws, whose lines are what a press on it hits. */
 const FREE_TEXT = ".free-fit > :is(.slide-title, .slide-text, .question-text, .explanation-text)";
-/** The box of a free layout's object, outside what it draws. */
-const FREE_FRAME = ".free-box, .free-fit";
+/** The box of a free layout's object, outside what it draws, and the layout itself (which editor.css leaves out of presses too). */
+const FREE_FRAME = ".free-box, .free-fit, .free-slide";
 /** How near a text's line, in screen pixels, a press still hits it. */
 const TEXT_REACH_PX = 4;
 

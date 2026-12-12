@@ -17,6 +17,10 @@ export type MenuItem = Action | "separator";
 
 export interface MenuContext {
   actions: Actions;
+  /** The slide list's own actions, which take slides whatever the canvas has selected. */
+  slideActions: SlideList["actions"];
+  /** Whether Paste puts a copied picture or text box on the slide (`FreeLayout.pastesObject`). */
+  pastesObject: boolean;
   categoryActions: CategoryActions;
   /** The slide on the canvas. */
   slide: Slide | null;
@@ -30,23 +34,23 @@ const available = (actions: Action[]) => actions.filter((action) => !action.disa
 
 /** What a right click on `target`, at (`x`, `y`), offers. */
 export function menuItems(t: Translate, target: MenuTarget, x: number, y: number, context: MenuContext): MenuItem[] {
-  const { actions, slide } = context;
+  const { actions, slideActions, slide } = context;
   if (target.kind === "category") {
     const c = context.categoryActions;
     return [c.newCategory, c.deleteCategory, c.reapplyCategory, "separator", c.categoryBackground, ...available([c.toggleCategoryBackground, c.removeCategoryBackground])];
   }
   const galleryHere = { ...actions.newSlide, run: () => context.openGallery(x, y) };
-  if (target.kind === "list") return [actions.paste, galleryHere, actions.addQuestion];
+  if (target.kind === "list") return [slideActions.paste, galleryHere, actions.addQuestion];
   if (target.kind === "thumbnail") {
     return [
-      actions.cut,
-      actions.copy,
-      actions.paste,
+      slideActions.cut,
+      slideActions.copy,
+      slideActions.paste,
       actions.selectAll,
       "separator",
       galleryHere,
       actions.addQuestion,
-      actions.duplicate,
+      slideActions.duplicate,
       actions.delete,
       "separator",
       actions.moveUp,
@@ -84,7 +88,7 @@ export function menuItems(t: Translate, target: MenuTarget, x: number, y: number
         : [
             { ...actions.cut, label: t("cutSlide") },
             { ...actions.copy, label: t("copySlide") },
-            actions.paste.label === t("pasteObject") ? actions.paste : { ...actions.paste, label: t("pasteSlide") },
+            context.pastesObject ? actions.paste : { ...actions.paste, label: t("pasteSlide") },
           ];
   return [...items, "separator", ...clipboard];
 }

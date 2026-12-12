@@ -41,9 +41,10 @@ describe("a press on the canvas", () => {
     expect(elementAtPoint(stack, 50, 110)).toBe("item-3");
   });
 
-  it("picks the box where nothing behind it is drawn", () => {
-    const { $, stage } = freeSlide();
+  it("picks the box where nothing behind it is drawn, the free layout itself being nothing drawn", () => {
+    const { $, stage, slide } = freeSlide();
     expect(elementAtPoint([$("box"), $("box").parentElement!, stage], 50, 300)).toBe("item-3");
+    expect(elementAtPoint([$("box"), $("box").parentElement!, slide, stage], 50, 300)).toBe("item-3");
   });
 
   it("picks a picture where it is drawn, over a heading", () => {
