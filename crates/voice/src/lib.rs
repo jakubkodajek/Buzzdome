@@ -117,6 +117,15 @@ fn without_letter(answer: &str, index: usize) -> &str {
             let rest = trimmed[first.len_utf8() + 1..].trim_start();
             if rest.is_empty() { answer } else { rest }
         }
+        // "d. čtyři", "A. 5": a letter and a dot before a number or a
+        // lowercase word; "A. Lincoln" and "a. s." keep their initial.
+        (Some(letter), Some(first), Some('.'), Some(space)) if first.eq_ignore_ascii_case(&letter) && space.is_whitespace() => {
+            let rest = trimmed[first.len_utf8() + 1..].trim_start();
+            let mut rest_chars = rest.chars();
+            let abbreviation = matches!((rest_chars.next(), rest_chars.next()), (Some(c), Some('.') | None) if c.is_alphabetic());
+            let starts = rest.starts_with(|c: char| c.is_ascii_digit() || c.is_lowercase());
+            if starts && !abbreviation { rest } else { answer }
+        }
         _ => answer,
     }
 }

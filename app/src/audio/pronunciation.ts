@@ -73,7 +73,9 @@ function wordPattern(word: string): string {
   const chars = [...text];
   const before = edge(chars[0]);
   const after = edge(chars[chars.length - 1]);
-  return `${before ? `(?<!${before})` : ""}${body}${after ? `(?!${after})` : ""}`;
+  // A capital letter alone before a word in small letters starts a sentence ("A co?"): the word "a", not the letter.
+  const letter = chars.length === 1 && /\p{Lu}/u.test(chars[0]) ? "(?!\\s+\\p{Ll})" : "";
+  return `${before ? `(?<!${before})` : ""}${body}${after ? `(?!${after})` : ""}${letter}`;
 }
 
 function matcherOf(dictionary: readonly Pronunciation[]): Matcher | null {
@@ -125,6 +127,9 @@ export function occurrences(texts: readonly string[], dictionary: readonly Pronu
   return counts;
 }
 
+/** Endings of Czech cases, longest first, after a word's stem. */
+const CZECH_ENDINGS = ["ovi", "ova", "ovo", "ovou", "ově", "ého", "ému", "ou", "em", "ho", "mu", "ům", "ech", "ách", "m", "a", "e", "ě", "u", "y", "i", "o", "ů", "í"];
+
 /**
  * Other forms of `word` that `texts` have, which its entry does not find
  * ("Conneryho" for "Connery", "Goetha" for "Goethe"): words that start
@@ -135,7 +140,10 @@ export function otherForms(texts: readonly string[], word: string, most = 3): st
   const text = word.normalize("NFC").trim();
   if ([...text].length < 3 || /\s/u.test(text)) return [];
   const stem = text.replace(/[aeiouyáéěíóúůý]$/iu, "");
-  const pattern = patternOf(`(?<!\\p{L})${[...stem].map((c) => charPattern(c, false)).join("")}\\p{L}+`, "gu");
+  // The word's stem with a Czech ending, not any longer word ("Bach" is not "Bacharach").
+  const written = (part: string) => [...part].map((c) => charPattern(c, false)).join("");
+  // "Connery" + "ho", "Goeth(e)" + "a"
+  const pattern = patternOf(`(?<!\\p{L})(?:${written(text)}|${written(stem)})(?:${CZECH_ENDINGS.join("|")})(?!\\p{L})`, "gu");
   if (!pattern) return [];
   const found = new Set<string>();
   for (const one of texts) {

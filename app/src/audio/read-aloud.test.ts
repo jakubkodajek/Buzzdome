@@ -138,6 +138,8 @@ describe("infoLine", () => {
   it("goes on over a line broken by hand in the middle of a sentence", () => {
     expect(infoLine(explanation("Hlavní město\nčeské republiky"), settings)?.question).toBe("Hlavní město české republiky");
     expect(infoLine(explanation("Nejdelší řeka\nprotéká Prahou\n- Vltava"), settings)?.question).toBe("Nejdelší řeka protéká Prahou. - Vltava");
+    expect(infoLine(explanation("Bitva na\nBílé hoře\nV roce\n1620"), settings)?.question).toBe("Bitva na Bílé hoře. V roce 1620");
+    expect(infoLine(explanation("Kolo 2\nZeměpis"), settings)?.question).toBe("Kolo 2. Zeměpis");
   });
 
   it("says nothing for a text with no letter or digit", () => {

@@ -27,57 +27,6 @@ const ORDINAL_HUNDREDS: [&str; 10] = ["", "stý", "dvoustý", "třístý", "čty
 
 /// `n` in words. Its gender is that of what it counts, which only one and
 /// two show ("jeden kilometr", "dvě koruny"); none counts ("jedna, dva").
-/// Masculine nouns after "dva" with a plural in "-y" or "-e", which the
-/// rule of thumb in `one_or_two` takes for feminine.
-const MASCULINE_PLURALS: &[&str] = &[
-    "roky", "body", "dny", "týdny", "měsíce", "góly", "týmy", "zápasy", "kusy", "metry", "litry", "kilometry", "centimetry", "milimetry", "tituly", "kroky", "koše",
-    "míče", "koně", "stupně", "sety", "ročníky", "díly", "filmy", "národy", "státy", "jazyky", "světy", "pokusy", "hlasy", "domy", "vlaky", "obrazy", "zuby",
-];
-
-/// Words after a number that are not what it counts ("10 / 2 a 8").
-const NOT_COUNTED: &[&str] = &[
-    "nebo", "ale", "pro", "při", "před", "jako", "jsou", "byl", "byla", "bylo", "byli", "jen", "než", "krát", "plus", "minus", "děleno", "nad", "pod",
-    "mezi", "který", "která", "které", "což", "tak", "také", "pak", "už", "ještě", "proti", "podle", "bude", "budou", "není", "nejsou", "mají", "zní",
-    "patří", "stojí", "platí", "vede", "vyhrál", "vyhrála", "dostal", "dostala", "získal", "získala",
-];
-
-/// Feminine nouns whose plural ends in "-i" ("2 odpovědi" is "dvě").
-const FEMININE_I_PLURALS: &[&str] = &["ědi", "osti", "oci", "ěci", "ši", "ice", "aně"];
-
-/// Masculine living nouns in "-a" after "jeden" ("1 syna" is "jednoho
-/// syna"), which the rule of thumb takes for feminine.
-const MASCULINE_LIVING: &[&str] = &["syna", "bratra", "otce", "psa", "kluka", "muže", "hráče", "krále", "vítěze", "koně", "ptáka", "vnuka", "strýce", "dědečka", "tatínka"];
-
-/// "1" or "2" before the noun `word` they count, agreeing with it by a
-/// rule of thumb on its ending: "jeden rok", "jedna hodina", "jednu
-/// sekundu", "jedno oko", "jednoho syna", "dva roky", "dvě hodiny",
-/// "dvě kola". None for another number or no telling ending.
-pub(crate) fn one_or_two(n: u64, word: &str) -> Option<&'static str> {
-    let word = word.to_lowercase();
-    if word.chars().count() < 3 || NOT_COUNTED.contains(&word.as_str()) {
-        return None;
-    }
-    let last = word.chars().last()?;
-    match n {
-        1 if MASCULINE_LIVING.contains(&word.as_str()) => Some("jednoho"),
-        1 => Some(match last {
-            'a' => "jedna",
-            'u' => "jednu",
-            'o' | 'e' | 'ě' => "jedno",
-            c if c.is_alphabetic() && !"áéiyýóúů".contains(c) => "jeden",
-            _ => return None,
-        }),
-        2 if MASCULINE_PLURALS.contains(&word.as_str()) => Some("dva"),
-        2 if FEMININE_I_PLURALS.iter().any(|end| word.ends_with(end)) => Some("dvě"),
-        2 => Some(match last {
-            'y' | 'e' | 'ě' | 'a' => "dvě",
-            'i' => "dva",
-            _ => return None,
-        }),
-        _ => None,
-    }
-}
-
 pub(crate) fn cardinal(n: u64, gender: Option<Gender>) -> String {
     match (n, gender) {
         (0, _) => UNITS[0].into(),

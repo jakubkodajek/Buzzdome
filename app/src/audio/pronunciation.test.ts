@@ -60,6 +60,9 @@ describe("otherForms", () => {
     expect(otherForms(["Film se Seanem", "Role Conneryho byla", "Connery"], "connery")).toEqual(["Conneryho"]);
     expect(otherForms(["Báseň od Goetha a Goethovi", "Goethe"], "Goethe")).toEqual(["Goetha", "Goethovi"]);
     expect(otherForms(["Connery"], "Connery")).toEqual([]);
+    expect(otherForms(["Bacharach a Bachovi", "Olomouc a Ole", "nikdo"], "Bach")).toEqual(["Bachovi"]);
+    expect(otherForms(["Olomouc", "nikdo"], "Ole")).toEqual([]);
+    expect(otherForms(["nikdo a Nikeovi"], "Nike")).toEqual(["Nikeovi"]);
     expect(otherForms(["Praha"], "")).toEqual([]);
     // A phrase has none.
     expect(otherForms(["Sean Connery"], "Sean Connery")).toEqual([]);
@@ -74,7 +77,8 @@ describe("matching", () => {
   });
 
   it("finds a word of one letter or in capitals only as written", () => {
-    expect(pronounce("A a B a Áčko", [entry("A", "Á")])).toBe("Á a B a Áčko");
+    expect(pronounce("A a B a Áčko", [entry("A", "Á")])).toBe("A a B a Áčko");
+    expect(pronounce("Odpověď A. A co B?", [entry("A", "Á")])).toBe("Odpověď Á. A co B?");
     expect(pronounce("NATO a Nato", [entry("NATO", "Nato")])).toBe("Nato a Nato");
     expect(pronounce("goethe a GOETHE", [entry("Goethe", "Géte")])).toBe("Géte a Géte");
   });

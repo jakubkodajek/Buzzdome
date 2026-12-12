@@ -141,6 +141,23 @@ export function infoLine(slide: Slide | null | undefined, settings: QuizSettings
  * next, as the voice cleans a line break to a space); a sentence broken
  * by hand in its middle goes on.
  */
+/** Czech and English words after which a sentence goes on ("Bitva na / Bílé hoře"). */
+const GOES_ON = new Set(["a", "i", "v", "ve", "na", "do", "z", "ze", "s", "se", "k", "ke", "o", "u", "po", "při", "za", "pod", "nad", "před", "od", "mezi", "pro", "the", "of", "in", "on", "at", "to", "and", "a", "an"]);
+
+/**
+ * Whether a line broken by hand ends a sentence before `next`: when the
+ * next starts with a capital, a digit or a bullet, unless the line ends
+ * with a word the sentence goes on after ("na / Bílé hoře"), or a word in
+ * small letters before a number ("V roce / 1620").
+ */
+function endsLine(line: string, next: string): boolean {
+  if (!/^[\p{Lu}\p{N}•·*\-–—]/u.test(next)) return false;
+  const last = line.match(/(\p{L}+)$/u)?.[1];
+  if (last === undefined) return true;
+  if (GOES_ON.has(last.toLowerCase())) return false;
+  return !(/^\p{N}/u.test(next) && /^\p{Ll}/u.test(last));
+}
+
 function sentences(texts: readonly string[]): string {
   const said = texts
     .map((text) =>
@@ -148,7 +165,7 @@ function sentences(texts: readonly string[]): string {
         .split(/\r?\n/)
         .map((line) => line.trim())
         .filter((line) => line !== "")
-        .map((line, i, lines) => (i < lines.length - 1 && /^[\p{Lu}\p{N}•·*\-–—]/u.test(lines[i + 1]) ? asSentence(line) : line))
+        .map((line, i, lines) => (i < lines.length - 1 && endsLine(line, lines[i + 1]) ? asSentence(line) : line))
         .join(" "),
     )
     .filter((text) => text !== "");
