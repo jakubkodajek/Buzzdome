@@ -97,7 +97,7 @@ describe("the Director", () => {
     // Reading aloud is switched for this show from the check, as the quiz does not read.
     await app.seeText(t("launchVoiceOff"));
     await app.press("launchReadAloudOn");
-    await app.waitView("reading switched on", (v) => v.readAloud === "question");
+    await app.waitView("reading switched on", (v) => v.readAloud === "questionAndAnswers");
     await app.press("launchReadAloudOff");
     await app.waitView("reading switched off", (v) => v.readAloud === "off");
     await app.seeText(t("launchNoBuzzers"));
