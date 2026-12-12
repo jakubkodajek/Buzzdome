@@ -35,6 +35,7 @@ import type { DraftOperation } from "./draft-session";
 import { actionButton, tooltip, useActionKeys, withNote, type Action, type ActionId, type Actions } from "./actions";
 import { Backstage, type BackstagePage } from "./Backstage";
 import { pronunciationAsk } from "./PronunciationSettings";
+import { keyOf } from "../audio/pronunciation";
 import { MAX_PRONUNCIATIONS } from "../bindings/Constants";
 import { CategoryView } from "./CategoryView";
 import { ContextMenu } from "./controls";
@@ -251,7 +252,7 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     if (!quiz) return;
     const list = quiz.pronunciations ?? [];
     const said = word.normalize("NFC").trim().replace(/\s+/gu, " ");
-    const known = list.some((entry) => entry.word.normalize("NFC").trim().toLowerCase() === said.toLowerCase());
+    const known = list.some((entry) => keyOf(entry.word) === keyOf(said));
     if (said !== "" && !known && list.length < MAX_PRONUNCIATIONS) {
       const pronunciations = [...list, { word: said, sayAs: "" }];
       editor.edit({ type: "setPronunciations", pronunciations }, fieldsMerge("pronunciations", list, pronunciations));

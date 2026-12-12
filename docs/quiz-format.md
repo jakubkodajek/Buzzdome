@@ -510,8 +510,11 @@ with it, so a change renders them again.
 - A `word` is found only as a whole word: no letter or digit right before
   or after it, so `Connery` is not found inside `Conneryho`. An inflected
   form needs an entry of its own.
-- Case does not matter, accents do (`Dvořák` is not `Dvorak`). The spaces
-  of a phrase match any run of spaces.
+- Small and capital letters match alike (`connery` finds `Connery`), but a
+  word of one letter or all in capitals is found only as written (`NATO`
+  is not `nato`, `A` is not the word `a`). Accents matter (`Dvořák` is not
+  `Dvorak`), however they are encoded. The spaces of a phrase match any
+  run of spaces, and every apostrophe (`'`, `’`) any other.
 - Where two entries start at one place the longest wins, and each place is
   replaced once: what an entry says is not looked up again. Of two entries
   for one word the first wins.

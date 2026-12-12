@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp, useRun } from "../app-context";
-import { occurrences, otherForms, pastedEntries } from "../audio/pronunciation";
+import { keyOf, knownForms, occurrences, pastedEntries } from "../audio/pronunciation";
 import { readTexts } from "../audio/read-aloud";
 import { MAX_PRONUNCIATIONS, TEXT_LIMITS } from "../bindings/Constants";
 import { PlayIcon, StopIcon, TrashIcon } from "../icons";
@@ -44,15 +44,19 @@ export function pronunciationAsk(word: string): { word: string; n: number } {
 /** From this many words on, a filter shows above the list. */
 const FILTER_FROM = 10;
 
-/** A word as two entries compare it: as `pronounce` matches, ignoring case and outer spaces. */
-const same = (word: string) => word.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+/** A word as two entries compare it (`keyOf`); the filter finds text in any case. */
+const same = keyOf;
+const loose = (text: string) => keyOf(text).toLowerCase();
 
 export function PronunciationSettings({ quiz, settings, onChange, preview, gain, canTry, tried, onTried, goTo }: PronunciationSettingsProps) {
   const { t, caution } = useApp();
   const run = useRun();
   const list = useMemo(() => quiz.pronunciations ?? [], [quiz.pronunciations]);
-  const texts = useMemo(() => readTexts(quiz), [quiz]);
+  // Only the slides and settings: typing in the list leaves the texts (and the forms found in them) as they were.
+  const { slides } = quiz;
+  const texts = useMemo(() => readTexts(slides, settings), [slides, settings]);
   const counts = useMemo(() => occurrences(texts, list), [texts, list]);
+  const forms = (word: string) => knownForms(texts, word);
   const section = useRef<HTMLElement>(null);
   const table = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState("");
@@ -75,7 +79,7 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   const full = list.length >= MAX_PRONUNCIATIONS;
   const filtering = list.length >= FILTER_FROM && filter.trim() !== "";
   const shown = list.flatMap((entry, index) =>
-    !filtering || same(entry.word).includes(same(filter)) || same(entry.sayAs).includes(same(filter)) ? [{ entry, index }] : [],
+    !filtering || loose(entry.word).includes(loose(filter)) || loose(entry.sayAs).includes(loose(filter)) ? [{ entry, index }] : [],
   );
   const rows = full ? shown : [...shown, { entry: BLANK, index: list.length }];
 
@@ -116,10 +120,13 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
     setKeys({ ...rowKeys, of: rowKeys.of.filter((_, i) => i !== index) });
     onChange(list.filter((_, i) => i !== index));
   };
+  /** The row shown after the row at `index` (the filter may hide some), or the empty row. */
+  const shownAfter = (index: number) => shown.find((row) => row.index > index)?.index ?? list.length;
   const remove = (index: number) => {
+    // On to the row shown after it, which then takes its place one up, or the empty row.
+    const next = shownAfter(index) - 1;
     removeAt(index);
-    // On to the row that took its place: the next word, or the empty row.
-    setFocusTo({ index, field: "word", n: (focusTo?.n ?? 0) + 1 });
+    setFocusTo({ index: next, field: "word", n: (focusTo?.n ?? 0) + 1 });
   };
   const leave = (index: number, to: EventTarget | null) => {
     const row = table.current?.querySelectorAll(`[data-row="${index}"]`);
@@ -153,11 +160,12 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
     if (entry.word.trim() === "") return entry.sayAs.trim() === "" ? null : { text: t("pronunciationNoWord"), warn: true };
     if (list.findIndex((other) => same(other.word) === same(entry.word)) < index) return { text: t("pronunciationTwice"), warn: true };
     if (entry.sayAs.trim() === "") return { text: t("pronunciationNoSayAs"), warn: true };
+    if (loose(entry.sayAs) === loose(entry.word)) return { text: t("pronunciationSameAsWord"), warn: true };
     const count = counts[index] ?? 0;
     // Forms of the word the entry does not find, each needing a row of its own, unless one is there.
-    const forms = otherForms(texts, entry.word).filter((form) => !list.some((other) => same(other.word) === same(form))).join(", ");
-    if (count === 0) return forms ? { text: t("pronunciationOtherForm", { form: forms }), warn: true } : { text: t("pronunciationNotInQuiz"), warn: false, none: true };
-    if (forms) return { text: t("pronunciationAlsoForms", { n: count, forms }), warn: true };
+    const missed = forms(entry.word).filter((form) => !list.some((other) => same(other.word) === same(form))).join(", ");
+    if (count === 0) return missed ? { text: t("pronunciationOtherForm", { form: missed }), warn: true } : { text: t("pronunciationNotInQuiz"), warn: false, none: true };
+    if (missed) return { text: t("pronunciationAlsoForms", { n: count, forms: missed }), warn: true };
     return { text: t("pronunciationCount", { n: count }), warn: false };
   };
 
@@ -227,7 +235,7 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
                   if (e.key !== "Enter") return;
                   e.preventDefault();
                   // On to the next word, the empty row's at the end.
-                  focus(index + 1, "word");
+                  focus(shownAfter(index), "word");
                 }}
               />
               {blank ? (

@@ -39,6 +39,6 @@ welcome?: Welcome,
  * How the voice says words it reads wrongly, such as foreign names: each
  * whole word or phrase found in a text read aloud (titles, questions,
  * answers, info slides) is said as its `sayAs`, longest entry first,
- * ignoring case. Left out when empty.
+ * as `Pronunciation::word` says. Left out when empty.
  */
 pronunciations?: Array<Pronunciation>, };

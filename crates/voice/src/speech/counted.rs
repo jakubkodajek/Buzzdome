@@ -14,7 +14,7 @@ enum Kind {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Case {
+pub(crate) enum Case {
     Nominative,
     Genitive,
     Dative,
@@ -58,6 +58,19 @@ const NOUNS: &[Noun] = &[
     (T, "most mostu mostu most mostě mostem", "mosty mostů mostům mosty mostech mosty"),
     (T, "hrad hradu hradu hrad hradě hradem", "hrady hradů hradům hrady hradech hrady"),
     (T, "titul titulu titulu titul titulu titulem", "tituly titulů titulům tituly titulech tituly"),
+    (T, "hrb hrbu hrbu hrb hrbu hrbem", "hrby hrbů hrbům hrby hrbech hrby"),
+    (T, "tucet tuctu tuctu tucet tuctu tuctem", "tucty tuctů tuctům tucty tuctech tucty"),
+    (T, "dílek dílku dílku dílek dílku dílkem", "dílky dílků dílkům dílky dílcích dílky"),
+    (T, "nos nosu nosu nos nosu nosem", "nosy nosů nosům nosy nosech nosy"),
+    (T, "hlas hlasu hlasu hlas hlase hlasem", "hlasy hlasů hlasům hlasy hlasech hlasy"),
+    (T, "tah tahu tahu tah tahu tahem", "tahy tahů tahům tahy tazích tahy"),
+    (T, "program programu programu program programu programem", "programy programů programům programy programech programy"),
+    (T, "proton protonu protonu proton protonu protonem", "protony protonů protonům protony protonech protony"),
+    (T, "elektron elektronu elektronu elektron elektronu elektronem", "elektrony elektronů elektronům elektrony elektronech elektrony"),
+    (T, "příklad příkladu příkladu příklad příkladu příkladem", "příklady příkladů příkladům příklady příkladech příklady"),
+    (T, "život života životu život životě životem", "životy životů životům životy životech životy"),
+    (T, "prvek prvku prvku prvek prvku prvkem", "prvky prvků prvkům prvky prvcích prvky"),
+    (T, "rohlík rohlíku rohlíku rohlík rohlíku rohlíkem", "rohlíky rohlíků rohlíkům rohlíky rohlících rohlíky"),
     (T, "lístek lístku lístku lístek lístku lístkem", "lístky lístků lístkům lístky lístcích lístky"),
     (L, "kůň koně koni koně koni koněm", "koně koní koním koně koních koňmi"),
     (L, "muž muže muži muže muži mužem", "muži mužů mužům muže mužích muži"),
@@ -91,6 +104,8 @@ const NOUNS: &[Noun] = &[
     (F, "třetina třetiny třetině třetinu třetině třetinou", "třetiny třetin třetinám třetiny třetinách třetinami"),
     (F, "čtvrtina čtvrtiny čtvrtině čtvrtinu čtvrtině čtvrtinou", "čtvrtiny čtvrtin čtvrtinám čtvrtiny čtvrtinách čtvrtinami"),
     (F, "polovina poloviny polovině polovinu polovině polovinou", "poloviny polovin polovinám poloviny polovinách polovinami"),
+    (F, "báseň básně básni báseň básni básní", "básně básní básním básně básních básněmi"),
+    (F, "oblast oblasti oblasti oblast oblasti oblastí", "oblasti oblastí oblastem oblasti oblastech oblastmi"),
     (F, "medaile medaile medaili medaili medaili medailí", "medaile medailí medailím medaile medailích medailemi"),
     (F, "odpověď odpovědi odpovědi odpověď odpovědi odpovědí", "odpovědi odpovědí odpovědím odpovědi odpovědích odpověďmi"),
     (F, "možnost možnosti možnosti možnost možnosti možností", "možnosti možností možnostem možnosti možnostech možnostmi"),
@@ -106,6 +121,8 @@ const NOUNS: &[Noun] = &[
     (N, "auto auta autu auto autě autem", "auta aut autům auta autech auty"),
     (N, "pivo piva pivu pivo pivě pivem", "piva piv pivům piva pivech pivy"),
     (N, "jablko jablka jablku jablko jablku jablkem", "jablka jablek jablkům jablka jablkách jablky"),
+    (N, "album alba albu album albu albem", "alba alb albům alba albech alby"),
+    (N, "děvče děvčete děvčeti děvče děvčeti děvčetem", "děvčata děvčat děvčatům děvčata děvčatech děvčaty"),
     (N, "euro eura euru euro euru eurem", "eura eur eurům eura eurech eury"),
     (N, "písmeno písmena písmenu písmeno písmenu písmenem", "písmena písmen písmenům písmena písmenech písmeny"),
     (N, "oko oka oku oko oku okem", "oči očí očím oči očích očima"),
@@ -133,6 +150,13 @@ fn cases_after(preposition: Option<&str>) -> &'static [Case] {
         Some("přes" | "pro") => &[Accusative],
         _ => &[Nominative, Accusative],
     }
+}
+
+/// Whether `word` is a preposition the words after it follow in `case`:
+/// the one table of prepositions, for numbers and ordinals alike.
+pub(crate) fn takes(word: &str, case: Case) -> bool {
+    let lower = word.to_lowercase();
+    is_preposition(word) && cases_after(Some(&lower)).contains(&case)
 }
 
 /// Whether the word right after a number is a noun of the list, in the
@@ -191,8 +215,18 @@ pub(crate) fn one_or_two(n: u64, preposition: Option<&str>, words: &[&str]) -> O
     let lower: Vec<String> = words.iter().take(2).map(|word| word.to_lowercase()).collect();
     let noun = match lower.as_slice() {
         [first, ..] if find(first, n).is_some() => first,
+        // "Vyberte 1 správnou odpověď", "se 2 ... ": a feminine adjective
+        // in the accusative or instrumental, "2 alba": a neuter plural.
+        [first, second] if n == 1 && first.ends_with("ou") && first.chars().count() > 4 && (second.ends_with('u') || find(second, 1).is_some_and(|(kind, _)| kind == F)) => {
+            let allowed = cases_after(preposition);
+            return match (allowed.contains(&Case::Accusative), allowed.contains(&Case::Instrumental)) {
+                (true, false) => Some("jednu"),
+                (false, true) => Some("jednou"),
+                _ => None,
+            };
+        }
         [first, second] if is_adjective(first) && find(second, n).is_some() => second,
-        [first, ..] if n == 1 && preposition.is_none() && is_masculine_thing(first) => return Some("jeden"),
+        [first, ..] if n == 2 && preposition.is_none() && first.ends_with('a') && first.chars().count() > 3 && !first.ends_with("la") => return Some("dvě"),
         _ => return None,
     };
     let (kind, forms) = find(noun, n)?;
@@ -207,22 +241,6 @@ pub(crate) fn one_or_two(n: u64, preposition: Option<&str>, words: &[&str]) -> O
         [first, rest @ ..] if rest.iter().all(|other| other == first) => Some(first),
         _ => None,
     }
-}
-
-/// Whether `word`, not in the list, can only be a masculine noun as it is
-/// said after "1" with no preposition: one ending in a hard consonant
-/// ("1 příklad", "1 život"), but a past tense ("1 závodil"), a feminine
-/// noun ("část", "-ost", "-ev") or a word of a sum ("1 krát 2") may end
-/// so too.
-fn is_masculine_thing(word: &str) -> bool {
-    const NOT_NOUNS: &[&str] = &["krát", "plus", "minus", "než", "nebo", "jen", "víc", "méně", "tak", "pak", "část", "smrt", "proti", "pod", "nad", "před", "přes", "mezi", "jako", "už", "až", "jsem", "jsme", "jest", "mít", "být", "dnes"];
-    let past = ["al", "il", "el", "ěl", "yl", "ul", "ál", "íl", "ýl", "ůl", "lo", "la"].iter().any(|end| word.ends_with(end));
-    word.chars().count() >= 3
-        && word.ends_with(|c: char| "bdfghkmnprstvz".contains(c))
-        && !word.ends_with("ost")
-        && !word.ends_with("ev")
-        && !past
-        && !NOT_NOUNS.contains(&word)
 }
 
 /// The noun of the list with the form `word` in the number `n` asks for
@@ -254,8 +272,9 @@ mod tests {
         assert_eq!(one_or_two(2, None, &["hrady"]), Some("dva"));
         assert_eq!(one_or_two(2, None, &["neznámé", "slovo"]), None, "a singular after two");
         assert_eq!(one_or_two(1, None, &["leží", "v"]), None);
-        assert_eq!(one_or_two(1, None, &["příklad"]), Some("jeden"));
-        assert_eq!(one_or_two(1, None, &["závodil"]), None);
+        assert_eq!(one_or_two(1, None, &["oblast"]), None, "no guess from the ending");
+        assert_eq!(one_or_two(1, None, &["správnou", "odpověď"]), Some("jednu"));
+        assert_eq!(one_or_two(2, None, &["alba"]), Some("dvě"));
         assert_eq!(one_or_two(1, None, &["krát", "dva"]), None);
         assert_eq!(one_or_two(1, Some("v"), &["případě"]), None);
         assert!(is_preposition("ze") && !is_preposition("má"));

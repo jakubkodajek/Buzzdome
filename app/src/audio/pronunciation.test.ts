@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pronunciation } from "../types";
-import { occurrences, otherForms, pastedEntries, pronounce } from "./pronunciation";
+import { keyOf, occurrences, otherForms, pastedEntries, pronounce } from "./pronunciation";
 
 const entry = (word: string, sayAs: string): Pronunciation => ({ word, sayAs });
 
@@ -106,5 +106,17 @@ describe("signs in an entry", () => {
       expect(() => otherForms([`${word}ovi`], word)).not.toThrow();
     }
     expect(pronounce("Saint-Saëns a Rolls-Royce", [entry("Saint-Saëns", "Sen Sans"), entry("Rolls-Royce", "Rols Rojs")])).toBe("Sen Sans a Rols Rojs");
+  });
+});
+
+describe("keyOf", () => {
+  it("compares two words as quiz-core's Pronunciation::key does", async () => {
+    const { default: cases } = (await import("./pronunciation-keys.json")) as { default: { a: string; b: string; same: boolean }[] };
+    expect(cases.length).toBeGreaterThan(5);
+    for (const { a, b, same } of cases) expect(keyOf(a) === keyOf(b), `${a} / ${b}`).toBe(same);
+  });
+
+  it("reads an entry 'A' as the letter but where it starts a sentence before a word", () => {
+    expect(pronounce("Vitamin A obsahuje. A co B?\nVitamin A\nobsahuje", [entry("A", "Á")])).toBe("Vitamin Á obsahuje. A co B?\nVitamin Á\nobsahuje");
   });
 });

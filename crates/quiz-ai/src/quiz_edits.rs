@@ -58,7 +58,8 @@ pub fn format_guide() -> String {
          slide title {MAX_TITLE_CHARS}, slide text {MAX_SLIDE_TEXT_CHARS}, notes {MAX_NOTES_CHARS} characters.\n\
          The quiz's own fields: \"title\", \"theme\" (one of the themes listed), \"settings\", \"sounds\", \"welcome\", \"categories\" (named looks: a slide with \"category\" takes on its style and background), \
          \"pronunciations\" ([{{\"word\":\"Connery\",\"sayAs\":\"Koneri\"}}]: how the voice says a word it reads wrongly, wherever it reads it; \
-         a whole word, case ignored, an inflected form needs its own entry; at most {MAX_PRONUNCIATIONS} entries of {MAX_PRONUNCIATION_CHARS} characters; \
+         a whole word, in small or capital letters alike, but a word of one letter or all in capitals only as written (\"NATO\" is not \"nato\"); \
+         an inflected form needs its own entry; two entries for one word are one, the first kept; at most {MAX_PRONUNCIATIONS} entries of {MAX_PRONUNCIATION_CHARS} characters; \
          a list is the whole list as it is to be, and \"addPronunciations\" and \"removePronunciations\" change single entries).\n\
          A slide takes on a category's look when its \"category\" changes; to apply a changed category again, set \"category\" to null \
          in one change and to the id in the next. Leave a sound's \"gainDb\" 0 (the quizmaster's Normalize sets it), and give a \
@@ -666,6 +667,8 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                 None => resolved.changes.push(one),
             }
         }
+        // What the quiz's fields lost is said even when nothing else changed (a word to remove that is not there).
+        resolved.dropped.extend(quiz_dropped);
         if !done {
             resolved.left_out += 1;
             continue;
@@ -673,7 +676,6 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
         for (slide, problems) in pending {
             resolved.dropped.extend(problems.into_iter().map(|problem| ValidationError::on_slide(slide.clone(), problem)));
         }
-        resolved.dropped.extend(quiz_dropped);
     }
     // A slide keeps only a category the quiz has once the changes are made.
     let categories: HashSet<&str> = working.categories.iter().map(|category| category.id.as_str()).collect();
@@ -1224,6 +1226,7 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
     let mut changes = Vec::new();
     // Each field is read on its own, so one the quiz model cannot read loses no other.
     for (key, value) in patch {
+        let written = value.clone();
         let mut one = own.clone();
         merge(&mut one, &json!({ key.clone(): value }));
         let Ok(quiz_core::ReadQuiz { quiz: read, dropped: unread }) = Quiz::read_value(one) else { continue };
@@ -1240,7 +1243,7 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
             "sounds" => QuizChange::SetSounds { sounds: read.sounds },
             "welcome" => QuizChange::SetWelcome { welcome: read.welcome },
             "categories" => QuizChange::SetCategories { categories: read.categories },
-            "pronunciations" => QuizChange::SetPronunciations { pronunciations: read.pronunciations },
+            "pronunciations" => QuizChange::SetPronunciations { pronunciations: pronunciation_list(&written, &mut dropped) },
             _ => {
                 dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: key }));
                 continue;
@@ -1265,9 +1268,17 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
             Some(one) => vec![one],
         };
         for (index, word) in entries(removed).iter().enumerate() {
+            let unread = || ValidationError::of_quiz(Problem::ValueUnread { path: format!("removePronunciations.{index}") });
             match word.as_str().or_else(|| word.get("word").and_then(Value::as_str)) {
-                Some(word) => list.retain(|entry| !same(&entry.word, word)),
-                None => dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: format!("removePronunciations.{index}") })),
+                Some(word) => {
+                    let had = list.len();
+                    list.retain(|entry| !same(&entry.word, word));
+                    // A word the list does not have ("CONNERY" for "Connery") removes nothing: said, not passed over.
+                    if list.len() == had {
+                        dropped.push(unread());
+                    }
+                }
+                None => dropped.push(unread()),
             }
         }
         for (index, written) in entries(added).iter().enumerate() {
@@ -1289,6 +1300,28 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
         changes.push(QuizChange::SetPronunciations { pronunciations: list });
     }
     (changes, dropped)
+}
+
+/// The pronunciation list `written` as a whole, as the quiz can save it:
+/// each entry that reads (one that does not, `Quiz::read_value` says),
+/// its word trimmed, up to `MAX_PRONUNCIATIONS`, none longer than
+/// `MAX_PRONUNCIATION_CHARS`, and one for each word (`Pronunciation::key`,
+/// the first kept). What is left out goes to `dropped` by its place.
+fn pronunciation_list(written: &Value, dropped: &mut Vec<ValidationError>) -> Vec<Pronunciation> {
+    use quiz_core::text_limits::{MAX_PRONUNCIATIONS, MAX_PRONUNCIATION_CHARS};
+    let long = |text: &str| text.chars().count() > MAX_PRONUNCIATION_CHARS;
+    let mut list: Vec<Pronunciation> = Vec::new();
+    let mut words: HashSet<String> = HashSet::new();
+    for (index, item) in written.as_array().map_or(&[][..], Vec::as_slice).iter().enumerate() {
+        let Some(mut entry) = Pronunciation::from_value(item) else { continue };
+        entry.word = entry.word.trim().to_owned();
+        if long(&entry.word) || long(&entry.say_as) || list.len() >= MAX_PRONUNCIATIONS || !words.insert(Pronunciation::key(&entry.word)) {
+            dropped.push(ValidationError::of_quiz(Problem::ValueUnread { path: format!("pronunciations.{index}") }));
+            continue;
+        }
+        list.push(entry);
+    }
+    list
 }
 
 /// A small seeded shuffle (xorshift), so the right answer is not always first.
@@ -1811,6 +1844,39 @@ mod tests {
         assert_eq!(changed.pronunciations.len(), MAX_PRONUNCIATIONS);
         assert_eq!(changed.pronunciations[0].say_as, "y");
         assert_eq!(done.dropped, [unread(1)]);
+    }
+
+    #[test]
+    fn a_whole_pronunciation_list_keeps_to_the_limits_and_one_entry_a_word() {
+        use quiz_core::text_limits::{MAX_PRONUNCIATIONS, MAX_PRONUNCIATION_CHARS};
+        let mut list: Vec<Value> = vec![
+            json!({ "word": " Connery ", "sayAs": "Koneri" }),
+            json!({ "word": "connery", "sayAs": "Konery" }),
+            json!({ "word": "CONNERY", "sayAs": "Ká" }),
+            json!({ "word": "x".repeat(MAX_PRONUNCIATION_CHARS + 1), "sayAs": "" }),
+            json!({ "word": "Bach", "sayAs": "b".repeat(MAX_PRONUNCIATION_CHARS + 1) }),
+        ];
+        list.extend((0..MAX_PRONUNCIATIONS).map(|n| json!({ "word": format!("word{n}"), "sayAs": "x" })));
+        let done = resolved(json!([{ "action": "quiz", "set": { "pronunciations": list } }]));
+        let changed = apply(&quiz(), &done.changes);
+        assert_eq!(changed.pronunciations.len(), MAX_PRONUNCIATIONS);
+        assert_eq!((changed.pronunciations[0].word.as_str(), changed.pronunciations[0].say_as.as_str()), ("Connery", "Koneri"), "the first of one word kept, trimmed");
+        assert_eq!(changed.pronunciations[1].word, "CONNERY", "capitals are another word");
+        let unread = |n: usize| ValidationError::of_quiz(Problem::ValueUnread { path: format!("pronunciations.{n}") });
+        // The second Connery, the two too long, and the last two past the limit.
+        let expected: Vec<ValidationError> = [1, 3, 4, MAX_PRONUNCIATIONS + 3, MAX_PRONUNCIATIONS + 4].into_iter().map(unread).collect();
+        assert_eq!(done.dropped, expected);
+        let problems = changed.validate().err().unwrap_or_default();
+        assert!(!problems.iter().any(|error| matches!(error.problem, Problem::TooManyPronunciations { .. } | Problem::TextTooLong { .. })), "the list can be saved: {problems:?}");
+    }
+
+    #[test]
+    fn removing_a_word_the_list_does_not_have_is_said() {
+        let mut start = quiz();
+        start.pronunciations = vec![Pronunciation { word: "Connery".into(), say_as: "Koneri".into() }];
+        let done = resolve(&start, &edits(json!([{ "action": "quiz", "set": { "removePronunciations": ["CONNERY"] } }])), &[], None, &[], 1);
+        assert_eq!(apply(&start, &done.changes).pronunciations.len(), 1, "capitals are not the word Connery");
+        assert_eq!(done.dropped, [ValidationError::of_quiz(Problem::ValueUnread { path: "removePronunciations.0".into() })]);
     }
 
     #[test]

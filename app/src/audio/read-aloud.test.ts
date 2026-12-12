@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_QUIZ_SETTINGS } from "../bindings/Constants";
 import { translator } from "../i18n";
+import { settingsOf } from "../quiz";
 import type { GameView, Quiz, QuizSettings, ReadAloud, Slide } from "../types";
 import {
   answerLine,
@@ -269,7 +270,7 @@ describe("the pronunciation list", () => {
 
   it("is looked up in every text the voice can read, as written", () => {
     const quiz = { slides: [{ ...film, readAs: "Kdo?" }, billboard("Kolo", "Bond"), explanation("Proto.")], settings, pronunciations: dictionary } as unknown as Quiz;
-    expect(readTexts(quiz)).toEqual(["", "Kdo?", "Connery", "Moore", "Kolo", "Bond", "", "Proto."]);
+    expect(readTexts(quiz.slides, settingsOf(quiz))).toEqual(["", "Kdo?", "Connery", "Moore", "Kolo", "Bond", "", "Proto."]);
   });
 });
 

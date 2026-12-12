@@ -1,0 +1,92 @@
+[
+  {
+    "a": "Dvořák",
+    "b": "Dvořák",
+    "same": true,
+    "why": "composed and decomposed accents"
+  },
+  {
+    "a": "Dvořák",
+    "b": "Dvorak",
+    "same": false,
+    "why": "accents matter"
+  },
+  {
+    "a": "Sean Connery",
+    "b": " Sean   Connery ",
+    "same": true,
+    "why": "spaces around and runs of spaces"
+  },
+  {
+    "a": "O’Neill",
+    "b": "O'Neill",
+    "same": true,
+    "why": "every apostrophe alike"
+  },
+  {
+    "a": "O‘Neill",
+    "b": "OʼNeill",
+    "same": true,
+    "why": "every apostrophe alike"
+  },
+  {
+    "a": "Connery",
+    "b": "connery",
+    "same": true,
+    "why": "an ordinary word in either case"
+  },
+  {
+    "a": "Goethe",
+    "b": "GOETHE",
+    "same": false,
+    "why": "a word all in capitals only as written"
+  },
+  {
+    "a": "CONNERY",
+    "b": "Connery",
+    "same": false,
+    "why": "a word all in capitals only as written"
+  },
+  {
+    "a": "NATO",
+    "b": "nato",
+    "same": false,
+    "why": "a word all in capitals only as written"
+  },
+  {
+    "a": "NATO",
+    "b": "NATO",
+    "same": true,
+    "why": "as written"
+  },
+  {
+    "a": "A",
+    "b": "a",
+    "same": false,
+    "why": "a word of one letter only as written"
+  },
+  {
+    "a": "a",
+    "b": "a",
+    "same": true,
+    "why": "as written"
+  },
+  {
+    "a": "Sean CONNERY",
+    "b": "sean connery",
+    "same": true,
+    "why": "a phrase with small letters is not all in capitals"
+  },
+  {
+    "a": "ČSSR",
+    "b": "čssr",
+    "same": false,
+    "why": "capitals with accents"
+  },
+  {
+    "a": "Čapek",
+    "b": "čapek",
+    "same": true,
+    "why": "an accented capital in an ordinary word"
+  }
+]

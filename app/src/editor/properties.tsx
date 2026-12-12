@@ -266,7 +266,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "questionText",
         "questionField",
         "descQuestionText",
-        limitedText("questionField", "question", q.text, (text) => update((s) => setHeadline(s, text), "text")),
+        <div className="with-pronunciations">
+          {limitedText("questionField", "question", q.text, (text) => update((s) => setHeadline(s, text), "text"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     /** How the voice says the question (spec SN-10). */
@@ -275,10 +278,7 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "readAs",
         "readAsField",
         "descReadAs",
-        <div className="with-pronunciations">
-          {limitedText("readAsField", "readAs", q.readAs ?? "", (text) => question((s) => setReadAs(s, text), "readAs"))}
-          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
-        </div>,
+        limitedText("readAsField", "readAs", q.readAs ?? "", (text) => question((s) => setReadAs(s, text), "readAs")),
         { wide: true },
       ),
     title: (s: TitledSlide) =>
@@ -286,7 +286,10 @@ export function slideProperties(t: Translate, { slide, context, categories, upda
         "title",
         "slideTitleField",
         "descTitle",
-        limitedText("slideTitleField", "title", s.title, (title) => update((x) => setHeadline(x, title), "title")),
+        <div className="with-pronunciations">
+          {limitedText("slideTitleField", "title", s.title, (title) => update((x) => setHeadline(x, title), "title"))}
+          {openPronunciations && <PronunciationLink onOpen={openPronunciations} />}
+        </div>,
         { wide: true },
       ),
     bodyText: (s: Extract<Slide, { type: "billboard" }>) =>
@@ -541,7 +544,7 @@ function selectedWord(): string {
       : (window.getSelection()?.toString() ?? "");
   const word = text.trim().replace(/\s+/gu, " ");
   // A word or a short phrase, not a whole sentence picked by mistake.
-  return word.length <= TEXT_LIMITS.pronunciation && !/[\r\n]/u.test(text.trim()) ? word : "";
+  return word.length <= TEXT_LIMITS.pronunciation && !/[\r\n]/u.test(text.trim()) && /[\p{L}\p{N}]/u.test(word) ? word : "";
 }
 
 /**

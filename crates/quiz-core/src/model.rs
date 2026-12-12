@@ -103,7 +103,7 @@ pub struct Quiz {
     /// How the voice says words it reads wrongly, such as foreign names: each
     /// whole word or phrase found in a text read aloud (titles, questions,
     /// answers, info slides) is said as its `sayAs`, longest entry first,
-    /// ignoring case. Left out when empty.
+    /// as `Pronunciation::word` says. Left out when empty.
     #[serde(default, with = "crate::pronunciation::lenient_list")]
     #[schemars(with = "Vec<Pronunciation>", length(max = crate::text_limits::MAX_PRONUNCIATIONS))]
     #[ts(as = "Option<Vec<Pronunciation>>", optional)]

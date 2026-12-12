@@ -13,8 +13,10 @@ use ts_rs::TS;
 #[serde(rename_all = "camelCase")]
 pub struct Pronunciation {
     /// The word or phrase as the quiz writes it, such as "Connery". Matched
-    /// as a whole word, ignoring case but not accents; an inflected form
-    /// ("Conneryho") needs its own entry.
+    /// as a whole word, in small or capital letters alike but with its
+    /// accents; a word of one letter or all in capitals only as written
+    /// ("NATO" is not "nato"). An inflected form ("Conneryho") needs its
+    /// own entry.
     #[schemars(length(min = 1, max = crate::text_limits::MAX_PRONUNCIATION_CHARS))]
     pub word: String,
     /// What the voice says in its place, written as it sounds in the quiz's
@@ -100,5 +102,17 @@ mod key_tests {
         assert_ne!(key("NATO"), key("nato"), "capitals are found only as written");
         assert_ne!(key("A"), key("a"), "one letter is found only as written");
         assert_eq!(key("Goethe"), "goethe");
+    }
+
+    /// The cases the UI's matching is checked against too (`pronunciation.ts`), so the two agree.
+    #[test]
+    fn a_words_key_agrees_with_the_shared_cases() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!("../../../app/src/audio/pronunciation-keys.json")).unwrap();
+        assert!(cases.len() >= 10);
+        for case in cases {
+            let (a, b) = (case["a"].as_str().unwrap(), case["b"].as_str().unwrap());
+            let same = case["same"].as_bool().unwrap();
+            assert_eq!(Pronunciation::key(a) == Pronunciation::key(b), same, "{a:?} and {b:?}: {}", case["why"]);
+        }
     }
 }

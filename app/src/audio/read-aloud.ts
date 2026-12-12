@@ -221,14 +221,13 @@ export function showLines(quiz: Quiz, view: Pick<GameView, "readAloud" | "readCo
 }
 
 /**
- * Every text of `quiz` the voice can read, as written (before its
+ * Every text of a quiz's `slides` the voice can read, as written (before its
  * pronunciation list): each question as read (its "read as" text or its
  * text) with its answers, and each section and explanation slide's title,
  * text and text boxes. What the pronunciation list is looked up in.
  */
-export function readTexts(quiz: Quiz): string[] {
-  const settings = settingsOf(quiz);
-  return quiz.slides.flatMap((slide) => {
+export function readTexts(slides: readonly Slide[], settings: QuizSettings): string[] {
+  return slides.flatMap((slide) => {
     const line = voiceLine(slide, settings, "questionAndAnswers") ?? infoLine(slide, settings);
     return line ? [line.title, line.question, ...line.answers] : [];
   });

@@ -432,7 +432,9 @@ const TOOLS: [Tool; 13] = [
                       settings, sounds, welcome screen, categories and pronunciation list. A list (categories, pronunciations) given in \
                       \"set\" is the whole list as it is to be, so read_quiz first; single entries of the pronunciation list change \
                       with \"addPronunciations\" ([{\"word\":..,\"sayAs\":..}]: each replaces the entry of its word, else is added) \
-                      and \"removePronunciations\" ([word, ...]). Slides are numbered from 1 in the order quiz.json lists them \
+                      and \"removePronunciations\" ([word, ...]). A word is the same in small or capital letters, but one of one \
+                      letter or all in capitals only as written (\"NATO\" is not \"nato\"); an entry past 200, longer than 80 characters, \
+                      a second one for a word, or a word to remove that the list does not have is left out and named in leftOut. Slides are numbered from 1 in the order quiz.json lists them \
                       (read_quiz), before any of these changes. Each change is one of: \
                       {\"action\":\"add\",\"after\":N,\"slides\":[slide, ...]} (new slides after slide N, 0 for the start); \
                       {\"action\":\"edit\",\"slide\":N,\"set\":{fields}} (a merge patch of slide N: fields set to null are removed, \

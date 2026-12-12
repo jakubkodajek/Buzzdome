@@ -25,6 +25,21 @@ interface Matcher {
 
 const matchers = new WeakMap<readonly Pronunciation[], Matcher | null>();
 
+/**
+ * The word as the list compares two entries, the same way `pronounce`
+ * finds it (`Pronunciation::key` in quiz-core says it alike): NFC, no
+ * outer spaces, a run of spaces as one, any apostrophe as "'", and small
+ * letters unless it is one letter or in capitals.
+ */
+export function keyOf(word: string): string {
+  const text = word
+    .normalize("NFC")
+    .trim()
+    .replace(/\s+/gu, " ")
+    .replace(new RegExp(`[${APOSTROPHES}]`, "gu"), "'");
+  return caseSensitive(text) ? text : text.toLowerCase();
+}
+
 /** Whether `entry` says anything in place of its word: a word and a way to say it, neither blank. */
 export function pronounces(entry: Pronunciation): boolean {
   return entry.word.trim() !== "" && entry.sayAs.trim() !== "";
@@ -73,9 +88,14 @@ function wordPattern(word: string): string {
   const chars = [...text];
   const before = edge(chars[0]);
   const after = edge(chars[chars.length - 1]);
-  // A capital letter alone before a word in small letters starts a sentence ("A co?"): the word "a", not the letter.
-  const letter = chars.length === 1 && /\p{Lu}/u.test(chars[0]) ? "(?!\\s+\\p{Ll})" : "";
-  return `${before ? `(?<!${before})` : ""}${body}${after ? `(?!${after})` : ""}${letter}`;
+  const whole = `${before ? `(?<!${before})` : ""}${body}${after ? `(?!${after})` : ""}`;
+  // A capital letter alone that starts a sentence before a word in small letters ("A co?") is the word "a", not the letter;
+  // elsewhere ("Vitamin A obsahuje") it is the letter.
+  if (chars.length === 1 && /\p{Lu}/u.test(chars[0])) {
+    const starts = "(?:^|[.!?…]\\s*)";
+    return `(?:(?<=${starts})${whole}(?![ \\t]+\\p{Ll})|(?<!${starts})${whole})`;
+  }
+  return whole;
 }
 
 function matcherOf(dictionary: readonly Pronunciation[]): Matcher | null {
@@ -153,6 +173,24 @@ export function otherForms(texts: readonly string[], word: string, most = 3): st
     }
   }
   return [...found];
+}
+
+/** `otherForms` worked out once for each word of one set of texts. */
+const formsOf = new WeakMap<readonly string[], Map<string, string[]>>();
+
+/** `otherForms(texts, word)`, kept for the same `texts` while rows are typed in. */
+export function knownForms(texts: readonly string[], word: string): string[] {
+  let known = formsOf.get(texts);
+  if (!known) {
+    known = new Map();
+    formsOf.set(texts, known);
+  }
+  let found = known.get(word);
+  if (!found) {
+    found = otherForms(texts, word);
+    known.set(word, found);
+  }
+  return found;
 }
 
 /**

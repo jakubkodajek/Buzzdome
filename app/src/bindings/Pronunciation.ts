@@ -6,8 +6,10 @@
 export type Pronunciation = { 
 /**
  * The word or phrase as the quiz writes it, such as "Connery". Matched
- * as a whole word, ignoring case but not accents; an inflected form
- * ("Conneryho") needs its own entry.
+ * as a whole word, in small or capital letters alike but with its
+ * accents; a word of one letter or all in capitals only as written
+ * ("NATO" is not "nato"). An inflected form ("Conneryho") needs its
+ * own entry.
  */
 word: string, 
 /**
