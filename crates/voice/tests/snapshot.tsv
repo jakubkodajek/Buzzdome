@@ -141,12 +141,12 @@ en	On 9/11.	On nine/eleven.
 en	On 4 July.	On four July.
 en	On Dec. 25.	On Dec. twenty-five.
 cs	Ve 14:30.	Ve čtrnáct třicet.
-cs	V 9.15 h.	V devět patnáct.
+cs	V 9.15 h.	V devět patnáct hodin.
 cs	V 9:05.	V devět nula pět.
 cs	V 0:00.	V nula hodin.
 cs	Ve 24:00.	Ve dvacet čtyři:nula nula.
 cs	Čas 1:23:45.	Čas jedna dvacet tři čtyřicet pět.
-cs	Čas 2:05:30 h.	Čas dva nula pět třicet.
+cs	Čas 2:05:30 h.	Čas dva nula pět třicet hodin.
 cs	Čas 9,58 s.	Čas devět celých padesát osm sekundy.
 cs	Trvá 90 min.	Trvá devadesát minut.
 cs	Trvá 2 h 30 min.	Trvá dvě hodiny třicet minut.
@@ -2510,7 +2510,7 @@ cs	Méně než 5, 5–10, více než 10.	Méně než pět, pět až deset, více
 cs	<5, 5-10, >10.	<pět, pět až deset, >deset.
 cs	~5 a ≈5 a ±5.	~pět a ≈pět a ±pět.
 cs	V 10:30 a ve 12:00.	V deset třicet a ve dvanáct hodin.
-cs	V 8.15 a v 19.30 hod.	V osm patnáct a v devatenáct třicet.
+cs	V 8.15 a v 19.30 hod.	V osm patnáct a v devatenáct třicet hodin.
 cs	Od 9:00 do 17:00.	Od devíti hodin do sedmnácti hodin.
 cs	Otevřeno 9:00–17:00.	Otevřeno devět hodin až sedmnáct hodin.
 cs	Otevřeno 8–16 h.	Otevřeno osm až šestnáct hodin.
@@ -3202,7 +3202,7 @@ cs	Python 3 vyšel 3.12.2008.	Python tři vyšel třetího dvanáctého dva tis�
 cs	Firefox 1.0 vyšel 9.11.2004.	Firefox jedna tečka nula vyšel devátého jedenáctého dva tisíce čtyři.
 cs	Edice 2.5 pravidel Dračího doupěte.	Edice dvě celé pět pravidel Dračího doupěte.
 cs	Narodil se 5.5.1955 v 5.55.	Narodil se pátého pátého tisíc devět set padesát pět v pět padesát pět.
-cs	Otevřeno 8.00–16.30.	Otevřeno osm celých nula nula až šestnáct celých třicet.
+cs	Otevřeno 8.00–16.30.	Otevřeno osm hodin až šestnáct třicet.
 cs	Vlak odjíždí v 7.45.	Vlak odjíždí v sedm čtyřicet pět.
 cs	Sraz je 15.6. v 18.30.	Sraz je patnáctého šestého v osmnáct třicet.
 en	Windows 3.1 came before Windows 95.	Windows three point one came before Windows ninety-five.
@@ -4911,7 +4911,7 @@ cs	Otevřeno od 8:00 do 12:00 hodin.	Otevřeno od osmi hodin do dvanácti hodin.
 cs	v 8:00 hod.	v osm hodin.
 cs	v 8:00 h	v osm hodin
 cs	Sejdeme se ve 12:00 hodin na náměstí.	Sejdeme se ve dvanáct hodin na náměstí.
-cs	Vydržel 2:00 hodiny.	Vydržel dva nula nula hodiny.
+cs	Vydržel 2:00 hodiny.	Vydržel dvě hodiny.
 cs	v 7:30 hodin	v sedm třicet hodin
 cs	O 20:00 hodině	O dvacet nula nula hodině
 cs	1/2 kg mouky a 1/4 l mléka	půl kilogramu mouky a jedna čtvrtina litru mléka
@@ -5444,13 +5444,13 @@ cs	TITUL MGR. ZÍSKÁ ABSOLVENT MAGISTERSKÉHO STUDIA.	Titul MGR. získá absolv
 cs	ING. NEBO MGR.?	ING. nebo MGR.?
 cs	PROF. A DOC. JSOU AKADEMICKÉ HODNOSTI.	PROF. a DOC. jsou akademické hodnosti.
 cs	ING.	ING.
-cs	20.15 h	dvacet patnáct
+cs	20.15 h	dvacet patnáct hodin
 cs	Začínáme 19.00 h	Začínáme devatenáct hodin
-cs	Otevřeno 8.00 - 16.30 h	Otevřeno osm hodin až šestnáct třicet
-cs	Sraz 7.45 h u školy.	Sraz sedm čtyřicet pět u školy.
-cs	na 20.15 h	na dvacet patnáct
-csL	V kolik začíná film?;;20.15 h;;19.30 h;;21.00 h	V kolik začíná film? | Á. | dvacet patnáct. | Bé. | devatenáct třicet. | Cé. | dvacet jedna hodin.
-cs	Film začíná ve 20.15 h.	Film začíná ve dvacet patnáct.
+cs	Otevřeno 8.00 - 16.30 h	Otevřeno osm hodin až šestnáct třicet hodin
+cs	Sraz 7.45 h u školy.	Sraz sedm čtyřicet pět hodin u školy.
+cs	na 20.15 h	na dvacet patnáct hodin
+csL	V kolik začíná film?;;20.15 h;;19.30 h;;21.00 h	V kolik začíná film? | Á. | dvacet patnáct hodin. | Bé. | devatenáct třicet hodin. | Cé. | dvacet jedna hodin.
+cs	Film začíná ve 20.15 h.	Film začíná ve dvacet patnáct hodin.
 csL	Která série aut je sportovní?;;Série M;;Série X;;Série Z	Která série aut je sportovní? | Á. | Série M. | Bé. | Série X. | Cé. | Série Z.
 csL	Který díl je poslední?;;Díl X;;Díl Y;;Díl Z	Který díl je poslední? | Á. | Díl X. | Bé. | Díl Y. | Cé. | Díl Z.
 csL	Která řada?;;Řada A;;Řada I;;Řada V	Která řada? | Á. | Řada A. | Bé. | Řada I. | Cé. | Řada V.
@@ -5476,13 +5476,13 @@ en	THE IRS AND THE DMV	The IRS and the DMV
 cs	Kolik je 10 - 3 - 2?	Kolik je deset minus tři minus dva?
 cs	doc. dr. Novák	docent doktor Novák
 cs	Má titul Ing. Pak odešel.	Má titul Ing. Pak odešel.
-cs	Koncert začíná 20.30 h v sále.	Koncert začíná dvacet třicet v sále.
-cs	Odjezd autobusu 6.45 h.	Odjezd autobusu šest čtyřicet pět.
+cs	Koncert začíná 20.30 h v sále.	Koncert začíná dvacet třicet hodin v sále.
+cs	Odjezd autobusu 6.45 h.	Odjezd autobusu šest čtyřicet pět hodin.
 cs	Prodejna je otevřena 9.00 - 18.00 h.	Prodejna je otevřena devět hodin až osmnáct hodin.
-cs	Večeře se podává od 18.30 h.	Večeře se podává od osmnáct třicet.
-cs	Start je naplánován na 10.00 hod.	Start je naplánován na deset nula nula.
+cs	Večeře se podává od 18.30 h.	Večeře se podává od osmnáct třicet hodin.
+cs	Start je naplánován na 10.00 hod.	Start je naplánován na deset nula nula hodin.
 cs	Ve 12.00 hod. zazní siréna.	Ve dvanáct hodin zazní siréna.
-cs	Cíl uzavřen 15.30 hod.	Cíl uzavřen patnáct třicet.
+cs	Cíl uzavřen 15.30 hod.	Cíl uzavřen patnáct třicet hodin.
 cs	Teplota klesla o 2.50 °C.	Teplota klesla o dvě celé padesát stupně Celsia.
 cs	Kurz eura je 24.35 Kč.	Kurz eura je dvacet čtyři korun třicet pět.
 cs	Výška 1.85 m.	Výška jedna celá osmdesát pět metru.
@@ -5490,8 +5490,8 @@ cs	Rekord je 9.58 s.	Rekord je devět celých padesát osm sekundy.
 cs	Pí je přibližně 3.14.	Pí je přibližně tři celé čtrnáct.
 cs	Verze 2.10 vyšla včera.	Verze dva tečka deset vyšla včera.
 cs	Hodnota 0.45 je malá.	Hodnota nula celých čtyřicet pět je malá.
-cs	Tramvaj jede v 7.05 h a v 7.35 h.	Tramvaj jede v sedm nula pět a v sedm třicet pět.
-csL	Kdy začíná zápas?;;17.00 h;;18.30 h;;19.45 h;;20.15 h	Kdy začíná zápas? | Á. | sedmnáct hodin. | Bé. | osmnáct třicet. | Cé. | devatenáct čtyřicet pět. | Dé. | dvacet patnáct.
+cs	Tramvaj jede v 7.05 h a v 7.35 h.	Tramvaj jede v sedm nula pět hodin a v sedm třicet pět hodin.
+csL	Kdy začíná zápas?;;17.00 h;;18.30 h;;19.45 h;;20.15 h	Kdy začíná zápas? | Á. | sedmnáct hodin. | Bé. | osmnáct třicet hodin. | Cé. | devatenáct čtyřicet pět hodin. | Dé. | dvacet patnáct hodin.
 csL	Kdy otevírá muzeum?;;8.00 h;;9.00 h;;10.00 h	Kdy otevírá muzeum? | Á. | osm hodin. | Bé. | devět hodin. | Cé. | deset hodin.
 csL	Kolik je hodin na obrázku?;;3.15;;4.20;;5.45	Kolik je hodin na obrázku? | Á. | tři celé patnáct. | Bé. | čtyři celé dvacet. | Cé. | pět celých čtyřicet pět.
 enL	When does the show start?;;7.30 pm;;8.00 pm;;8.30 pm	When does the show start? | A. | seven point three zero pm. | B. | eight point zero zero pm. | C. | eight point three zero pm.
@@ -5587,7 +5587,7 @@ cs	KDE JE TO MĚSTO?	Kde je to město?
 cs	PROČ NE?	PROČ NE?
 cs	ZA 10 MINUT ZAČNEME.	Za deset minut začneme.
 cs	VE 20:00 ZAČÍNÁ FILM.	Ve dvacet hodin začíná film.
-cs	VE 20.15 H ZAČÍNÁ FILM.	Ve dvacet patnáct začíná film.
+cs	VE 20.15 H ZAČÍNÁ FILM.	Ve dvacet patnáct hodin začíná film.
 cs	OD 8.00 DO 16.00 H	OD osmi hodin DO šestnácti hodin H
 cs	KOLIK JE 5 - 3?	Kolik je pět minus tři?
 cs	SPOČÍTEJTE 12 - 4 - 3.	Spočítejte dvanáct minus čtyři minus tři.
@@ -5662,17 +5662,17 @@ cs	Saturn V byla raketa.	Saturn pět byla raketa.
 cs	Kolo C	Kolo C
 cs	Kolo M.	Kolo M.
 cs	Část D testu	Část D testu
-cs	Trvalo to 1.50 h.	Trvalo to jedna padesát.
+cs	Trvalo to 1.50 h.	Trvalo to jedna padesát hodin.
 cs	Trvalo to 2.75 h.	Trvalo to dvě celé sedmdesát pět hodiny.
-cs	Za 0.30 h	Za nula celých třicet hodiny
+cs	Za 0.30 h	Za nula třicet hodin
 cs	Je 25.10 h.	Je dvacet pět celých deset hodiny.
-cs	Výsledek 3.45 h je rekord.	Výsledek tři čtyřicet pět je rekord.
-cs	8.00 - 16.30	osm celých nula nula - šestnáct celých třicet
-cs	Otevřeno 8.00 - 16.30.	Otevřeno osm celých nula nula - šestnáct celých třicet.
-cs	V 8.00 - 16.30 h	V osm hodin až šestnáct třicet
+cs	Výsledek 3.45 h je rekord.	Výsledek tři čtyřicet pět hodin je rekord.
+cs	8.00 - 16.30	osm hodin až šestnáct třicet
+cs	Otevřeno 8.00 - 16.30.	Otevřeno osm hodin až šestnáct třicet.
+cs	V 8.00 - 16.30 h	V osm hodin až šestnáct třicet hodin
 cs	17.8.1945 h	sedmnáctého osmého tisíc devět set čtyřicet pět h
 cs	Verze 1.20 h	Verze jedna tečka dvacet h
-en	It took 1.50 h.	It took one fifty.
+en	It took 1.50 h.	It took one point five zero hours.
 en	from 9.00 to 17.00 h	from nine o'clock to seventeen o'clock
 cs	Vitamin C, D nebo E?	Vitamin C, D nebo E?
 cs	Karel V a Karel VI	Karel V a Karel šestý
@@ -5702,10 +5702,10 @@ cs	1/2 km.	půl kilometru.
 cs	Má 1/2 Kč a 2 Kč.	Má půl koruny a dvě koruny.
 en	1/2 kg	a half kg
 en	2 1/2 km	two and a half km
-cs	MR. A MRS. SMITHOVI	Mr. A Mrs. Smithovi
-cs	MS. JE ZKRATKA.	Ms. Je zkratka.
+cs	MR. A MRS. SMITHOVI	Mr. a Mrs. Smithovi
+cs	MS. JE ZKRATKA.	MS. je zkratka.
 cs	KDO JE MRS. HUDSON?	Kdo je Mrs. Hudson?
-cs	MR.	em er.
+cs	MR.	MR.
 cs	ODPOVĚĎ: MR. BEAN	Odpověď: Mr. Bean
 cs	OH NE!	OH NE!
 cs	NA OH 2024 JELI SPORTOVCI.	Na OH dva tisíce dvacet čtyři jeli sportovci.
@@ -5751,9 +5751,175 @@ cs	ve 12:00 hod.	ve dvanáct hodin.
 cs	ve 12.00 hod.	ve dvanáct hodin.
 cs	ve 12.00 hod. a pak	ve dvanáct hodin a pak
 cs	Do 20.00 h.	Do dvaceti hodin.
-cs	Na 7.30 hod. je sraz.	Na sedm třicet je sraz.
-cs	Jsme tu od 20.15 h.	Jsme tu od dvacet patnáct.
+cs	Na 7.30 hod. je sraz.	Na sedm třicet hodin je sraz.
+cs	Jsme tu od 20.15 h.	Jsme tu od dvacet patnáct hodin.
 cs	KDO JE MR. BEAN?	Kdo je Mr. Bean?
 cs	ODPOVĚĎ: MS. MARVEL	Odpověď: Ms. Marvel
 cs	KDO JE ŠÉFEM NSA?	Kdo je šéfem NSA?
 cs	CO UKÁŽE MRI?	Co ukáže MRI?
+cs	Otevírací doba: 9.00 - 17.00	Otevírací doba: devět hodin až sedmnáct hodin
+cs	Otevřeno 9.00-17.00	Otevřeno devět hodin až sedmnáct hodin
+cs	Otevřeno od 9.00 do 17.00	Otevřeno od devíti hodin do sedmnácti hodin
+cs	Po–Pá 8.00–16.00	Po–Pá osm hodin až šestnáct hodin
+csL	Kdy je otevřeno?;;8.00 - 16.00;;9.00 - 17.00;;10.00 - 18.00	Kdy je otevřeno? | Á. | osm hodin až šestnáct hodin. | Bé. | devět hodin až sedmnáct hodin. | Cé. | deset hodin až osmnáct hodin.
+cs	Začátek 19.30	Začátek devatenáct třicet
+cs	Začátek ve 19.30	Začátek ve devatenáct třicet
+cs	Kolik je hodin? 3.15	Kolik je hodin? tři celé patnáct
+cs	Cena 24.50	Cena dvacet čtyři celých padesát
+cs	Váha 2.50 kg	Váha dvě celé padesát kilogramu
+cs	Výsledek 1.30	Výsledek jedna celá třicet
+cs	20.15 hodin	dvacet patnáct hodin
+cs	Začátek 20.15 hodin.	Začátek dvacet patnáct hodin.
+cs	Začátek ve 20.15 hodin.	Začátek ve dvacet patnáct hodin.
+cs	8.30 hod	osm třicet hodin
+cs	19.00 hodin	devatenáct hodin
+cs	Maraton za 2.05 h	Maraton za dva nula pět hodin
+cs	Let trvá 2.30 hod.	Let trvá dva třicet hodin.
+csL	Jak dlouho trvá let?;;1.30 h;;2.45 h;;3.15 h	Jak dlouho trvá let? | Á. | jedna třicet hodin. | Bé. | dva čtyřicet pět hodin. | Cé. | tři patnáct hodin.
+csL	JAK SE ZKRACUJE DOKTOR?;;DR.;;DOK.;;DKT.	Jak se zkracuje doktor? | Á. | DR. | Bé. | DOK. | Cé. | dé ká té.
+cs	DR.	DR.
+cs	ZKRATKA DR. ZNAMENÁ DOKTOR.	Zkratka DR. znamená doktor.
+cs	ZKRATKA MR. ZNAMENÁ PAN.	Zkratka MR. znamená pan.
+cs	LED NA RYBNÍKU	Led na rybníku
+cs	LED JE ZMRZLÁ VODA.	Led je zmrzlá voda.
+cs	ŽÁROVKA LED	Žárovka led
+en	THE WHO PLAYED LIVE.	The who played live.
+en	WHO IS THE WHO?	Who is the who?
+cs	ME VE FOTBALE 2024	ME ve fotbale dva tisíce dvacet čtyři
+cs	KDO TO ME ŘEKL?	Kdo to ME řekl?
+cs	NA MS JSME VYHRÁLI.	Na em es jsme vyhráli.
+en	IT IS ME.	It is me.
+en	LET ME GO.	Let me go.
+en	CALL ME MAYBE	Call me maybe
+cs	PES A KOČKA	Pes a kočka
+cs	LES A POLE	Les a pole
+cs	SUD PIVA	Sud piva
+cs	DUB A BUK	DUB A BUK
+en	THE CAT AND THE DOG	The cat and the dog
+en	AND THE WINNER IS	And the winner is
+cs	KDO JE ING. NOVÁK?	Kdo je ING. novák?
+cs	KDO JE MGR. JAN NOVÁK?	Kdo je MGR. jan novák?
+cs	ODPOVĚĎ: MGR. JAN NOVÁK	Odpověď: MGR. jan novák
+cs	ZEPTEJ SE MUDR. NOVÁKA	Zeptej se MUDR. nováka
+cs	KDO JE PROF. NOVÁK?	Kdo je PROF. novák?
+cs	KDO JE DOC. ING. NOVÁK?	Kdo je DOC. ING. novák?
+cs	JAK SE ZKRACUJE DOKTOR?	Jak se zkracuje doktor?
+csL	DR.;;DOK.;;DKT.	DR. | Á. | DOK. | Bé. | dé ká té.
+cs	Kdo je MUDr. Novák?	Kdo je doktor Novák?
+en	The match lasted 1.50 h	The match lasted one point five zero hours
+en	It takes 2.50 h to get there.	It takes two point five zero hours to get there.
+en	The flight is 1.45 h long.	The flight is one point four five hours long.
+en	Doors open at 20.15 h.	Doors open at twenty fifteen.
+cs	Vážil 3.40 h	Vážil tři čtyřicet hodin
+cs	Naběhal 10.15 h	Naběhal deset patnáct hodin
+cs	Začátek ve 20.15 h.	Začátek ve dvacet patnáct hodin.
+cs	Začátek 20.15 h	Začátek dvacet patnáct hodin
+cs	Začátek v 19.00 hodin.	Začátek v devatenáct hodin.
+cs	Sraz 8.30 hod	Sraz osm třicet hodin
+en	Henry V and T. S. Eliot	Henry V and T. S. Eliot
+en	Who wrote Henry V?	Who wrote Henry the fifth?
+en	Henry V or Richard III?	Henry the fifth or Richard the third?
+en	Henry V and J. R. R. Tolkien wrote what?	Henry V and J. R. R. Tolkien wrote what?
+cs	Kapitola V, Z. Novák	Kapitola V, Z. Novák
+cs	Karel IV. a J. A. Komenský	Karel čtvrtý a jé á Komenský
+cs	Kapitola V. Pak kapitola X.	Kapitola pět. Pak kapitola deset.
+csL	Série M;;Série X;;Série Z	Série M. | Á. | Série X. | Bé. | Série Z.
+cs	MR. BEAN	MR. BEAN
+cs	KDO JE MR. A MRS. SMITH?	Kdo je Mr. a Mrs. Smith?
+cs	½ l piva	půl l piva
+cs	Kolik je 1/2 °C?	Kolik je půl stupně Celsia?
+cs	Koncert začíná 19.30 hodin.	Koncert začíná devatenáct třicet hodin.
+cs	Od 8.00 hodin	Od osmi hodin
+cs	v 8.30 hod	v osm třicet hodin
+cs	Otevřeno 9.00 - 17.00 hodin	Otevřeno devět hodin až sedmnáct hodin
+csL	Kdy začíná zápas?;;18.00 hodin;;19.30 hodin;;20.15 hodin	Kdy začíná zápas? | Á. | osmnáct hodin. | Bé. | devatenáct třicet hodin. | Cé. | dvacet patnáct hodin.
+cs	KDO HRAJE DR. HOUSE?	Kdo hraje doktor House?
+cs	DR. HOUSE	doktor House
+cs	KDO JE DR. NO?	Kdo je doktor No?
+cs	Kdo hraje Dr. House?	Kdo hraje doktor House?
+en	WHO PLAYS DR. HOUSE?	Who plays Doctor House?
+en	Lasted 1.5 h	Lasted one point five hours
+en	It took 2 h 30 min.	It took two hours thirty minutes.
+en	Opening hours 9.00 - 17.00 h	Opening hours nine point zero zero - seventeen point zero zero hours
+en	at 8.30 h	at eight thirty
+cs	Otevřeno 9.00 - 17.00	Otevřeno devět hodin až sedmnáct hodin
+csL	Kdy je otevřeno?;;8.00 - 16.00;;9.00 - 17.00	Kdy je otevřeno? | Á. | osm hodin až šestnáct hodin. | Bé. | devět hodin až sedmnáct hodin.
+cs	mezi 18.00 a 19.00	mezi osmnáct nula nula a devatenáct nula nula
+cs	Přijďte mezi 18.30 a 19.15.	Přijďte mezi osmnáct třicet a devatenáct patnáct.
+cs	Koncert začíná ve 3.15 odpoledne.	Koncert začíná ve tři patnáct odpoledne.
+cs	Vlak jede 3.15 odpoledne.	Vlak jede tři patnáct odpoledne.
+cs	Večer 7.30 začíná film.	Večer sedm třicet začíná film.
+cs	Začátek: 19.30	Začátek: devatenáct třicet
+cs	ZAČÁTEK 19.30	Začátek devatenáct třicet
+cs	Konec 22.00	Konec dvacet dva nula nula
+cs	Sraz 8.30 u školy.	Sraz osm třicet u školy.
+cs	v 0.30 h	v nula třicet hodin
+cs	od 22.00 do 0.30 h	od dvaceti dvou hodin do nula třicet hodin
+cs	Přijďte na 10.00 hodin.	Přijďte na deset nula nula hodin.
+cs	Kolik je 3.15 + 1.20?	Kolik je tři celé patnáct plus jedna celá dvacet?
+cs	Cena 19.30	Cena devatenáct celých třicet
+cs	Skóre 3.15	Skóre tři celé patnáct
+cs	Číslo 1.30 je správně.	Číslo jedna celá třicet je správně.
+cs	Cena 1.50–2.30 €	Cena jedna celá padesát až dvě eura třicet
+cs	Verze 1.10–1.20	Verze jedna tečka deset–jedna celá dvacet
+cs	Rozměr 2.50 - 3.00 m	Rozměr dvě celé padesát - tři celé nula nula metru
+cs	Otevřeno 10:00 - 12:00	Otevřeno deset hodin až dvanáct hodin
+cs	v 10:00 h	v deset hodin
+cs	Zápas začal 12:30 h.	Zápas začal dvanáct třicet hodin.
+cs	Vstup 18.00, začátek 19.00.	Vstup osmnáct nula nula, začátek devatenáct nula nula.
+cs	Sraz 8.30 hod.	Sraz osm třicet hodin.
+en	He has MS.	He has MS.
+en	MS. IS AN ABBREVIATION	MS. is an abbreviation
+en	THE TITLE MR. IS OLD	The title MR. is old
+en	MR. SMITH IS HERE	Mister Smith is here
+en	WHO IS MRS. DOUBTFIRE?	Who is Missus Doubtfire?
+cs	PAN DR. NOVÁK	Pan doktor Novák
+cs	DR. JE ZKRATKA	DR. je zkratka
+cs	MT.	em té.
+en	MT. EVEREST	Mount Everest
+en	MT. IS SHORT FOR MOUNT	MT. is short for mount
+en	ST. PAUL	ST. PAUL
+cs	Python 3.10-3.12	Python tři tečka deset-tři celé dvanáct
+cs	Zápas 1.15-2.30 vteřin	Zápas jedna celá patnáct dvě celé třicet vteřin
+cs	Skóre 2.10 - 3.15	Skóre dvě celé deset - tři celé patnáct
+cs	Kolik je 2.30 - 1.15?	Kolik je dvě celé třicet - jedna celá patnáct?
+cs	Hrajeme 18.00-22.00	Hrajeme osmnáct hodin až dvacet dva hodin
+cs	Otevřeno 9.00-17.00, sobota 9.00-12.00.	Otevřeno devět hodin až sedmnáct hodin, sobota devět hodin až dvanáct hodin.
+cs	Večer v 7.30	Večer v sedm třicet
+cs	V 7.30 ráno	V sedm třicet ráno
+cs	Ráno 6.45 vstávám	Ráno šest čtyřicet pět vstávám
+cs	Dopoledne 10.30 trénink	Dopoledne deset třicet trénink
+cs	odp. 3.15	odp. tři patnáct
+cs	Výkop 15.30	Výkop patnáct třicet
+cs	Odjezd: 6.15	Odjezd: šest patnáct
+cs	Konec: 22.30 hod	Konec: dvacet dva třicet hodin
+cs	8.30 hodinou	osm třicet hodinou
+cs	v 8.30 hodině	v osm třicet hodině
+cs	o 8.30 hodinách	o osm třicet hodinách
+cs	Sraz ve 24.00	Sraz ve dvacet čtyři celých nula nula
+cs	Sraz ve 7.60	Sraz ve sedm celých šedesát
+cs	Začátek 07.30	Začátek sedm třicet
+cs	Cena 07.30	Cena sedm celých třicet
+cs	Mezi 3.15 a 4.20 je rozdíl.	Mezi tři patnáct a čtyři dvacet je rozdíl.
+cs	mezi 2.50 a 3.00 kg	mezi dva padesát a tři celé nula nula kilogramu
+cs	Za 2.5 h	Za dvě celé pět hodiny
+cs	3.15 %	tři celé patnáct procenta
+cs	Začátek 3.15 %	Začátek tři celé patnáct procenta
+cs	Otevřeno 9.15 - 17.45	Otevřeno devět patnáct až sedmnáct čtyřicet pět
+cs	9.15 - 17.45	devět celých patnáct - sedmnáct celých čtyřicet pět
+cs	Po–Pá 8.00–16.00, So 9.00–12.30	Po–Pá osm hodin až šestnáct hodin, So devět hodin až dvanáct třicet
+cs	Zápas 1.00-2.00 vteřin	Zápas jedna celá nula nula dvě celé nula nula vteřin
+cs	Kolik je 3.00 - 1.00?	Kolik je tři celé nula nula - jedna celá nula nula?
+cs	Kolik je 1.00 - 3.00?	Kolik je jedna celá nula nula - tři celé nula nula?
+cs	Odp. 3.15	Odp. tři patnáct
+cs	22.00 - 2.00	dvacet dva celých nula nula - dvě celé nula nula
+en	MR. AND MRS. SMITH	Mister and Missus Smith
+cs	DR. A MR.	DR. A MR.
+cs	MS. A DR.	MS. A DR.
+cs	MR., MRS. A MS.	MR., MRS. a MS.
+en	MR. OR MRS. JONES	Mister or Missus Jones
+cs	DR. NEBO MR. BEAN	Dr. nebo Mr. Bean
+en	DR. JEKYLL AND MR. HYDE	Doctor Jekyll and Mister Hyde
+cs	DR. JEKYLL A MR. HYDE	doktor Jekyll a Mr. Hyde
+en	MR. AND	MR. AND
+cs	MR. A	MR. A

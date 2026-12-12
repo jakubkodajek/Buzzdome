@@ -395,8 +395,9 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "RYCHLOST 90 KM/H.", "Rychlost devadesát kilometrů za hodinu."),
     // Guardian round 9 (BF518-BF525): hours after H.MM, letter series, fractions with units, capitals.
     (Cs, "Začínáme 19.00 h", "Začínáme devatenáct hodin"),
-    (Cs, "Jsme tu od 20.15 h.", "Jsme tu od dvacet patnáct."),
-    (Cs, "V 8.00 - 16.30 h", "V osm hodin až šestnáct třicet"),
+    // The hour word stays after a time that is no whole hour (BF528).
+    (Cs, "Jsme tu od 20.15 h.", "Jsme tu od dvacet patnáct hodin."),
+    (Cs, "V 8.00 - 16.30 h", "V osm hodin až šestnáct třicet hodin"),
     (Cs, "Do 20.00 h.", "Do dvaceti hodin."),
     (Cs, "V 1:00 hodinu ráno", "V jednu hodinu ráno"),
     (Cs, "Kolo V: Sport", "Kolo pět: Sport"),
@@ -413,6 +414,29 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Má titul Ing. Pak odešel.", "Má titul Ing. Pak odešel."),
     (Cs, "doc. dr. Novák", "docent doktor Novák"),
     (Cs, "Kolik je 10 - 3 - 2?", "Kolik je deset minus tři minus dva?"),
+    // Guardian round 10: Czech clock times keep the hour word, in every form (BF528, BF530).
+    (Cs, "Začátek 20.15 h", "Začátek dvacet patnáct hodin"),
+    (Cs, "Let trvá 2.30 hod.", "Let trvá dva třicet hodin."),
+    (Cs, "Sraz 8.30 hod", "Sraz osm třicet hodin"),
+    (Cs, "Začátek v 19.00 hodin.", "Začátek v devatenáct hodin."),
+    (Cs, "v 0.30 h", "v nula třicet hodin"),
+    (En, "It took 1.50 h", "It took one point five zero hours"),
+    (En, "The flight is 1.45 h long.", "The flight is one point four five hours long."),
+    // A title not written in its own case, with no name after it, stays as written (BF529, BF534).
+    (Cs, "DR.", "DR."),
+    (Cs, "MR. BEAN", "MR. BEAN"),
+    (Cs, "ZKRATKA DR. ZNAMENÁ DOKTOR.", "Zkratka DR. znamená doktor."),
+    (En, "He has MS.", "He has MS."),
+    (Cs, "KDO HRAJE DR. HOUSE?", "Kdo hraje doktor House?"),
+    // Czech H.MM with no hour word is a time only after a label or a part of the day, in a range or after "mezi".
+    (Cs, "Začátek 19.30", "Začátek devatenáct třicet"),
+    (Cs, "Otevřeno 9.00-17.00", "Otevřeno devět hodin až sedmnáct hodin"),
+    (Cs, "Otevírací doba: 9.00 - 17.00", "Otevírací doba: devět hodin až sedmnáct hodin"),
+    (Cs, "Vlak jede 3.15 odpoledne.", "Vlak jede tři patnáct odpoledne."),
+    (Cs, "Přijďte mezi 18.30 a 19.15.", "Přijďte mezi osmnáct třicet a devatenáct patnáct."),
+    (Cs, "Cena 19.30", "Cena devatenáct celých třicet"),
+    (Cs, "Skóre 3.15", "Skóre tři celé patnáct"),
+    (Cs, "Rozměr 2.50 - 3.00 m", "Rozměr dvě celé padesát - tři celé nula nula metru"),
 ];
 
 /// Answers and the letters written before them (BF368).

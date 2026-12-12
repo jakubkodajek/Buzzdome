@@ -125,8 +125,11 @@ describe("pastedList", () => {
     expect(atLimit(entry("x".repeat(79), "Koneri"), 80)).toBe(false);
     expect(atLimit(entry("😀".repeat(79), "Koneri"), 80)).toBe(false);
     expect(fitted(entry("😀".repeat(81), "Koneri"), 80)).toEqual(entry("😀".repeat(80), "Koneri"));
-    expect(fits(entry("😀".repeat(80), "Koneri"), 80)).toBe(true);
-    expect(fits(entry("Connery", "x".repeat(81)), 80)).toBe(false);
+    expect(fits(entry("", ""), entry("😀".repeat(80), "Koneri"), 80)).toBe(true);
+    expect(fits(entry("Connery", "x".repeat(80)), entry("Connery", "x".repeat(81)), 80)).toBe(false);
+    // An entry already too long (from a file) can be shortened, and its other field edited.
+    expect(fits(entry("x".repeat(90), ""), entry("x".repeat(89), ""), 80)).toBe(true);
+    expect(fits(entry("x".repeat(90), ""), entry("x".repeat(90), "y"), 80)).toBe(true);
   });
 });
 

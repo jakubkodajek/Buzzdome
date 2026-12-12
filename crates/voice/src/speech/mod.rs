@@ -566,11 +566,25 @@ const ENGLISH_PARTICLES: &[&str] = &["van", "von", "de", "da", "di", "del", "del
 /// English words before a time written with a dot ("at 7.30").
 const ENGLISH_TIME_WORDS: &[&str] = &["at", "from", "until", "till", "to", "by", "before", "after", "around"];
 
-/// Czech words before a time written with a dot ("v 7.30").
 /// Czech academic degrees in capitals, without their dot: never spelled out (`Reader::spelled`).
 const CZECH_DEGREES: &[&str] = &["MGR", "MVDR", "MDDR", "MUDR", "JUDR", "PHDR", "RNDR", "PHARMDR", "THDR", "PAEDDR", "ICDR", "BC", "ING", "DOC", "PROF", "DR", "CSC", "DRSC", "PHD"];
 
+/// Czech words before a time written with a dot ("v 7.30").
 const CZECH_TIME_WORDS: &[&str] = &["v", "ve", "od", "do", "kolem", "okolo", "před", "po", "mezi", "až"];
+
+/// The forms of "hodina" after a time ("20.15 hodin", "v 1.00 hodinu").
+const CZECH_HOUR_WORDS: &[&str] = &["hodin", "hodiny", "hodina", "hodině", "hodinách", "hodinám", "hodinu", "hodinou"];
+
+/// Czech labels before a time written "H.MM" with no hour's word ("Začátek
+/// 19.30", "Sraz: 8.30"): the number is a time of day after them. Not
+/// "čas", which a race's time follows ("Čas 9.58").
+const CZECH_TIME_LABELS: &[&str] = &[
+    "začátek", "začátky", "konec", "sraz", "start", "otevřeno", "zavřeno", "odjezd", "odjezdy", "příjezd", "odlet", "přílet", "výkop", "zahájení",
+    "ukončení", "vstup", "začíná", "začínáme", "začínají", "končí", "končíme", "otevíráme", "zavíráme",
+];
+
+/// Parts of the day around a time ("3.15 odpoledne", "večer 7.30").
+const CZECH_PARTS_OF_DAY: &[&str] = &["ráno", "dopoledne", "odpoledne", "večer", "odp", "dop"];
 
 /// The longest number read as one (below a million million); longer ones
 /// are read digit by digit, as a phone number is.
@@ -786,6 +800,38 @@ fn names_in_capitals(short: &str, language: QuizLanguage) -> bool {
     language == QuizLanguage::En || short == "Dr."
 }
 
+/// Words that follow a title without being a name ("ZKRATKA DR. ZNAMENÁ",
+/// "MR. A MRS.", "MUDR. NEBO MVDR.", "MS. IS"), beside the words that start a
+/// Czech sentence (`CZECH_SENTENCE_STARTS`). English question words may be
+/// names ("DR. WHO", "DR. NO").
+const NOT_NAMES_AFTER_TITLE: &[&str] = &[
+    "ZNAMENÁ", "ZNAMENAJÍ", "NEBO", "ČI", "ALE", "JE", "JSOU", "SE", "IS", "ARE", "WAS", "AND", "OR", "BUT", "MEANS", "STANDS", "FOR", "HE", "SHE", "IT",
+    "THEY", "WE", "THE", "THIS", "THAT", "THEN", "IN", "ON", "AT", "AS", "ALSO",
+];
+
+/// Whether the word at the start of `rest` joins two titles ("MR. AND MRS.").
+fn joins_titles(rest: &[char]) -> bool {
+    next_word(rest).is_some_and(|word| ["A", "AND", "OR", "NEBO", "ČI"].contains(&word.to_uppercase().as_str()))
+}
+
+/// Whether the word at the start of `rest`, after a title written otherwise
+/// than in its own case ("DR. HOUSE", "MS."), is a name the title goes with:
+/// there is one, and it is no word that starts a sentence or joins
+/// ("ZNAMENÁ", "NEBO"), unless another title and a name follow the join.
+fn names_someone(rest: &[char]) -> bool {
+    let Some(word) = next_word(rest) else { return false };
+    let upper = word.to_uppercase();
+    // "MR. AND MRS. SMITH", "MR. A MRS. SMITHOVI": a title joined to one before a name.
+    if joins_titles(rest) {
+        let after_join = rest.iter().take_while(|c| is_space(**c)).count() + word.chars().count();
+        let Some(title) = next_word(&rest[after_join..]) else { return false };
+        let after_title = after_join + rest[after_join..].iter().take_while(|c| is_space(**c)).count() + title.chars().count();
+        return ["MR", "MRS", "MS", "DR"].contains(&title.to_uppercase().as_str()) && rest.get(after_title) == Some(&'.') && names_someone(&rest[after_title + 1..]);
+    }
+    let among = |list: &[&str]| list.iter().any(|other| other.to_uppercase() == upper);
+    word.starts_with(char::is_uppercase) && !among(NOT_NAMES_AFTER_TITLE) && !among(CZECH_SENTENCE_STARTS)
+}
+
 /// `text` in small letters when it is written all in capitals (more than
 /// two words, or a word of five letters or more), each sentence then
 /// starting with a capital: the voice reads such words letter by letter.
@@ -885,7 +931,17 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
             })
             .flatten();
         if let Some(abbreviation) = known {
-            let degree = !names_in_capitals(abbreviation.short, language) && table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title);
+            let title = table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title);
+            let degree = !names_in_capitals(abbreviation.short, language) && title;
+            // "DR.", "THE DOCTOR IS CALLED DR.", "ZKRATKA DR. ZNAMENÁ DOKTOR.": a title with
+            // no name after it stays as written, as main reads it (BF529).
+            let short_len = abbreviation.short.chars().count();
+            if title && !degree && !names_someone(&chars[i + short_len..]) {
+                out.extend(&chars[i..i + short_len]);
+                starts_sentence = false;
+                i += short_len;
+                continue;
+            }
             if degree {
                 // "MUDR.", "RNDR. PHDR.": a Czech degree in capitals stays in capitals, as main
                 // reads it, and is never expanded (`expand_abbreviations`).
@@ -899,7 +955,8 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
             // it, so it stays as written, as main reads it: in capitals a word after a
             // degree cannot be told from a name ("ZKRATKA JUDR. ZNAMENÁ", "MUDR. NEBO MVDR.").
             name_next = names_in_capitals(abbreviation.short, language)
-                && table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title);
+                && table.iter().any(|other| other.short == abbreviation.short && other.kind == Kind::Title)
+                && !joins_titles(&chars[i + short_len..]);
             i += abbreviation.short.chars().count();
             continue;
         }
@@ -907,10 +964,12 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
         // "MR. BEAN", "MS. MARVEL" in Czech text: written as in small letters ("Mr.
         // Bean", as the Czech reader leaves it), the name after it with its capital (BF524).
         if language == QuizLanguage::Cs && chars.get(i + word.chars().count()) == Some(&'.') && ["MR", "MRS", "MS"].contains(&word.as_str()) {
-            out.push_str(&capitalized(&word.to_lowercase()));
+            // With no name after it ("ZKRATKA MR. ZNAMENÁ PAN."), as written (BF529).
+            let named = names_someone(&chars[i + word.chars().count() + 1..]);
+            out.push_str(&if named { capitalized(&word.to_lowercase()) } else { word.clone() });
             out.push('.');
             starts_sentence = false;
-            name_next = true;
+            name_next = named && !joins_titles(&chars[i + word.chars().count() + 1..]);
             i += word.chars().count() + 1;
             continue;
         }
@@ -1174,15 +1233,22 @@ fn expand_abbreviations(text: &str, language: QuizLanguage) -> String {
                     }
                     // "Má titul Ing. Pak odešel.": a word that starts a sentence is no name.
                     Kind::Title if language == QuizLanguage::Cs && CZECH_SENTENCE_STARTS.contains(&word_after.as_str()) => continue,
+                    // Written otherwise than in its own case ("DR.", "MS.", "MT."), a title goes
+                    // only with a name after it ("DR. HOUSE"); at the end, or before a word that
+                    // starts a sentence ("He has MS.", "ZKRATKA DR. ZNAMENÁ"), it stays as written,
+                    // as main reads it (BF529). Main's own English titles written as such ("Mr.",
+                    // "Mrs.", "Dr.") are read as before.
+                    Kind::Title
+                        if matches_as_written(&chars, i, abbreviation.short).is_none() && !names_someone(rest) =>
+                    {
+                        continue
+                    }
                     Kind::Title
                         if !(word_after.starts_with(char::is_uppercase)
                             || word_after == "et"
                             // "doc. dr. Novák": before another title.
-                            || (language == QuizLanguage::Cs && ["dr", "ing", "mgr", "mudr", "judr", "phdr", "rndr", "prof", "doc", "bc"].contains(&word_after.as_str()))
-                            // Written otherwise ("DR.", "mr."): an English title expands as before; a
-                            // Czech degree in capitals ("MUDR.;;JUDR.") stays as written, as main reads it.
-                            || (matches_as_written(&chars, i, abbreviation.short).is_none() && names_in_capitals(abbreviation.short, language)))
-                            && !(language == QuizLanguage::En && ["Mr.", "Mrs.", "Dr."].contains(&abbreviation.short)) =>
+                            || (language == QuizLanguage::Cs && ["dr", "ing", "mgr", "mudr", "judr", "phdr", "rndr", "prof", "doc", "bc"].contains(&word_after.as_str())))
+                            && !(language == QuizLanguage::En && ["Mr.", "Mrs.", "Dr."].contains(&abbreviation.short) && matches_as_written(&chars, i, abbreviation.short).is_some()) =>
                     {
                         continue
                     }
@@ -1626,6 +1692,10 @@ impl Reader {
         }
         // "MGR.", "MVDR.": a Czech degree written in capitals with its dot stays as written, as main reads it.
         if self.at(end) == Some('.') && CZECH_DEGREES.contains(&word.as_str()) {
+            return None;
+        }
+        // "MR.", "MR. BEAN": a title in capitals stays as written, as main reads it (BF534).
+        if self.at(end) == Some('.') && ["MR", "MRS", "MS"].contains(&word.as_str()) {
             return None;
         }
         // A Roman numeral stays one, but "CD", "XL" or "DC" (`roman`) is spelled.
@@ -2477,9 +2547,13 @@ impl Reader {
         let before = self.governing_word(i).map(|word| word.to_lowercase());
         let time_words = if self.is_czech() { CZECH_TIME_WORDS } else { ENGLISH_TIME_WORDS };
         let separator = self.at(hours_end)?;
-        // "20.15 h", "Začínáme 19.00 h", "8.00 - 16.30 h": H.MM before "h" (or before a
-        // range to one) is a time of day whatever comes before it (BF520).
-        let dotted = separator == '.' && (before.as_deref().is_some_and(|word| time_words.contains(&word)) || self.dotted_time_before_hours(i));
+        // Czech "20.15 h", "Začínáme 19.00 hodin", "8.00 - 16.30 h": H.MM before an hour's
+        // word (or before a range to one) is a time of day whatever comes before it (BF520,
+        // BF530); so is one by a word that says so ("Začátek 19.30", "3.15 odpoledne",
+        // "9.00–12.00"). English writes decimals with a dot ("It took 1.50 h"): there only
+        // a time word says so (BF528).
+        let czech_clock = self.is_czech() && (self.dotted_time_before_hours(i) || self.czech_clock_context(i));
+        let dotted = separator == '.' && (before.as_deref().is_some_and(|word| time_words.contains(&word)) || czech_clock);
         if hours.is_empty() || hours.len() > 2 || !(separator == ':' || dotted) {
             return None;
         }
@@ -2491,7 +2565,8 @@ impl Reader {
         if dotted {
             let next = self.past_space(minutes_end);
             let unit = self.unit_at(minutes_end).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod."));
-            if hours.starts_with('0') || unit || matches!(self.at(next), Some('%' | '‰' | '°')) {
+            // "v 0.30 h": hour 0 only where the time is told so.
+            if (hours.starts_with('0') && !czech_clock) || unit || matches!(self.at(next), Some('%' | '‰' | '°')) {
                 return None;
             }
         }
@@ -2520,7 +2595,14 @@ impl Reader {
         };
         // "Vydržel 2:00 pod vodou", "zbývá 2:00": a whole hour only after a word that
         // says a time ("v 10:00", "od 8:00") or before "h"; else as a clock shows it.
-        let hour_unit = self.unit_at(end).is_some_and(|(unit, _)| matches!(unit.symbol, "h" | "hod."));
+        let hour_word = self.hour_word_at(end);
+        // "Ke 13:00 hodinám": an hour's word in a case a whole hour is not said in makes no time.
+        let hour_unit = hour_word.is_some_and(|(word_end, form)| {
+            !form || {
+                let word: String = self.chars[self.past_space(end)..word_end].iter().collect();
+                ["hodin", "hodiny", "hodinu", "hodina"].contains(&word.to_lowercase().as_str())
+            }
+        });
         // "10:00–12:00": a range of times of day.
         let a_range = matches!(self.at(self.past_space(end)), Some('-' | '–' | '—')) && {
             let (next, next_end) = self.digits(self.past_space(self.past_space(end) + 1));
@@ -2530,7 +2612,7 @@ impl Reader {
             let back: Vec<char> = self.chars[i.saturating_sub(12)..i].iter().rev().skip_while(|c| is_space(**c)).copied().collect();
             matches!(back.first(), Some('-' | '–' | '—')) && {
                 let rest: Vec<char> = back[1..].iter().skip_while(|c| is_space(**c)).copied().collect();
-                rest.len() >= 3 && rest[0].is_ascii_digit() && rest[1].is_ascii_digit() && rest[2] == ':'
+                rest.len() >= 3 && rest[0].is_ascii_digit() && rest[1].is_ascii_digit() && rest[2] == separator
             }
         };
         // "Kolik je hodin? 12:00", "V kolik hodin začíná? 20:00": asked for the time.
@@ -2557,10 +2639,21 @@ impl Reader {
             });
         }
         self.out.push_str(&words);
-        // "20.15 h": the hours are said already.
         if let Some((unit, unit_end)) = self.unit_at(end).filter(|(unit, _)| matches!(unit.symbol, "h" | "hod.")) {
+            // "Začátek 20.15 h", "Trvalo to 1.50 h": in Czech the hour's word is said, as
+            // main says it ("dvacet patnáct hodin"); a whole hour has it already ("v osm
+            // hodin"). "at 20.15 h": in English the time says it.
+            if self.is_czech() && !whole_hour {
+                self.out.push_str(" hodin");
+            }
             // "Start v 10.00 hod.": the unit's dot ends the sentence too.
             end = self.after_unit(unit.symbol, unit_end);
+        } else if let Some((word_end, false)) = hour_word.filter(|_| self.is_czech()) {
+            // "Sraz 8.30 hod": "hod" without its dot, said as "hodin".
+            if !whole_hour {
+                self.out.push_str(" hodin");
+            }
+            end = word_end;
         } else if whole_hour {
             // "v 19:00 hodin", "ve 2:00 hodiny", "ve 13:00 hodinách": the hour's word is said already.
             let start = self.past_space(end);
@@ -2572,25 +2665,109 @@ impl Reader {
         Some(self.range(end, None))
     }
 
-    /// Whether a time written "H.MM" at `i` is followed by "h" or "hod.",
-    /// itself or after a range to another such time ("8.00 - 16.30 h").
+    /// The hour's word after a time ending at `at`: the unit "h" or "hod.",
+    /// "hod" without its dot, or a form of "hodina" ("20.15 hodin"); where it
+    /// ends, and whether it is a word said as it is written.
+    fn hour_word_at(&self, at: usize) -> Option<(usize, bool)> {
+        if let Some((_, end)) = self.unit_at(at).filter(|(unit, _)| matches!(unit.symbol, "h" | "hod.")) {
+            return Some((end, false));
+        }
+        let start = self.past_space(at);
+        if start == at || !self.is_czech() {
+            return None;
+        }
+        let word: String = self.chars[start..].iter().take_while(|c| c.is_alphabetic()).collect();
+        let end = start + word.chars().count();
+        match word.to_lowercase().as_str() {
+            "hod" if self.at(end).is_none_or(|c| !c.is_alphanumeric() && c != '.') => Some((end, false)),
+            word if CZECH_HOUR_WORDS.contains(&word) => Some((end, true)),
+            _ => None,
+        }
+    }
+
+    /// Where the "H.MM" at `at` ends: one or two digits for an hour up to 23, a
+    /// dot and two digits below 60, and no letter or digit right after.
+    fn dotted_time_end(&self, at: usize) -> Option<usize> {
+        let (hours, hours_end) = self.digits(at);
+        if hours.is_empty() || hours.len() > 2 || hours.parse::<u32>().ok()? > 23 || self.at(hours_end) != Some('.') {
+            return None;
+        }
+        let (minutes, minutes_end) = self.digits(hours_end + 1);
+        (minutes.len() == 2 && minutes.parse::<u32>().ok()? < 60 && self.at(minutes_end).is_none_or(|c| !c.is_alphanumeric())).then_some(minutes_end)
+    }
+
+    /// Whether a time written "H.MM" at `i` is followed by an hour's word
+    /// ("h", "hod.", "hodin"), itself or after a range to another such time
+    /// ("8.00 - 16.30 h", "9.00 - 17.00 hodin").
     fn dotted_time_before_hours(&self, i: usize) -> bool {
-        let hours_unit = |at: usize| self.unit_at(at).is_some_and(|(unit, _)| matches!(unit.symbol, "h" | "hod."));
-        // Where the "H.MM" at `at` ends: one or two digits, a dot and two digits below 60.
-        let dotted_end = |at: usize| -> Option<usize> {
-            let (hours, hours_end) = self.digits(at);
-            if hours.is_empty() || hours.len() > 2 || hours.parse::<u32>().ok()? > 23 || self.at(hours_end) != Some('.') {
-                return None;
-            }
-            let (minutes, minutes_end) = self.digits(hours_end + 1);
-            (minutes.len() == 2 && minutes.parse::<u32>().ok()? < 60 && self.at(minutes_end).is_none_or(|c| !c.is_alphanumeric())).then_some(minutes_end)
-        };
-        let Some(end) = dotted_end(i) else { return false };
-        if hours_unit(end) {
+        let hours = |at: usize| self.hour_word_at(at).is_some();
+        let Some(end) = self.dotted_time_end(i) else { return false };
+        if hours(end) {
             return true;
         }
         let dash = self.past_space(end);
-        matches!(self.at(dash), Some('-' | '–' | '—')) && dotted_end(self.past_space(dash + 1)).is_some_and(hours_unit)
+        matches!(self.at(dash), Some('-' | '–' | '—')) && self.dotted_time_end(self.past_space(dash + 1)).is_some_and(hours)
+    }
+
+    /// Whether the Czech "H.MM" at `i` is a time of day by what is around it,
+    /// with no hour's word: after a label that names a time ("Začátek 19.30",
+    /// "Otevírací doba: 9.00"), by a part of the day ("3.15 odpoledne"), in a
+    /// range to or from another such time ("9.00–12.00"), or the second time
+    /// after "mezi" ("mezi 18.00 a 19.00"). Anywhere else it stays a decimal
+    /// ("Cena 19.30", "Výsledek 1.30").
+    fn czech_clock_context(&self, i: usize) -> bool {
+        let Some(end) = self.dotted_time_end(i) else { return false };
+        // No unit, "%" or "°" after it: "2.50 kg" is no time.
+        let unit_after = |at: usize| {
+            self.unit_at(at).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod.")) || matches!(self.at(self.past_space(at)), Some('%' | '‰' | '°'))
+        };
+        if unit_after(end) {
+            return false;
+        }
+        // The words before it, a colon after a label left out.
+        let before: String = self.chars[i.saturating_sub(60)..i].iter().collect();
+        let tokens: Vec<String> = before.split_whitespace().map(|token| token.trim_end_matches(':').to_lowercase()).collect();
+        let spaced = before.ends_with(char::is_whitespace);
+        let last = if spaced { tokens.last().map(String::as_str).unwrap_or_default() } else { "" };
+        let second = tokens.len().checked_sub(2).map(|k| tokens[k].as_str()).unwrap_or_default();
+        let a_time = |token: &str| {
+            let chars: Vec<char> = token.chars().collect();
+            let reader = Reader { chars: chars.clone(), language: self.language, out: String::new() };
+            reader.dotted_time_end(0) == Some(chars.len())
+        };
+        let label = CZECH_TIME_LABELS.contains(&last) || (last == "doba" && ["otevírací", "provozní", "výdejní", "návštěvní"].contains(&second));
+        let part_of_day = CZECH_PARTS_OF_DAY.contains(&last.trim_end_matches('.')) || next_word(&self.chars[end..]).is_some_and(|word| CZECH_PARTS_OF_DAY.contains(&word.to_lowercase().as_str()));
+        // "9.00–12.00", "9.00 - 17.00": a range of two times; this one first ...
+        let dash = self.past_space(end);
+        // A range of times goes forward from the morning on and starts or ends on a whole
+        // hour: "Skóre 2.10 - 3.15", "Kolik je 1.00 - 3.00?" and "1.15-2.30 s" are numbers.
+        let minutes_of = |token: &str| {
+            let (hours, minutes) = token.split_once('.')?;
+            Some((hours.parse::<u32>().ok()?, minutes.parse::<u32>().ok()?))
+        };
+        let a_day_range = |first: &str, second: &str| {
+            minutes_of(first).zip(minutes_of(second)).is_some_and(|((h1, m1), (h2, m2))| h1 >= 5 && h1 * 60 + m1 < h2 * 60 + m2 && (m1 == 0 || m2 == 0))
+        };
+        let this: String = self.chars[i..end].iter().collect();
+        let second_start = self.past_space(dash + 1);
+        let to = matches!(self.at(dash), Some('-' | '–' | '—'))
+            && self.dotted_time_end(second_start).is_some_and(|second_end| {
+                !unit_after(second_end) && a_day_range(&this, &self.chars[second_start..second_end].iter().collect::<String>())
+            });
+        // ... or second.
+        let back: Vec<char> = self.chars[i.saturating_sub(12)..i].iter().rev().skip_while(|c| is_space(**c)).copied().collect();
+        // The second is a time where the first is one: "Otevřeno 9.15 - 17.45".
+        let from = matches!(back.first(), Some('-' | '–' | '—')) && {
+            let spaces = back[1..].iter().take_while(|c| is_space(**c)).count();
+            let token: String = back[1 + spaces..].iter().take_while(|c| c.is_ascii_digit() || **c == '.').collect::<String>().chars().rev().collect();
+            let skipped = self.chars[..i].iter().rev().take_while(|c| is_space(**c)).count();
+            let first_start = i - skipped - 1 - spaces - token.chars().count();
+            a_time(&token) && self.czech_clock_context(first_start)
+        };
+        let between = last == "a" && a_time(second) && tokens.len() >= 3 && tokens[tokens.len() - 3] == "mezi";
+        // "Verze 1.10–1.20" is a range of versions.
+        let versioned = tokens.iter().rev().take(2).any(|token| VERSION_WORDS.contains(&token.as_str()));
+        label || part_of_day || ((to || from) && !versioned) || between
     }
 
     /// An ordinal: a Czech number with a dot before a word in small letters
@@ -3268,7 +3445,7 @@ mod tests {
         assert_eq!(en("2 1/2 cups"), "two and a half cups");
         assert_eq!(cs("Rozlišení 4K a 3D"), "Rozlišení čtyři K a tři D");
         assert_eq!(en("2.5k copies for £5m"), "two point five thousand copies for five million pounds");
-        assert_eq!(cs("Má 2,5k odběratelů a ve 20.15 h začne"), "Má dvě celé pět tisíce odběratelů a ve dvacet patnáct začne");
+        assert_eq!(cs("Má 2,5k odběratelů a ve 20.15 h začne"), "Má dvě celé pět tisíce odběratelů a ve dvacet patnáct hodin začne"); // BF528
     }
 
     #[test]

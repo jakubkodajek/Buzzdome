@@ -274,9 +274,15 @@ export function fitted(entry: Pronunciation, longest: number): Pronunciation {
   return { word: firstChars(entry.word, longest), sayAs: firstChars(entry.sayAs, longest) };
 }
 
-/** Whether `entry`'s word and way to say it are each at most `longest` characters (code points), as Rust counts them. */
-export function fits(entry: Pronunciation, longest: number): boolean {
-  return charCount(entry.word) <= longest && charCount(entry.sayAs) <= longest;
+/**
+ * Whether a field may change from `before` to `after`: a change that makes
+ * a field longer than `longest` characters (code points, as Rust counts
+ * them) is not, but one that shortens a field already too long (an entry
+ * from a file) is.
+ */
+export function fits(before: Pronunciation, after: Pronunciation, longest: number): boolean {
+  const ok = (was: string, now: string) => charCount(now) <= longest || charCount(now) <= charCount(was);
+  return ok(before.word, after.word) && ok(before.sayAs, after.sayAs);
 }
 
 /** Characters (code points) of `text`, as Rust's limits count them (`TextLimit::too_long`). */

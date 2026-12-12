@@ -169,9 +169,12 @@ export function PronunciationSettings({ quiz, settings, onChange, preview, gain,
   };
   // A row typed into the empty row stays in view, whatever the filter says; only then is the filter cleared.
   const typed = (index: number, entry: Pronunciation) => {
-    // A change past the limit (in characters as Rust counts them; an input's maxLength counts UTF-16
-    // units) is not taken, so the field keeps what it had, its caret and the text after it included.
-    if (!fits(entry, TEXT_LIMITS.pronunciation)) return;
+    // A change that takes a field past the limit (in characters as Rust counts them; an input's maxLength
+    // counts UTF-16 units) is not taken, and says so: the field keeps the text it had, none of it cut.
+    if (!fits(list[index] ?? BLANK, entry, TEXT_LIMITS.pronunciation)) {
+      caution(t("pronunciationAtLimit", { max: TEXT_LIMITS.pronunciation }));
+      return;
+    }
     if (index >= list.length && filter !== "") setFilter("");
     change(index, entry);
   };
