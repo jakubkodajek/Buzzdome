@@ -608,15 +608,27 @@ pub fn spoken_in(text: &str, language: QuizLanguage, answers_when: bool) -> Stri
 /// so "metro", "Eurovize" and "bodovací" are not (BF541); the instrumental
 /// singular ("metrem", "minutou") follows only "1" and is left out.
 fn is_measure_word(word: &str) -> bool {
-    const MASCULINE: &[&str] = &["metr", "centimetr", "milimetr", "kilometr", "gram", "kilogram", "litr", "bod", "dolar"];
+    const MASCULINE: &[&str] = &["metr", "centimetr", "milimetr", "kilometr", "gram", "kilogram", "litr", "bod", "dolar", "volt"];
     const MASCULINE_ENDINGS: &[&str] = &["", "u", "y", "ů", "ech", "ům"];
-    const FEMININE: &[&str] = &["sekund", "vteřin", "minut", "korun", "libr"];
+    const FEMININE: &[&str] = &["sekund", "vteřin", "minut", "korun", "libr", "tun"];
     const FEMININE_ENDINGS: &[&str] = &["", "a", "y", "u", "ách", "ám", "ami"];
     const OTHER: &[&str] = &[
         "procent", "procenta", "procento", "procentech", "procentům", "procentu", "procenty", "eur", "euro", "eura", "eurech", "eurům", "eury", "liber", "stupeň", "stupně", "stupňů", "stupních", "stupňům",
+        "promile", "bar", "bary", "barů", "barech", "palec", "palce", "palců", "palcích", "palcům",
     ];
     let inflected = |stems: &[&str], endings: &[&str]| stems.iter().any(|stem| word.strip_prefix(stem).is_some_and(|ending| endings.contains(&ending)));
     OTHER.contains(&word) || inflected(MASCULINE, MASCULINE_ENDINGS) || inflected(FEMININE, FEMININE_ENDINGS)
+}
+
+/// Whether `word` (in small letters) is an English measure's word after a
+/// number: "fell to 1.21 dollars", "stands at 19.19 seconds" (BF549).
+fn is_english_measure_word(word: &str) -> bool {
+    const WORDS: &[&str] = &[
+        "second", "seconds", "minute", "minutes", "dollar", "dollars", "pound", "pounds", "euro", "euros", "cent", "cents", "pence", "metre", "metres", "meter", "meters",
+        "kilometre", "kilometres", "kilometer", "kilometers", "mile", "miles", "inch", "inches", "foot", "feet", "yard", "yards", "kilogram", "kilograms", "gram", "grams", "litre",
+        "litres", "liter", "liters", "point", "points", "percent", "degree", "degrees", "volt", "volts", "bar", "tonne", "tonnes", "ton", "tons",
+    ];
+    WORDS.contains(&word)
 }
 
 /// Whether a Czech question asks when ("Kdy je otevřeno?", "V kolik
@@ -981,6 +993,14 @@ fn unshouted(text: &str, language: QuizLanguage) -> String {
             // "DR.", "THE DOCTOR IS CALLED DR.", "ZKRATKA DR. ZNAMENÁ DOKTOR.": a title with
             // no name after it stays as written, as main reads it (BF529).
             let short_len = abbreviation.short.chars().count();
+            // "TURNAJ ATP.", "HODINA AJ.", "HRAJE ZA TJ.": in capitals these are acronyms far
+            // more often; kept as written, never expanded (BF548, `expand_abbreviations`).
+            if ["atp.", "aj.", "tj.", "mj."].contains(&abbreviation.short) {
+                out.extend(&chars[i..i + short_len]);
+                starts_sentence = false;
+                i += short_len;
+                continue;
+            }
             if title && !degree && !names_someone(&chars[i + short_len..]) {
                 out.extend(&chars[i..i + short_len]);
                 starts_sentence = false;
@@ -2705,6 +2725,16 @@ impl Reader {
             if (hours.starts_with('0') && !told) || unit || matches!(self.at(next), Some('%' | '‰' | '°')) || (self.is_czech() && self.range_measured(minutes_end, before.as_deref() == Some("mezi"))) {
                 return None;
             }
+            // "Ve 3.00 metrech", "fell to 1.21 dollars": a measure's word after it makes a number (BF547, BF549).
+            if self.measure_after(i, minutes_end) {
+                return None;
+            }
+            // "Do 2.00.", "Hodnocení od 1.00 do 5.00": a preposition alone makes no whole hour;
+            // the text has to tell a time (BF547), else it reads as written.
+            let preposition_only = self.is_czech() && !czech_clock && before.as_deref().is_some_and(|word| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&word));
+            if preposition_only && minutes == "00" && !self.czech_time_signal() {
+                return None;
+            }
         }
         // "1.12.": a date's day and month, not a time.
         if dotted && self.at(minutes_end) == Some('.') && self.at(self.past_space(minutes_end + 1)).is_some_and(|c| c.is_ascii_digit()) {
@@ -2957,8 +2987,11 @@ impl Reader {
             if at == time_end || self.dotted_time_end(at) != Some(time_end) {
                 return false;
             }
+            // "v 10.00, 12.00 a 14.00": a first whole hour after a preposition only where the text tells a time (BF547).
+            let whole = self.chars[..time_end].ends_with(&['.', '0', '0']);
             let preposition = self.chars[..at].last().is_some_and(|c| is_space(*c))
-                && self.tokens_before(at).last().is_some_and(|token| ["v", "ve", "od", "do", "kolem", "okolo"].contains(&token.as_str()));
+                && self.tokens_before(at).last().is_some_and(|token| ["v", "ve", "od", "do", "kolem", "okolo"].contains(&token.as_str()))
+                && (!whole || self.czech_time_signal());
             if preposition || self.czech_time_named(at, time_end) {
                 return true;
             }
@@ -3027,7 +3060,7 @@ impl Reader {
         let hours = whole.len() <= 2 && whole.parse::<u32>().is_ok_and(|hours| hours <= 24);
         let minutes = digits.len() == 2 && digits.parse::<u32>().is_ok_and(|minutes| minutes < 60);
         let currency = matches!(self.chars[..i].last(), Some('$' | '£' | '€' | '¥'));
-        let number = currency || self.unit_at(after).is_some() || self.measured_at(after) || self.range_measured(after, self.tokens_before(i).last().is_some_and(|word| word == "mezi")) || self.constant_before(i);
+        let number = currency || self.unit_at(after).is_some() || self.measured_agreeing(i, after) || self.range_measured(after, self.tokens_before(i).last().is_some_and(|word| word == "mezi")) || self.constant_before(i);
         hours && minutes && !number && self.at(after).is_none_or(|c| !c.is_alphanumeric())
     }
 
@@ -3037,6 +3070,112 @@ impl Reader {
         self.unit_at(at).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod."))
             || matches!(self.at(self.past_space(at)), Some('%' | '‰' | '°'))
             || next_word(&self.chars[at..]).is_some_and(|word| is_measure_word(&word.to_lowercase()))
+            // "Vyhrál o 2.00 b.": the points shortened.
+            || (self.at(self.past_space(at)) == Some('b') && self.at(self.past_space(at) + 1) == Some('.') && self.past_space(at) > at)
+    }
+
+    /// Whether a word of a measure follows the "H.MM" from `i` to `at`:
+    /// Czech `measured_agreeing`, or an English measure's word ("to 1.21
+    /// dollars").
+    fn measure_after(&self, i: usize, at: usize) -> bool {
+        match self.language {
+            QuizLanguage::Cs => self.measured_agreeing(i, at),
+            QuizLanguage::En => {
+                let measured = |at: usize| next_word(&self.chars[at..]).is_some_and(|word| is_english_measure_word(&word.to_lowercase()));
+                // "from 10.00 to 15.00 dollars", "4.20-3.80 pounds": both ends of a range of a measure.
+                let next = self.past_space(at);
+                let second = if matches!(self.at(next), Some('-' | '–')) {
+                    Some(self.past_space(next + 1))
+                } else {
+                    next_word(&self.chars[at..]).filter(|word| word.eq_ignore_ascii_case("to")).map(|word| self.past_space(next + word.chars().count()))
+                };
+                let ranged = second.is_some_and(|start| {
+                    let (whole, whole_end) = self.digits(start);
+                    let (digits, end) = if whole.is_empty() || self.at(whole_end) != Some('.') { (String::new(), whole_end) } else { self.digits(whole_end + 1) };
+                    !digits.is_empty() && measured(end)
+                });
+                measured(at) || ranged
+            }
+        }
+    }
+
+    /// `measured_at`, where after a preposition the measure's word is in a
+    /// case that preposition takes ("Ve 3.00 metrech", "do 10.00 sekund");
+    /// a noun in another case starts what follows ("Ve 12.00 minuta ticha",
+    /// "V 18.00 koruny rozdá princezna", "Do 12.00 body nesčítáme").
+    fn measured_agreeing(&self, i: usize, at: usize) -> bool {
+        if !self.measured_at(at) {
+            return false;
+        }
+        let Some(word) = next_word(&self.chars[at..]).map(|word| word.to_lowercase()).filter(|word| is_measure_word(word)) else {
+            // A unit, "%", "°" or "b.".
+            return true;
+        };
+        let spaced = self.chars[..i].last().is_some_and(|c| is_space(*c));
+        let preposition = if spaced { self.tokens_before(i).last().cloned().unwrap_or_default() } else { String::new() };
+        // Indeclinable, or a case every preposition here takes.
+        if ["procent", "promile", "eur", "liber"].contains(&word.as_str()) {
+            return true;
+        }
+        let feminine = ["sekund", "vteřin", "minut", "korun", "libr", "tun"].iter().any(|stem| word.starts_with(stem));
+        let ends = |endings: &[&str]| endings.iter().any(|ending| word.ends_with(ending));
+        match preposition.as_str() {
+            // The locative: "ve 3.00 metrech", "po 15.00 bodech", "v 1.50 metru".
+            "v" | "ve" | "po" => ends(&["ech", "ách", "ích"]) || (!feminine && word.ends_with('u')),
+            // The genitive: "do 10.00 sekund", "od 2.00 barů", "kolem 1.50 metru", "do 1.50 minuty".
+            "do" | "od" | "kolem" | "okolo" => {
+                if feminine {
+                    ["sekund", "vteřin", "minut", "korun", "libr", "tun"].contains(&word.as_str()) || word.ends_with('y')
+                } else {
+                    ends(&["ů", "u", "eura", "stupně", "palce"])
+                }
+            }
+            // The instrumental: "před 9.58 sekundami".
+            "před" | "mezi" => ends(&["ami"]),
+            _ => true,
+        }
+    }
+
+    /// Whether the Czech text tells that its "N.00" after a preposition is a
+    /// whole hour (BF547): an hour's word, a word that names a time or a
+    /// part of the day ("začíná", "sraz", "ráno"), "v kolik", the answer to
+    /// a question that asks when, or another time with minutes after 12
+    /// ("v 18.00, začínáme v 18.30"). "Do 2.00", "Laťka ve 2.00" and "Hodnocení
+    /// od 1.00 do 5.00" have none and read as written.
+    fn czech_time_signal(&self) -> bool {
+        const MORE_TIME_WORDS: &[&str] = &[
+            "začne", "začal", "začala", "začalo", "začaly", "skončí", "skončil", "skončila", "skončilo", "skončily", "koná", "konají", "otevírá", "otvírá", "zavírá", "noci",
+            "poledne", "půlnoci", "půlnoc", "noční", "snídaně", "snídani", "oběd", "obědu", "večeře", "večeři",
+        ];
+        if self.answers_when {
+            return true;
+        }
+        let text: String = self.chars.iter().collect::<String>().to_lowercase();
+        let words: Vec<&str> = text.split(|c: char| !c.is_alphabetic() && c != '-' && c != '–').filter(|word| !word.is_empty()).collect();
+        let named = words.iter().any(|word| {
+            CZECH_HOUR_WORDS.contains(word) || CZECH_TIME_LABELS.contains(word) || CZECH_PARTS_OF_DAY.contains(word) || MORE_TIME_WORDS.contains(word)
+        });
+        let asked = words.windows(2).any(|pair| matches!(pair, ["v", "kolik"]));
+        // Another "H.MM" a clock shows, minutes after 12 (one up to 12 may be a date: "ve 2.05").
+        let timed = (0..self.chars.len()).any(|start| {
+            if start > 0 && (self.chars[start - 1].is_alphanumeric() || matches!(self.chars[start - 1], '.' | ',')) {
+                return false;
+            }
+            let (hours, hours_end) = self.digits(start);
+            if hours.is_empty() || hours.len() > 2 || self.at(hours_end) != Some('.') {
+                return false;
+            }
+            let (minutes, end) = self.digits(hours_end + 1);
+            let after_ok = self.at(end).is_none_or(|c| !c.is_alphanumeric()) && !(self.at(end) == Some('.') && self.at(end + 1).is_some_and(|c| c.is_ascii_digit()));
+            minutes.len() == 2
+                && after_ok
+                && hours.parse::<u32>().is_ok_and(|hours| hours <= 23)
+                && minutes.parse::<u32>().is_ok_and(|minutes| (13..60).contains(&minutes))
+                && !self.measured_at(end)
+                && !self.constant_before(start)
+                && !self.amount_before(start)
+        });
+        named || asked || timed
     }
 
     /// Whether a word of an amount stands just before `i`, or before the
@@ -3110,8 +3249,11 @@ impl Reader {
             return false;
         }
         let spaced = self.chars[..i].last().is_some_and(|c| is_space(*c));
+        // "od 10.00 - 15.00" with nothing else that tells a time reads as written (BF547).
+        let whole = self.chars[..end].ends_with(&['.', '0', '0']);
         let preposition = spaced
-            && self.tokens_before(i).last().is_some_and(|token| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&token.as_str()));
+            && self.tokens_before(i).last().is_some_and(|token| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&token.as_str()))
+            && (!whole || self.czech_time_signal());
         self.answers_when || preposition || self.czech_time_named(i, end)
     }
 

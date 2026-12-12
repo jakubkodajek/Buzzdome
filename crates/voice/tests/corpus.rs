@@ -334,7 +334,8 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Vlak jede v 10:00.", "Vlak jede v deset hodin."),
     (En, "Is 24k gold purer than 14k gold?", "Is twenty-four karat gold purer than fourteen karat gold?"),
     (Cs, "Prsten ze 14k zlata.", "Prsten ze čtrnáct karátů zlata."),
-    (Cs, "TJ. CELKEM 5 BODŮ.", "To jest celkem pět bodů."),
+    // In capitals "TJ." is kept as written, never expanded (BF548).
+    (Cs, "TJ. CELKEM 5 BODŮ.", "té jé. celkem pět bodů."),
     (Cs, "ROKU 44 PŘ. N. L. ZEMŘEL CAESAR.", "Roku čtyřicet čtyři před naším letopočtem zemřel caesar."),
     (En, "He said no. 3 days later he left.", "He said no. three days later he left."),
     (En, "The 49ers, the 76ers and the 99ers.", "The forty-niners, the seventy-sixers and the ninety-niners."),
@@ -482,7 +483,8 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Verze 2.10-beta", "Verze dva tečka deset-beta"),
     (En, "Python 3.10-3.12", "Python three point ten to three point twelve"),
     // A title before a name in brackets or quotes (BF539).
-    (Cs, "DR. (HOUSE)", "Dr. (House)"),    // A word of a measure is a whole word, never its start (BF541).
+    (Cs, "DR. (HOUSE)", "Dr. (House)"),
+    // A word of a measure is a whole word, never its start (BF541).
     (Cs, "Začátek 20.00 Eurovize", "Začátek dvacet nula nula Eurovize"),
     (Cs, "Sraz 18.00 metro Muzeum", "Sraz osmnáct nula nula metro Muzeum"),
     (Cs, "Výkop 15.00 Eurocup", "Výkop patnáct nula nula Eurocup"),
@@ -494,11 +496,48 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Otevřeno 9.00 - 17.00, pH 6.00 - 8.00", "Otevřeno devět hodin až sedmnáct hodin, pH šest celých nula nula - osm celých nula nula"),
     (Cs, "Otevřeno 9.00 - 17.00, cena 5.00 - 7.00", "Otevřeno devět hodin až sedmnáct hodin, cena pět.nula nula - sedm.nula nula"),
     (Cs, "Sraz v 8.00 u metra", "Sraz v osm hodin u metra"),
-    // ATP, AJ, TJ and MJ in capitals are names unless the whole text is in capitals (K1).
+    // ATP, AJ, TJ and MJ in capitals are names (K1), in a text all in capitals too (BF548).
     (Cs, "Lendl vyhrál 94 turnajů ATP.", "Lendl vyhrál devadesát čtyři turnajů ATP."),
     (Cs, "Hraje za TJ.", "Hraje za té jé."),
     (Cs, "Král popu MJ.", "Král popu em jé."),
-    (Cs, "PSI, KOČKY ATP.", "Psi, kočky a tak podobně."),
+    (Cs, "PSI, KOČKY ATP.", "Psi, kočky ATP."),
+    // After v/ve/od/do/kolem a whole hour "N.00" only where the text tells a time; a measure's
+    // word in the preposition's case makes it a number (BF547, BF549, BF548 in capitals).
+    (Cs, "Do kolika metrů smí růst plot bez povolení? Do 2.00.", "Do kolika metrů smí růst plot bez povolení? Do dva.nula nula."),
+    (Cs, "Hodnocení od 1.00 do 5.00.", "Hodnocení od jedna.nula nula do pět.nula nula."),
+    (Cs, "Laťka ve 2.00, pak ve 2.05.", "Laťka ve dva.nula nula, pak ve druhého pátého."),
+    (Cs, "Hraje se do 15.00 bodů.", "Hraje se do patnáct celých nula nula bodů."),
+    (Cs, "Do 10.00 sekund musíte odpovědět.", "Do deset celých nula nula sekund musíte odpovědět."),
+    (Cs, "Ve 3.00 metrech nad zemí visí koš.", "Ve tři celé nula nula metrech nad zemí visí koš."),
+    (Cs, "Limit je do 0.50 promile.", "Limit je do nula celých padesát promile."),
+    (Cs, "Tlak do 2.00 barů.", "Tlak do dvě celé nula nula barů."),
+    (Cs, "Úhlopříčka do 15.00 palců.", "Úhlopříčka do patnáct celých nula nula palců."),
+    (Cs, "Napětí do 12.00 voltů.", "Napětí do dvanáct celých nula nula voltů."),
+    (Cs, "Nosnost do 3.00 tun.", "Nosnost do tři celé nula nula tun."),
+    (Cs, "Pokuta do 5.00 liber.", "Pokuta do pět celých nula nula liber."),
+    (Cs, "Dárek do 10.00 dolarů.", "Dárek do deset celých nula nula dolarů."),
+    (Cs, "Pokuta od 5.00 eura výš.", "Pokuta od pět celých nula nula eura výš."),
+    (Cs, "V 10.00 eurech je i spropitné.", "V deset celých nula nula eurech je i spropitné."),
+    (Cs, "Sleva do 15.00 b.", "Sleva do patnáct celých nula nula b."),
+    (Cs, "Ve 12.00 minuta ticha za oběti.", "Ve dvanáct.nula nula minuta ticha za oběti."),
+    (Cs, "Do 12.00 body nesčítáme.", "Do dvanáct.nula nula body nesčítáme."),
+    (Cs, "V 18.00 koruny rozdá princezna.", "V osmnáct.nula nula koruny rozdá princezna."),
+    (Cs, "Kurz začíná v 18.00.", "Kurz začíná v osmnáct hodin."),
+    (Cs, "Sraz v 8.00 u školy.", "Sraz v osm hodin u školy."),
+    (Cs, "Přijďte v 18.00, začínáme v 18.30.", "Přijďte v osmnáct hodin, začínáme v osmnáct třicet."),
+    (Cs, "Do 2.00 v noci.", "Do dvou hodin v noci."),
+    (Cs, "Vydržel do 3.00 a pak zaspal.", "Vydržel do tři.nula nula a pak zaspal."),
+    (Cs, "Kolem 20.00 bodů mají oba týmy.", "Kolem dvacet celých nula nula bodů mají oba týmy."),
+    (Cs, "V 6.30 minuty ubíhaly pomalu.", "V šest třicet minuty ubíhaly pomalu."),
+    (Cs, "TURNAJ ATP.", "Turnaj ATP."),
+    (Cs, "HODINA AJ.", "Hodina AJ."),
+    (Cs, "HRAJE ZA TJ.", "Hraje za té jé."),
+    (Cs, "TITULY MJ.", "Tituly em jé."),
+    (Cs, "VE SVALECH JE ATP.", "Ve svalech je ATP."),
+    (En, "The 200 m record stands at 19.19 seconds.", "The two hundred metres record stands at nineteen point one nine seconds."),
+    (En, "The pound fell to 1.21 dollars.", "The pound fell to one point two one dollars."),
+    (En, "He ran it at 9.58 seconds.", "He ran it at nine point five eight seconds."),
+    (En, "The meeting is at 10.30.", "The meeting is at ten thirty."),
 ];
 
 /// Answers and the letters written before them (BF368).
@@ -522,12 +561,19 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     ("Kdy je otevřeno?", &["9.00 - 17.00", "10.00 - 18.00"], &["Kdy je otevřeno?", "Á.", "devět hodin až sedmnáct hodin.", "Bé.", "deset hodin až osmnáct hodin."]),
     ("Kolik je hodin?", &["9.15", "9.45"], &["Kolik je hodin?", "Á.", "devět patnáct.", "Bé.", "devět čtyřicet pět."]),
     ("Jaké je pH vody?", &["6.00 - 7.00", "7.00 - 8.00"], &["Jaké je pH vody?", "Á.", "šest.nula nula - sedm.nula nula.", "Bé.", "sedm.nula nula - osm.nula nula."]),
-    ("Jaký je výsledek?", &["3.15", "4.20"], &["Jaký je výsledek?", "Á.", "tři.patnáct.", "Bé.", "čtyři.dvacet."]),    // "kolik" asks when only after "v", "kolika" only before hours (BF542).
+    ("Jaký je výsledek?", &["3.15", "4.20"], &["Jaký je výsledek?", "Á.", "tři.patnáct.", "Bé.", "čtyři.dvacet."]),
+    // "kolik" asks when only after "v", "kolika" only before hours (BF542).
     ("V kolika metrech?", &["2.00 - 3.00", "3.00 - 4.00"], &["V kolika metrech?", "Á.", "dva.nula nula - tři.nula nula.", "Bé.", "tři.nula nula - čtyři.nula nula."]),
     ("Kdy je roztok kyselý?", &["pH 0.00 - 7.00", "pH 7.00 - 14.00"], &["Kdy je roztok kyselý?", "Á.", "pH nula celých nula nula - sedm celých nula nula.", "Bé.", "pH sedm celých nula nula - čtrnáct celých nula nula."]),
     ("Kdy je otevřeno?", &["Cena 5.00 - 7.00", "Od 9.00 - 17.00"], &["Kdy je otevřeno?", "Á.", "Cena pět.nula nula - sedm.nula nula.", "Bé.", "Od devíti hodin až sedmnáct hodin."]),
     ("Do kolika hodin je otevřeno?", &["17.00", "18.30"], &["Do kolika hodin je otevřeno?", "Á.", "sedmnáct nula nula.", "Bé.", "osmnáct třicet."]),
     ("Od kolika let se smí řídit?", &["15.00", "18.00"], &["Od kolika let se smí řídit?", "Á.", "patnáct.nula nula.", "Bé.", "osmnáct.nula nula."]),
+    // An answer is read without its question: "N.00" after a preposition is hours only where
+    // the question asks when (BF547).
+    ("Jakou průměrnou známku potřebujete na vyznamenání?", &["do 1.50", "do 2.00", "do 1.00"], &["Jakou průměrnou známku potřebujete na vyznamenání?", "Á.", "do jedna padesát.", "Bé.", "do dva.nula nula.", "Cé.", "do jedna.nula nula."]),
+    ("Od kolika korun je dárek?", &["od 5.00", "od 10.00"], &["Od kolika korun je dárek?", "Á.", "od pět.nula nula.", "Bé.", "od deset.nula nula."]),
+    ("V kolika metrech?", &["v 12.30", "v 15.00"], &["V kolika metrech?", "Á.", "v dvanáct třicet.", "Bé.", "v patnáct.nula nula."]),
+    ("Kdy začíná kvíz?", &["v 19.00", "ve 20.00"], &["Kdy začíná kvíz?", "Á.", "v devatenáct hodin.", "Bé.", "ve dvacet hodin."]),
 ];
 
 #[test]
