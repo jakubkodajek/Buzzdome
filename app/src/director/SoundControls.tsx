@@ -3,7 +3,7 @@
 // answers, the right answer once shown, info slides), and the levels of
 // the voice, the effects and the music on this computer.
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { api } from "../api";
 import { useApp, useRun } from "../app-context";
 import { useReadPartSwitch, type ReadAloudSwitch } from "../audio/read-aloud";
@@ -100,7 +100,7 @@ function SoundLevelSliders({ levels }: { levels: SoundLevels }) {
     set(channel, levels[channel] > 0 ? 0 : levelMemory.back(channel));
   };
   return (
-    <>
+    <div className="sound-levels">
       {LEVELS.map(([channel, name, hint]) => (
         <div key={channel} className="sound-level" title={t(hint)}>
           {/* The name and the level over the slider's whole width: a tap mutes it or brings it back. */}
@@ -123,9 +123,11 @@ function SoundLevelSliders({ levels }: { levels: SoundLevels }) {
             onPointerDown={() => noteStart(channel)}
             onFocus={() => noteStart(channel)}
             onChange={(e) => set(channel, Number(e.target.value))}
+            // How far the track is lit, to the knob's middle (`director.css`).
+            style={{ "--level": levels[channel] / MAX_PLAYER_VOLUME } as CSSProperties}
           />
         </div>
       ))}
-    </>
+    </div>
   );
 }

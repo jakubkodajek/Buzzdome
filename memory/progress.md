@@ -452,3 +452,17 @@ Template:
 - Merged with #99 (read-aloud feedback): an info slide's reading now says
   its free layout's text boxes after its text, in layout order, empty ones
   passed over (BF255, `infoLine`). Version 1.8.0 with this PR.
+
+## 2026-12-12: Director sound controls polish, reading after effects
+
+- Reading switches are green while on and red while off (Jakub's choice),
+  white text and ring; the icons fit their ring on a low window (28 px ring,
+  16 px glyph) instead of overflowing it.
+- Level sliders are drawn by the app (`.sound-level input`, `--level`), so
+  the knob reaches the track's end and the lit track ends at the knob; on a
+  low window the levels are one grid (`.sound-levels`, subgrid rows), so
+  the three sliders are as wide and start at one line.
+- A reading whose moment came with an effect waits 1.25 s
+  (`READ_AFTER_CUE_MS`, `cueAtMoment`): the right answer after the reveal's
+  cue, and a question that shows with its clock running after the clock's
+  start cue (was 0.7 s for the answer only).

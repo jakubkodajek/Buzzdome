@@ -1422,9 +1422,11 @@ its text, and the answers); `crates/voice` decides how it is said
   read at each moment is `showReading`. A reading is started only as its
   moment comes: switching Answer or Info on while an answer or an info
   slide is already shown reads nothing until the next one (the read
-  button reads it now). The right answer starts 700 ms
-  after the reveal (`ANSWER_AFTER_REVEAL_MS`), so that the reveal's cue is
-  heard first, unless the slide still sounds then (`soundsAtAnswer`: its
+  button reads it now). A moment that comes with an effect
+  waits 1.25 s (`READ_AFTER_CUE_MS`, `cueAtMoment`) so that the effect is
+  heard to its end first: the right answer after the reveal's cue, and a
+  question that shows with its clock already running after the clock's
+  start cue. The right answer is read so, unless the slide still sounds then (`soundsAtAnswer`: its
   sound still plays, a replay part, or a heard video that repeats), when it
   is read only when asked; a step the show takes by itself after the reveal
   (`nextAfterReveal`) still ends the reading when it comes. The system
