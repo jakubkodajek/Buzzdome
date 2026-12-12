@@ -14,7 +14,7 @@ import type { Action, FreeLayoutActionId } from "./actions";
 import { itemIndex, type ElementId } from "./elements";
 import { addObject, arrangeTarget, followItem, frameOfTarget, NEW_TEXT_BOX, pictureFrame, placeTarget, removeObject, roomForObject, targetOf, withLayout, type Arrange } from "./layout-edits";
 import { measureCanvas } from "./measure";
-import { nudgeFrame } from "./snapping";
+import { keptOnStage, nudgeFrame } from "./snapping";
 import type { SlideList } from "./useSlideList";
 
 /** How far an arrow key moves the selected object, in stage pixels; with Alt, one. */
@@ -48,9 +48,17 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
   // Where the buzz bar or the joker strip comes over a question: the answers are kept clear of it.
   const band = one && settings ? editorBand(one, settings) : null;
 
-  /** Selects `part` of the slide `id` once a change made it (the list's selection may still be of the slide before). */
+  /**
+   * Selects `part` of the slide `id` once a change made it (the list's
+   * selection may still be of the slide before). A selection kept only by
+   * place (none picked yet since the quiz opened) is of the slide shown.
+   */
   const selectOn = (id: string, part: ElementId) =>
-    setSelection((current) => (current.kind === "slides" && current.id === id ? { ...current, element: part } : current));
+    setSelection((current) =>
+      current.kind === "slides" && (current.id === id || (current.id === null && slides[current.index]?.id === id))
+        ? { ...current, id, anchor: current.anchor ?? id, element: part }
+        : current,
+    );
   /**
    * Changes the slide `id` as one change by `change`, which says where the
    * object it placed is, and selects that object: where it is on the slide
@@ -89,7 +97,8 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
     const frame = frameOfTarget(one, target, drawn, band);
     if (!frame) return;
     const answers = "part" in target && target.part === "answers";
-    const to = answers ? heldAboveBand(nudgeFrame(frame, dx, dy), band) : nudgeFrame(frame, dx, dy);
+    const nudged = keptOnStage(nudgeFrame(frame, dx, dy));
+    const to = answers ? heldAboveBand(nudged, band) : nudged;
     // Held arrows on one object are one undo step.
     update([one.id], (s) => placeTarget(s, target, to, drawn, band), `layout.${"part" in target ? target.part : target.item}`);
   };
@@ -119,7 +128,12 @@ export function useFreeLayout(list: SlideList, mediaRoot: string | null, setting
       label: t("resetLayout"),
       icon: <ResetLayoutIcon />,
       disabled: !selectedSlides.some((s) => s.layout),
-      note: selectedSlides.some((s) => s.layout) ? undefined : t("resetLayoutNone"),
+      // It takes the layout's own pictures and text boxes with it, and says so.
+      note: !selectedSlides.some((s) => s.layout)
+        ? t("resetLayoutNone")
+        : selectedSlides.some((s) => s.layout?.some((object) => object.kind !== "part"))
+          ? t("resetLayoutObjects")
+          : undefined,
       run: () => {
         update(selected, (s) => withLayout(s, null));
         if (one) selectOn(one.id, "slide");

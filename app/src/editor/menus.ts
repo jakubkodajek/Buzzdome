@@ -6,7 +6,7 @@ import type { Translate } from "../i18n";
 import { isCorrect } from "../quiz";
 import type { Slide } from "../types";
 import type { Action, Actions } from "./actions";
-import { answerIndex, isMediaElement, type ElementId } from "./elements";
+import { answerIndex, isMediaElement, itemIndex, type ElementId } from "./elements";
 import { toggleCorrect } from "./slides";
 import type { CategoryActions } from "./useCategories";
 import type { SlideList } from "./useSlideList";
@@ -70,6 +70,10 @@ export function menuItems(t: Translate, target: MenuTarget, x: number, y: number
   if (target.element === "sound") items.push("separator", actions.trimSound, actions.normalizeSound);
   if (target.element === "video") items.push("separator", actions.trimVideo);
   if (target.element === "slide") items.push("separator", actions.insertBackground, ...available([actions.toggleBackground, actions.removeBackground]));
+  // An object of the slide's free layout: taken off by itself; a part or an object arranged; the layout given up.
+  if (itemIndex(target.element) !== null) items.push(actions.removeObject);
+  const layout = available([actions.bringToFront, actions.sendToBack, actions.resetLayout]);
+  if (layout.length > 0) items.push("separator", ...layout);
   // On a part of the slide, the clipboard still takes the whole slide, and says so.
   const clipboard =
     target.element === "slide"

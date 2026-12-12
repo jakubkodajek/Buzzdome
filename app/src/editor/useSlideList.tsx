@@ -124,7 +124,8 @@ export function useSlideList(editor: QuizEditor, quiz: Quiz | null, fixedShown: 
       run: () => quiz && clipboard && insert(withFreshIds(quiz, clipboard), index + 1),
     },
     delete: {
-      label: t("deleteSlide"),
+      // While a part of the slide is selected, it says that it deletes the whole slide.
+      label: t(element === "slide" ? "deleteSlide" : "deleteWholeSlide"),
       icon: <TrashIcon />,
       // Delete removes what is selected: the slides only while no part of one is (a picture, video or sound goes by itself).
       keys: element === "slide" ? ["Delete", "Backspace"] : undefined,

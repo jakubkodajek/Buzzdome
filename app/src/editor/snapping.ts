@@ -135,3 +135,19 @@ export function resizeFrame(
 export function nudgeFrame(frame: Frame, dx: number, dy: number): Frame {
   return { ...frame, x: frame.x + dx, y: frame.y + dy };
 }
+
+/** How much of an object the editor keeps on the stage as it is moved: enough to see it and pick it up again. */
+export const KEPT_ON_STAGE = 96;
+
+/**
+ * `frame` moved no further off the stage than leaves `KEPT_ON_STAGE`
+ * pixels of it on (or all of it, when it is smaller). The quiz file allows
+ * less (`clampFrame`); the editor keeps an object easy to reach.
+ */
+export function keptOnStage(frame: Frame): Frame {
+  const keepX = Math.min(frame.w, KEPT_ON_STAGE);
+  const keepY = Math.min(frame.h, KEPT_ON_STAGE);
+  const x = Math.min(STAGE_WIDTH - keepX, Math.max(keepX - frame.w, frame.x));
+  const y = Math.min(STAGE_HEIGHT - keepY, Math.max(keepY - frame.h, frame.y));
+  return { ...frame, x, y };
+}

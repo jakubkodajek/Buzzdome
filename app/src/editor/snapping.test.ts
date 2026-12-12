@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MIN_FRAME_SIDE, STAGE_WIDTH } from "../bindings/Constants";
-import { moveFrame, nudgeFrame, resizeFrame } from "./snapping";
+import { MIN_FRAME_SIDE, STAGE_HEIGHT, STAGE_WIDTH } from "../bindings/Constants";
+import { KEPT_ON_STAGE, keptOnStage, moveFrame, nudgeFrame, resizeFrame } from "./snapping";
 
 const box = { x: 100, y: 100, w: 400, h: 200 };
 
@@ -82,5 +82,13 @@ describe("resizing a question's answers above the bar's band", () => {
     const low = { x: 110, y: limit - 10, w: 400, h: 40 };
     const { frame } = resizeFrame(low, "s", 0, -100, false, [], null, limit);
     expect(frame).toEqual({ x: 110, y: limit - MIN_FRAME_SIDE, w: 400, h: MIN_FRAME_SIDE });
+  });
+});
+
+describe("an object moved off the stage", () => {
+  it("keeps enough of itself on to be picked up, or all of it when small", () => {
+    expect(keptOnStage({ x: -900, y: 2000, w: 400, h: 300 })).toEqual({ x: KEPT_ON_STAGE - 400, y: STAGE_HEIGHT - KEPT_ON_STAGE, w: 400, h: 300 });
+    expect(keptOnStage({ x: STAGE_WIDTH, y: -50, w: 40, h: 40 })).toEqual({ x: STAGE_WIDTH - 40, y: 0, w: 40, h: 40 });
+    expect(keptOnStage({ x: 100, y: 100, w: 400, h: 300 })).toEqual({ x: 100, y: 100, w: 400, h: 300 });
   });
 });

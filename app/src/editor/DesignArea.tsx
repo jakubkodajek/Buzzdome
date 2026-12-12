@@ -16,7 +16,7 @@ import { elementAt, type ElementId } from "./elements";
 import { bandLimit, clampFrame, editorBand, heldAboveBand, placedObjects, takesLayout } from "../host/layout";
 import { freeLayout, frameOfTarget, placeTarget, targetOf, type DrawnParts, type LayoutTarget } from "./layout-edits";
 import { measureParts, stageOf } from "./measure";
-import { HANDLES, moveFrame, NO_GUIDES, resizeFrame, type Guides, type Handle } from "./snapping";
+import { HANDLES, keptOnStage, moveFrame, NO_GUIDES, resizeFrame, type Guides, type Handle } from "./snapping";
 import type { Frame } from "../types";
 
 interface DesignAreaProps {
@@ -132,8 +132,8 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     const now = drag.handle
       ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey, drag.others, reach, limit)
       : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
-    // Kept on the stage as it moves, as it will be once placed (`placeTarget`).
-    const kept = clampFrame(now.frame);
+    // Kept on the stage as it moves, as it will be once placed (`placeTarget`), with enough of it there to pick it up.
+    const kept = drag.handle ? clampFrame(now.frame) : keptOnStage(clampFrame(now.frame));
     setDrag({ ...drag, now: { ...now, frame: answers && !drag.handle ? heldAboveBand(kept, band) : kept } });
   };
   const onPointerUp = () => {
