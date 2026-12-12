@@ -150,7 +150,7 @@ describe("the Director", () => {
     const channels: SoundChannel[] = ["voice", "effects", "music"];
     for (const [i, channel] of channels.entries()) {
       // The level's name: a tap mutes it, a second brings back the level it had.
-      const name = async () => app.$(`.sound-controls > .sound-level:nth-child(${i + 2}) .sound-level-name`);
+      const name = async () => app.$(`.sound-levels > .sound-level:nth-child(${i + 1}) .sound-level-name`);
       await app.page.click(await name());
       await waitFor(`${channel} muted`, async () => (await levels())[channel] === 0);
       await app.page.click(await name());

@@ -553,10 +553,21 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
   const speaking = useStore(speaker.speaking) === "show";
   useEffect(() => speaker.setGain("show", gain), [gain]);
 
+  // A reading that waits for its moment's effect to end (`READ_AFTER_CUE_MS`):
+  // the quizmaster's Read or Stop meanwhile takes its place.
+  const pending = useRef<number | undefined>(undefined);
+  const cancelPending = () => {
+    window.clearTimeout(pending.current);
+    pending.current = undefined;
+  };
   const read = () => {
+    cancelPending();
     if (reading) void speaker.say("show", reading.line, gain, system);
   };
-  const stop = useCallback(() => speaker.stopIf("show"), []);
+  const stop = useCallback(() => {
+    cancelPending();
+    speaker.stopIf("show");
+  }, []);
 
   // Each moment is read once as it comes, unless its slide sounds itself then.
   const slideIndex = view?.slideIndex ?? null;
@@ -571,10 +582,10 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
   useEffect(() => {
     if (moment === null) return;
     // A moment that came with an effect (the reveal's cue, the clock's start) lets it finish first.
-    const wait = cued.current ? window.setTimeout(() => arrived.current(), READ_AFTER_CUE_MS) : (arrived.current(), undefined);
+    if (cued.current) pending.current = window.setTimeout(() => arrived.current(), READ_AFTER_CUE_MS);
+    else arrived.current();
     if (moment === "question") readFor.current = slideIndex;
     return () => {
-      window.clearTimeout(wait);
       readFor.current = null;
       stop();
     };

@@ -339,7 +339,7 @@
 }
 
 .director .sound-controls .command[aria-pressed="false"] .command-icon {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 
 .director .sound-controls .command[aria-pressed]:hover:not(:disabled) {
@@ -448,10 +448,11 @@
   background: #a0a0a0;
 }
 
-/* As wide as "100 %" always, so that the names' column, and with it the
-   sliders, keep their width while a level is dragged. */
+/* As wide as "100 %" always (5.5ch, as its space can be wider than a
+   digit), so that the names' column, and with it the sliders, keep their
+   width while a level is dragged. */
 .sound-level-value {
-  min-width: 5ch;
+  min-width: 5.5ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -2011,7 +2012,7 @@
 }
 
 .media-volume-value {
-  min-width: 5ch;
+  min-width: 5.5ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
