@@ -76,6 +76,11 @@ export function placeTarget(slide: Slide, target: LayoutTarget, frame: Frame, dr
   return withLayout(slide, layout);
 }
 
+/** Whether the editor keeps all of `target` on the stage as it moves: the clock's bar, whose scores would be cut off (`keptOnStage`). */
+export function wholeOnStage(target: LayoutTarget): boolean {
+  return "part" in target && target.part === "timer";
+}
+
 /** Where `target` is in `layout`: a part at its first place; null when it is not there. */
 function indexOf(layout: LayoutItem[], target: LayoutTarget): number | null {
   if ("item" in target) return target.item < layout.length ? target.item : null;
@@ -126,7 +131,12 @@ export const NEW_TEXT_BOX: Frame = { x: (STAGE_WIDTH - 800) / 2, y: (STAGE_HEIGH
  * (made first when the slide has none) and says its place, so it is
  * selected; null when the slide cannot take another.
  */
-export function addObject(slide: Slide, object: { kind: "text"; text: string } | { kind: "picture"; file: string }, frame: Frame, drawn: DrawnParts): { slide: Slide; item: number } | null {
+export function addObject(
+  slide: Slide,
+  object: { kind: "text"; text: string; style?: TextStyle } | { kind: "picture"; file: string },
+  frame: Frame,
+  drawn: DrawnParts,
+): { slide: Slide; item: number } | null {
   if (!roomForObject(slide)) return null;
   const before = freeLayout(slide, drawn);
   const layout = [...before, layoutItem(freeSpot(before, frame), object)];

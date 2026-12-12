@@ -57,7 +57,8 @@ function drawnAs(slide: Slide, part: StyledPart): StyledText {
 export function sizingOf(slide: Slide, part: StyledPart): TextSizing {
   switch (part) {
     case "headline":
-      if (slide.type === "question") return slide.picture || slide.video ? "mediaQuestion" : "question";
+      // A question beside a picture or a video is drawn smaller, unless the slide is laid out freely.
+      if (slide.type === "question") return (slide.picture || slide.video) && !slide.layout ? "mediaQuestion" : "question";
       return slide.type === "endOfRound" || slide.type === "final" ? "smallTitle" : "title";
     case "text":
       return slide.type === "explanation" ? "explanation" : "text";
@@ -90,6 +91,7 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
     drawn: StyledText,
     sizing: TextSizing,
     change: (change: (current: TextStyle | undefined) => Partial<TextStyle>, field?: string) => void,
+    themeAlign: StringKey = "alignTheme",
   ): PropertyRow[] => {
     const theme = THEME_TEXT[drawn];
     const level = levelOf(own, sizing, theme.bold);
@@ -102,7 +104,7 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
     const id = (name: string) => `${prefix}.${name}`;
     const set = (values: Partial<TextStyle>, field?: string) => change(() => values, field);
     const aligns: [TextAlign | "theme", string][] = [
-      ["theme", t("alignTheme")],
+      ["theme", t(themeAlign)],
       ["left", t("alignLeft")],
       ["center", t("alignCenter")],
       ["right", t("alignRight")],
@@ -179,6 +181,8 @@ export function styleProperties(t: Translate, { slide, update }: Pick<SlideEditi
         const now = s.layout?.[item];
         return changeTextBox(s, item, { style: change(now?.kind === "text" ? now.style : undefined) });
       }, field),
+      // A text box keeps to its left unless aligned (slide.css).
+      "alignBoxDefault",
     );
   };
 

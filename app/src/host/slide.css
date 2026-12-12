@@ -109,6 +109,8 @@
   font-size: calc(110px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
   line-height: 1.1;
   overflow-wrap: anywhere;
+  /* A line break typed in it starts a new line, as in a text. */
+  white-space: pre-line;
 }
 
 .slide-title.small {
@@ -558,6 +560,7 @@
   font-size: calc(66px * max(min(var(--text-scale, 1), var(--fit-floor, 0)), var(--text-scale, 1) * var(--fit, 1)));
   line-height: 1.18;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .answers {

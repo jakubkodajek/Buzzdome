@@ -78,8 +78,7 @@ describe("the editor's context menus", () => {
     expect(menu({ kind: "canvas", element: "timer" })).toEqual(["edit", ...layout, "-", ...wholeSlide]);
   });
 
-  it("offer an object of the free layout its removal and arranging, leaving out what cannot be done now", () => {
-    const wholeSlide = [t("cutSlide"), t("copySlide"), t("pasteSlide")];
+  it("offer an object of the free layout its removal and arranging, leaving out what cannot be done now, and the clipboard for itself", () => {
     expect(menu({ kind: "canvas", element: "item-2" }, context(question, ["sendToBack"]))).toEqual([
       "edit",
       "removeObject",
@@ -87,8 +86,12 @@ describe("the editor's context menus", () => {
       "bringToFront",
       "resetLayout",
       "-",
-      ...wholeSlide,
+      "cut",
+      "copy",
+      "paste",
+      "duplicate",
     ]);
+    const wholeSlide = [t("cutSlide"), t("copySlide"), t("pasteSlide")];
     expect(menu({ kind: "canvas", element: "question" }, context(question, ["bringToFront", "sendToBack", "resetLayout"]))).toEqual(["edit", "-", ...wholeSlide]);
   });
 });

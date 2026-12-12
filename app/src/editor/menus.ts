@@ -74,14 +74,17 @@ export function menuItems(t: Translate, target: MenuTarget, x: number, y: number
   if (itemIndex(target.element) !== null) items.push(actions.removeObject);
   const layout = available([actions.bringToFront, actions.sendToBack, actions.resetLayout]);
   if (layout.length > 0) items.push("separator", ...layout);
-  // On a part of the slide, the clipboard still takes the whole slide, and says so.
+  // On a picture or text box of the layout's own, the clipboard takes it (`FreeLayout.clipboard`); on another part of the
+  // slide it still takes the whole slide, and says so, unless what it pastes is such an object.
   const clipboard =
     target.element === "slide"
       ? [actions.cut, actions.copy, actions.paste]
-      : [
-          { ...actions.cut, label: t("cutSlide") },
-          { ...actions.copy, label: t("copySlide") },
-          { ...actions.paste, label: t("pasteSlide") },
-        ];
+      : itemIndex(target.element) !== null
+        ? [actions.cut, actions.copy, actions.paste, actions.duplicate]
+        : [
+            { ...actions.cut, label: t("cutSlide") },
+            { ...actions.copy, label: t("copySlide") },
+            actions.paste.label === t("pasteObject") ? actions.paste : { ...actions.paste, label: t("pasteSlide") },
+          ];
   return [...items, "separator", ...clipboard];
 }

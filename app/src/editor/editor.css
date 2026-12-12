@@ -820,6 +820,16 @@
   min-height: 0;
 }
 
+/* Tab and Shift+Tab select the slide's parts in turn while it has the focus (DesignArea.tsx). */
+.design-area:focus {
+  outline: none;
+}
+
+.design-area:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .design-stage {
   position: absolute;
   inset: 0;

@@ -361,6 +361,8 @@ function Studio({ editor, open, ask, onExit }: { editor: QuizEditor; open: OpenQ
     addQuestion: { label: t("addQuestion"), icon: <AddIcon />, keys: ["Ctrl+M"], disabled: !quiz, run: () => insertLayout(DEFAULT_LAYOUT) },
     ...media.actions,
     ...freeLayout.actions,
+    // A selected picture or text box is what the clipboard takes.
+    ...freeLayout.clipboard(list.actions),
     graphical: { label: t("viewGraphical"), icon: <SlideIcon />, checked: view === "graphical", run: () => setView("graphical") },
     table: { label: t("viewTable"), icon: <TableIcon />, checked: view === "table", run: () => setView("table") },
     categories: { label: t("viewCategories"), icon: <CategoryIcon />, checked: view === "categories", run: () => setView("categories") },

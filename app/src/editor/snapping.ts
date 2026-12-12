@@ -141,12 +141,13 @@ export const KEPT_ON_STAGE = 96;
 
 /**
  * `frame` moved no further off the stage than leaves `KEPT_ON_STAGE`
- * pixels of it on (or all of it, when it is smaller). The quiz file allows
+ * pixels of it on (or all of it, when it is smaller); with `whole`, all of
+ * it (the clock's bar, whose scores would be cut off). The quiz file allows
  * less (`clampFrame`); the editor keeps an object easy to reach.
  */
-export function keptOnStage(frame: Frame): Frame {
-  const keepX = Math.min(frame.w, KEPT_ON_STAGE);
-  const keepY = Math.min(frame.h, KEPT_ON_STAGE);
+export function keptOnStage(frame: Frame, whole = false): Frame {
+  const keepX = whole ? Math.min(frame.w, STAGE_WIDTH) : Math.min(frame.w, KEPT_ON_STAGE);
+  const keepY = whole ? Math.min(frame.h, STAGE_HEIGHT) : Math.min(frame.h, KEPT_ON_STAGE);
   const x = Math.min(STAGE_WIDTH - keepX, Math.max(keepX - frame.w, frame.x));
   const y = Math.min(STAGE_HEIGHT - keepY, Math.max(keepY - frame.h, frame.y));
   return { ...frame, x, y };
