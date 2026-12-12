@@ -434,9 +434,55 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Otevírací doba: 9.00 - 17.00", "Otevírací doba: devět hodin až sedmnáct hodin"),
     (Cs, "Vlak jede 3.15 odpoledne.", "Vlak jede tři patnáct odpoledne."),
     (Cs, "Přijďte mezi 18.30 a 19.15.", "Přijďte mezi osmnáct třicet a devatenáct patnáct."),
-    (Cs, "Cena 19.30", "Cena devatenáct celých třicet"),
-    (Cs, "Skóre 3.15", "Skóre tři celé patnáct"),
+    // Elsewhere a clock-shaped H.MM reads as main does, never "celých" nor with an added "hodin" (BF537).
+    (Cs, "Cena 19.30", "Cena devatenáct.třicet"),
+    (Cs, "Skóre 3.15", "Skóre tři.patnáct"),
     (Cs, "Rozměr 2.50 - 3.00 m", "Rozměr dvě celé padesát - tři celé nula nula metru"),
+    (Cs, "Program: 9.00 snídaně, 10.30 túra, 13.00 oběd", "Program: devět nula nula snídaně, deset třicet túra, třináct nula nula oběd"),
+    (Cs, "Cíl: 15.30", "Cíl: patnáct.třicet"),
+    (Cs, "8.00 budíček", "osm.nula nula budíček"),
+    (Cs, "0.00 je půlnoc.", "nula.nula nula je půlnoc."),
+    (Cs, "Hodnota 0.45 je malá.", "Hodnota nula.čtyřicet pět je malá."),
+    (Cs, "Odjezdy: 5.12, 5.42, 6.12", "Odjezdy: pět dvanáct, pět čtyřicet dva, šest dvanáct"),
+    (Cs, "V 19.00 večeře, 20.00 kvíz.", "V devatenáct hodin večeře, dvacet nula nula kvíz."),
+    // A unit, a measure's word, a currency or a constant keeps the decimal path.
+    (Cs, "Skok: 8.95 m", "Skok: osm celých devadesát pět metru"),
+    (Cs, "Váha: 12.30 kg", "Váha: dvanáct celých třicet kilogramu"),
+    (Cs, "Byl rychlejší o 1.35 sekundy.", "Byl rychlejší o jedna celá třicet pět sekundy."),
+    (Cs, "Stojí $1.50 a £2.50.", "Stojí jeden dolar padesát a dvě libry padesát."),
+    (Cs, "Hodnota pí: 3.14", "Hodnota pí: tři celé čtrnáct"),
+    (Cs, "Mezi 2.00 a 3.00 kg", "Mezi dvě celé nula nula a tři celé nula nula kilogramu"),
+    // Hour 0 after a preposition of time is a clock time (BF537).
+    (Cs, "Silvestrovský kvíz končí v 0.30.", "Silvestrovský kvíz končí v nula třicet."),
+    (Cs, "do 0.45", "do nula čtyřicet pět"),
+    (Cs, "V 0.00 začne nový rok.", "V nula hodin začne nový rok."),
+    // A dashed range of H.MM is a clock range only by a time's word; else its dash reads as main's (BF536).
+    (Cs, "pH 6.00 - 8.00", "pH šest celých nula nula - osm celých nula nula"),
+    (Cs, "Vstupné 5.00–7.30", "Vstupné pět.nula nula až sedm.třicet"),
+    (Cs, "Skóre 6.00-8.00", "Skóre šest.nula nula až osm.nula nula"),
+    (Cs, "Pásmo 5.00-6.00 GHz", "Pásmo pět.nula nula až šest.nula nula GHz"),
+    (Cs, "Hodnocení 7.00–9.00 bodů", "Hodnocení sedm celých nula nula až devět celých nula nula bodů"),
+    (Cs, "Součet: 5.00 - 8.00 = ?", "Součet: pět.nula nula minus osm.nula nula rovná se ?"),
+    (Cs, "5.00 - 6.00 kg", "pět celých nula nula - šest celých nula nula kilogramu"),
+    (Cs, "Odpoledne 2.30 - 4.00", "Odpoledne dva třicet až čtyři hodiny"),
+    (Cs, "Otevřeno 18.00–2.00", "Otevřeno osmnáct hodin až dvě hodiny"),
+    (Cs, "Po–Pá 7.00–15.00, So 8.00–12.00", "Po–Pá sedm hodin až patnáct hodin, So osm hodin až dvanáct hodin"),
+    (Cs, "od 8.00 - 16.30", "od osmi hodin až šestnáct třicet"),
+    // An hour's word keeps the case it is written in (BF539).
+    (Cs, "za 1:00 hodinu", "za jednu hodinu"),
+    (Cs, "Trvá 1:00 hodinu.", "Trvá jednu hodinu."),
+    (Cs, "V 1:00 hodinu ráno", "V jednu hodinu ráno"),
+    // A range of versions keeps main's "až" and says both versions alike.
+    (Cs, "Python 3.10-3.12", "Python tři tečka deset až tři tečka dvanáct"),
+    (Cs, "Verze 1.10–1.20", "Verze jedna tečka deset až jedna tečka dvacet"),
+    (Cs, "verze 5.00-6.00", "verze pět tečka nula nula až šest tečka nula nula"),
+    (Cs, "Windows 10.00 - 11.00", "Windows deset tečka nula nula - jedenáct tečka nula nula"),
+    (Cs, "Podporuje Python 3.8 až 3.12.", "Podporuje Python tři tečka osm až tři tečka dvanáct."),
+    (Cs, "Verze 1.10-2", "Verze jedna tečka deset až dva"),
+    (Cs, "Verze 2.10-beta", "Verze dva tečka deset-beta"),
+    (En, "Python 3.10-3.12", "Python three point ten to three point twelve"),
+    // A title before a name in brackets or quotes (BF539).
+    (Cs, "DR. (HOUSE)", "Dr. (House)"),
 ];
 
 /// Answers and the letters written before them (BF368).
@@ -456,6 +502,11 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     ("Co?", &["A. E. coli", "B. Bacillus"], &["Co?", "Á.", "A. E. coli.", "Bé.", "B. Bacillus."]),
     // Degrees in capitals stay as written, as main reads them (BF518).
     ("JAKÝ TITUL MÁ LÉKAŘ?", &["MUDR.", "JUDR.", "ING.", "MGR."], &["Jaký titul má lékař?", "Á.", "MUDR.", "Bé.", "JUDR.", "Cé.", "ING.", "Dé.", "MGR."]),
+    // Answers to a question that asks when are clock times (BF536, BF537); other answers read as main.
+    ("Kdy je otevřeno?", &["9.00 - 17.00", "10.00 - 18.00"], &["Kdy je otevřeno?", "Á.", "devět hodin až sedmnáct hodin.", "Bé.", "deset hodin až osmnáct hodin."]),
+    ("Kolik je hodin?", &["9.15", "9.45"], &["Kolik je hodin?", "Á.", "devět patnáct.", "Bé.", "devět čtyřicet pět."]),
+    ("Jaké je pH vody?", &["6.00 - 7.00", "7.00 - 8.00"], &["Jaké je pH vody?", "Á.", "šest.nula nula - sedm.nula nula.", "Bé.", "sedm.nula nula - osm.nula nula."]),
+    ("Jaký je výsledek?", &["3.15", "4.20"], &["Jaký je výsledek?", "Á.", "tři.patnáct.", "Bé.", "čtyři.dvacet."]),
 ];
 
 #[test]

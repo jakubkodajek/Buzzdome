@@ -233,10 +233,14 @@ impl Line {
     /// or which of the answers was right (`correct`).
     pub fn parts(&self) -> Vec<Part> {
         // A text with nothing to say ("-", "?") is passed over as an empty one.
-        let spoken = |text: &str| {
-            let said = bounded(speech::spoken(&cleaned(text), self.language));
+        // The answers to a question that asks when ("Kdy je otevřeno?") read "9.00 - 17.00" as times.
+        let answers_when = speech::asks_when(&self.question, self.language);
+        let said_as = |text: &str, answer: bool| {
+            let said = bounded(speech::spoken_in(&cleaned(text), self.language, answer && answers_when));
             if said.chars().any(char::is_alphanumeric) { said } else { String::new() }
         };
+        let spoken = |text: &str| said_as(text, false);
+        let answer_spoken = |text: &str| said_as(text, true);
         let mut parts = Vec::new();
         let title = spoken(&self.title);
         if !title.is_empty() {
@@ -263,8 +267,8 @@ impl Line {
             .iter()
             .enumerate()
             .map(|(i, answer)| match series.as_ref().and_then(|_| answer.trim().rsplit_once(' ')) {
-                Some((label, letter)) => (i, format!("{} {letter}", spoken(label))),
-                None => (i, spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })),
+                Some((label, letter)) => (i, format!("{} {letter}", answer_spoken(label))),
+                None => (i, answer_spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })),
             })
             .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
             .collect();

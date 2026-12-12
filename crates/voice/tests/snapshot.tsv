@@ -3813,7 +3813,7 @@ csL	Za koho?;;Karla IV.;;Václava IV.;;Rudolfa II.;;Napoleona III.	Za koho? | Á
 csL	Jak skončil zápas?;;3:2;;2:1;;0:0;;4:4	Jak skončil zápas? | Á. | tři:dva. | Bé. | dva:jedna. | Cé. | nula:nula. | Dé. | čtyři:čtyři.
 csL	Jaký poměr stran má televize?;;16:9;;4:3;;21:9;;1:1	Jaký poměr stran má televize? | Á. | šestnáct:devět. | Bé. | čtyři:tři. | Cé. | dvacet jedna:devět. | Dé. | jedna:jedna.
 csL	V kolik hodin?;;8:15;;9:30;;12:00;;18:45	V kolik hodin? | Á. | osm patnáct. | Bé. | devět třicet. | Cé. | dvanáct nula nula. | Dé. | osmnáct čtyřicet pět.
-csL	Která verze?;;1.0;;2.0;;3.11;;95	Která verze? | Á. | jedna celá nula. | Bé. | dvě celé nula. | Cé. | tři celé jedenáct. | Dé. | devadesát pět.
+csL	Která verze?;;1.0;;2.0;;3.11;;95	Která verze? | Á. | jedna celá nula. | Bé. | dvě celé nula. | Cé. | tři.jedenáct. | Dé. | devadesát pět.
 csL	Kdy?;;1.9.1939;;8.5.1945;;17.11.1989;;28.10.1918	Kdy? | Á. | prvního devátého tisíc devět set třicet devět. | Bé. | osmého pátého tisíc devět set čtyřicet pět. | Cé. | sedmnáctého jedenáctého tisíc devět set osmdesát devět. | Dé. | dvacátého osmého desátého tisíc devět set osmnáct.
 csL	Kolik?;;1 gól;;2 góly;;1 bod;;2 body	Kolik? | Á. | jeden gól. | Bé. | dva góly. | Cé. | jeden bod. | Dé. | dva body.
 csL	Kolik alb?;;1 album;;2 alba;;3 alba;;5 alb	Kolik alb? | Á. | jedno album. | Bé. | dvě alba. | Cé. | tři alba. | Dé. | pět alb.
@@ -5489,11 +5489,11 @@ cs	Výška 1.85 m.	Výška jedna celá osmdesát pět metru.
 cs	Rekord je 9.58 s.	Rekord je devět celých padesát osm sekundy.
 cs	Pí je přibližně 3.14.	Pí je přibližně tři celé čtrnáct.
 cs	Verze 2.10 vyšla včera.	Verze dva tečka deset vyšla včera.
-cs	Hodnota 0.45 je malá.	Hodnota nula celých čtyřicet pět je malá.
+cs	Hodnota 0.45 je malá.	Hodnota nula.čtyřicet pět je malá.
 cs	Tramvaj jede v 7.05 h a v 7.35 h.	Tramvaj jede v sedm nula pět hodin a v sedm třicet pět hodin.
 csL	Kdy začíná zápas?;;17.00 h;;18.30 h;;19.45 h;;20.15 h	Kdy začíná zápas? | Á. | sedmnáct hodin. | Bé. | osmnáct třicet hodin. | Cé. | devatenáct čtyřicet pět hodin. | Dé. | dvacet patnáct hodin.
 csL	Kdy otevírá muzeum?;;8.00 h;;9.00 h;;10.00 h	Kdy otevírá muzeum? | Á. | osm hodin. | Bé. | devět hodin. | Cé. | deset hodin.
-csL	Kolik je hodin na obrázku?;;3.15;;4.20;;5.45	Kolik je hodin na obrázku? | Á. | tři celé patnáct. | Bé. | čtyři celé dvacet. | Cé. | pět celých čtyřicet pět.
+csL	Kolik je hodin na obrázku?;;3.15;;4.20;;5.45	Kolik je hodin na obrázku? | Á. | tři patnáct. | Bé. | čtyři dvacet. | Cé. | pět čtyřicet pět.
 enL	When does the show start?;;7.30 pm;;8.00 pm;;8.30 pm	When does the show start? | A. | seven point three zero pm. | B. | eight point zero zero pm. | C. | eight point three zero pm.
 en	The train leaves at 6.45 h.	The train leaves at six forty-five.
 en	He ran 100 m in 9.58 s.	He ran one hundred metres in nine point five eight seconds.
@@ -5667,7 +5667,7 @@ cs	Trvalo to 2.75 h.	Trvalo to dvě celé sedmdesát pět hodiny.
 cs	Za 0.30 h	Za nula třicet hodin
 cs	Je 25.10 h.	Je dvacet pět celých deset hodiny.
 cs	Výsledek 3.45 h je rekord.	Výsledek tři čtyřicet pět hodin je rekord.
-cs	8.00 - 16.30	osm hodin až šestnáct třicet
+cs	8.00 - 16.30	osm.nula nula - šestnáct.třicet
 cs	Otevřeno 8.00 - 16.30.	Otevřeno osm hodin až šestnáct třicet.
 cs	V 8.00 - 16.30 h	V osm hodin až šestnáct třicet hodin
 cs	17.8.1945 h	sedmnáctého osmého tisíc devět set čtyřicet pět h
@@ -5764,10 +5764,10 @@ cs	Po–Pá 8.00–16.00	Po–Pá osm hodin až šestnáct hodin
 csL	Kdy je otevřeno?;;8.00 - 16.00;;9.00 - 17.00;;10.00 - 18.00	Kdy je otevřeno? | Á. | osm hodin až šestnáct hodin. | Bé. | devět hodin až sedmnáct hodin. | Cé. | deset hodin až osmnáct hodin.
 cs	Začátek 19.30	Začátek devatenáct třicet
 cs	Začátek ve 19.30	Začátek ve devatenáct třicet
-cs	Kolik je hodin? 3.15	Kolik je hodin? tři celé patnáct
-cs	Cena 24.50	Cena dvacet čtyři celých padesát
+cs	Kolik je hodin? 3.15	Kolik je hodin? tři.patnáct
+cs	Cena 24.50	Cena dvacet čtyři.padesát
 cs	Váha 2.50 kg	Váha dvě celé padesát kilogramu
-cs	Výsledek 1.30	Výsledek jedna celá třicet
+cs	Výsledek 1.30	Výsledek jedna.třicet
 cs	20.15 hodin	dvacet patnáct hodin
 cs	Začátek 20.15 hodin.	Začátek dvacet patnáct hodin.
 cs	Začátek ve 20.15 hodin.	Začátek ve dvacet patnáct hodin.
@@ -5856,12 +5856,12 @@ cs	Sraz 8.30 u školy.	Sraz osm třicet u školy.
 cs	v 0.30 h	v nula třicet hodin
 cs	od 22.00 do 0.30 h	od dvaceti dvou hodin do nula třicet hodin
 cs	Přijďte na 10.00 hodin.	Přijďte na deset nula nula hodin.
-cs	Kolik je 3.15 + 1.20?	Kolik je tři celé patnáct plus jedna celá dvacet?
-cs	Cena 19.30	Cena devatenáct celých třicet
-cs	Skóre 3.15	Skóre tři celé patnáct
-cs	Číslo 1.30 je správně.	Číslo jedna celá třicet je správně.
+cs	Kolik je 3.15 + 1.20?	Kolik je tři.patnáct plus jedna.dvacet?
+cs	Cena 19.30	Cena devatenáct.třicet
+cs	Skóre 3.15	Skóre tři.patnáct
+cs	Číslo 1.30 je správně.	Číslo jedna.třicet je správně.
 cs	Cena 1.50–2.30 €	Cena jedna celá padesát až dvě eura třicet
-cs	Verze 1.10–1.20	Verze jedna tečka deset–jedna celá dvacet
+cs	Verze 1.10–1.20	Verze jedna tečka deset až jedna tečka dvacet
 cs	Rozměr 2.50 - 3.00 m	Rozměr dvě celé padesát - tři celé nula nula metru
 cs	Otevřeno 10:00 - 12:00	Otevřeno deset hodin až dvanáct hodin
 cs	v 10:00 h	v deset hodin
@@ -5879,10 +5879,10 @@ cs	MT.	em té.
 en	MT. EVEREST	Mount Everest
 en	MT. IS SHORT FOR MOUNT	MT. is short for mount
 en	ST. PAUL	ST. PAUL
-cs	Python 3.10-3.12	Python tři tečka deset-tři celé dvanáct
-cs	Zápas 1.15-2.30 vteřin	Zápas jedna celá patnáct dvě celé třicet vteřin
-cs	Skóre 2.10 - 3.15	Skóre dvě celé deset - tři celé patnáct
-cs	Kolik je 2.30 - 1.15?	Kolik je dvě celé třicet - jedna celá patnáct?
+cs	Python 3.10-3.12	Python tři tečka deset až tři tečka dvanáct
+cs	Zápas 1.15-2.30 vteřin	Zápas jedna celá patnáct až dvě celé třicet vteřin
+cs	Skóre 2.10 - 3.15	Skóre dva.deset - tři.patnáct
+cs	Kolik je 2.30 - 1.15?	Kolik je dva.třicet - jedna.patnáct?
 cs	Hrajeme 18.00-22.00	Hrajeme osmnáct hodin až dvacet dva hodin
 cs	Otevřeno 9.00-17.00, sobota 9.00-12.00.	Otevřeno devět hodin až sedmnáct hodin, sobota devět hodin až dvanáct hodin.
 cs	Večer v 7.30	Večer v sedm třicet
@@ -5896,23 +5896,23 @@ cs	Konec: 22.30 hod	Konec: dvacet dva třicet hodin
 cs	8.30 hodinou	osm třicet hodinou
 cs	v 8.30 hodině	v osm třicet hodině
 cs	o 8.30 hodinách	o osm třicet hodinách
-cs	Sraz ve 24.00	Sraz ve dvacet čtyři celých nula nula
+cs	Sraz ve 24.00	Sraz ve dvacet čtyři.nula nula
 cs	Sraz ve 7.60	Sraz ve sedm celých šedesát
 cs	Začátek 07.30	Začátek sedm třicet
-cs	Cena 07.30	Cena sedm celých třicet
+cs	Cena 07.30	Cena nula sedm.třicet
 cs	Mezi 3.15 a 4.20 je rozdíl.	Mezi tři patnáct a čtyři dvacet je rozdíl.
-cs	mezi 2.50 a 3.00 kg	mezi dva padesát a tři celé nula nula kilogramu
+cs	mezi 2.50 a 3.00 kg	mezi dvě celé padesát a tři celé nula nula kilogramu
 cs	Za 2.5 h	Za dvě celé pět hodiny
 cs	3.15 %	tři celé patnáct procenta
 cs	Začátek 3.15 %	Začátek tři celé patnáct procenta
 cs	Otevřeno 9.15 - 17.45	Otevřeno devět patnáct až sedmnáct čtyřicet pět
-cs	9.15 - 17.45	devět celých patnáct - sedmnáct celých čtyřicet pět
+cs	9.15 - 17.45	devět.patnáct - sedmnáct.čtyřicet pět
 cs	Po–Pá 8.00–16.00, So 9.00–12.30	Po–Pá osm hodin až šestnáct hodin, So devět hodin až dvanáct třicet
-cs	Zápas 1.00-2.00 vteřin	Zápas jedna celá nula nula dvě celé nula nula vteřin
-cs	Kolik je 3.00 - 1.00?	Kolik je tři celé nula nula - jedna celá nula nula?
-cs	Kolik je 1.00 - 3.00?	Kolik je jedna celá nula nula - tři celé nula nula?
+cs	Zápas 1.00-2.00 vteřin	Zápas jedna celá nula nula až dvě celé nula nula vteřin
+cs	Kolik je 3.00 - 1.00?	Kolik je tři.nula nula - jedna.nula nula?
+cs	Kolik je 1.00 - 3.00?	Kolik je jedna.nula nula - tři.nula nula?
 cs	Odp. 3.15	Odp. tři patnáct
-cs	22.00 - 2.00	dvacet dva celých nula nula - dvě celé nula nula
+cs	22.00 - 2.00	dvacet dva.nula nula - dva.nula nula
 en	MR. AND MRS. SMITH	Mister and Missus Smith
 cs	DR. A MR.	DR. A MR.
 cs	MS. A DR.	MS. A DR.
@@ -5923,3 +5923,154 @@ en	DR. JEKYLL AND MR. HYDE	Doctor Jekyll and Mister Hyde
 cs	DR. JEKYLL A MR. HYDE	doktor Jekyll a Mr. Hyde
 en	MR. AND	MR. AND
 cs	MR. A	MR. A
+cs	5.00 - 6.00 kg	pět celých nula nula - šest celých nula nula kilogramu
+cs	Výška 1.50 - 2.00 m	Výška jedna celá padesát - dvě celé nula nula metru
+cs	Cena 10.00–20.00 Kč	Cena deset celých nula nula až dvacet korun
+cs	Skóre 6.00-8.00	Skóre šest.nula nula až osm.nula nula
+cs	Součet: 5.00 - 8.00 = ?	Součet: pět.nula nula minus osm.nula nula rovná se ?
+cs	Po-Pá 8.00-16.00	Po-Pá osm hodin až šestnáct hodin
+cs	8.00-16.00 h	osm hodin až šestnáct hodin
+cs	Odpoledne 2.30 - 4.00	Odpoledne dva třicet až čtyři hodiny
+cs	Vstupné 5.00–7.30	Vstupné pět.nula nula až sedm.třicet
+cs	Teplota 18.00–21.30	Teplota osmnáct.nula nula až dvacet jedna.třicet
+cs	Rozsah 10.00-20.00 metrů	Rozsah deset celých nula nula až dvacet celých nula nula metrů
+cs	Pásmo 5.00-6.00 GHz	Pásmo pět.nula nula až šest.nula nula GHz
+cs	Hodnocení 7.00–9.00 bodů	Hodnocení sedm celých nula nula až devět celých nula nula bodů
+csL	Jaké je pH vody?;;6.00 - 7.00;;7.00 - 8.00	Jaké je pH vody? | Á. | šest.nula nula - sedm.nula nula. | Bé. | sedm.nula nula - osm.nula nula.
+csL	Kdy je otevřeno?;;9.00 - 17.00;;10.00 - 18.00	Kdy je otevřeno? | Á. | devět hodin až sedmnáct hodin. | Bé. | deset hodin až osmnáct hodin.
+cs	od 8.00 - 16.30	od osmi hodin až šestnáct třicet
+cs	Program: 9.00 snídaně, 10.30 túra, 13.00 oběd	Program: devět nula nula snídaně, deset třicet túra, třináct nula nula oběd
+cs	Odjezdy: 5.12, 5.42, 6.12	Odjezdy: pět dvanáct, pět čtyřicet dva, šest dvanáct
+cs	Silvestrovský kvíz končí v 0.30.	Silvestrovský kvíz končí v nula třicet.
+cs	Cíl: 15.30	Cíl: patnáct.třicet
+cs	8.00 budíček	osm.nula nula budíček
+csL	V kolik hodin je poledne?;;12.00;;0.00;;24.00;;6.00	V kolik hodin je poledne? | Á. | dvanáct nula nula. | Bé. | nula nula nula. | Cé. | dvacet čtyři.nula nula. | Dé. | šest nula nula.
+cs	Čas: 14.25	Čas: čtrnáct.dvacet pět
+cs	Bus 7.25 z Florence	Bus sedm.dvacet pět z Florence
+cs	Co se stalo v čase 16.00: co se stalo?	Co se stalo v čase šestnáct.nula nula: co se stalo?
+cs	0.00 je půlnoc.	nula.nula nula je půlnoc.
+cs	za 1:00 hodinu	za jednu hodinu
+cs	Trvá 1:00 hodinu.	Trvá jednu hodinu.
+cs	Začátek ve 0.15	Začátek ve nula patnáct
+cs	Kolik je 12.30 + 1.20?	Kolik je dvanáct.třicet plus jedna.dvacet?
+cs	Výsledek: 3.15	Výsledek: tři.patnáct
+cs	Cena: 19.30	Cena: devatenáct.třicet
+csL	Kdy?;;3.15;;3:15;;3,15	Kdy? | Á. | tři patnáct. | Bé. | tři patnáct. | Cé. | tři celé patnáct.
+csL	Kolik stojí vstupenka?;;$5.05;;$10;;$12.50;;zdarma	Kolik stojí vstupenka? | Á. | pět celých nula pět dolaru. | Bé. | deset dolarů. | Cé. | dvanáct dolarů padesát. | Dé. | zdarma.
+cs	$1.50	jeden dolar padesát
+cs	Byl rychlejší o 1.35 sekundy.	Byl rychlejší o jedna celá třicet pět sekundy.
+cs	Otevřeno 9.00–12.00 a 13.00–17.00	Otevřeno devět hodin až dvanáct hodin a třináct hodin až sedmnáct hodin
+cs	Skóre 2.10 - 3.15, potom 3.15 - 4.20	Skóre dva.deset - tři.patnáct, potom tři.patnáct - čtyři.dvacet
+csL	Kolik hodin trvá film?;;1.30;;2.15	Kolik hodin trvá film? | Á. | jedna.třicet. | Bé. | dva.patnáct.
+csL	Kdy byla bitva?;;1.15;;3.30	Kdy byla bitva? | Á. | jedna patnáct. | Bé. | tři třicet.
+cs	Získal 4.50 bodu.	Získal čtyři celé padesát bodu.
+cs	Za 2.30 minuty.	Za dvě celé třicet minuty.
+cs	10.15 – 10.45 přestávka	deset.patnáct až deset.čtyřicet pět přestávka
+cs	Otevřeno 18.00–2.00	Otevřeno osmnáct hodin až dvě hodiny
+cs	Jede v 6.12 a 6.42.	Jede v šest dvanáct a šest čtyřicet dva.
+cs	Spoje v 6.12, 6.42 a 7.12	Spoje v šest dvanáct, šest čtyřicet dva a sedm dvanáct
+cs	Odjezd: 5.12, 5.42 nebo 6.12	Odjezd: pět dvanáct, pět čtyřicet dva nebo šest dvanáct
+cs	V 19.00 večeře, 20.00 kvíz.	V devatenáct hodin večeře, dvacet nula nula kvíz.
+cs	Začátek v 18.00, přestávka 19.15, konec 21.00.	Začátek v osmnáct hodin, přestávka devatenáct patnáct, konec dvacet jedna nula nula.
+cs	Začátky: 17.30, 20.00	Začátky: sedmnáct třicet, dvacet nula nula
+cs	Začínáme v 19.00 nebo 19.30?	Začínáme v devatenáct hodin nebo devatenáct třicet?
+cs	Kurz 1.85 na výhru, 3.40 na remízu.	Kurz jedna celá osmdesát pět na výhru, tři.čtyřicet na remízu.
+cs	Výsledky: 3.15, 3.40 a 4.20	Výsledky: tři.patnáct, tři.čtyřicet a čtyři.dvacet
+cs	V 1.50 a 2.30 litru	V jedna padesát a dvě celé třicet litru
+cs	Zaplatil v 19.30, 25.40 Kč.	Zaplatil v devatenáct třicet, dvacet pět korun čtyřicet.
+cs	Ve 3.15, 4.20 a 5.45.	Ve tři patnáct, čtyři dvacet a pět čtyřicet pět.
+cs	mezi 0.30 a 1.00	mezi nula.třicet a jedna nula nula
+cs	pH 6.00 – 8.00	pH šest celých nula nula až osm celých nula nula
+cs	Součet 5.00 – 3.00 = ?	Součet pět.nula nula až tři.nula nula rovná se ?
+cs	Skóre 2.10 – 3.15	Skóre dva.deset až tři.patnáct
+cs	Pokladna 8.30–16.30	Pokladna osm.třicet až šestnáct.třicet
+cs	v sobotu 19.30	v sobotu devatenáct.třicet
+cs	19.00 zahájení	devatenáct.nula nula zahájení
+cs	v 19.00 nebo 19.30	v devatenáct hodin nebo devatenáct třicet
+cs	do 0.45	do nula čtyřicet pět
+cs	22.00–2.00	dvacet dva.nula nula až dva.nula nula
+cs	Open 8.00 - 16.30 h	Open osm hodin až šestnáct třicet hodin
+en	Open 8.00 - 16.30 h	Open eight point zero zero - sixteen point three zero hours
+en	at 9.00 - 17.00 h	at nine o'clock to seventeen point zero zero hours
+cs	DR. (HOUSE)	Dr. (House)
+cs	Mezi 2.00 a 3.00 kg	Mezi dvě celé nula nula a tři celé nula nula kilogramu
+cs	Ráno 2.50 litru	Ráno dvě celé padesát litru
+cs	Je to mezi 1.15 a 2.30 procenty	Je to mezi jedna celá patnáct a dvě celé třicet procenty
+cs	Otevírací doba: 8.30–17.00	Otevírací doba: osm třicet až sedmnáct hodin
+cs	Provozní doba 7.00 - 15.30	Provozní doba sedm hodin až patnáct třicet
+cs	Výdejní doba: 10.00–14.00	Výdejní doba: deset hodin až čtrnáct hodin
+cs	Návštěvní doba 14.00-16.00 h	Návštěvní doba čtrnáct hodin až šestnáct hodin
+cs	Ráno 6.30 – 7.15 snídaně	Ráno šest třicet až sedm patnáct snídaně
+cs	Večer 19.30–22.00 koncert	Večer devatenáct třicet až dvacet dva hodin koncert
+cs	Dopoledne 9.00-11.30	Dopoledne devět hodin až jedenáct třicet
+cs	Kolem 20.30 dorazíme.	Kolem dvacet třicet dorazíme.
+cs	Okolo 7.45 vyjedeme.	Okolo sedm čtyřicet pět vyjedeme.
+cs	Před 6.00 vstávám.	Před šest nula nula vstávám.
+cs	Po 22.00 je klid.	Po dvacet dva nula nula je klid.
+cs	Od 8.00 do 16.30 h	Od osmi hodin do šestnáct třicet hodin
+cs	Do 23.59 lze hlasovat.	Do dvacet tři padesát devět lze hlasovat.
+cs	Ve 0.05 jede noční.	Ve nula nula pět jede noční.
+cs	V 0.00 začne nový rok.	V nula hodin začne nový rok.
+cs	Půlnoc je 0.00 nebo 24.00.	Půlnoc je nula.nula nula nebo dvacet čtyři.nula nula.
+cs	Termín: 15.30	Termín: patnáct třicet
+cs	Hrajeme od 19.00.	Hrajeme od devatenácti hodin.
+cs	So–Ne 10.00–18.00	So–Ne deset hodin až osmnáct hodin
+cs	Po–Pá 7.00–15.00, So 8.00–12.00	Po–Pá sedm hodin až patnáct hodin, So osm hodin až dvanáct hodin
+cs	Otevřeno 9.00–12.00 a 13.00–17.00, So 9.00–11.00	Otevřeno devět hodin až dvanáct hodin a třináct hodin až sedmnáct hodin, So devět.nula nula až jedenáct.nula nula
+cs	Sraz 7.45, odjezd 8.00, návrat 18.30.	Sraz sedm čtyřicet pět, odjezd osm nula nula, návrat osmnáct třicet.
+cs	Vlaky: 6.05, 6.35, 7.05, 7.35	Vlaky: šest.nula pět, šest.třicet pět, sedm.nula pět, sedm.třicet pět
+cs	Začínáme v 18.00, 19.00 a 20.00.	Začínáme v osmnáct hodin, devatenáct nula nula a dvacet nula nula.
+cs	Hodnota 2.45, pak 3.15 a 4.20.	Hodnota dva.čtyřicet pět, pak tři.patnáct a čtyři.dvacet.
+cs	Cena 12.50, 13.40 a 15.00 Kč.	Cena dvanáct.padesát, třináct.čtyřicet a patnáct korun.
+cs	Teplota 20.15 °C	Teplota dvacet celých patnáct stupně Celsia
+cs	Vlhkost 45.30 %	Vlhkost čtyřicet pět celých třicet procenta
+cs	Vzdálenost 12.45 km	Vzdálenost dvanáct celých čtyřicet pět kilometru
+cs	Rychlost 3.20 m/s	Rychlost tři celé dvacet metru za sekundu
+cs	Čas 2.15 min	Čas dvě celé patnáct minuty
+cs	Za 1.45 hodiny.	Za jedna čtyřicet pět hodiny.
+cs	Trvá 2:00 hodiny.	Trvá dvě hodiny.
+cs	Za 1:00 hodinu začínáme.	Za jednu hodinu začínáme.
+cs	Je přesně 1:00 hodina.	Je přesně jedna hodina.
+cs	Konstanta 2.71	Konstanta dvě celé sedmdesát jedna
+cs	Zlatý řez 1.61	Zlatý řez jedna celá šedesát jedna
+cs	Odmocnina ze 2 je 1.41.	Odmocnina ze dva je jedna celá čtyřicet jedna.
+cs	pH 5.50 – 6.50	pH pět celých padesát až šest celých padesát
+cs	pH 6.00–7.50 je ideální.	pH šest celých nula nula až sedm celých padesát je ideální.
+cs	Kolik je 4.30 - 2.15 = ?	Kolik je čtyři.třicet minus dva.patnáct rovná se ?
+cs	Spočítej 1.20 + 3.45 - 0.50.	Spočítej jedna.dvacet plus tři.čtyřicet pět - nula.padesát.
+cs	Rozdíl 8.00 - 6.00 je 2.	Rozdíl osm.nula nula - šest.nula nula je dva.
+cs	Rozpětí 2.00–4.00 kg	Rozpětí dvě celé nula nula až čtyři celé nula nula kilogramu
+cs	Váha 1.50-2.50 kg	Váha jedna celá padesát až dvě celé padesát kilogramu
+cs	Délka 10.00 - 12.00 m	Délka deset celých nula nula - dvanáct celých nula nula metru
+cs	Mezi 6.30 a 7.00 ráno.	Mezi šest třicet a sedm nula nula ráno.
+csL	Kdy zapadá slunce?;;20.45;;21.15;;21.45	Kdy zapadá slunce? | Á. | dvacet čtyřicet pět. | Bé. | dvacet jedna patnáct. | Cé. | dvacet jedna čtyřicet pět.
+csL	V kolik hodin začíná zápas?;;18.00;;18.30;;19.00	V kolik hodin začíná zápas? | Á. | osmnáct nula nula. | Bé. | osmnáct třicet. | Cé. | devatenáct nula nula.
+csL	Kolik je hodin?;;12.00;;0.00	Kolik je hodin? | Á. | dvanáct nula nula. | Bé. | nula nula nula.
+csL	Kolik váží?;;1.50;;2.30;;3.15	Kolik váží? | Á. | jedna.padesát. | Bé. | dva.třicet. | Cé. | tři.patnáct.
+csL	Jaký je výsledek?;;3.15;;4.20	Jaký je výsledek? | Á. | tři.patnáct. | Bé. | čtyři.dvacet.
+csL	Kdy je otevřeno?;;8.00–16.00;;9.00–17.00	Kdy je otevřeno? | Á. | osm hodin až šestnáct hodin. | Bé. | devět hodin až sedmnáct hodin.
+csL	Kolik stojí?;;$2.50;;€3.40;;£1.20	Kolik stojí? | Á. | dva dolary padesát. | Bé. | tři eura čtyřicet. | Cé. | jedna libra dvacet.
+csL	Kdy byla bitva u Lipan?;;1434;;1436	Kdy byla bitva u Lipan? | Á. | tisíc čtyři sta třicet čtyři. | Bé. | tisíc čtyři sta třicet šest.
+cs	Program: 9.00 snídaně, 10.30 túra, 13.00 oběd, 18.00 večeře	Program: devět nula nula snídaně, deset třicet túra, třináct nula nula oběd, osmnáct nula nula večeře
+cs	verze 5.00-6.00	verze pět tečka nula nula až šest tečka nula nula
+cs	verze 5.00–7.30	verze pět tečka nula nula až sedm tečka třicet
+cs	Verze 5.00 - 6.00	Verze pět tečka nula nula - šest tečka nula nula
+cs	Windows 10.00 - 11.00	Windows deset tečka nula nula - jedenáct tečka nula nula
+cs	iOS 17.00 - 18.00	iOS sedmnáct tečka nula nula - osmnáct tečka nula nula
+cs	Verze 2.10 – 2.30	Verze dva tečka deset až dva tečka třicet
+cs	Python 3.10 -3.12	Python tři tečka deset minus tři.dvanáct
+cs	Verze 1.9.0-1.9.2	Verze jedna tečka devět tečka nula až jedna tečka devět tečka dva
+cs	verze 1.2-1.4	verze jedna tečka dva až jedna tečka čtyři
+cs	Podporuje Python 3.8 až 3.12.	Podporuje Python tři tečka osm až tři tečka dvanáct.
+cs	Verze 2.10-beta	Verze dva tečka deset-beta
+cs	Python 3.10-3.12 a Java 17	Python tři tečka deset až tři tečka dvanáct a Java sedmnáct
+cs	Verze 1.10–1.20 kg	Verze jedna tečka deset až jedna celá dvacet kilogramu
+cs	mezi verzí 2.10 a 2.30	mezi verzí dva tečka deset a dva tečka třicet
+cs	Verze 1.10-2	Verze jedna tečka deset až dva
+en	Python 3.10-3.12	Python three point ten to three point twelve
+en	Version 1.10–1.20	Version one point ten to one point twenty
+en	version 5.00 - 6.00	version five point zero zero - six point zero zero
+en	Windows 10.00 - 11.00	Windows ten point zero zero - eleven point zero zero
+en	Version 2.10 is out.	Version two point ten is out.
+cs	Linux 25.8.1991-26.8.1991	Linux dvacátého pátého osmého tisíc devět set devadesát jedna-dvacátého šestého osmého tisíc devět set devadesát jedna
+csL	Která verze?;;3.10-3.12;;3.8–3.9	Která verze? | Á. | tři.deset až tři.dvanáct. | Bé. | tři celé osm až tři celé devět.

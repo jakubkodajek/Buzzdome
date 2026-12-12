@@ -580,7 +580,8 @@ const CZECH_HOUR_WORDS: &[&str] = &["hodin", "hodiny", "hodina", "hodině", "hod
 /// "čas", which a race's time follows ("Čas 9.58").
 const CZECH_TIME_LABELS: &[&str] = &[
     "začátek", "začátky", "konec", "sraz", "start", "otevřeno", "zavřeno", "odjezd", "odjezdy", "příjezd", "odlet", "přílet", "výkop", "zahájení",
-    "ukončení", "vstup", "začíná", "začínáme", "začínají", "končí", "končíme", "otevíráme", "zavíráme",
+    "ukončení", "vstup", "začíná", "začínáme", "začínají", "končí", "končíme", "otevíráme", "zavíráme", "kdy", "termín", "program",
+    "hrajeme", "budíček", "po-pá", "po–pá", "po-ne", "po–ne", "so-ne", "so–ne",
 ];
 
 /// Parts of the day around a time ("3.15 odpoledne", "večer 7.30").
@@ -592,8 +593,28 @@ const MAX_DIGITS: usize = 12;
 
 /// `text` written as it is said in `language`.
 pub fn spoken(text: &str, language: QuizLanguage) -> String {
+    spoken_in(text, language, false)
+}
+
+/// `text` as `spoken` says it, as the answer to a question that asks when
+/// (`asks_when`): there a Czech "9.00 - 17.00" is a range of times of day.
+pub fn spoken_in(text: &str, language: QuizLanguage, answers_when: bool) -> String {
     let expanded = expand_abbreviations(&unshouted(text, language), language);
-    Reader { chars: expanded.chars().collect(), language, out: String::new() }.read()
+    Reader { chars: expanded.chars().collect(), language, answers_when, out: String::new() }.read()
+}
+
+/// Whether a Czech question asks when ("Kdy je otevřeno?", "V kolik
+/// začíná?", "Od kolika hodin?"), so its answers' "H.MM" are times of day.
+pub fn asks_when(question: &str, language: QuizLanguage) -> bool {
+    if language != QuizLanguage::Cs {
+        return false;
+    }
+    let lower = question.to_lowercase();
+    let words: Vec<&str> = lower.split(|c: char| !c.is_alphabetic()).filter(|word| !word.is_empty()).collect();
+    words.contains(&"kdy")
+        || words.windows(2).any(|pair| matches!(pair, ["v" | "od" | "do", "kolik" | "kolika"]))
+        || words.windows(3).any(|three| matches!(three, ["kolik", "je" | "bylo" | "bude", "hodin"]))
+        || words.iter().any(|word| ["otevřeno", "otevírací", "otvírací", "zavřeno"].contains(word))
 }
 
 /// The letter of answer `index` (from 0) as it is said, alone: Czech
@@ -819,6 +840,12 @@ fn joins_titles(rest: &[char]) -> bool {
 /// there is one, and it is no word that starts a sentence or joins
 /// ("ZNAMENÁ", "NEBO"), unless another title and a name follow the join.
 fn names_someone(rest: &[char]) -> bool {
+    // "DR. (HOUSE)", "Dr. „House“": the name in brackets or quotes.
+    let spaces = rest.iter().take_while(|c| is_space(**c)).count();
+    if spaces > 0 && matches!(rest.get(spaces), Some('(' | '"' | '„' | '“' | '«' | '»')) {
+        let unbracketed: Vec<char> = rest[..spaces].iter().chain(&rest[spaces + 1..]).copied().collect();
+        return names_someone(&unbracketed);
+    }
     let Some(word) = next_word(rest) else { return false };
     let upper = word.to_uppercase();
     // "MR. AND MRS. SMITH", "MR. A MRS. SMITHOVI": a title joined to one before a name.
@@ -1422,6 +1449,8 @@ impl Number {
 struct Reader {
     chars: Vec<char>,
     language: QuizLanguage,
+    /// The text answers a question that asks when (`asks_when`).
+    answers_when: bool,
     out: String,
 }
 
@@ -1788,11 +1817,7 @@ impl Reader {
                 // Czech writes a decimal with a comma, so "5.432" and "8.848"
                 // are thousands; but "Pí je 3.142", "π ≈ 3.142" and "0.001"
                 // are decimals.
-                let before: String = self.chars[i.saturating_sub(60)..i].iter().collect::<String>().to_lowercase();
-                let constant = before.split_whitespace().rev().take(5).any(|word| {
-                    let word = word.trim_matches(|c: char| !c.is_alphabetic() && c != '≈');
-                    ["pí", "π", "≈", "konstanta", "konstanty", "eulerovo", "ludolfovo", "řez", "řezu", "odmocnina", "odmocniny", "ph", "zrychlení"].contains(&word) || word.contains('π')
-                }) || before.trim_end().ends_with('≈');
+                let constant = self.constant_before(i);
                 // "Čas 9.580 s", "6.022 × 10²³": a measured time or a number in powers of ten.
                 let timed = self.unit_at(at).is_some_and(|(unit, _)| ["s", "ms", "min"].contains(&unit.symbol));
                 let powers = {
@@ -1812,7 +1837,11 @@ impl Reader {
         let fraction = |at: usize| self.at(at).is_some_and(|c| c.is_ascii_digit()).then(|| self.digits(at));
         let point = match (self.language, self.at(end)) {
             (QuizLanguage::Cs, Some(',')) | (QuizLanguage::En, Some('.')) => fraction(end + 1),
-            (QuizLanguage::Cs, Some('.')) => fraction(end + 1).filter(|(digits, after)| (digits.len() != 3 || whole.len() == 1) && !(self.at(*after) == Some('.') && self.at(self.past_space(after + 1)).is_some_and(|c| c.is_ascii_digit()))),
+            (QuizLanguage::Cs, Some('.')) => fraction(end + 1).filter(|(digits, after)| {
+                (digits.len() != 3 || whole.len() == 1)
+                    && !(self.at(*after) == Some('.') && self.at(self.past_space(after + 1)).is_some_and(|c| c.is_ascii_digit()))
+                    && !self.clock_shaped(&whole, digits, *after, i)
+            }),
             _ => None,
         };
         if let Some((fraction, fraction_end)) = point {
@@ -2188,7 +2217,7 @@ impl Reader {
                 return end;
             }
         }
-        self.range(end, number.value())
+        self.range(end, number.value(), false)
     }
 
     /// `number` of `unit` that ends at `end`: "5 km", "3,50 Kč" ("tři koruny
@@ -2311,7 +2340,7 @@ impl Reader {
     /// tight a score that stays ("112–108"); "10 - 3" between small numbers
     /// (or before "=") is one too, and "4-3-3" a chain that stays. Where
     /// to go on.
-    fn range(&mut self, end: usize, left: Option<u64>) -> usize {
+    fn range(&mut self, end: usize, left: Option<u64>, time: bool) -> usize {
         let dash = self.past_space(end);
         let spaced_before = dash != end;
         let Some(mark) = self.at(dash).filter(|c| matches!(c, '-' | '−' | '–' | '—')) else { return end };
@@ -2331,6 +2360,23 @@ impl Reader {
         };
         if !spaced && (chained(right_end, 1) || left_start.checked_sub(1).is_some_and(|at| chained(at, -1))) {
             return end;
+        }
+        // "pH 6.00 - 8.00", "Skóre 6.00-8.00": a Czech dotted number read as main reads it
+        // (`clock_shaped`, BF537) on either side; its dash as main has it too: a pause,
+        // "až" unspaced or after an en dash, "minus" only before "=" (BF536).
+        let tail = |at: usize| self.at(at) == Some('.') && self.at(at + 1).is_some_and(|c| c.is_ascii_digit());
+        let dotted_left = left_start >= 2 && tail(left_start - 1) && self.at(left_start - 2).is_some_and(|c| c.is_ascii_digit());
+        if self.is_czech() && !time && (dotted_left || tail(right_end)) {
+            let after = if tail(right_end) { self.digits(right_end + 1).1 } else { right_end };
+            if spaced && matches!(mark, '-' | '−') {
+                if self.at(self.past_space(after)) == Some('=') || mark == '−' {
+                    self.out.push_str(" minus ");
+                    return to;
+                }
+                return end;
+            }
+            self.out.push_str(" až ");
+            return to;
         }
         // "Prohrál 3-6", "Lakers vyhráli 112–108": a score, its numbers said one after the other.
         if !spaced && matches!(mark, '-' | '–') && self.a_score(dash) {
@@ -2519,6 +2565,68 @@ impl Reader {
         if groups.len() < 2 || a_date || !(named || no_date) || self.at(at).is_some_and(char::is_alphanumeric) {
             return None;
         }
+        let said = self.said_version(&groups);
+        self.out.push_str(&said);
+        // "Python 3.10-3.12", "Verze 1.10–1.20", "3.8 až 3.12": a range to another
+        // version, its dash as main reads it ("až" unspaced or after an en dash, else a
+        // pause) and the other version said as this one.
+        let dash = self.past_space(at);
+        let joining = if self.is_czech() { ["až", "a", "nebo"] } else { ["to", "and", "or"] };
+        let word = next_word(&self.chars[at..]).filter(|word| joining.contains(&word.as_str()));
+        let (mark, to) = match (self.at(dash), word) {
+            (Some(mark @ ('-' | '–' | '—')), _) => (mark, self.past_space(dash + 1)),
+            (_, Some(word)) => {
+                let after = dash + word.chars().count();
+                if self.at(after).is_none_or(|c| !is_space(c)) {
+                    return Some(at);
+                }
+                (' ', after + 1)
+            }
+            _ => return Some(at),
+        };
+        let spaced = dash != at || to != dash + 1;
+        let mut second = vec![];
+        let mut end = to;
+        loop {
+            let (group, group_end) = self.digits(end);
+            if group.is_empty() {
+                return Some(at);
+            }
+            second.push(group);
+            end = group_end;
+            if self.at(end) == Some('.') && self.at(end + 1).is_some_and(|c| c.is_ascii_digit()) {
+                end += 1;
+            } else {
+                break;
+            }
+        }
+        let lone = second.len() == 1 && mark != ' ';
+        if !(second.len() >= 2 || lone) || self.at(end).is_some_and(char::is_alphanumeric) || (spaced && mark == '-' && (dash == at || to == dash + 1)) {
+            return Some(at);
+        }
+        // "Verze 1.10–1.20 kg": an amount after the dash, read on its own path.
+        if self.unit_at(end).is_some() {
+            if mark != ' ' && !(spaced && mark == '-') {
+                self.out.push_str(if self.is_czech() { " až " } else { " to " });
+                return Some(to);
+            }
+            return Some(at);
+        }
+        let joint: String = if mark == ' ' || (spaced && mark == '-') {
+            self.chars[at..to].iter().collect()
+        } else if self.is_czech() {
+            " až ".to_string()
+        } else {
+            " to ".to_string()
+        };
+        let said = self.said_version(&second);
+        self.out.push_str(&joint);
+        self.out.push_str(&said);
+        Some(end)
+    }
+
+    /// A version's groups said with "tečka" or "point" between them.
+    fn said_version(&self, groups: &[String]) -> String {
         let point = if self.is_czech() { " tečka " } else { " point " };
         let words: Vec<String> = groups
             .iter()
@@ -2535,8 +2643,7 @@ impl Reader {
                 }
             })
             .collect();
-        self.out.push_str(&words.join(point));
-        Some(at)
+        words.join(point)
     }
 
     /// A time at `i`: "12:30", "1:05:30", or "7.30" after a word that
@@ -2565,8 +2672,10 @@ impl Reader {
         if dotted {
             let next = self.past_space(minutes_end);
             let unit = self.unit_at(minutes_end).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod."));
-            // "v 0.30 h": hour 0 only where the time is told so.
-            if (hours.starts_with('0') && !czech_clock) || unit || matches!(self.at(next), Some('%' | '‰' | '°')) {
+            // "v 0.30 h", "končí v 0.30": hour 0 only where the time is told so, by its
+            // context or a Czech preposition of time; "won by 0.01 s" is no time.
+            let told = czech_clock || (self.is_czech() && before.as_deref().is_some_and(|word| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&word)));
+            if (hours.starts_with('0') && !told) || unit || matches!(self.at(next), Some('%' | '‰' | '°')) || (self.is_czech() && self.range_measured(minutes_end, before.as_deref() == Some("mezi"))) {
                 return None;
             }
         }
@@ -2626,6 +2735,11 @@ impl Reader {
             || asked
             || before.as_deref().is_some_and(|word| ["o", "kolem", "okolo"].contains(&word));
         let whole_hour = self.language == QuizLanguage::Cs && case.is_some() && minutes == 0 && seconds.is_none() && a_time_of_day;
+        // "za 1:00 hodinu", "Trvá 1:00 hodinu.": the hour in the case its word is written in (BF539).
+        let written_hodinu = hour_word.is_some_and(|(word_end, form)| {
+            form && self.chars[self.past_space(end)..word_end].iter().collect::<String>().to_lowercase() == "hodinu"
+        });
+        let case = if whole_hour && written_hodinu { Some(czech::HourCase::Accusative) } else { case };
         let mut words = match (self.language, case) {
             (QuizLanguage::Cs, Some(case)) if whole_hour => czech::whole_hour(hours, case),
             (QuizLanguage::Cs, _) => czech::time(hours, minutes),
@@ -2662,7 +2776,7 @@ impl Reader {
                 end = start + word.chars().count();
             }
         }
-        Some(self.range(end, None))
+        Some(self.range(end, None, true))
     }
 
     /// The hour's word after a time ending at `at`: the unit "h" or "hod.",
@@ -2711,32 +2825,28 @@ impl Reader {
 
     /// Whether the Czech "H.MM" at `i` is a time of day by what is around it,
     /// with no hour's word: after a label that names a time ("Začátek 19.30",
-    /// "Otevírací doba: 9.00"), by a part of the day ("3.15 odpoledne"), in a
-    /// range to or from another such time ("9.00–12.00"), or the second time
-    /// after "mezi" ("mezi 18.00 a 19.00"). Anywhere else it stays a decimal
-    /// ("Cena 19.30", "Výsledek 1.30").
+    /// "Otevírací doba: 9.00"), by a part of the day ("3.15 odpoledne"), the
+    /// second time after "mezi" ("mezi 18.00 a 19.00"), or in a range to or
+    /// from another such time with a time around it ("Otevřeno 9.00–12.00",
+    /// "od 8.00 - 16.30", an answer to "Kdy?"). Anywhere else it is no time
+    /// ("Cena 19.30", "pH 6.00 - 8.00", "Vstupné 5.00–7.30": BF536).
     fn czech_clock_context(&self, i: usize) -> bool {
         let Some(end) = self.dotted_time_end(i) else { return false };
         // No unit, "%" or "°" after it: "2.50 kg" is no time.
         let unit_after = |at: usize| {
             self.unit_at(at).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod.")) || matches!(self.at(self.past_space(at)), Some('%' | '‰' | '°'))
         };
-        if unit_after(end) {
+        if unit_after(end) || self.measured_at(end) {
             return false;
         }
-        // The words before it, a colon after a label left out.
-        let before: String = self.chars[i.saturating_sub(60)..i].iter().collect();
-        let tokens: Vec<String> = before.split_whitespace().map(|token| token.trim_end_matches(':').to_lowercase()).collect();
-        let spaced = before.ends_with(char::is_whitespace);
-        let last = if spaced { tokens.last().map(String::as_str).unwrap_or_default() } else { "" };
+        let tokens = self.tokens_before(i);
+        let last = if self.chars[..i].last().is_some_and(|c| is_space(*c)) { tokens.last().map(String::as_str).unwrap_or_default() } else { "" };
         let second = tokens.len().checked_sub(2).map(|k| tokens[k].as_str()).unwrap_or_default();
         let a_time = |token: &str| {
             let chars: Vec<char> = token.chars().collect();
-            let reader = Reader { chars: chars.clone(), language: self.language, out: String::new() };
+            let reader = Reader { chars: chars.clone(), language: self.language, answers_when: false, out: String::new() };
             reader.dotted_time_end(0) == Some(chars.len())
         };
-        let label = CZECH_TIME_LABELS.contains(&last) || (last == "doba" && ["otevírací", "provozní", "výdejní", "návštěvní"].contains(&second));
-        let part_of_day = CZECH_PARTS_OF_DAY.contains(&last.trim_end_matches('.')) || next_word(&self.chars[end..]).is_some_and(|word| CZECH_PARTS_OF_DAY.contains(&word.to_lowercase().as_str()));
         // "9.00–12.00", "9.00 - 17.00": a range of two times; this one first ...
         let dash = self.past_space(end);
         // A range of times goes forward from the morning on and starts or ends on a whole
@@ -2750,24 +2860,202 @@ impl Reader {
         };
         let this: String = self.chars[i..end].iter().collect();
         let second_start = self.past_space(dash + 1);
+        // Named a time ("Odpoledne 2.30 - 4.00", "Otevřeno 18.00–2.00"), any range is one;
+        // with only a preposition or a question about it, a range of the day.
+        let range_from = |start: usize, first_end: usize, first: &str, second: &str| {
+            ((first != second && minutes_of(second).is_some_and(|(hours, _)| hours <= 24)) && (self.czech_time_named(start, first_end) || self.after_named_range(start)))
+                || (a_day_range(first, second) && self.czech_time_around(start, first_end))
+        };
         let to = matches!(self.at(dash), Some('-' | '–' | '—'))
             && self.dotted_time_end(second_start).is_some_and(|second_end| {
-                !unit_after(second_end) && a_day_range(&this, &self.chars[second_start..second_end].iter().collect::<String>())
+                !unit_after(second_end) && range_from(i, end, &this, &self.chars[second_start..second_end].iter().collect::<String>())
             });
-        // ... or second.
+        // ... or second, where the first is a time by what is around it: "Otevřeno 9.15 - 17.45".
         let back: Vec<char> = self.chars[i.saturating_sub(12)..i].iter().rev().skip_while(|c| is_space(**c)).copied().collect();
-        // The second is a time where the first is one: "Otevřeno 9.15 - 17.45".
         let from = matches!(back.first(), Some('-' | '–' | '—')) && {
             let spaces = back[1..].iter().take_while(|c| is_space(**c)).count();
             let token: String = back[1 + spaces..].iter().take_while(|c| c.is_ascii_digit() || **c == '.').collect::<String>().chars().rev().collect();
             let skipped = self.chars[..i].iter().rev().take_while(|c| is_space(**c)).count();
             let first_start = i - skipped - 1 - spaces - token.chars().count();
-            a_time(&token) && self.czech_clock_context(first_start)
+            a_time(&token) && range_from(first_start, first_start + token.chars().count(), &token, &this)
         };
         let between = last == "a" && a_time(second) && tokens.len() >= 3 && tokens[tokens.len() - 3] == "mezi";
         // "Verze 1.10–1.20" is a range of versions.
         let versioned = tokens.iter().rev().take(2).any(|token| VERSION_WORDS.contains(&token.as_str()));
-        label || part_of_day || ((to || from) && !versioned) || between
+        // A lone time that answers "Kdy?" or "Kolik je hodin?".
+        let answered = self.answers_when && !self.constant_before(i);
+        self.czech_time_named(i, end) || answered || between || ((to || from) && !versioned) || self.in_list_of_times(i)
+    }
+
+    /// Whether the Czech "H.MM" at `i` follows other times in a list that
+    /// begins with a time named so or after a preposition of time: the later
+    /// times of "Odjezdy: 5.12, 5.42, 6.12" or "V 19.00 večeře, 20.00 kvíz".
+    /// Between two times stand a comma, "a", "nebo" or one word and a comma.
+    fn in_list_of_times(&self, i: usize) -> bool {
+        let mut at = i;
+        for _ in 0..8 {
+            let back = |at: &mut usize, keep: &dyn Fn(char) -> bool| {
+                while *at > 0 && keep(self.chars[*at - 1]) {
+                    *at -= 1;
+                }
+            };
+            back(&mut at, &|c| is_space(c));
+            let word_end = at;
+            back(&mut at, &|c| c.is_alphabetic());
+            let word: String = self.chars[at..word_end].iter().collect::<String>().to_lowercase();
+            let joined = ["a", "nebo", "i"].contains(&word.as_str());
+            if word_end - at > 12 {
+                return false;
+            }
+            back(&mut at, &|c| is_space(c));
+            let comma = at > 0 && self.chars[at - 1] == ',';
+            if comma {
+                at -= 1;
+                back(&mut at, &|c| is_space(c));
+            }
+            if !(comma || joined) || (comma && joined) {
+                return false;
+            }
+            // "V 19.00 večeře, 20.00 kvíz": a word after the time before the comma.
+            if comma && at > 0 && self.chars[at - 1].is_alphabetic() {
+                let label_end = at;
+                back(&mut at, &|c| c.is_alphabetic());
+                if label_end - at > 12 {
+                    return false;
+                }
+                back(&mut at, &|c| is_space(c));
+            }
+            let time_end = at;
+            back(&mut at, &|c| c.is_ascii_digit() || c == '.');
+            if at == time_end || self.dotted_time_end(at) != Some(time_end) {
+                return false;
+            }
+            let preposition = self.chars[..at].last().is_some_and(|c| is_space(*c))
+                && self.tokens_before(at).last().is_some_and(|token| ["v", "ve", "od", "do", "kolem", "okolo"].contains(&token.as_str()));
+            if preposition || self.czech_time_named(at, time_end) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether a range of times named so ends just before `start`, with at
+    /// most a comma and one word between: the second range of "Otevřeno
+    /// 9.00–12.00 a 13.00–17.00" or "Po–Pá 8.00–16.00, So 9.00–12.30".
+    fn after_named_range(&self, start: usize) -> bool {
+        let mut at = start;
+        let back = |at: &mut usize, keep: &dyn Fn(char) -> bool| {
+            while *at > 0 && keep(self.chars[*at - 1]) {
+                *at -= 1;
+            }
+        };
+        back(&mut at, &|c| is_space(c));
+        let word_end = at;
+        back(&mut at, &|c| c.is_alphabetic());
+        if word_end - at > 8 {
+            return false;
+        }
+        back(&mut at, &|c| is_space(c));
+        if at > 0 && self.chars[at - 1] == ',' {
+            at -= 1;
+            back(&mut at, &|c| is_space(c));
+        }
+        let second_end = at;
+        back(&mut at, &|c| c.is_ascii_digit() || c == '.');
+        if at == second_end || self.dotted_time_end(at) != Some(second_end) {
+            return false;
+        }
+        back(&mut at, &|c| is_space(c));
+        if !(at > 0 && matches!(self.chars[at - 1], '-' | '–' | '—')) {
+            return false;
+        }
+        at -= 1;
+        back(&mut at, &|c| is_space(c));
+        let first_end = at;
+        back(&mut at, &|c| c.is_ascii_digit() || c == '.');
+        at < first_end && self.dotted_time_end(at) == Some(first_end) && self.czech_time_named(at, first_end)
+    }
+
+    /// Whether a pí, π, "≈", pH or another constant's word stands just before
+    /// `i`, so a Czech "3.14" there is a decimal ("Pí je 3.142", "pH 7.40").
+    fn constant_before(&self, i: usize) -> bool {
+        let before: String = self.chars[i.saturating_sub(60)..i].iter().collect::<String>().to_lowercase();
+        before.split_whitespace().rev().take(5).any(|word| {
+            let word = word.trim_matches(|c: char| !c.is_alphabetic() && c != '≈');
+            ["pí", "π", "≈", "konstanta", "konstanty", "eulerovo", "ludolfovo", "řez", "řezu", "odmocnina", "odmocniny", "ph", "zrychlení"].contains(&word) || word.contains('π')
+        }) || before.trim_end().ends_with('≈')
+    }
+
+    /// Whether a Czech `whole` "." `digits` at `i`, ending at `after`, is
+    /// written as a clock writes a time ("19.30": an hour to 24, two digits
+    /// of minutes below 60) and nothing makes it a number: no unit, "%" or
+    /// "°" after it and no constant's word before it. Outside a time's
+    /// context such a number is read as main reads it, never "celých"
+    /// (BF537): "Program: 9.00 snídaně", "Cena 19.30".
+    fn clock_shaped(&self, whole: &str, digits: &str, after: usize, i: usize) -> bool {
+        let hours = whole.len() <= 2 && whole.parse::<u32>().is_ok_and(|hours| hours <= 24);
+        let minutes = digits.len() == 2 && digits.parse::<u32>().is_ok_and(|minutes| minutes < 60);
+        let currency = matches!(self.chars[..i].last(), Some('$' | '£' | '€' | '¥'));
+        let number = currency || self.unit_at(after).is_some() || self.measured_at(after) || self.range_measured(after, self.tokens_before(i).last().is_some_and(|word| word == "mezi")) || self.constant_before(i);
+        hours && minutes && !number && self.at(after).is_none_or(|c| !c.is_alphanumeric())
+    }
+
+    /// Whether a unit, "%", "°" or a word of a measure ("1.35 sekundy",
+    /// "4.50 bodu") follows a number that ends at `at`.
+    fn measured_at(&self, at: usize) -> bool {
+        const MEASURES: &[&str] = &["sekund", "vteřin", "minut", "metr", "centimetr", "kilometr", "gram", "kilogram", "litr", "procent", "bod", "korun", "eur", "dolar", "liber", "stup"];
+        self.unit_at(at).is_some_and(|(unit, _)| !matches!(unit.symbol, "h" | "hod."))
+            || matches!(self.at(self.past_space(at)), Some('%' | '‰' | '°'))
+            || next_word(&self.chars[at..]).is_some_and(|word| MEASURES.iter().any(|stem| word.to_lowercase().starts_with(stem)))
+    }
+
+    /// Whether a dash (or, `joined`, "a") and a decimal follow `after` and
+    /// a measure follows that ("5.00 - 6.00 kg", "mezi 2.00 a 3.00 kg"), so
+    /// both numbers are amounts.
+    fn range_measured(&self, after: usize, joined: bool) -> bool {
+        let dash = self.past_space(after);
+        let next = match self.at(dash) {
+            Some('-' | '–' | '—' | '−') => dash + 1,
+            Some('a') if joined && self.at(dash + 1).is_some_and(is_space) => dash + 1,
+            _ => return false,
+        };
+        let (whole, whole_end) = self.digits(self.past_space(next));
+        if whole.is_empty() || self.at(whole_end) != Some('.') {
+            return false;
+        }
+        let (digits, end) = self.digits(whole_end + 1);
+        !digits.is_empty() && self.measured_at(end)
+    }
+
+    /// The words before `i` in small letters, a colon after a label left out.
+    fn tokens_before(&self, i: usize) -> Vec<String> {
+        let before: String = self.chars[i.saturating_sub(60)..i].iter().collect();
+        before.split_whitespace().map(|token| token.trim_end_matches(':').to_lowercase()).collect()
+    }
+
+    /// Whether the Czech "H.MM" from `i` to `end` is named a time by a word
+    /// next to it: a label before it ("Začátek 19.30", "Otevírací doba:
+    /// 9.00") or a part of the day by it ("3.15 odpoledne", "večer 7.30").
+    fn czech_time_named(&self, i: usize, end: usize) -> bool {
+        let tokens = self.tokens_before(i);
+        let spaced = self.chars[..i].last().is_some_and(|c| is_space(*c));
+        let last = if spaced { tokens.last().map(String::as_str).unwrap_or_default() } else { "" };
+        let second = tokens.len().checked_sub(2).map(|k| tokens[k].as_str()).unwrap_or_default();
+        let label = CZECH_TIME_LABELS.contains(&last) || (last == "doba" && ["otevírací", "provozní", "výdejní", "návštěvní"].contains(&second));
+        let part_of_day = CZECH_PARTS_OF_DAY.contains(&last.trim_end_matches('.'))
+            || next_word(&self.chars[end..]).is_some_and(|word| CZECH_PARTS_OF_DAY.contains(&word.to_lowercase().as_str()));
+        label || part_of_day
+    }
+
+    /// Whether a time is around the Czech "H.MM" from `i` to `end`, so a
+    /// range from it is one of times of day (BF536): a label or a part of
+    /// the day (`czech_time_named`), a preposition of time before it ("od
+    /// 8.00 - 16.30"), or the text answers a question that asks when.
+    fn czech_time_around(&self, i: usize, end: usize) -> bool {
+        let spaced = self.chars[..i].last().is_some_and(|c| is_space(*c));
+        let preposition = spaced
+            && self.tokens_before(i).last().is_some_and(|token| ["v", "ve", "od", "do", "kolem", "okolo", "před", "po"].contains(&token.as_str()));
+        self.answers_when || preposition || self.czech_time_named(i, end)
     }
 
     /// An ordinal: a Czech number with a dot before a word in small letters
