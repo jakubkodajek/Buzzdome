@@ -79,6 +79,8 @@ before calling a change done.
 
 ## Where things live
 
+- `README.md` (English) and `README.cs.md` (Czech) say the same thing:
+  change them together.
 - `docs/architecture.md`: the architecture in one page: the three layers,
   the module list, the invariants and where to change what. Read it before
   any non-trivial change.

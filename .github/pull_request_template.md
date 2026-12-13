@@ -1,5 +1,5 @@
 ## What and why
-<!-- What changes and why. Link the spec ID or `docs/reference/features.csv` row. -->
+<!-- What changes and why. Link the spec ID or `docs/features.csv` row. -->
 
 ## How it was verified
 <!-- Paste the output. "Tests pass" without output is not evidence. -->
