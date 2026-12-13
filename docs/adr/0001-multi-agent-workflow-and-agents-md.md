@@ -17,7 +17,7 @@ from editing generated bindings or pushing a release tag.
    other tools (Codex, Copilot) only get a pointer.
 2. **Adopt `dev_template`'s workflow, tailored** - one canonical `AGENTS.md`,
    subagents with separate duties, find-verify-rank reviews, hooks, project
-   memory in `memory/`; costs more tokens per feature.
+   memory in `docs/memory/`; costs more tokens per feature.
 
 ## Decision
 Option 2. `AGENTS.md` holds the shared instructions (moved from `CLAUDE.md`
@@ -38,6 +38,14 @@ workflow agents follow.
   fixes use `/review` once. Generated copies must be re-synced (CI checks).
 - Follow-ups: Jakub sets this ADR to Accepted or rejects it; optional Claude
   review on PRs needs the `ENABLE_CLAUDE_REVIEW` variable and an API key.
+
+## Update 2026-12-13
+The generated Codex and Copilot copies (`.codex/`, `.agents/`,
+`.github/agents/`, `.github/copilot-instructions.md`) and
+`scripts/sync_agents.py` were removed, as only Claude Code is used, and so
+were the optional Claude review and `@claude` workflows, which were never
+turned on.
+`AGENTS.md` stays the shared instructions file for any tool.
 
 ## Sources
 - OpenAI Codex, AGENTS.md: https://developers.openai.com/codex/guides/agents-md

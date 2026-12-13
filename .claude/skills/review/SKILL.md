@@ -14,7 +14,7 @@ Target: $ARGUMENTS (if empty: `git diff --merge-base origin/main`).
    formats (`crates/quiz-file`, `crates/quiz-ai`), UI (`app/src`), tests, CI/config, docs.
 2. **Find (parallel).** In one message launch: `code-reviewer`, `bug-hunter`, plus
    `security-reviewer` and/or `ux-ui-reviewer` if relevant files changed. Give each
-   the slug, the diff range, and `REVIEW.md`.
+   the slug, the diff range, and `docs/review-guide.md`.
 3. **Verify.** Launch `verifier` on all findings files.
 4. **Rank & report.** Present only CONFIRMED and PLAUSIBLE findings, most severe
    first, each with `file:line`, failure scenario and suggested fix. State how many

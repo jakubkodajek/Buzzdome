@@ -2,7 +2,7 @@
 
 How the AI agents working on Buzzdome divide work, hand it off and check each
 other. The design follows published practice from Anthropic, OpenAI and
-GitHub; the sources are in [`agent-research.md`](agent-research.md). It came
+GitHub; the sources are listed in ADR-0001. It came
 from Jakub's `dev_template` and is tailored here to a live-show desktop app
 (ADR-0001).
 
@@ -32,7 +32,7 @@ from Jakub's `dev_template` and is tailored here to a live-show desktop app
    Buzzdome most invariants already have a test: the window capabilities, the
    journal contract, stale bindings, `controls` against `apply`, the soak and
    crash drills.
-7. **One feature per session, state on disk.** Progress lives in `memory/`
+7. **One feature per session, state on disk.** Progress lives in `docs/memory/`
    and git so a fresh session can resume
    (https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents).
 8. **The hardware is Jakub's.** No agent can press a real buzzer. Hardware
@@ -43,15 +43,15 @@ from Jakub's `dev_template` and is tailored here to a live-show desktop app
 
 | Agent | Writes to | Model | Purpose | Follows |
 | --- | --- | --- | --- | --- |
-| `planner` | `.work/`, `docs/adr/` | opus | Plan, acceptance criteria, test plan, risks, ADR draft | spec, `replica/recon.md`, `docs/architecture.md` |
+| `planner` | `.work/`, `docs/adr/` | opus | Plan, acceptance criteria, test plan, risks, ADR draft | spec, `docs/reference/recon.md`, `docs/architecture.md` |
 | `test-engineer` | test code only | sonnet | Failing tests first, regression tests for confirmed bugs | `.claude/rules/testing.md` |
 | `implementer` | code | sonnet | Make tests pass, fix CONFIRMED findings, commit | the `buzzdome-*` skill of each layer |
-| `code-reviewer` | `.work/` (findings) | sonnet | Correctness, invariants, test quality | `REVIEW.md` |
-| `security-reviewer` | `.work/` (findings) | sonnet | Files and ZIPs, IPC, child processes, MCP roots, updates, CI | `REVIEW.md` |
+| `code-reviewer` | `.work/` (findings) | sonnet | Correctness, invariants, test quality | `docs/review-guide.md` |
+| `security-reviewer` | `.work/` (findings) | sonnet | Files and ZIPs, IPC, child processes, MCP roots, updates, CI | `docs/review-guide.md` |
 | `ux-ui-reviewer` | `.work/` (findings) | sonnet | The windows in the browser preview: show flow, projector readability, layout, copy | `buzzdome-ui-change`, `buzzdome-layout` |
 | `bug-hunter` | `.work/` (repros) | sonnet | Odd command orders, crashes mid-show, malformed files, press storms | `show-sim`, crash drills, fake receiver |
 | `verifier` | `.work/` | opus | Confirm or reject every finding, dedupe, rank | the code |
-| `docs-keeper` | `memory/`, `docs/`, `replica/features.csv` | haiku | Progress log, lessons, feature status | `memory/README.md` |
+| `docs-keeper` | `docs/memory/`, `docs/`, `docs/reference/features.csv` | haiku | Progress log, lessons, feature status | `docs/memory/README.md` |
 
 Model choices are defaults: stronger models where judgment matters
 (planning, verification), cheaper ones for routine work. Change `model:` per
@@ -80,9 +80,7 @@ flowchart TD
 `*` only when the diff touches files, processes, IPC, updates, dependencies
 or CI (security), or `app/src` (UX).
 
-CI runs the same checks again (`.github/workflows/build.yml`), and an
-optional independent AI review can run on the PR
-(`.github/workflows/claude-review.yml`, off until enabled). Agents never
+CI runs the same checks again (`.github/workflows/build.yml`). Agents never
 approve their own work. They merge a PR or raise the version only after
 Jakub's explicit consent, and never push a `v*` tag: a tag publishes a
 release to every installed app (`AGENTS.md`, Rules; `docs/releasing.md`).
@@ -118,7 +116,7 @@ that apply and `/review` once.
 | `verified-findings.md` | verifier | implementer, test-engineer, Jakub |
 
 `.work/` is gitignored scratch space. Anything worth keeping goes to
-`memory/` or `docs/` through `docs-keeper`.
+`docs/memory/` or `docs/` through `docs-keeper`.
 
 ## Handoff report
 
@@ -139,7 +137,7 @@ the whole transcript:
 
 ```yaml
 - id: CR-1                # CR | SEC | UX | BUG | VER
-  severity: critical      # critical | major | minor | nit (see REVIEW.md)
+  severity: critical      # critical | major | minor | nit (see docs/review-guide.md)
   confidence: high        # high | medium | low
   location: crates/quiz-core/src/game.rs:42
   problem: One sentence.
@@ -149,20 +147,11 @@ the whole transcript:
   verdict_reason: ...
 ```
 
-## Cross-tool mapping
+## Other tools
 
-| Concept | Claude Code | OpenAI Codex | GitHub Copilot |
-| --- | --- | --- | --- |
-| Project instructions | `CLAUDE.md` (imports `AGENTS.md`) | `AGENTS.md` | `AGENTS.md`, `.github/copilot-instructions.md` |
-| Subagents | `.claude/agents/*.md` (source) | `.codex/agents/*.toml` (generated) | `.github/agents/*.agent.md` (generated) |
-| Skills | `.claude/skills/*/SKILL.md` (source) | `.agents/skills/` (generated) | - |
-| Path rules | `.claude/rules/*.md` | - | - |
-| Guardrails | `.claude/settings.json` hooks | sandbox / approval policy | repository rulesets |
-
-Edit only the sources and run `python3 scripts/sync_agents.py`;
-`.github/workflows/agents.yml` fails if generated files are stale. The
-generated copies carry no `tools:` limits, so Codex and Copilot rely on their
-own sandbox and approval settings.
+`AGENTS.md` is the shared instructions file that Codex, Copilot, Cursor and
+Gemini read. The subagents, skills, path rules and hooks are Claude Code's
+(`.claude/`); other tools can read a skill's `SKILL.md` as a plain checklist.
 
 ## Tools
 

@@ -122,7 +122,7 @@ def check_git(words: list[str]) -> None:
     elif sub == "add":
         if "--force" in args or "f" in short_flags(args):
             block("force-adding ignored files (the reference manual copies must never be committed)")
-        if any(a.lstrip("./").startswith(("replica/sources", "replica/screens", "replica/captures")) for a in args):
+        if any(a.lstrip("./").startswith(("docs/reference/sources", "docs/reference/screens", "docs/reference/captures")) for a in args):
             block("adding the reference manual copies or captures (clean room)")
 
 

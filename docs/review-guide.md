@@ -1,4 +1,4 @@
-# REVIEW.md
+# Review guide
 
 Guidance for automated and human reviewers of Buzzdome. Read by Claude Code
 Review, the `/review` skill and the reviewer subagents. The invariants are

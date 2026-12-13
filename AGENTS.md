@@ -2,8 +2,7 @@
 
 Canonical instructions for every AI coding agent working in this repository
 (Claude Code, OpenAI Codex, GitHub Copilot, Cursor, Gemini, ...).
-`CLAUDE.md` imports this file and adds only Claude-specific notes;
-`.github/copilot-instructions.md` points here. Edit this file, not copies.
+`CLAUDE.md` imports this file and adds only Claude-specific notes.
 
 A desktop quiz and game-show app for Jakub's own non-profit events, played with
 wireless hardware buzzers. It replaces Windows-only desktop game-show software;
@@ -14,7 +13,7 @@ affiliated with it. Goal: behave like the reference app for the formats we use.
 
 Scope changed on 2026-10-05 from a browser app with phones to a desktop app
 with hardware buzzers. Target: first live event in
-November 2026. What the app does: `replica/features.csv` (`clone` column)
+November 2026. What the app does: `docs/reference/features.csv` (`clone` column)
 and the status of each spec ID in `docs/specification.md`.
 
 ## Product shape
@@ -70,7 +69,7 @@ on `PATH` first (macOS dev machine).
 | the app as an AI app's MCP server (no window; folder and instructions from `ai.json` in the app's data) | `target/debug/buzzdome --mcp` (`docs/ai-assistants.md`) |
 | receiver probe (no app) | `cargo run -p buzzers --example hid-monitor [-- VID:PID]` |
 | build installer | `cd app && npm run tauri build` (each OS builds its own installer) |
-| agent files in sync (after editing `.claude/agents` or `.claude/skills`) | `python3 scripts/sync_agents.py` (`--check` in CI) |
+| agent config check (settings JSON, hook tests) | `make agents` |
 
 `make setup`, `make lint`, `make test`, `make check`, `make e2e`, `make dev`,
 `make preview`, `make soak` and `make layout` (`Makefile`) run the same
@@ -157,8 +156,8 @@ UI conventions (keep one way of doing each thing):
 
 - `docs/architecture.md`: the architecture in one page, its invariants
   and where to change what. Read it before any non-trivial change.
-- `memory/`: durable project memory shared by people and agents
-  (`memory/README.md`): `project-context.md` (goals, users, constraints,
+- `docs/memory/`: durable project memory shared by people and agents
+  (`docs/memory/README.md`): `project-context.md` (goals, users, constraints,
   glossary), `lessons-learned.md`, `progress.md` (session log).
   Decisions are ADRs in `docs/adr/` and the specification.
 - `.claude/skills/`: one folder each with a `SKILL.md`. Agents that do not
@@ -182,17 +181,17 @@ UI conventions (keep one way of doing each thing):
   checklist for the real receiver. `docs/releasing.md`: how versions are
   released and how installed apps update. Jakub keeps a copy of the reference manual
   in `docs/` locally; it is gitignored and must never be committed.
-- `replica/recon.md`: screens (S01..S42), flows (F01..F10), components, data model and
+- `docs/reference/recon.md`: screens (S01..S42), flows (F01..F10), components, data model and
   scoring rules of the reference app. Read it before designing or building a feature.
   Its phone, PIN/QR and cloud parts are out of scope now.
-- `replica/features.csv`: feature matrix with must / should / could. Set the `clone`
+- `docs/reference/features.csv`: feature matrix with must / should / could. Set the `clone`
   column to `yes` or `partial` as features land.
-- `replica/hardware.md`: what is known about the buzzers and receiver, and the plan
+- `docs/reference/hardware.md`: what is known about the buzzers and receiver, and the plan
   to get their protocol. Read it before touching buzzer code.
-- `replica/sources/manual-v8.5/` and `manual-v6.5/`: the reference manuals as Markdown,
+- `docs/reference/sources/manual-v8.5/` and `manual-v6.5/`: the reference manuals as Markdown,
   one file per section, with `index.md`. Page markers equal printed page numbers.
   Gitignored. Search these instead of the PDFs.
-- `replica/screens/`: manual page renders of key screens, by screen ID. Gitignored.
+- `docs/reference/screens/`: manual page renders of key screens, by screen ID. Gitignored.
 
 ## Rules
 
@@ -208,7 +207,7 @@ UI conventions (keep one way of doing each thing):
 - Never commit the reference manual copies or any vendor SDK file. The
   manual copies are every path `.gitignore` lists for it: the `docs/`
   subfolders except our `docs/adr/`, `docs/index.md`, `docs/solo.md`, `docs/tips-and-tricks.md`,
-  `replica/sources/` and `replica/screens/`. They are not our docs; never
+  `docs/reference/sources/` and `docs/reference/screens/`. They are not our docs; never
   quote them into ours (`.claude/hooks/protect_files.py` refuses edits there).
 - No trademarked names in the product or UI: not QuizXpress, Jeopardy!, Who Wants to
   Be a Millionaire?, Family Feud or Wheel of Fortune. Use generic names
@@ -246,7 +245,7 @@ The full protocol is `docs/agent-workflow.md`. In short:
    a plan in `.work/<task-slug>/plan.md` (gitignored) with acceptance
    criteria that a test or command can check.
 2. **One feature at a time.** Take one request (a spec ID or a
-   `replica/features.csv` row), finish and verify it before starting another.
+   `docs/reference/features.csv` row), finish and verify it before starting another.
 3. **Evidence over assertion.** Done means `make check` (or the
    `buzzdome-verify` checks that apply) passed and the output was shown.
    Screen changes also need a look in the browser preview; layout or CSS
@@ -260,9 +259,9 @@ The full protocol is `docs/agent-workflow.md`. In short:
    tags follow the merging rule in Rules: only with Jakub's consent, and
    never a tag.
 6. **Update memory before you stop** (`/handoff`): an entry in
-   `memory/progress.md`, new decisions as an ADR in `docs/adr/`, repeated
-   mistakes in `memory/lessons-learned.md`, and `replica/features.csv` and
+   `docs/memory/progress.md`, new decisions as an ADR in `docs/adr/`, repeated
+   mistakes in `docs/memory/lessons-learned.md`, and `docs/reference/features.csv` and
    the spec status where a feature landed.
 7. **Small commits** with Conventional Commit prefixes (`feat:`, `fix:`,
    `test:`, `docs:`, `refactor:`, `chore:`). PRs fill in
-   `.github/pull_request_template.md`; reviewers follow `REVIEW.md`.
+   `.github/pull_request_template.md`; reviewers follow `docs/review-guide.md`.

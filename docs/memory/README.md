@@ -2,7 +2,7 @@
 
 Durable, version-controlled memory shared by humans and every AI agent. Agents start
 each session with an empty context; this folder is how knowledge survives between
-sessions, tools (Claude Code, Codex, Copilot) and people.
+sessions, tools and people.
 
 | File | What goes in | Who writes | Loaded |
 | --- | --- | --- | --- |
@@ -20,4 +20,4 @@ sessions, tools (Claude Code, Codex, Copilot) and people.
   frontmatter, procedures belong in skills.
 - Never store secrets or personal data here.
 - Nothing here copies a fact that has a home elsewhere: decisions are ADRs in
-  `docs/adr/` and the spec, what is built is `replica/features.csv`.
+  `docs/adr/` and the spec, what is built is `docs/reference/features.csv`.

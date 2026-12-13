@@ -4,7 +4,7 @@ Research notes, last updated 2026-10-21. Nothing here is verified on real
 hardware yet. The driver built from these notes is described in
 `docs/design.md`; the test plan for the real receiver is
 `docs/hardware-test.md`. Section numbers point into the v8.5 manual
-(`replica/sources/manual-v8.5/`).
+(`docs/reference/sources/manual-v8.5/`).
 
 ## What the events use
 
@@ -120,7 +120,7 @@ Enjoy Tech replied to Jakub's email:
    QuizXpress (Wireshark + USBPcap) and decode the serial frames inside the HID
    reports: connect, every button on two or three buzzers, a fastest-finger
    race, each light state, RGB colours, battery test, programming an ID.
-   Captures go in `replica/captures/` (gitignored).
+   Captures go in `docs/reference/captures/` (gitignored).
 4. **Spike in Rust.** Done: `cargo run -p buzzers --example hid-monitor`
    prints raw reports with timestamps, and the app's Receiver tab records and
    exports them. Lights follow once the protocol is known.
@@ -158,7 +158,7 @@ repository, and the decompiled tools stay unread.
 
 | source | URL |
 | --- | --- |
-| QuizXpress manual 8.5, §4.1, §5.1, §8.1, Appendix A | `replica/sources/manual-v8.5/` |
+| QuizXpress manual 8.5, §4.1, §5.1, §8.1, Appendix A | `docs/reference/sources/manual-v8.5/` |
 | QuizXpress game show buzzers page | https://www.quizxpress.com/game-show-buzzers/ |
 | QuizXpress FAQ (receiver LEDs, 2.4 GHz) | https://www.quizxpress.com/faq/ |
 | QuizXpress shop: USB-HID cable for receiver | https://www.quizxpress.com/products/usb-hid-cable-for-quizxpress-receiver/ |

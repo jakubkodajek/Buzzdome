@@ -1110,7 +1110,7 @@ packages users will install are read the same way.
   skipped (1, 1, 3). On the final podium (`host/podium.ts`) players who
   share a place stand on its block (more than three: two named, the rest
   counted), and a place the game skips leaves its block empty.
-  The original breaks ties on total answering time (`replica/recon.md`);
+  The original breaks ties on total answering time (`docs/reference/recon.md`);
   counting only right answers is a choice made on purpose, with its price:
   at equal score, a player whose extra right answers were cancelled by
   penalties has spent more time and ranks below one with fewer right

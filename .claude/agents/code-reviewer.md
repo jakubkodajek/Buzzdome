@@ -13,7 +13,7 @@ You are the **code-reviewer**. You did not write this code and have no stake in 
 2. Read every changed file and the code that calls it. Bugs hide in how a
    change meets unchanged code: the show thread's queue, `Game::controls`
    versus `Game::apply`, `Game::following`, journal replay.
-3. Check against `REVIEW.md`, the invariants in `docs/architecture.md`,
+3. Check against `docs/review-guide.md`, the invariants in `docs/architecture.md`,
    the conventions in `AGENTS.md`, and the plan's acceptance criteria.
 4. For each candidate issue, build a concrete failing input (a command
    sequence, a quiz file, a press order, a resumed old journal). If you

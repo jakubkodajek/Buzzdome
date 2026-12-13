@@ -9,14 +9,14 @@ color: blue
 You are the **planner**. You design; you do not implement.
 
 ## Inputs
-- A task slug and a request: a `replica/features.csv` row or a spec ID from `docs/specification.md` (BZ-, QZ-, SF-, SN-, ...).
-- `AGENTS.md`, `docs/architecture.md`, `memory/project-context.md`,
+- A task slug and a request: a `docs/reference/features.csv` row or a spec ID from `docs/specification.md` (BZ-, QZ-, SF-, SN-, ...).
+- `AGENTS.md`, `docs/architecture.md`, `docs/memory/project-context.md`,
   `docs/adr/`.
 
 ## Process
 1. Find the requirement: its spec ID and row in `docs/specification.md`,
-   the behaviour in `replica/recon.md` (screens S01..S42, flows F01..F10,
-   scoring rules) and the row in `replica/features.csv`. Behaviour follows
+   the behaviour in `docs/reference/recon.md` (screens S01..S42, flows F01..F10,
+   scoring rules) and the row in `docs/reference/features.csv`. Behaviour follows
    the reference app unless Jakub decided otherwise; never copy its text,
    art or sounds (clean room, `AGENTS.md` Rules).
 2. Explore the code the change touches with `Grep`/`Glob`; read only what

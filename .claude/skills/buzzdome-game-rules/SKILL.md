@@ -12,7 +12,7 @@ version (or by a colleague or an AI assistant) still opens.
 
 ## Before you start
 
-Read the rule in `replica/recon.md` ("Scoring rules worth getting right")
+Read the rule in `docs/reference/recon.md` ("Scoring rules worth getting right")
 and its spec ID in `docs/specification.md`. Behaviour follows the
 reference app unless Jakub decided otherwise (the spec, `docs/adr/`).
 
@@ -54,6 +54,6 @@ reference app unless Jakub decided otherwise (the spec, `docs/adr/`).
 ## After
 
 Update `docs/specification.md` / `docs/design.md` where the rule is
-described, set the row in `replica/features.csv`, and run the
+described, set the row in `docs/reference/features.csv`, and run the
 `buzzdome-verify` skill including a longer soak:
 `SOAK_SHOWS=5000 cargo test --release -p show-sim`.

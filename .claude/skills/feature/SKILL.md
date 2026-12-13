@@ -14,7 +14,7 @@ Full protocol and the handoff report format: `docs/agent-workflow.md`.
 
 ## 0. Set up
 - Pick a short kebab-case `<task-slug>`. Create `.work/<task-slug>/`.
-- Note the task's spec ID (`docs/specification.md`) and its `replica/features.csv`
+- Note the task's spec ID (`docs/specification.md`) and its `docs/reference/features.csv`
   row, if it has them.
 - Create a branch: `git switch -c feat/<task-slug>` (cloud sessions use the branch
   they were given).

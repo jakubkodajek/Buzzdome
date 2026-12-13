@@ -22,7 +22,7 @@ details live in `AGENTS.md`, `docs/architecture.md` and `docs/design.md`.
   updates from signed GitHub releases.
 - **Out (now):** phones, PIN/QR joining, cloud, any network or server during
   a show; plugins and theme packages wait until after the first event.
-- **Open work:** the feature matrix `replica/features.csv` and the spec
+- **Open work:** the feature matrix `docs/reference/features.csv` and the spec
   status in `docs/specification.md`.
 
 ## Constraints

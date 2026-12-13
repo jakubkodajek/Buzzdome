@@ -13,8 +13,7 @@
       "Bash(npm test)",
       "Bash(git status *)",
       "Bash(git diff *)",
-      "Bash(git log *)",
-      "Bash(python3 scripts/sync_agents.py *)"
+      "Bash(git log *)"
     ],
     "deny": [
       "Read(./.env)",

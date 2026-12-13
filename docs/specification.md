@@ -13,7 +13,7 @@ or **planned**.
 A desktop quiz and game-show app for live events: questions on a projector,
 players answering with wireless buzzers, the quizmaster in control from a
 laptop. It should behave almost identically to the reference app
-(QuizXpress 8.5, see [`replica/recon.md`](../replica/recon.md)) for the
+(QuizXpress 8.5, see [`docs/reference/recon.md`](reference/recon.md)) for the
 formats we use, so that a quizmaster who knows the reference app can run a
 show without training.
 
@@ -28,7 +28,7 @@ Later, users can add their own **plugins** (section 6) and their own
 formats are specified here so that a colleague can start preparing them.
 
 Out of scope: phones as keypads, cloud services, the reference app's content
-subscriptions (see `replica/recon.md`, "Out of scope").
+subscriptions (see `docs/reference/recon.md`, "Out of scope").
 
 ## 2. Product shape
 
@@ -41,7 +41,7 @@ subscriptions (see `replica/recon.md`, "Out of scope").
   show.
 
 Feature-level parity is tracked row by row in
-[`replica/features.csv`](../replica/features.csv) (`clone` column).
+[`docs/reference/features.csv`](reference/features.csv) (`clone` column).
 
 ## 3. Platforms and installation
 
@@ -67,7 +67,7 @@ radio to a receiver; in a fastest-finger question players buzz in with the
 answer buttons where the question has answers A to D, else with the big
 button (BZ-19); the receiver connects to the computer through a
 "USB-HID cable" (USB on one end, RJ45 on the other). Details and sources are
-in [`replica/hardware.md`](../replica/hardware.md).
+in [`docs/reference/hardware.md`](reference/hardware.md).
 
 The manufacturer (Enjoy Tech) answered Jakub's email in October 2026:
 
@@ -119,7 +119,7 @@ fixed.
 | BZ-8 | Diagnostics: the Director shows live presses and the raw reports (hex) with what they decoded to, and exports the raw log to a text file that can be sent to a developer. | done |
 | BZ-9 | A command-line monitor (`hid-monitor`) lists devices and prints raw reports with timestamps, without the app. | done |
 | BZ-10 | Lights follow the game: ready, answered, waiting its turn, locked out, answering (first to buzz), correct, wrong (table 4.3). Dome buzzers use their fixed colours; RGB buzzers use the colours the quizmaster picked (BZ-22), by default those of table 4.3. | done for the 303S, in the colours of table 4.3, checked on the hardware on 2026-10-25 (white and dim white told apart at arm's length); every buzzer goes dark when a show begins or ends; dome buzzers are not driven |
-| BZ-11 | Up to 100 dome buzzers or 64 RGB buzzers on one receiver (the receiver's own limits, see `replica/hardware.md`). Up to about 50 are used at our events. | to verify on hardware |
+| BZ-11 | Up to 100 dome buzzers or 64 RGB buzzers on one receiver (the receiver's own limits, see `docs/reference/hardware.md`). Up to about 50 are used at our events. | to verify on hardware |
 | BZ-12 | Keyboard and on-screen virtual buzzers work at the same time as the receiver, so a missing buzzer can be replaced mid-show. | done |
 | BZ-13 | If another program (for example the vendor's software) holds the receiver, the error says so. | done |
 | BZ-14 | Battery level of each buzzer, shown in the buzzer test view. | not possible with the 303S: its SDK has no battery level, and in the hardware test of 2026-10-25 no press or other message carried one |

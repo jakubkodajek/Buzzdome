@@ -3,10 +3,10 @@ CLAUDE.local.md
 .claude/settings.local.json
 
 # Reference material from the original app: copyrighted, never committed or shipped
-replica/sources/
-replica/screens/
+docs/reference/sources/
+docs/reference/screens/
 # USB captures of the original software talking to the buzzer receiver
-replica/captures/
+docs/reference/captures/
 
 # Environment
 .env

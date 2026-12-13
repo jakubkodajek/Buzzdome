@@ -9,17 +9,17 @@ Target platform of the clone: web (browser on any OS), no install for anyone.
 Date: 2026-10-05
 
 Every fact below comes from the sources table. Section numbers like `§5.7.2`
-point into the v8.5 manual (`replica/sources/user-manual-v8.5.pdf`; PDF page
+point into the v8.5 manual (`docs/reference/sources/user-manual-v8.5.pdf`; PDF page
 numbers equal the printed page numbers). Page renders of the key screens are
-in `replica/screens/`, named by screen ID. Descriptions are paraphrased. Nothing here (text,
+in `docs/reference/screens/`, named by screen ID. Descriptions are paraphrased. Nothing here (text,
 screenshots, sounds, skins, names) may be copied into the app.
 
 ## Sources
 
 | # | source | URL | notes |
 | --- | --- | --- | --- |
-| 1 | User manual 8.5 (254 pp., July 2025) | provided by the user, local copy in `replica/sources/user-manual-v8.5.pdf`; Markdown per chapter in `replica/sources/manual-v8.5/` | primary source, chapters 3 to 5 read in full |
-| 2 | User manual 6.5 (169 pp., Sept 2023) | https://www.quizxpress.com/wp-content/uploads/2020/06/User-Manual-QuizXpress-6.pdf | older; local copy in `replica/sources/`, not read in detail |
+| 1 | User manual 8.5 (254 pp., July 2025) | provided by the user, local copy in `docs/reference/sources/user-manual-v8.5.pdf`; Markdown per chapter in `docs/reference/sources/manual-v8.5/` | primary source, chapters 3 to 5 read in full |
+| 2 | User manual 6.5 (169 pp., Sept 2023) | https://www.quizxpress.com/wp-content/uploads/2020/06/User-Manual-QuizXpress-6.pdf | older; local copy in `docs/reference/sources/`, not read in detail |
 | 3 | Quick start guide | https://www.quizxpress.com/howto/quick-start-guide/ | first-run flow, keyboard keys, Director app pairing |
 | 4 | "How it works" page | https://www.quizxpress.com/game-show-software-how-it-works/ | module overview, "up to 5000 players" claim |
 | 5 | YouTube channel Game Show Crew | https://www.youtube.com/@GameShowCrew | not reviewed yet; best source for real click-by-click flows |
@@ -487,4 +487,4 @@ Screens 42 (original), flows 10, entities 11. Hard parts:
 Size: the full original is XL. The must-have slice (form-based editor,
 everyone-answers and fastest-finger questions, phones, Director, scores) is
 M. (This sizing predates the 2026-10-05 move to a desktop app with
-hardware buzzers; what is built is in `replica/features.csv`.)
+hardware buzzers; what is built is in `docs/reference/features.csv`.)
