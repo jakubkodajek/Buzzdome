@@ -6,14 +6,20 @@
       "Bash(make test)",
       "Bash(make check)",
       "Bash(make agents)",
+      "Bash(make layout)",
       "Bash(cargo test *)",
       "Bash(cargo clippy *)",
       "Bash(npm run lint)",
       "Bash(npm run build)",
       "Bash(npm test)",
+      "Bash(npx vitest run *)",
+      "Bash(python3 .claude/hooks/test_hooks.py)",
       "Bash(git status *)",
       "Bash(git diff *)",
-      "Bash(git log *)"
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git blame *)",
+      "Bash(git merge-base *)"
     ],
     "deny": [
       "Read(./.env)",

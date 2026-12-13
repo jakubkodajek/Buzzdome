@@ -6,6 +6,10 @@ Exits 2 (block, stderr shown to the agent) for such a path. The path is
 normalised against the project folder first, so `./` and `..` do not get
 around it. Writes through Bash (`sed -i`, `>`) are not seen here; CI's
 bindings check and `.gitignore` are the real guards.
+
+`--only <folder>...` adds a second check for the read-only subagents
+(reviewers, verifier, planner; set in their frontmatter): inside the project
+they may write only under the folders named, such as `.work/`.
 """
 
 from __future__ import annotations
@@ -54,6 +58,21 @@ def main() -> None:
     for patterns, reason in RULES:
         if any(fnmatch.fnmatchcase(folded, p.lower() if fold else p) for p in patterns):
             block(f"{rel} - {reason}")
+    check_only(rel, folded, fold)
+
+
+def check_only(rel: str, folded: str, fold: bool) -> None:
+    """With `--only a/ b/`, refuse a path in the project outside those folders."""
+    args = sys.argv[1:]
+    if not args:
+        return
+    if args[0] != "--only" or len(args) < 2:
+        block("protect_files.py takes only `--only <folder>...`")
+    folders = [a.strip("/") + "/" for a in args[1:]]
+    if any(f in ("/", "./") or f.startswith("../") for f in folders):
+        block("`--only` takes folders inside the project")
+    if not any(folded.startswith(f.lower() if fold else f) for f in folders):
+        block(f"{rel} - this agent writes only under {', '.join(folders)}; report the change instead of making it")
 
 
 def block(reason: str) -> None:
