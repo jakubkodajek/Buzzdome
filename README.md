@@ -125,7 +125,7 @@ receiver can be opened without root.
    offers the steps that make sense at that moment.
 
 Before a show, the Director checks the receiver, the buzzers, the
-projector, the sound and the free disk space. A checklist for testing real
+projector, the sound, the reading voice and the free disk space. A checklist for testing real
 hardware is in [`docs/hardware-test.md`](docs/hardware-test.md).
 
 ## Quiz files
@@ -228,7 +228,6 @@ crates/
   show-sim/       random quizzes and shows for soak tests
 docs/             specification, architecture, design, quiz format, releasing
   adr/            architecture decision records
-  reference/      behaviour notes, hardware research and the feature matrix
   memory/         project notes shared by people and AI agents
 samples/          the demo quiz shipped with the app
 .claude/          AI agents, skills and hooks for development

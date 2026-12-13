@@ -124,8 +124,8 @@ přijímač šel otevřít bez roota.
 5. Show řiďte tlačítkem *Další*, klávesnicí nebo ovladačem. Režie nabízí
    jen kroky, které v tu chvíli dávají smysl.
 
-Před show režie zkontroluje přijímač, bzučáky, projektor, zvuk a volné
-místo na disku. Postup zkoušky se skutečným hardwarem je v
+Před show režie zkontroluje přijímač, bzučáky, projektor, zvuk, hlas pro
+předčítání a volné místo na disku. Postup zkoušky se skutečným hardwarem je v
 [`docs/hardware-test.md`](docs/hardware-test.md) (anglicky).
 
 ## Soubory kvízů
@@ -229,7 +229,6 @@ crates/
   show-sim/       náhodné kvízy a show pro zátěžové testy
 docs/             specifikace, architektura, návrh, formát kvízu, vydávání
   adr/            záznamy architektonických rozhodnutí
-  reference/      poznámky k chování, průzkum hardwaru a tabulka funkcí
   memory/         projektové poznámky pro lidi i AI agenty
 samples/          ukázkový kvíz, který se dodává s aplikací
 .claude/          AI agenti, skilly a hooky pro vývoj
