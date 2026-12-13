@@ -228,9 +228,11 @@ crates/
   quiz-ai/        JSON Schema kvízu, MCP server, logika AI asistenta
   show-sim/       náhodné kvízy a show pro zátěžové testy
 docs/             specifikace, architektura, návrh, formát kvízu, vydávání
+  adr/            záznamy architektonických rozhodnutí
+  reference/      poznámky k chování, průzkum hardwaru a tabulka funkcí
+  memory/         projektové poznámky pro lidi i AI agenty
 samples/          ukázkový kvíz, který se dodává s aplikací
-replica/          poznámky k chování a tabulka funkcí, podle kterých se aplikace ověřuje
-memory/           projektové poznámky pro lidi i AI agenty
+.claude/          AI agenti, skilly a hooky pro vývoj
 ```
 
 Architektura na jedné stránce je v
@@ -253,8 +255,9 @@ Technická dokumentace je v angličtině.
 
 ## Licence
 
-Buzzdome je soukromý projekt pro autorovy neziskové akce. Žádná open-source
-licence se neuděluje. Přibalené soubory třetích stran mají vlastní licence:
+Copyright © 2026 Jakub Kodajek, všechna práva vyhrazena. Buzzdome je
+proprietární software pro autorovy neziskové akce, viz [`LICENSE`](LICENSE).
+Přibalené soubory třetích stran mají vlastní licence:
 
 - písma motivů pod SIL Open Font License (`OFL.txt` u každého písma v
   `app/src-tauri/themes/*/fonts/`);

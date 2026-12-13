@@ -227,9 +227,11 @@ crates/
   quiz-ai/        quiz JSON Schema, MCP server, AI panel logic
   show-sim/       random quizzes and shows for soak tests
 docs/             specification, architecture, design, quiz format, releasing
+  adr/            architecture decision records
+  reference/      behaviour notes, hardware research and the feature matrix
+  memory/         project notes shared by people and AI agents
 samples/          the demo quiz shipped with the app
-replica/          behaviour notes and feature matrix the app is checked against
-memory/           project notes shared by people and AI agents
+.claude/          AI agents, skills and hooks for development
 ```
 
 The architecture on one page is [`docs/architecture.md`](docs/architecture.md).
@@ -249,9 +251,9 @@ The architecture on one page is [`docs/architecture.md`](docs/architecture.md).
 
 ## Licence
 
-Buzzdome is a private project for the author's own non-profit events. No
-open-source licence is granted. Bundled third-party files keep their own
-licences:
+Copyright © 2026 Jakub Kodajek. All rights reserved. Buzzdome is
+proprietary software for the author's own non-profit events; see
+[`LICENSE`](LICENSE). Bundled third-party files keep their own licences:
 
 - theme fonts, under the SIL Open Font License (`OFL.txt` next to each
   font in `app/src-tauri/themes/*/fonts/`);
