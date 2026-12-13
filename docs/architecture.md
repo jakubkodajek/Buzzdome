@@ -55,18 +55,48 @@ quiz-core (crates/quiz-core)    pure game state machine, rules, scoring, view
 | --- | --- | --- |
 | `crates/quiz-core` | quiz model (`model.rs`, `SCHEMA_VERSION`), game state machine (`game.rs`, `RULES_VERSION`), view, scoring, results after the show (`results.rs`), the welcome screen (`welcome.rs`), themes, styles, spreadsheet rows, the stage (the show's moment the lights follow, `stage.rs`), media player and sound board | Pure. Writes `app/src/bindings` (ts-rs) when tested. |
 | `crates/quiz-file` | `.quiz` files: ZIP with `quiz.json`, `media/` and the theme it carries (`theme/`), unpack cache, atomic save, spreadsheet import and CSV export, theme packages on disk (`theme_package.rs`) | Format: `docs/quiz-format.md`. |
-| `crates/buzzers` | `BuzzerDriver` trait, USB-HID receiver thread, protocols (`enjoy303s.rs` over `cp2110.rs`, `learned.rs`), the colour of each light state as the quizmaster picks it (`colours.rs`, `LightColours`), the quizmaster's remote keys (`RemoteKey`), edge filter, fastest-finger timer order (`timer_order.rs`), show clock, fake receiver for E2E | Read `replica/hardware.md` and `docs/design.md` §2 first. |
+| `crates/buzzers` | `BuzzerDriver` trait, USB-HID receiver thread, protocols (`enjoy303s.rs` over `cp2110.rs`, `learned.rs`), the colour of each light state as the quizmaster picks it (`colours.rs`, `LightColours`), the quizmaster's remote keys (`RemoteKey`), edge filter, fastest-finger timer order (`timer_order.rs`), show clock, fake receiver for E2E | Read `docs/hardware-research.md` and `docs/design.md` §2 first. |
 | `crates/lights` | stage lights: setup checks, looks (`look.rs`), desk priority and fades, DMX frame formats, outputs, OSC and MIDI, the lights thread | A view of the show, never journaled (`docs/design.md` §7). |
 | `crates/quiz-ai` | quiz writing for AI assistants: JSON Schema, quiz folders, MCP server, the folder and instructions, connecting AI apps, requests to a model on this computer and its answers (`local_model.rs`), the changes an AI makes to a quiz: reading, resolving and applying them, shared by Studio's AI assistant and MCP `change_quiz` (`quiz_edits.rs`), the AI panel's web research, retry and streamed replies with I/O passed in (`asking.rs`), reading web pages and search results (`web_page.rs`) | `docs/ai-assistants.md`. |
 | `crates/voice` | reading questions aloud offline: the voice and listener models' download check and unpacking (`model.rs`), the sherpa-onnx engine (`engine.rs`), the voice process's line protocol (`server.rs`), clip names and WAV files; writing down speech for the AI panel (`listen.rs`) | The engine runs only in the voice process (`app/src-tauri/src/read_aloud.rs`), the listener only in the listening process (`app/src-tauri/src/listen.rs`, `docs/design.md` §1.8). |
 | `crates/show-sim` | random quizzes and shows for soak tests | Used by CI nightly. |
-| `app/src-tauri` | Tauri shell: commands, windows, show thread and event order (`show_thread.rs`, `pump.rs`), journal (`session.rs`), error codes (`error.rs`), editor draft, file pickers (`dialogs.rs`), recent quiz files, receiver setup and buzzer colours (`hardware.rs`), what the remote's keys do (`remote.rs`), media player, themes, fonts, lights setup, AI assistants (`ai.rs`), Studio's AI assistant (`local_model.rs`) and its speech recognition (`listen.rs`), app updates (`updates.rs`), the voice model and voice process (`read_aloud.rs`), the two models' download and removal (`model_install.rs`), the helper processes' start and end (`helper_process.rs`), log, crash drills (`crash_drill.rs`) | Module list in `AGENTS.md`. The same exe also runs as a child process with no window: the spreadsheet reader (`--read-sheet`, `sheet_reader.rs`), the voice that reads questions aloud (`--voice`, `read_aloud.rs`), the listener that writes down a recording for the AI panel (`--listen`, `listen.rs`) and an AI app's MCP server (`--mcp`, `ai.rs`). |
-| `app/src` | React UI: `director/`, `host/` (slides), `editor/` (Studio), `theme/`, `audio/`, messages (`notice.tsx`), icons (`icons.tsx`), shared helpers | Conventions in `AGENTS.md`. |
+| `app/src-tauri` | Tauri shell: commands, windows, show thread and event order (`show_thread.rs`, `pump.rs`), journal (`session.rs`), error codes (`error.rs`), editor draft, file pickers (`dialogs.rs`), recent quiz files, receiver setup and buzzer colours (`hardware.rs`), what the remote's keys do (`remote.rs`), media player, themes, fonts, lights setup, AI assistants (`ai.rs`), Studio's AI assistant (`local_model.rs`) and its speech recognition (`listen.rs`), app updates (`updates.rs`), the voice model and voice process (`read_aloud.rs`), the two models' download and removal (`model_install.rs`), the helper processes' start and end (`helper_process.rs`), log, crash drills (`crash_drill.rs`) | Module list below. The same exe also runs as a child process with no window: the spreadsheet reader (`--read-sheet`, `sheet_reader.rs`), the voice that reads questions aloud (`--voice`, `read_aloud.rs`), the listener that writes down a recording for the AI panel (`--listen`, `listen.rs`) and an AI app's MCP server (`--mcp`, `ai.rs`). |
+| `app/src` | React UI: `director/`, `host/` (slides), `editor/` (Studio), `theme/`, `audio/`, messages (`notice.tsx`), icons (`icons.tsx`), shared helpers | Conventions in `.claude/rules/frontend.md`. |
 | `app/e2e` | E2E tests of the real app through WebDriver | Linux locally, Windows on CI only. |
 | `app/src-tauri/themes/<id>/` | built-in theme packages (`theme.json`, fonts, pictures) | Themes made on this computer (MCP `save_theme`, or brought by a quiz file) are packages in `themes/<id>/` of the app's local data (`app_local_data`), read again by `list_themes`; the windows get `themes` when they change. |
 | `samples/demo-quiz.json` | the demo quiz the app ships | |
-| `docs/` | our own specification, design, quiz format, AI assistants, hardware test, releasing | The reference manual copy there is gitignored. |
-| `replica/` | recon of the reference app (screens, flows, scoring), feature matrix, buzzer research | `replica/sources/` and `replica/screens/` are gitignored. |
+| `docs/` | specification, design, quiz format, AI assistants, hardware test and research, releasing, feature matrix (`features.csv`), ADRs, project memory | |
+
+## Module list
+
+The files worth knowing by name, by crate. Add a new module here.
+
+`crates/quiz-core` (model, game state machine, scoring, view, results, welcome screen),
+`crates/show-sim` (random quizzes and shows for the soak tests),
+`crates/quiz-file` (`.quiz` files: ZIP with media, unpack cache, save;
+`sheet.rs` spreadsheet import and CSV export, `theme_package.rs` theme packages: installed themes, installing, the theme a quiz file carries),
+`crates/quiz-ai` (quiz writing for AI assistants: the quiz JSON Schema, `workbench.rs` quiz folders,
+`mcp.rs` the MCP server, `roots.rs` the folders it may use, `settings.rs` the folder and instructions the app keeps,
+`assistants.rs` connecting AI apps, `local_model.rs` requests to a model on this computer and its answers,
+`quiz_edits.rs` the changes an AI makes to a quiz: reading, resolving and applying them, shared by Studio's AI assistant and MCP `change_quiz`,
+`theme_design.rs` themes an AI makes with MCP `save_theme`,
+`asking.rs` the AI panel's research, retry and streamed replies, `web_page.rs` reading web pages and search results),
+`crates/buzzers` (driver trait, USB-HID receiver thread, protocols, light colours, learn mode, `clock.rs` show clock, `fake_receiver.rs` the E2E tests' fake receiver),
+`crates/voice` (reading questions aloud offline: voice model download check, sherpa-onnx engine, the voice process's protocol; `listen.rs` writing down speech for the AI panel),
+`crates/lights` (stage lights: DMX outputs, looks, the lights thread, OSC and MIDI show messages),
+`app/src-tauri` (Tauri shell, `session.rs` session journal, `crash_drill.rs` crash drills, `show_thread.rs` and `pump.rs` the show thread and its
+event order, `app_windows.rs` the Director and projector windows, `remote.rs` what the quizmaster's remote keys do, `app_log.rs` the log file, `editor.rs` draft,
+`dialogs.rs` file pickers, `recent_files.rs` recent quiz files, `sheet_reader.rs` spreadsheet reader process, `hardware.rs` receiver setup,
+`teams.rs` prepared team names, `media_player.rs` media library, player, volume and sound board,
+`themes.rs` built-in themes, `fonts.rs` installed fonts, `app_file.rs` settings files,
+`app_icon.rs` the windows' icon colour, `stage_lights.rs` the lights setup and what the show tells them,
+`fixture_library.rs` the fixture library in use and its download, `ai.rs` `--mcp` and File › AI assistants, `local_model.rs` Studio's AI assistant asking a model on this computer, `listen.rs` the speech recognition model and the listening process,
+`updates.rs` checking for and installing app updates, `read_aloud.rs` the voice model and the voice process,
+`model_install.rs` downloading, checking and removing those two models, `helper_process.rs` starting and ending the app's helper processes),
+`app/src` (React UI: `director/`, `host/`, `editor/`; `browser-guard.ts` and `error-boundary.tsx`
+keep the windows from acting as a browser or going blank), `app/e2e` (E2E tests through WebDriver),
+`samples/demo-quiz.json`.
+Show sessions are journaled under the OS app-data dir in `sessions/<start ms>/`.
 
 ## A press, from buzzer to projector
 
@@ -145,7 +175,7 @@ crash the shell replays the journal through the same `Game::apply`.
 | A message to the quizmaster, an icon | `useApp()` (`notify`, `caution`, `fail`), `notice.tsx`, `icons.tsx` | `buzzdome-ui-change` |
 | Buzzers, receiver, remote, buzzer colours or stage lights | `crates/buzzers`, `crates/lights`, `app/src-tauri/src/hardware.rs`, `remote.rs`, `docs/hardware-test.md` | `buzzdome-hardware` |
 | AI assistants: MCP tools, connecting AI apps, instructions; Studio's AI assistant | `crates/quiz-ai`, `app/src-tauri/src/ai.rs`, `local_model.rs`, `editor/AiPage.tsx`, `editor/AiPanel.tsx`, `docs/ai-assistants.md` | none |
-| Agents, skills, hooks, project memory | `.claude/agents`, `.claude/skills`, `.claude/settings.json`, `memory/`, then `python3 scripts/sync_agents.py` | `docs/agent-workflow.md` |
+| Agents, skills, hooks, project memory | `.claude/agents`, `.claude/skills`, `.claude/settings.json`, `docs/memory/` | `docs/agent-workflow.md` |
 | Release a version, in-app updates | `version` in `app/src-tauri/tauri.conf.json`, `.github/workflows/release.yml`, `app/src-tauri/src/updates.rs`, `docs/releasing.md` | none (only Jakub's go-ahead pushes a tag) |
 
 The skills are in `.claude/skills/<name>/SKILL.md`. Assistants that do not
@@ -175,15 +205,11 @@ load skills can read them as plain checklists.
 
 ## Boundaries
 
-- **Clean room.** Behaviour is rebuilt from `replica/recon.md` and the
-  reference manuals. No code, text, screenshots, sounds, skins, icons or
-  example quizzes of the reference app, and no vendor SDK file, go into the
+- **Clean room.** No code, text, screenshots, sounds, skins, icons or
+  example quizzes of another product, and no vendor SDK file, go into the
   repository. Third-party files are bundled only under their own licences
   (OFL fonts in the themes, the Open Fixture Library data in
-  `crates/lights/data/`). The reference manual copies are gitignored and
-  must stay so: every path `.gitignore` lists for the manual (`docs/`
-  subfolders, `docs/index.md`, `docs/solo.md`, `docs/tips-and-tricks.md`,
-  `replica/sources/`, `replica/screens/`). Never quote them into our docs.
+  `crates/lights/data/`).
 - **No trademarked names** in the product or UI (see `AGENTS.md`).
 - **Languages.** UI in Czech (default) and English; all code, comments,
   commits and docs in English.

@@ -16,7 +16,7 @@
 //! - [`fake_receiver`]: a 303S receiver that end-to-end tests plug in and
 //!   press over TCP, in the app's debug builds.
 //!
-//! See `docs/design.md` and `replica/hardware.md`.
+//! See `docs/design.md` and `docs/hardware-research.md`.
 
 pub mod clock;
 pub mod colours;

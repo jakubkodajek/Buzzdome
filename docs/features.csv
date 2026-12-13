@@ -1,0 +1,101 @@
+feature,area,priority,status,notes
+Create save and reopen a quiz,studio,must,yes,.quiz files; crash-safe draft; File page with recent files
+Slide list with drag to reorder duplicate and delete,studio,must,yes,
+Properties panel with search and several selected slides,studio,should,yes,"pages, More options, search, Reset/Copy/Paste, dark and alphabetical views, Mixed values, colour gradient and font pickers with per-slide styles"
+Multiple-choice question with 2 to 6 answers and one correct answer,studio,must,yes,fastest finger may have 0 answers or no correct one
+Picture on a question slide,studio,must,yes,projector only
+Info slide without interaction (billboard),studio,must,yes,round intros and announcements
+End-of-round slide that shows the leaderboard,studio,must,yes,rounds are derived from these slides
+Answer time per question including untimed questions,studio,must,yes,
+Points for a correct answer and optional penalty for a wrong one,scoring,must,yes,"points, points at the end of the clock, penalty"
+Everyone-answers mode,scoring,must,yes,
+Fastest-finger mode with the quizmaster judging a verbal answer,scoring,must,yes,"wrong answer locks the player out and the clock resumes; ordered by the buzzers' own timers (BZ-5); judged from the Director, the keyboard or the quizmaster's remote; every buzz waits its turn and a wrong one passes to the next with the clock stopped (BZ-23, Jakub's choice)"
+Quizmaster notes per slide visible in the Director,studio,must,yes,
+Lobby on the host screen with the joined players,host screen,must,yes,buzzer numbers appear as they register by a press; no PIN or QR (hardware buzzers); an optional welcome screen before it with the quiz's heading logo intro picture or video and footer (SF-3)
+Question screen with clock answered count and points available,host screen,must,yes,"the clock starts as the question is shown, or with Next by a quiz setting (spec QZ-11)"
+Reveal the correct answer after a question,host screen,must,yes,the projector can also leave it unmarked (spec QZ-11)
+Fastest-finger buzz bar with name and a big right or wrong verdict,host screen,must,partial,"name, answer letter and the points won or lost; every buzz of the question left to right, wrong ones crossed out (BZ-23); no big verdict"
+Leaderboard top 20,host screen,must,yes,
+Final scores with a 3-2-1 reveal,host screen,must,yes,also as an optional final results slide with its own music
+Host screen scales to the projector at 16:9,host screen,must,yes,16:9 only
+Next and advance control from the Director,director,must,yes,Space key on host
+Judge right or wrong from the Director,director,must,yes,also the keyboard and the quizmaster's remote
+Quizmaster's remote drives the show,director,should,yes,the Galaxy set's 12-key remote through the buzzer receiver; each key's action chosen in the Receiver tab (spec BZ-21)
+Edit a player's score and add or subtract points,director,must,yes,
+Teams table with name score and enabled state,director,must,yes,team names paired with buzzers by dragging the buzzer number
+Resume a live show after a crash or reload,reliability,must,yes,not in test mode; every command is journaled before it is shown and replayed on resume
+Test run of a quiz with simulated players,studio,must,partial,also our way to test the realtime layer; F5 / Shift+F5 from the editor with keyboard and on-screen buzzers; no automatic players
+Unique player names in one session,player,must,yes,a name given to one buzzer is taken from any other
+Points decrease over the countdown (start and end values),scoring,should,yes,
+Speed bonus for the three fastest correct players,scoring,should,no,
+Penalty when no answer is given,scoring,should,yes,quiz setting (spec QZ-11)
+Test question that does not count,studio,should,partial,a question worth 0 points; imported T rows become one
+Audience poll that does not score plus a chart,studio,should,no,
+Delay before answers appear so the quizmaster can read the question,studio,should,no,
+Sound clip on a question,studio,should,yes,"played by the Director: on slide, with the clock or on demand"
+Background image per slide,studio,should,yes,image or video
+Design themes for the projector screen with inheritance,studio,should,partial,theme.json packages (spec 5.2) with twelve built-in themes and a Design tab gallery; named themes made by AI assistants over MCP (save_theme) and carried in quiz files; an import dialog planned
+Spreadsheet import of questions (one sheet per round),studio,should,yes,"xlsx xlsm xls ods csv (spec QZ-8); headings in English or Czech, Type column for sections and other slides, only the question column needed; example sheet on File › Import; Category names a category of the quiz"
+Export questions to a spreadsheet,studio,should,yes,"CSV with headings in the app's language, the basic columns and the others the quiz uses, media next to it; re-importable (spec QZ-8)"
+Table view to edit all questions at once,studio,should,yes,
+Full-screen slide preview,studio,should,partial,Shift+F5 test-runs from the selected slide on the projector
+Response chart per answer,host screen,should,yes,"answer counts on each answer and right / wrong / none bars, and with the quiz setting answerChart a bar on each answer once it is shown; the Director's Responses tab shows right / wrong / none"
+Pause and resume the countdown,director,should,yes,
+Stop a paused question,director,should,yes,
+Question list with current and visited state and jump to a question,director,should,partial,"the current slide is highlighted, Go to jumps; no visited mark"
+Undo the score changes of the last question,director,should,partial,Restart question takes them back while the question is in play
+Reset scores and start the show over with the same players,director,should,yes,"Reset scores in the Teams tab, Start over in the Questions tab (spec SF-9)"
+Live responses view showing who has not answered,director,should,yes,
+Disable enable and remove a player,director,should,partial,enable and disable; no remove
+Dark mode for the Director,director,could,yes,"the Settings tab chooses light, dark or as the system (spec SF-10)"
+Keyboard shortcuts on the host screen (Space next S scores P pause),host screen,should,yes,
+Show settings: show correct answer and allow revising answers,settings,should,yes,quiz settings (spec QZ-11)
+Show settings: run the clock for the full time,settings,should,yes,quiz settings (spec QZ-11)
+Configurable end-of-question steps,settings,should,partial,"when everyone answered wait, reveal or go on, and go on a while after the answer (spec QZ-11)"
+Sounds for countdown correct incorrect and background music,settings,should,yes,"we need our own royalty-free sounds; our own synthesized library (31 effects for ten moments, six music loops) or the quiz's own files, chosen per quiz (spec SN-1 to SN-3)"
+Play in groups or teams with group scoring,settings,should,no,
+Round scores and round winners,host screen,should,no,
+Works without internet on a local network,reliability,should,yes,a desktop app; needs no network
+Export results to a spreadsheet,results,should,yes,CSV from the Director's Results tab; also printed or saved as a PDF
+Reversed leaderboard (lowest first),host screen,could,no,
+Multiple correct answers with correctness percentages,studio,could,yes,several right answers each with a share of the points (quiz format v5)
+Ordered answers with exact or partial scoring,studio,could,no,
+Answers revealed one by one,studio,could,no,
+First-letter answer with an A-Z grid,studio,could,no,
+Multi-field text answer (e.g. artist and title),studio,could,no,
+Video on a question,studio,could,yes,"intro pause, Play video from the Director, speed, volume, part, blur or mosaic fading with the clock, replay after the reveal"
+Text reveal animation word by word,studio,could,no,
+Categories as reusable slide styles,studio,could,yes,a category's background (video too) and style are copied onto the slides it is applied to (spec QZ-10)
+Steal points on a wrong buzz,scoring,could,no,
+Next in line may answer after a wrong buzz,scoring,could,partial,"everyone else may buzz again after a wrong answer, unless the quiz allows one buzz (spec QZ-11)"
+Wager slide,studio,could,no,
+Majority-rules question,studio,could,no,
+Last-man-standing question,studio,could,no,
+Demographic groups formed during the show,studio,could,no,
+End-of-round elimination of the lowest or chosen players,host screen,could,no,
+Topic board round (pick topic and points),studio,could,no,do not call it Jeopardy
+Ladder round with safety nets,studio,could,no,do not call it Millionaire
+Survey round where players guess the most popular answers,studio,could,no,do not call it Family Feud
+Speed round for one player,studio,could,no,
+Bingo round (number trivia or music),studio,could,no,
+Jokers (time warp free ride point boost),player,could,partial,"a point boost that doubles one question, played by the quizmaster (spec SF-8)"
+Personal jingles for players,player,could,no,
+Sound pad for the quizmaster,director,could,yes,sound board of 3x4 to 8x8 pads in the Media player tab (SN-7)
+Media player in the Director (show a picture or video full screen),director,could,yes,library kept per computer with search; pictures and videos over the projector stage (SN-7)
+Edit a question during the show,director,could,no,
+Per-question history of every answer,director,could,yes,the Director's Results tab
+Slide routing based on a vote,studio,could,no,
+Bilingual quiz shown side by side,studio,could,no,
+Playlists of several quizzes with scores carried over,studio,could,no,
+Quiz Wizard for round skeletons,studio,could,no,
+Shuffle questions with a percentage to play,settings,could,no,
+Headless mode without a projector,settings,could,no,
+Mini games (random winner draw wheel auction and others),mini games,could,no,randomizer and auction fit fundraisers; the rest is post-MVP
+AI question generation,studio,could,yes,"AI apps on the quizmaster's computer write quizzes through the app's MCP server (spec QZ-12), and Studio's AI assistant asks a model on the quizmaster's computer (spec QZ-14); no credits and no API key"
+Read questions aloud with text-to-speech,studio,could,yes,"spec SN-10: offline neural voices (Supertonic 3 via sherpa-onnx) rendered ahead in the Director; system voice as fallback; numbers, dates, units and abbreviations said as words, letters and pauses, reading speed, per-question read-as text; the right answer after the reveal and info slides read too; a per-quiz pronunciation list applied to everything read; the quizmaster switches each reading and sets voice, effects and music levels in the Director"
+Free placement of a slide's parts pictures and text boxes,studio,should,yes,"spec QZ-15 (Jakub, 2026-12-12): drag, resize with smart guides, nudge, front and back, reset layout; extra pictures and text boxes; quiz format version 6 only for a quiz that uses it"
+Wireless buzzers and receiver,hardware,must,yes,"scope changed 2026-10-05: the Enjoy 303S (Jakub's set) from Enjoy's SDK, with each buzzer's timer, lights and the quizmaster's remote; tested on the hardware 2026-10-25; see docs/specification.md section 4"
+DMX stage lights that follow the show (message broker add-on),other,could,yes,spec section 12 LT-1..LT-6: Enttec Pro / Open DMX / Art-Net / sACN / SoundSwitch Micro (experimental); fixtures looks stages flashes; not tried on real fixtures yet
+Fixture library: add a light by its model and DMX mode,other,could,yes,"spec LT-9; generated from the Open Fixture Library (MIT); 623 models, lasers left out; can be updated from the internet in the Lights tab"
+Show events to outside programs over OSC and MIDI,other,could,yes,spec LT-7; OSC over UDP and MIDI notes
+Czech user interface,platform,should,yes,"our audience is Czech; Czech by default, English in Settings"

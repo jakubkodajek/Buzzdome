@@ -1,5 +1,5 @@
 ## What and why
-<!-- What changes and why. Link the spec ID or `replica/features.csv` row. -->
+<!-- What changes and why. Link the spec ID or `docs/features.csv` row. -->
 
 ## How it was verified
 <!-- Paste the output. "Tests pass" without output is not evidence. -->
@@ -21,4 +21,4 @@
 ## Risk
 - [ ] Live show: persisted before shown, resumes after a crash, works without hardware
 - [ ] Replays and quiz files: `RULES_VERSION` / `SCHEMA_VERSION` bumped and gated where needed
-- [ ] No secrets, no weakened tests, no unexplained new dependencies, nothing from the reference app
+- [ ] No secrets, no weakened tests, no unexplained new dependencies, nothing copied from another product

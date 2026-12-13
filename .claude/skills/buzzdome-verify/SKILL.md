@@ -27,7 +27,7 @@ manual Build.
 ## Checks, in order
 
 `make check` (`Makefile`) runs steps 1 to 5 as CI's check job does
-(`build.yml`): the agent-config check (`python3 scripts/sync_agents.py --check`),
+(`build.yml`): the agent-config check (`make agents`: settings JSON and hook tests),
 the voice libraries, `npm ci`, then the steps, with the UI built before any
 Rust is compiled, and the bindings check last.
 

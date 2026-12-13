@@ -6,7 +6,8 @@ description: Changes Buzzdome's React UI (Director, projector slides, quiz edito
 # Change the UI
 
 The UI in `app/src` is a view. It asks the backend and draws what it
-gets. `AGENTS.md` lists the conventions; this is the checklist.
+gets. `.claude/rules/frontend.md` lists the conventions; this is the
+checklist.
 
 1. **Data.** Backend calls go through `api`, events through
    `BackendEvents` (`app/src/api.ts`); components use the hooks in

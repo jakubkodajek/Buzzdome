@@ -4,7 +4,7 @@
 Reads the hook's JSON on stdin and exits 2 (block, stderr shown to the agent)
 when a command would push a release tag, force-push, delete a root, home or
 the whole working directory, drop all local work, skip git hooks, force-add
-ignored files (the reference manual copies) or pipe a download into a shell.
+ignored files (local third-party material) or pipe a download into a shell.
 
 It looks at the words of each simple command (split on `&&`, `||`, `;`, `|`,
 `&` and newlines), not at substrings of the whole line, so a PR title such as
@@ -121,9 +121,9 @@ def check_git(words: list[str]) -> None:
         block("discarding all local work, ignored files included")
     elif sub == "add":
         if "--force" in args or "f" in short_flags(args):
-            block("force-adding ignored files (the reference manual copies must never be committed)")
-        if any(a.lstrip("./").startswith(("replica/sources", "replica/screens", "replica/captures")) for a in args):
-            block("adding the reference manual copies or captures (clean room)")
+            block("force-adding ignored files (local third-party material must never be committed)")
+        if any(a.lstrip("./").startswith(("replica/", "docs/reference/")) for a in args):
+            block("adding local third-party material (clean room)")
 
 
 def check_gh(words: list[str]) -> None:

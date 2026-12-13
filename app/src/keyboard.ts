@@ -266,7 +266,7 @@ export function useProjectorCloseKeys(close: () => void, showRunning = false) {
  */
 export function commandForKey(key: string, view: GameView, director = false): Command | null {
   if (/^[0-9]$/.test(key)) {
-    // Keyboard buzzers as in the original: 1..9 and 0 for buzzer 10.
+    // Keyboard buzzers: 1..9 and 0 for buzzer 10.
     return { type: "press", buzzer: key === "0" ? 10 : Number(key), button: "big" };
   }
   const action = actionForKey(key.toLowerCase());

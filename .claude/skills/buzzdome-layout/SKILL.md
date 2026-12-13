@@ -1,6 +1,6 @@
 ---
 name: buzzdome-layout
-description: Checks every Buzzdome window (Director tabs, quiz editor, projector scenes) for broken layout: a window that scrolls as a whole, bars that leave their edge or cover content, controls drawn under others or out of reach. Use after any change to app/src layout or CSS, before a release, or when a screen looks misplaced.
+description: Checks every Buzzdome window (Director tabs, quiz editor, projector scenes) for broken layout - a window that scrolls as a whole, bars that leave their edge or cover content, controls drawn under others or out of reach. Use after any change to app/src layout or CSS, before a release, or when a screen looks misplaced.
 ---
 
 # Check the layout of every window

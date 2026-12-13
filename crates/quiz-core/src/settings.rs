@@ -1,7 +1,7 @@
 //! A quiz's advanced settings (spec QZ-11): how its show runs, for the whole
 //! quiz. Every default keeps the show as it ran before there were settings,
 //! but for one: since rules version 7 a question's clock starts as the
-//! question is shown, as in the reference app, and `start_on_next` brings
+//! question is shown, and `start_on_next` brings
 //! back the step of Next that started it. A value a build cannot read
 //! reads as its default, so a quiz always opens and plays.
 

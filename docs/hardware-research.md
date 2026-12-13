@@ -3,14 +3,13 @@
 Research notes, last updated 2026-10-21. Nothing here is verified on real
 hardware yet. The driver built from these notes is described in
 `docs/design.md`; the test plan for the real receiver is
-`docs/hardware-test.md`. Section numbers point into the v8.5 manual
-(`replica/sources/manual-v8.5/`).
+`docs/hardware-test.md`.
 
 ## What the events use
 
-Players answer only with physical wireless buzzers, no phones. QuizXpress sells
-two models; Jakub's set is the Galaxy RGB (Enjoy 303S), confirmed 2026-10-21,
-which is the one the app drives:
+Players answer only with physical wireless buzzers, no phones. The buzzers
+come in two models; Jakub's set is the Galaxy RGB (Enjoy 303S), confirmed
+2026-10-21, which is the one the app drives:
 
 | | Dome Buzzer | Galaxy RGB Buzzer |
 | --- | --- | --- |
@@ -22,12 +21,12 @@ which is the one the app drives:
 | likely OEM model | Enjoy B215 ("rf215") | Enjoy 303S / B303 |
 
 How to tell them apart: a battery compartment with two D cells means Dome; a
-charging socket means Galaxy. QuizXpress keypads (6 answers + fastest finger +
-"hand" button, 400 per receiver) match the Enjoy RF217 keypad.
+charging socket means Galaxy. The matching keypads (6 answers + fastest
+finger + "hand" button, 400 per receiver) are the Enjoy RF217 keypad.
 
 ## Manufacturer (high confidence)
 
-QuizXpress never names its supplier, but the evidence points one way:
+Resellers do not name the supplier, but the evidence points one way:
 
 - **Enjoy Technology Co., Ltd** (Hong Kong), FCC grantee code `RJM`; the
   manufacturer named in its 2022 FCC test report is **Guangzhou Qile
@@ -36,8 +35,6 @@ QuizXpress never names its supplier, but the evidence points one way:
 - Same product photos, light behaviour, ID-programming key combinations,
   limits (100 buzzers / 400 keypads / 64 RGB buzzers per receiver), standalone
   remote button set, and the "Galaxy" name for LED wristbands.
-- Names of public third-party files around QuizXpress tooling reference Enjoy
-  and RF215 components (see "Deliberately not used" below).
 
 ## What is known about the link
 
@@ -64,11 +61,10 @@ Cable ("USB-HID cable", USB to RJ45, inline box labelled "HID USB CABLE"):
 Behaviour:
 
 - Two-way: the PC sets buzzer lights (ready, locked out, first, correct,
-  wrong; colours on RGB models) and can read battery level (QuizXpress 8.6
-  added a dome-buzzer battery test).
-- Buzzers are paired to one receiver and carry a programmable ID; QuizXpress
-  sells "cloned" spare receivers built from the label under the original, so
-  each receiver has its own identity.
+  wrong; colours on RGB models) and can read battery level.
+- Buzzers are paired to one receiver and carry a programmable ID; spare
+  receivers are "cloned" from the label under the original one, so each
+  receiver has its own identity.
 - Only one application can open the receiver at a time.
 - Enjoy claims "press time precise to 1 ms" and "100 buzzers polled in 0.5 s".
   The vendor SDK's public header text mentions per-press timestamps only for a
@@ -101,8 +97,8 @@ Enjoy Tech replied to Jakub's email:
 - The receiver reports the press **time** (so fastest-finger ranking can use
   hardware times, not just arrival order).
 - Different versions use different protocols (dome and RGB differ).
-- The SDK is free of charge ("not licence charged"); the reference app is the
-  paid part. They asked why we want it open source and which part.
+- The SDK is free of charge ("not licence charged"). They asked why we want
+  it open source and which part.
 - Decided 2026-10-09: the app stays a private copy for Jakub, not open source
   and not distributed. The SDK is requested for personal use on that basis.
 
@@ -116,12 +112,7 @@ Enjoy Tech replied to Jakub's email:
    librf21x SDK and protocol documentation for the RF215 receiver with HID
    cable, and for terms that allow an open-source app to either implement the
    protocol or load the vendor library.
-3. **Capture.** If the cable is a HID-UART bridge, capture on a Windows PC with
-   QuizXpress (Wireshark + USBPcap) and decode the serial frames inside the HID
-   reports: connect, every button on two or three buzzers, a fastest-finger
-   race, each light state, RGB colours, battery test, programming an ID.
-   Captures go in `replica/captures/` (gitignored).
-4. **Spike in Rust.** Done: `cargo run -p buzzers --example hid-monitor`
+3. **Spike in Rust.** Done: `cargo run -p buzzers --example hid-monitor`
    prints raw reports with timestamps, and the app's Receiver tab records and
    exports them. Lights follow once the protocol is known.
 
@@ -138,8 +129,8 @@ Enjoy Tech replied to Jakub's email:
 ## Deliberately not used
 
 Public GitHub repositories exist that contain (a) a third-party repost of
-Enjoy's SDK without a licence and (b) decompiled QuizXpress / Enjoy
-programming tools. Both are proprietary code. To keep the project clean-room
+Enjoy's SDK without a licence and (b) decompiled programming tools for the
+buzzers. Both are proprietary code. To keep the project clean-room
 and publishable, nobody on this project reads or copies their code; only the
 public README-level facts above were noted. Get the SDK from Enjoy directly.
 
@@ -158,14 +149,6 @@ repository, and the decompiled tools stay unread.
 
 | source | URL |
 | --- | --- |
-| QuizXpress manual 8.5, §4.1, §5.1, §8.1, Appendix A | `replica/sources/manual-v8.5/` |
-| QuizXpress game show buzzers page | https://www.quizxpress.com/game-show-buzzers/ |
-| QuizXpress FAQ (receiver LEDs, 2.4 GHz) | https://www.quizxpress.com/faq/ |
-| QuizXpress shop: USB-HID cable for receiver | https://www.quizxpress.com/products/usb-hid-cable-for-quizxpress-receiver/ |
-| QuizXpress standalone remote (PDF) | https://www.quizxpress.com/wp-content/uploads/2021/04/QuizXpress-Standalone-remote.pdf |
-| QuizXpress forum: programming keypads and buzzers | https://forum.quizxpress.com/viewtopic.php?t=69 |
-| QuizXpress forum: user asking for a Dome buzzer SDK (no answer) | https://forum.quizxpress.com/viewtopic.php?t=88 |
-| QuizXpress 8.0 release notes | https://forum.quizxpress.com/viewtopic.php?p=156 |
 | Enjoy Tech dome buzzer and REC-A receiver | https://www.enjoyvote.com/en-us/products.php?view=75 |
 | Enjoy Tech 303S RGB buzzer | https://www.enjoyvote.com/en-us/products.php?view=97 |
 | Enjoy Tech integration kit (SDK / API) | https://www.enjoyvote.com/en-us/products.php?view=60 |

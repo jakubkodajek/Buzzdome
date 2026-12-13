@@ -8,8 +8,8 @@ details live in `AGENTS.md`, `docs/architecture.md` and `docs/design.md`.
   projector, players on wireless buzzers, the quizmaster in control from one
   laptop.
 - **Problem it solves:** Jakub runs non-profit quiz nights and needs his own
-  replacement for Windows-only game-show software, with his Enjoy 303S RGB
-  buzzers, that cannot fail in front of a room.
+  app for them, with his Enjoy 303S RGB buzzers, that cannot fail in front
+  of a room.
 - **People:** the quizmaster (Jakub) at the Director window under show
   pressure, often in a dark hall; a colleague who writes quizzes (in the
   editor, in spreadsheets, or with an AI app through the MCP server); up to
@@ -21,13 +21,14 @@ details live in `AGENTS.md`, `docs/architecture.md` and `docs/design.md`.
   stage lights, reading questions aloud offline, AI quiz writing, in-app
   updates from signed GitHub releases.
 - **Out (now):** phones, PIN/QR joining, cloud, any network or server during
-  a show; plugins and theme packages wait until after the first event.
-- **Open work:** the feature matrix `replica/features.csv` and the spec
+  a show; plugins.
+- **Open work:** the feature matrix `docs/features.csv` and the spec
   status in `docs/specification.md`.
 
 ## Constraints
-- **Deadline:** first live event in November 2026, on a Windows laptop with a
-  projector and the 303S receiver. Stability beats new features.
+- **In use:** released and updated through signed releases; shows run on a
+  Windows laptop with a projector and the 303S receiver. Stability beats
+  new features.
 - **Stack:** Tauri 2; Rust (pinned in `rust-toolchain.toml`) owns all state;
   React + TypeScript (Vite) UI; Node.js 22.
 - **Platforms:** Windows first (the event laptop), macOS for development,
@@ -36,8 +37,8 @@ details live in `AGENTS.md`, `docs/architecture.md` and `docs/design.md`.
   a crash resumes the show. Usable with keyboard and on-screen buzzers only.
 - **Contracts:** the `.quiz` format (`SCHEMA_VERSION`) and journal replay
   (`RULES_VERSION`) stay backward compatible.
-- **Clean room and names:** nothing from the reference app or a vendor SDK
-  enters the repository; no trademarked show names in the UI.
+- **Clean room and names:** nothing copied from another product and no
+  vendor SDK file enters the repository; no trademarked show names in the UI.
 - **CI budget:** GitHub Actions minutes are limited; be green locally first.
 - **Releases:** only Jakub's go-ahead pushes a `v*` tag.
 

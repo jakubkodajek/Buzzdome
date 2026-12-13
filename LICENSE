@@ -1,0 +1,17 @@
+Copyright © 2026 Jakub Kodajek, všechna práva vyhrazena.
+Copyright © 2026 Jakub Kodajek. All rights reserved.
+
+Tento software a jeho zdrojový kód jsou proprietární. Bez předchozího
+písemného souhlasu držitele autorských práv je není dovoleno kopírovat,
+upravovat, šířit ani jinak používat.
+
+This software and its source code are proprietary. They may not be copied,
+modified, distributed or otherwise used without the prior written permission
+of the copyright holder.
+
+Soubory třetích stran přibalené k tomuto softwaru mají vlastní licence,
+uvedené vedle nich. / Third-party files bundled with this software keep their
+own licences, which are included next to them:
+
+- app/src-tauri/themes/*/fonts/: SIL Open Font License (OFL.txt)
+- crates/lights/data/: MIT (OPEN-FIXTURE-LIBRARY-LICENSE)

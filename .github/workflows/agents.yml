@@ -1,7 +1,7 @@
 name: Agent config
 
-# Checks the AI agent setup: generated Codex/Copilot copies in sync with
-# .claude/, valid JSON, and hooks that block what they should. Runs only when
+# Checks the AI agent setup: valid JSON, and hooks that block what they
+# should. Runs only when
 # those files change, as Actions minutes are limited. The app's own checks
 # are build.yml's.
 on:
@@ -9,12 +9,8 @@ on:
     branches: ["**"]
     paths:
       - ".claude/**"
-      - ".codex/**"
-      - ".agents/**"
-      - ".github/agents/**"
       - ".github/workflows/agents.yml"
       - ".mcp.json"
-      - "scripts/sync_agents.py"
   workflow_dispatch:
 
 concurrency:
@@ -32,9 +28,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Generated agent files are in sync
-        run: python3 scripts/sync_agents.py --check
 
       - name: JSON files are valid
         run: |

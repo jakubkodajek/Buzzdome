@@ -1,8 +1,9 @@
-# REVIEW.md
+# Review guide
 
-Guidance for automated and human reviewers of Buzzdome. Read by Claude Code
-Review, the `/review` skill and the reviewer subagents. The invariants are
-in `docs/architecture.md`; the conventions in `AGENTS.md`.
+What reviewers of Buzzdome flag, how severe it is and how a finding is
+written. Read by people, the `/review` skill, the reviewer subagents and the
+verifier. The invariants are in `docs/architecture.md`; the conventions in
+`AGENTS.md`.
 
 ## What to flag (in priority order)
 
@@ -30,14 +31,17 @@ in `docs/architecture.md`; the conventions in `AGENTS.md`.
    `Problem` codes; a visible text missing its Czech or English wording;
    typed glyphs instead of `icons.tsx`; colours a theme should decide
    written in stage CSS; a window that scrolls as a whole.
-8. **Clean room and names:** text, art or sounds from the reference app or
-   a vendor SDK; a trademarked show name in the product.
+8. **Clean room and names:** code, text, art, sounds or quizzes copied
+   from another product, or a vendor SDK file; a trademarked show name in
+   the product.
 
 ## What NOT to flag
 
 - What `cargo clippy -D warnings` and ESLint already enforce.
 - Style preferences no tool enforces.
 - Speculative issues without a concrete failing input.
+- Problems the diff neither causes nor makes reachable (note them for
+  Jakub outside the findings).
 - Hardware behaviour nobody can check without the receiver: ask for a
   section in `docs/hardware-test.md` instead.
 
@@ -50,5 +54,22 @@ in `docs/architecture.md`; the conventions in `AGENTS.md`.
 - **minor:** an edge case or maintainability issue. Can be a follow-up.
 - **nit:** optional. Report at most three.
 
-Every finding includes `file:line`, a concrete failure scenario (input ->
-wrong output) and a suggested fix.
+## Finding format
+
+One entry per finding, in `.work/<task-slug>/findings-<kind>.md`. The
+verifier adds the last two fields.
+
+```yaml
+- id: CR-1                # CR code | SEC security | UX | BUG bug-hunter | VER verifier
+  severity: critical      # critical | major | minor | nit
+  confidence: high        # high (reproduced) | medium (traced) | low (suspected)
+  location: crates/quiz-core/src/game.rs:42
+  problem: One sentence.
+  failure_scenario: concrete input -> wrong output or crash (BUG: the exact command and its output; UX: scene, steps, screenshot path)
+  suggested_fix: One or two sentences.
+  verdict: CONFIRMED      # CONFIRMED | PLAUSIBLE | REJECTED
+  verdict_reason: What was run or traced.
+```
+
+A finding without a `location` and a concrete `failure_scenario` is not
+reported.

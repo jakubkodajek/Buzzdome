@@ -17,7 +17,7 @@ from editing generated bindings or pushing a release tag.
    other tools (Codex, Copilot) only get a pointer.
 2. **Adopt `dev_template`'s workflow, tailored** - one canonical `AGENTS.md`,
    subagents with separate duties, find-verify-rank reviews, hooks, project
-   memory in `memory/`; costs more tokens per feature.
+   memory in `docs/memory/`; costs more tokens per feature.
 
 ## Decision
 Option 2. `AGENTS.md` holds the shared instructions (moved from `CLAUDE.md`
@@ -39,8 +39,47 @@ workflow agents follow.
 - Follow-ups: Jakub sets this ADR to Accepted or rejects it; optional Claude
   review on PRs needs the `ENABLE_CLAUDE_REVIEW` variable and an API key.
 
+## Update 2026-12-13
+The generated Codex and Copilot copies (`.codex/`, `.agents/`,
+`.github/agents/`, `.github/copilot-instructions.md`) and
+`scripts/sync_agents.py` were removed, as only Claude Code is used, and so
+were the optional Claude review and `@claude` workflows, which were never
+turned on.
+`AGENTS.md` stays the shared instructions file for any tool.
+
+## Update 2026-12-13 (second)
+The setup was tightened after a month of use; the decision stands.
+- Process scales with the task: `/feature` starts by sizing it, `/review`
+  picks reviewers from the diff and skips the verifier when nothing was
+  found, and the fix loop re-reviews only the fix.
+- Models: `opus` for the planner, implementer, code and security
+  reviewers, bug-hunter and verifier; `sonnet` for the test-engineer and
+  the UX reviewer; `haiku` for the docs-keeper, whose job is now
+  bookkeeping only. The values the `model` field accepts were checked in
+  the subagent docs on this date.
+- The read-only agents can write their report, and a frontmatter hook
+  (`protect_files.py --only`) refuses their writes outside `.work/`.
+- One fact in one place: the finding format moved to
+  `docs/review-guide.md`, the module list to `docs/architecture.md`, the UI
+  conventions to the path-scoped `.claude/rules/frontend.md`, which brings
+  `AGENTS.md` under the 200 lines the memory docs recommend.
+
 ## Sources
+Read on 2026-12-13:
+- Claude Code, subagents (frontmatter fields, models, tools, hooks, what
+  loads at startup): https://code.claude.com/docs/en/sub-agents
+- Claude Code, skills (frontmatter fields): https://code.claude.com/docs/en/skills
+- Claude Code, model aliases: https://code.claude.com/docs/en/model-config
+- Claude Code, memory and imports (file size, path-scoped rules):
+  https://code.claude.com/docs/en/memory
+- Claude Code, hooks (exit code 2, hooks inside subagents):
+  https://code.claude.com/docs/en/hooks
+- Claude Code, best practices (review in a fresh subagent):
+  https://code.claude.com/docs/en/best-practices
+- Anthropic, multi-agent research system (token cost):
+  https://www.anthropic.com/engineering/multi-agent-research-system
+- Anthropic, building effective agents (evaluator-optimizer):
+  https://www.anthropic.com/engineering/building-effective-agents
+
+Cited by the original decision, not re-read:
 - OpenAI Codex, AGENTS.md: https://developers.openai.com/codex/guides/agents-md
-- Claude Code, memory and imports: https://code.claude.com/docs/en/memory
-- Claude Code, hooks: https://code.claude.com/docs/en/hooks
-- Anthropic, multi-agent research system: https://www.anthropic.com/engineering/multi-agent-research-system

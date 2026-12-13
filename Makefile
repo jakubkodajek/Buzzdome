@@ -51,8 +51,9 @@ bindings: ## Fail if app/src/bindings differs from what the Rust types generate
 
 check: agents voice-libs ui-deps lint test bindings ## The steps of CI's check job (build.yml), plus the agent config
 
-agents: ## Generated Codex/Copilot agent files are in sync with .claude/
-	python3 scripts/sync_agents.py --check
+agents: ## Agent config: settings JSON is valid and the hooks block what they should
+	for f in .claude/settings.json .mcp.json; do python3 -m json.tool "$$f" > /dev/null || exit 1; done
+	python3 .claude/hooks/test_hooks.py
 
 e2e: ## E2E tests of the real app (Linux; needs tauri-driver, webkit2gtk-driver, xvfb, xdotool)
 	cd app && npm run tauri build -- --debug --no-bundle && xvfb-run -a npm run e2e
