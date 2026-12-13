@@ -538,3 +538,22 @@ Template:
 - Left: BF354 (look_at_picture SVG/video frames), BF334 nits (list in every
   GameView), glued "5km" not matched by a "km" entry (voice reads units
   itself), English "1,5 million" and ".5".
+
+## 2026-12-13 - agent-setup
+- Done: tightened the agent setup. Subagents: sharper descriptions, models
+  by role (opus for planner, implementer, code and security reviewers,
+  bug-hunter, verifier; sonnet for test-engineer and UX reviewer; haiku for
+  docs-keeper, now bookkeeping only), reviewers can write their report and
+  a frontmatter hook (`protect_files.py --only`) keeps them inside `.work/`.
+  Skills: `/feature` sizes the task first, `/review` picks reviewers from
+  the diff and skips the verifier when nothing was found, the fix loop
+  re-reviews only the fix. One fact in one place: finding format in
+  `docs/review-guide.md`, module list in `docs/architecture.md`, UI
+  conventions in `.claude/rules/frontend.md`; `AGENTS.md` is under 200
+  lines. Stale paths fixed (feature matrix, hardware research).
+- State: no application code changed; `make agents` green (99 hook cases);
+  branch `claude/project-thread-7048h9`.
+- Next: Jakub sets ADR-0001 to Accepted or rejects it; run one real
+  `/feature` and adjust models if a role proves too weak or too costly.
+- Blockers / open questions: frontmatter hooks were not exercised in a live
+  Claude Code session, only through `test_hooks.py`.

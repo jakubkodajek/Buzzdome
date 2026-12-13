@@ -9,18 +9,19 @@
 
 ## Claude Code specifics
 
-- Subagents live in `.claude/agents/`, skills in `.claude/skills/`.
-- Workflow skills: `/feature` for a feature end to end, `/review` for a
-  branch or PR, `/bug-hunt` to break an area on purpose, `/ux-audit` for
-  the windows in the browser preview, `/adr` for a decision, `/handoff` to
-  end a session. The `buzzdome-*` skills are the checklists they call.
-- Subagents start with an empty context: when you delegate, pass the task
-  slug, the files involved, the acceptance criteria and which `buzzdome-*`
-  skill applies.
-- Hooks in `.claude/settings.json` are a speed bump against dangerous shell
-  commands, pushing a tag, and edits to secrets, lockfiles, generated
-  bindings and the reference manual copies. If one blocks you, do not work
-  around it: rephrase if it misread a harmless command (and add the case to
-  `.claude/hooks/test_hooks.py`), otherwise ask Jakub.
-- Read the latest entries of `docs/memory/progress.md` at the start of a session
-  to pick up where the previous one stopped.
+- Start of a session: read the last entries of `docs/memory/progress.md`.
+- Size the work first (`docs/agent-workflow.md`): a small fix is done
+  directly and reviewed with `/review`; `/feature` is for a real feature.
+  Other workflow skills: `/bug-hunt`, `/ux-audit`, `/adr`, `/handoff`. The
+  `buzzdome-*` skills are the checklists for each layer.
+- Subagents (`.claude/agents/`) start without this conversation: when you
+  delegate, pass the task slug, the files involved, the acceptance
+  criteria or the plan's path, and the `buzzdome-*` skill that applies.
+  Launch independent subagents in one message so they run in parallel.
+- Hooks (`.claude/settings.json`, `.claude/hooks/`) are a speed bump
+  against dangerous shell commands, pushing a tag, and edits to secrets,
+  lockfiles, generated bindings and local third-party material. If one
+  blocks you, do not work around it: rephrase if it misread a harmless
+  command (and add the case to `.claude/hooks/test_hooks.py`), otherwise
+  ask Jakub.
+- After editing anything in `.claude/` or `.mcp.json`: `make agents`.
