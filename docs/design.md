@@ -963,8 +963,7 @@ packages users will install are read the same way.
   before and is dropped (one step per press, above), so it does not also
   leave the slide.
 - **Question start (QZ-11).** From rules version 7 a question's clock
-  starts as Next or a jump shows it (`Game::show_slide`), as in the
-  reference app, so the players can answer at once and one press goes
+  starts as Next or a jump shows it (`Game::show_slide`), so the players can answer at once and one press goes
   from question to question; the remote's Next still does nothing while
   a question runs (`Controls::remote_next`). `startOnNext` brings back the
   step of Next that started it (`QuestionStep::Ready`), and
@@ -1110,8 +1109,8 @@ packages users will install are read the same way.
   skipped (1, 1, 3). On the final podium (`host/podium.ts`) players who
   share a place stand on its block (more than three: two named, the rest
   counted), and a place the game skips leaves its block empty.
-  The original breaks ties on total answering time (`docs/reference/recon.md`);
-  counting only right answers is a choice made on purpose, with its price:
+  Ties could also be broken on total answering time; counting only right
+  answers is a choice made on purpose, with its price:
   at equal score, a player whose extra right answers were cancelled by
   penalties has spent more time and ranks below one with fewer right
   answers. The rule came with rules version 3 and has no older variant, so

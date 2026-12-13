@@ -384,7 +384,7 @@ plays.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `startOnNext` | true/false | A question shown waits for the quizmaster's Next to start its clock and take answers (default false: the clock starts and the players can answer as soon as Next or a jump shows the question, as in the reference app; before app rules version 7 every question waited). A question restarted, also after a crash, always waits for Next. |
+| `startOnNext` | true/false | A question shown waits for the quizmaster's Next to start its clock and take answers (default false: the clock starts and the players can answer as soon as Next or a jump shows the question, before app rules version 7 every question waited). A question restarted, also after a crash, always waits for Next. |
 | `allAnswered` | text | What the show does once a question has nobody left to answer (every player switched on answered it, or in fastest finger answered it wrong): `wait` for the quizmaster's Next (default), `reveal` the right answer, or go on to the `nextSlide` without showing it. A question ended by its time or by the quizmaster always waits. |
 | `allAnsweredDelayS` | number | Whole seconds the show waits before it does it, 0 to 10 (default 3; more reads as 10). The quizmaster can press Next meanwhile, or hold the step (Hold, key P), and the question then waits for Next. |
 | `nextAfterReveal` | true/false | Once a question's answer is shown (by the quizmaster, by `allAnswered`, or as a fastest finger judged right), the show goes on to the next slide by itself, as Next would (default false). The quizmaster can press Next first, or hold it. |
@@ -531,9 +531,7 @@ entries, or a text over 80 characters, keep the quiz from being saved
 Questions can also be written in a spreadsheet and imported into a quiz
 (spec QZ-8), with a column per field under a heading in English or
 Czech; an export writes a quiz back under the headings of the app's
-language. The short headings of the reference app's template (`Q`, `A1`...)
-and its `{B}`-style prefixes are not read: such a sheet has no question
-column and is refused. `quiz_core::sheet` turns rows into
+language. A sheet without a question column is refused. `quiz_core::sheet` turns rows into
 slides and back, `quiz-file` reads and writes the files.
 
 **Files.** Import reads `.xlsx`, `.xlsm`, `.xls`, `.ods` (every visible

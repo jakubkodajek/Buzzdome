@@ -38,8 +38,8 @@ pub const SCHEMA_VERSION: u32 = 6;
 /// (`Quiz::written_version`): builds of version 5 read all of it.
 const NO_LAYOUT_SCHEMA_VERSION: u32 = 5;
 
-/// Most answers a question can show (A-F, as many as the reference app's
-/// keypads have). A fastest finger question is judged by the quizmaster, so
+/// Most answers a question can show (A-F, as many as answer keypads
+/// have). A fastest finger question is judged by the quizmaster, so
 /// it may use them all: with one to four the first press of A to D is the
 /// answer, otherwise the big button buzzes and the answer is said aloud
 /// (`Button::buzzes_in`).

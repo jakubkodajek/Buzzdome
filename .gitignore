@@ -2,12 +2,6 @@
 CLAUDE.local.md
 .claude/settings.local.json
 
-# Reference material from the original app: copyrighted, never committed or shipped
-docs/reference/sources/
-docs/reference/screens/
-# USB captures of the original software talking to the buzzer receiver
-docs/reference/captures/
-
 # Environment
 .env
 .env.*
@@ -20,8 +14,9 @@ target/
 __pycache__/
 *.pyc
 
-# Jakub's local copy of the reference app's manual (copyrighted, never commit).
-# Our own docs in docs/ (specification.md, design.md, hardware-test.md) stay tracked.
+# Local third-party material that never goes into the repository
+/replica/
+/docs/reference/
 /docs/advanced/
 /docs/analyzer/
 /docs/assets/

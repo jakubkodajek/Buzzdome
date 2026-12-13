@@ -21,4 +21,4 @@
 ## Risk
 - [ ] Live show: persisted before shown, resumes after a crash, works without hardware
 - [ ] Replays and quiz files: `RULES_VERSION` / `SCHEMA_VERSION` bumped and gated where needed
-- [ ] No secrets, no weakened tests, no unexplained new dependencies, nothing from the reference app
+- [ ] No secrets, no weakened tests, no unexplained new dependencies, nothing copied from another product

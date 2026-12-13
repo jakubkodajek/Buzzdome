@@ -55,7 +55,7 @@ quiz-core (crates/quiz-core)    pure game state machine, rules, scoring, view
 | --- | --- | --- |
 | `crates/quiz-core` | quiz model (`model.rs`, `SCHEMA_VERSION`), game state machine (`game.rs`, `RULES_VERSION`), view, scoring, results after the show (`results.rs`), the welcome screen (`welcome.rs`), themes, styles, spreadsheet rows, the stage (the show's moment the lights follow, `stage.rs`), media player and sound board | Pure. Writes `app/src/bindings` (ts-rs) when tested. |
 | `crates/quiz-file` | `.quiz` files: ZIP with `quiz.json`, `media/` and the theme it carries (`theme/`), unpack cache, atomic save, spreadsheet import and CSV export, theme packages on disk (`theme_package.rs`) | Format: `docs/quiz-format.md`. |
-| `crates/buzzers` | `BuzzerDriver` trait, USB-HID receiver thread, protocols (`enjoy303s.rs` over `cp2110.rs`, `learned.rs`), the colour of each light state as the quizmaster picks it (`colours.rs`, `LightColours`), the quizmaster's remote keys (`RemoteKey`), edge filter, fastest-finger timer order (`timer_order.rs`), show clock, fake receiver for E2E | Read `docs/reference/hardware.md` and `docs/design.md` §2 first. |
+| `crates/buzzers` | `BuzzerDriver` trait, USB-HID receiver thread, protocols (`enjoy303s.rs` over `cp2110.rs`, `learned.rs`), the colour of each light state as the quizmaster picks it (`colours.rs`, `LightColours`), the quizmaster's remote keys (`RemoteKey`), edge filter, fastest-finger timer order (`timer_order.rs`), show clock, fake receiver for E2E | Read `docs/hardware-research.md` and `docs/design.md` §2 first. |
 | `crates/lights` | stage lights: setup checks, looks (`look.rs`), desk priority and fades, DMX frame formats, outputs, OSC and MIDI, the lights thread | A view of the show, never journaled (`docs/design.md` §7). |
 | `crates/quiz-ai` | quiz writing for AI assistants: JSON Schema, quiz folders, MCP server, the folder and instructions, connecting AI apps, requests to a model on this computer and its answers (`local_model.rs`), the changes an AI makes to a quiz: reading, resolving and applying them, shared by Studio's AI assistant and MCP `change_quiz` (`quiz_edits.rs`), the AI panel's web research, retry and streamed replies with I/O passed in (`asking.rs`), reading web pages and search results (`web_page.rs`) | `docs/ai-assistants.md`. |
 | `crates/voice` | reading questions aloud offline: the voice and listener models' download check and unpacking (`model.rs`), the sherpa-onnx engine (`engine.rs`), the voice process's line protocol (`server.rs`), clip names and WAV files; writing down speech for the AI panel (`listen.rs`) | The engine runs only in the voice process (`app/src-tauri/src/read_aloud.rs`), the listener only in the listening process (`app/src-tauri/src/listen.rs`, `docs/design.md` §1.8). |
@@ -65,8 +65,7 @@ quiz-core (crates/quiz-core)    pure game state machine, rules, scoring, view
 | `app/e2e` | E2E tests of the real app through WebDriver | Linux locally, Windows on CI only. |
 | `app/src-tauri/themes/<id>/` | built-in theme packages (`theme.json`, fonts, pictures) | Themes made on this computer (MCP `save_theme`, or brought by a quiz file) are packages in `themes/<id>/` of the app's local data (`app_local_data`), read again by `list_themes`; the windows get `themes` when they change. |
 | `samples/demo-quiz.json` | the demo quiz the app ships | |
-| `docs/` | our own specification, design, quiz format, AI assistants, hardware test, releasing | The reference manual copy there is gitignored. |
-| `docs/reference/` | recon of the reference app (screens, flows, scoring), feature matrix, buzzer research | `docs/reference/sources/` and `docs/reference/screens/` are gitignored. |
+| `docs/` | specification, design, quiz format, AI assistants, hardware test and research, releasing, feature matrix (`features.csv`), ADRs, project memory | |
 
 ## A press, from buzzer to projector
 
@@ -175,15 +174,11 @@ load skills can read them as plain checklists.
 
 ## Boundaries
 
-- **Clean room.** Behaviour is rebuilt from `docs/reference/recon.md` and the
-  reference manuals. No code, text, screenshots, sounds, skins, icons or
-  example quizzes of the reference app, and no vendor SDK file, go into the
+- **Clean room.** No code, text, screenshots, sounds, skins, icons or
+  example quizzes of another product, and no vendor SDK file, go into the
   repository. Third-party files are bundled only under their own licences
   (OFL fonts in the themes, the Open Fixture Library data in
-  `crates/lights/data/`). The reference manual copies are gitignored and
-  must stay so: every path `.gitignore` lists for the manual (`docs/`
-  subfolders, `docs/index.md`, `docs/solo.md`, `docs/tips-and-tricks.md`,
-  `docs/reference/sources/`, `docs/reference/screens/`). Never quote them into our docs.
+  `crates/lights/data/`).
 - **No trademarked names** in the product or UI (see `AGENTS.md`).
 - **Languages.** UI in Czech (default) and English; all code, comments,
   commits and docs in English.

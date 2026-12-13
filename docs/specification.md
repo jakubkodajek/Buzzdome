@@ -12,23 +12,15 @@ or **planned**.
 
 A desktop quiz and game-show app for live events: questions on a projector,
 players answering with wireless buzzers, the quizmaster in control from a
-laptop. It should behave almost identically to the reference app
-(QuizXpress 8.5, see [`docs/reference/recon.md`](reference/recon.md)) for the
-formats we use, so that a quizmaster who knows the reference app can run a
-show without training.
-
-"Almost identical" means the same screens, flows, scoring rules and buzzer
-behaviour. It does not mean the same code, wording, artwork, sounds, skins or
-example quizzes: those are rebuilt from the documented behaviour only
-(clean-room rule in `AGENTS.md`). No trademarked product or format names
-appear in the product.
+laptop. A quizmaster who has run a quiz show before should be able to run
+one without training. No trademarked product or format names appear in the
+product.
 
 Later, users can add their own **plugins** (section 6) and their own
 **backgrounds and themes** (section 5) without rebuilding the app. Their file
 formats are specified here so that a colleague can start preparing them.
 
-Out of scope: phones as keypads, cloud services, the reference app's content
-subscriptions (see `docs/reference/recon.md`, "Out of scope").
+Out of scope: phones as keypads, cloud services and content subscriptions.
 
 ## 2. Product shape
 
@@ -40,8 +32,8 @@ subscriptions (see `docs/reference/recon.md`, "Out of scope").
 - Both windows run in one app on one computer. No network is needed during a
   show.
 
-Feature-level parity is tracked row by row in
-[`docs/reference/features.csv`](reference/features.csv) (`clone` column).
+Features are tracked row by row in
+[`docs/features.csv`](features.csv) (`status` column).
 
 ## 3. Platforms and installation
 
@@ -67,7 +59,7 @@ radio to a receiver; in a fastest-finger question players buzz in with the
 answer buttons where the question has answers A to D, else with the big
 button (BZ-19); the receiver connects to the computer through a
 "USB-HID cable" (USB on one end, RJ45 on the other). Details and sources are
-in [`docs/reference/hardware.md`](reference/hardware.md).
+in [`docs/hardware-research.md`](hardware-research.md).
 
 The manufacturer (Enjoy Tech) answered Jakub's email in October 2026:
 
@@ -119,11 +111,11 @@ fixed.
 | BZ-8 | Diagnostics: the Director shows live presses and the raw reports (hex) with what they decoded to, and exports the raw log to a text file that can be sent to a developer. | done |
 | BZ-9 | A command-line monitor (`hid-monitor`) lists devices and prints raw reports with timestamps, without the app. | done |
 | BZ-10 | Lights follow the game: ready, answered, waiting its turn, locked out, answering (first to buzz), correct, wrong (table 4.3). Dome buzzers use their fixed colours; RGB buzzers use the colours the quizmaster picked (BZ-22), by default those of table 4.3. | done for the 303S, in the colours of table 4.3, checked on the hardware on 2026-10-25 (white and dim white told apart at arm's length); every buzzer goes dark when a show begins or ends; dome buzzers are not driven |
-| BZ-11 | Up to 100 dome buzzers or 64 RGB buzzers on one receiver (the receiver's own limits, see `docs/reference/hardware.md`). Up to about 50 are used at our events. | to verify on hardware |
+| BZ-11 | Up to 100 dome buzzers or 64 RGB buzzers on one receiver (the receiver's own limits, see `docs/hardware-research.md`). Up to about 50 are used at our events. | to verify on hardware |
 | BZ-12 | Keyboard and on-screen virtual buzzers work at the same time as the receiver, so a missing buzzer can be replaced mid-show. | done |
 | BZ-13 | If another program (for example the vendor's software) holds the receiver, the error says so. | done |
 | BZ-14 | Battery level of each buzzer, shown in the buzzer test view. | not possible with the 303S: its SDK has no battery level, and in the hardware test of 2026-10-25 no press or other message carried one |
-| BZ-15 | Host screen shows a small "buzzers not connected" sign on the welcome screen while the chosen receiver is not connected (the reference app does this too). | planned |
+| BZ-15 | Host screen shows a small "buzzers not connected" sign on the welcome screen while the chosen receiver is not connected. | planned |
 | BZ-16 | Buzzer test view: a grid of buzzer numbers that light up with the pressed button, for range tests in the venue. | done: the Receiver tab lists each buzzer heard since the receiver connected, with its last button and when, the latest marked |
 | BZ-17 | Buzzer panel in the Director during a show: every known buzzer number with its state (registered, last button and when, light, battery when the protocol gives it), and the receiver state on top. A buzzer not seen for a long time is marked. | planned |
 | BZ-18 | If the receiver reports which buzzers are switched on and in range without a press (open question, section 11), the registration screen and the buzzer panel show them as "on" before anyone presses. | waits for the hardware: the 303S's ping may give it, but what it answers is unknown |
@@ -375,8 +367,7 @@ running show.
 
 ## 8. Show flow
 
-This is the path through a live show, as in the reference app (recon map
-S13 to S20). The quizmaster prepares the quiz at home, then at the venue
+This is the path through a live show. The quizmaster prepares the quiz at home, then at the venue
 opens it, starts it and runs it from the Director while the projector shows
 the Host screen.
 
@@ -387,7 +378,7 @@ the Host screen.
 | SF-3 | Welcome screen on the projector (Jakub, 2026-10-26, optional per quiz): the show opens on the quiz's heading (its title unless set) by its logo, an intro picture or a video that loops (muted, or with its own sound in place of the music), and a footer text, over the theme's welcome background, while the welcome music plays (section 10, the Before the show starts moment). It is edited in Studio as the first of two fixed items above the slides (the second shows the registration), drawn on the canvas with its rows in the properties panel (Jakub, 2026-12-04); a new quiz has it on. Buzzers pressed meanwhile do not register, so the room can be handed its buzzers first (Jakub, 2026-12-04); Next goes on to the registration. An AI app that writes a quiz switches it on with a "starting soon" heading. A small sign while the receiver is not connected (BZ-15). | done; the receiver sign (BZ-15) is planned |
 | SF-4 | Registration: players press any button; their buzzer numbers light up in a grid on the projector (numbers 1 to the highest registered, at least 20 and at most 100, then each registered buzzer above 100, so every team is on it; the cells are drawn smaller past 50) and appear in the Director's Teams tab with an editable name. Late presses still register, between questions or in one (in fastest finger the late team plays from the next question, BZ-19). A buzzer of the receiver that joins once the slides began is named in the Director at once, as it may be a spare buzzer pressed by mistake, which as a team that never answers keeps questions from ending once everyone answered (switch it off in the Teams tab). On the Enjoy 303S a buzzer showing dark registers only outside fastest finger and its judging, as a press there counts only from a ready buzzer (design 2.4). | done |
 | SF-5 | Team names can be prepared in the Director's Teams tab, before a show starts or during it, and are kept for the next shows: typed, pasted (one name per line) or loaded from a text or CSV file (first column, UTF-8, UTF-16 or Windows-1250; a CSV file has no headings row, its separator is read from the first line, and a comma followed by a space is part of a name, as Czech Excel leaves `Sokoli, Praha` unquoted). A buzzer is paired with a team by dragging its number onto the name, or by clicking the number and then the name; its player takes the team's name (a player who had it loses it) and the registration screen shows the name under the number. Pairing works at any point of the show, for late teams too. | done; a saved buzzer-to-name list that pairs on the first press is planned |
-| SF-6 | Slides, questions, judging, scores and the final ranking as in the reference app; all keyboard shortcuts work. | done for billboard, multiple choice and fastest finger |
+| SF-6 | Slides, questions, judging, scores and the final ranking; all keyboard shortcuts work. | done for billboard, multiple choice and fastest finger |
 | SF-7 | The projector screen is the user's own: theme, backgrounds and per-slide pictures or videos (section 5 and 9). | partial: per-slide pictures, videos and backgrounds done; twelve built-in themes (section 5.2), the Design tab gallery and five clock designs done; themes made by AI assistants (MCP `save_theme`) and carried in quiz files done (TH-1, TH-6); an import dialog for theme packages planned |
 | SF-8 | Jokers (Jakub, 2026-10-26): a quiz can give each player up to 5 jokers for the show (File › Quiz settings, none by default). A player calls their joker before a question, and the quizmaster plays it in the Director's Teams tab, on the question or, as its clock starts once it is shown, on any slide just before it (such as a billboard announcing it, or the answer of the question before): it doubles what that question gives the player, the penalty too. It can be taken back until the question has given the player anything or ended, and one on a question left before it ended is not spent. The projector names the players who play one, and marks a fastest-finger buzz with ×2. | done |
 | SF-9 | Reset scores and start over (Jakub, 2026-10-26), for instance after a trial round: Reset scores in the Director's Teams tab sets every player's score and total time to zero, and the show stays where it is, with the jokers played and the questions that ended. Start over in the Questions tab begins the show again from registration with the same players, their names and the team names: the scores are reset, the jokers played come back and every question is asked again. Both ask first and are refused while a question is in play; like every command they survive a crash. | done |
@@ -405,7 +396,7 @@ the Host screen.
 | QZ-5 | Quiz file: one file (`.quiz`, a ZIP) with `quiz.json` and a `media/` folder, so a quiz with all its pictures and sounds can be copied to the event laptop as one file. Format version in `quiz.json`; older versions keep opening. | done: [`quiz-format.md`](quiz-format.md) |
 | QZ-6 | The editor checks a quiz before saving and before starting (missing media, no correct answer, empty answers) with the same rules the game core uses. | done: the editor cannot make an unplayable question; other problems (e.g. a missing media file) are listed under File › Info and marked on the thumbnails |
 | QZ-7 | Test run: play the quiz from the editor with virtual buzzers, without touching the last real show. | done: from the start (F5) or from the selected slide (Shift+F5); the Director's End show becomes Back to editor |
-| QZ-8 | Questions from a spreadsheet: File › Import reads an Excel workbook (`.xlsx`, `.xlsm`, `.xls`), an OpenDocument sheet (`.ods`) or a CSV file with a column per field under its heading in English or Czech (`Type`/`Typ`, `Question`/`Otázka`, `Answer 1`/`Odpověď 1`...; the reference app's short headings are not read) and inserts the slides after the selected one as one undo step; only the question column is needed, and an empty cell takes the default. Each sheet with a question column is a round that a billboard with the sheet's name opens; the Type column gives a slide that is no question (section, explanation, end of round, results) or a fastest-finger question, brackets mark the right answers (unmarked, the first is right and the answers are shuffled), two to four answers are everyone answers on A-D and none or more than four are answered aloud, and media files are copied into the quiz with their settings. What the app cannot take over is listed afterwards with its rows. File › Import shows how to write a sheet with an example and offers a template; File › Export writes the quiz as a CSV file that Excel opens, with the headings in the app's language, the basic columns and the others the quiz uses, and the media next to it. | done: columns and settings in [`quiz-format.md`](quiz-format.md#spreadsheets); Category names a category of the quiz (QZ-10) |
+| QZ-8 | Questions from a spreadsheet: File › Import reads an Excel workbook (`.xlsx`, `.xlsm`, `.xls`), an OpenDocument sheet (`.ods`) or a CSV file with a column per field under its heading in English or Czech (`Type`/`Typ`, `Question`/`Otázka`, `Answer 1`/`Odpověď 1`...) and inserts the slides after the selected one as one undo step; only the question column is needed, and an empty cell takes the default. Each sheet with a question column is a round that a billboard with the sheet's name opens; the Type column gives a slide that is no question (section, explanation, end of round, results) or a fastest-finger question, brackets mark the right answers (unmarked, the first is right and the answers are shuffled), two to four answers are everyone answers on A-D and none or more than four are answered aloud, and media files are copied into the quiz with their settings. What the app cannot take over is listed afterwards with its rows. File › Import shows how to write a sheet with an example and offers a template; File › Export writes the quiz as a CSV file that Excel opens, with the headings in the app's language, the basic columns and the others the quiz uses, and the media next to it. | done: columns and settings in [`quiz-format.md`](quiz-format.md#spreadsheets); Category names a category of the quiz (QZ-10) |
 | QZ-9 | A slide's look over its theme, set in the properties panel: a gradient behind the slide, and for the question or title, the text and every answer alike the font (a list of the installed fonts), size, bold, italic, underline, colour, alignment, shadow and its colour, a fill gradient and its transparency. A colour picker (theme colour, palette of shades, standard and recent colours, custom colour with saturation and brightness, hue, opacity and hex code, a screen pipette where the web view has one), gradient presets and up to five own gradients; Copy and Paste of a value and Ctrl+C / Ctrl+V carry a colour as `#1E4A6B` to and from other programs. | done: the pipette only on Windows (the web views of macOS and Linux have none) |
 | QZ-10 | Categories: named looks a quiz keeps, each a background (a picture, or a looping video with its options) and a slide style as in QZ-9. A Categories view lists them as sample slides and edits the one shown in the properties panel (name, background, looks); Home and Insert make a new one, and its context menu sets its background or deletes it. The Design tab's gallery, or a slide's Category row, gives the selected slides a category's look: its style and background are copied onto them, their picture, video and sound stay, and they remember it, so Apply again to slides refreshes them after the category changed. A slide's look can be saved as a new category. A spreadsheet's Category (Kategorie) column names a category of the quiz, whose look the imported rows take on, a row's own background winning. | done: copied on applying, as the reference's manual describes; format in [`quiz-format.md`](quiz-format.md#categories) |
 | QZ-11 | Quiz settings: File › Quiz settings holds what applies to the whole quiz, each question keeping its own time, points and answers. A question's countdown starts, and players can answer, as soon as the question is shown; a setting can make it wait for the quizmaster's Next instead (a question restarted always waits). Advanced: when everyone has answered (or, in fastest finger, answered wrong), the show waits for the quizmaster, shows the right answer, or goes on to the next slide, after a wait of 0 to 10 seconds (3 by default); meanwhile the Director shows what is coming with a bar that runs out, and the quizmaster can press Next or Hold (key P); opening the leaderboard or playing the question's video again holds it too, a leaderboard already open holds the step that would start (rules version 9), as does a restart of the app after a crash. A question ended by its time or by the quizmaster always waits. Once a question's answer is shown, the show can go on to the next slide by itself after a wait of 0 to 60 seconds (5 by default), with the same bar, Next and Hold. A timed question can let its clock run out even once everyone has answered, and then closes as everyone having answered. Players can be let to change their answer in an everyone-answers question while it runs (the last answer counts, with its time); a fastest-finger question can take one buzz only (a wrong answer closes it for everyone); and a player who gives no answer to an everyone-answers question can lose the penalty as for a wrong one. The projector can keep the right answer unmarked when it is shown, so the quizmaster tells it (the Director still marks it), can leave out the points a fastest-finger buzz won or lost, and can draw an answer chart once an everyone-answers question's answer is shown: a bar on each answer for the share of the players who gave it (none while the answer is kept unmarked, as the bars would give away the counts it hides). The Director's Responses tab shows how many answered right, wrong or not at all once the question closes. The other defaults keep the show as before; the settings are saved in the quiz file and travel with the show's journal. | done: the step the show takes and when (Jakub, 2026-10-21); the countdown starts as the question is shown (Jakub, 2026-11-06); go on after the answer, let the clock run out, change answer, one buzz, no-answer penalty, hide the answer, hide buzz points (Jakub, 2026-10-26); the answer chart (Jakub, 2026-10-26) |
@@ -445,8 +436,7 @@ the Host screen.
 ## 12. Stage lights and show messages
 
 The venue's DMX lights follow the show, and outside programs (a lighting
-program, a DJ program, a sound desk) are told what happens in it, as the
-reference app's separate message broker does. Asked for by Jakub on
+program, a DJ program, a sound desk) are told what happens in it. Asked for by Jakub on
 2026-10-25 for a colleague's DJ lights and SoundSwitch Micro DMX
 interface. Set up in the Director's Lights tab; kept on the computer in
 `lights.json`, not in the quiz, as it belongs to the venue.

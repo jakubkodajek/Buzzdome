@@ -258,7 +258,7 @@ pub enum Command {
     /// A buzzer button was pressed. Drivers deliver presses in hardware order.
     #[serde(rename_all = "camelCase")]
     Press { buzzer: BuzzerId, button: Button },
-    /// Advance the show one step (Space in the original).
+    /// Advance the show one step (Space).
     Next,
     /// Jump to a slide; a question there starts from the beginning. Refused
     /// while a question is in play (`Controls::go_to`).
@@ -900,7 +900,7 @@ impl Game {
     }
 
     /// After a crash the clock of a running question is meaningless, so the
-    /// question starts again (as in the original, §9.1). A step the show
+    /// question starts again (it cannot go on from a clock that was lost). A step the show
     /// was to take by itself is held, so it waits for the quizmaster, who
     /// first sees where the show stands (`pending_step`). Returns the
     /// command to apply and journal, if one is needed.
