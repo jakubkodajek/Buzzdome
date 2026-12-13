@@ -1,23 +1,36 @@
 ---
 name: review
-description: Multi-agent review of the current branch or a PR - parallel specialist reviewers find issues, an independent verifier filters false positives, results are deduplicated and ranked. Use when asked to review code, a diff, a branch, or a PR.
-argument-hint: "[PR number | branch | diff range] (default: current branch vs origin/main)"
+description: Review the current branch, a diff range or a PR with fresh-context subagents - reviewers find issues in parallel, an independent verifier rejects false positives, and the result is ranked. Scales with the diff, from one reviewer for a small fix to the full set for a feature. Use when asked to review code, a diff, a branch or a PR, and before any PR or merge.
+argument-hint: "[PR number | branch | diff range] (default: current branch against origin/main)"
 ---
 
-# Find → Verify → Rank review
+# Find, verify, rank
 
 Target: $ARGUMENTS (if empty: `git diff --merge-base origin/main`).
 
-1. **Scope.** Determine the diff and a `<task-slug>` (`review-<branch>`). Create
-   `.work/<task-slug>/`. List changed files and classify them: `quiz-core` rules,
-   shell (`app/src-tauri`), drivers (`crates/buzzers`, `crates/lights`), files and
-   formats (`crates/quiz-file`, `crates/quiz-ai`), UI (`app/src`), tests, CI/config, docs.
-2. **Find (parallel).** In one message launch: `code-reviewer`, `bug-hunter`, plus
-   `security-reviewer` and/or `ux-ui-reviewer` if relevant files changed. Give each
-   the slug, the diff range, and `docs/review-guide.md`.
-3. **Verify.** Launch `verifier` on all findings files.
-4. **Rank & report.** Present only CONFIRMED and PLAUSIBLE findings, most severe
-   first, each with `file:line`, failure scenario and suggested fix. State how many
-   were REJECTED so the user sees the filter worked.
-5. If the target is a PR and the user asked for comments, post the CONFIRMED findings
-   as inline comments with `gh` (one comment per finding). Never approve or merge.
+You orchestrate; the subagents read. What to flag, severities and the
+finding format: `docs/review-guide.md`.
+
+1. **Scope.** Get the diff (`gh pr diff <n>` for a PR) and its
+   `--stat`. Slug `review-<branch>`, or the feature's slug when called from
+   `/feature`; create `.work/<slug>/`. Pick the reviewers from what changed:
+
+   | The diff touches | Reviewers |
+   | --- | --- |
+   | only docs, comments or agent files | none: read it yourself and report |
+   | any code | `code-reviewer` |
+   | `crates/quiz-core`, the journal or show thread (`session.rs`, `show_thread.rs`, `pump.rs`), `crates/quiz-file`, `crates/buzzers`, `crates/lights` | + `bug-hunter` |
+   | files and ZIPs, child processes, Tauri commands or capabilities, `crates/quiz-ai`, updates, downloads, `.github/`, dependencies | + `security-reviewer` |
+   | what a window shows or how it is operated (`app/src` components, CSS, `i18n.ts`) | + `ux-ui-reviewer` |
+
+2. **Find.** Launch the chosen reviewers in one message so they run in
+   parallel. Give each: the slug, the exact diff range, the list of changed
+   files, and the acceptance criteria or the plan's path if there are any.
+3. **Verify.** No findings: skip to step 4. Otherwise launch `verifier`
+   with the slug. It writes `.work/<slug>/verified-findings.md`.
+4. **Report.** CONFIRMED, then PLAUSIBLE findings, most severe first, each
+   with `file:line`, the failure scenario and the suggested fix; then how
+   many were REJECTED, and which reviewers ran. Do not fix anything unless
+   the user asked for fixes (then: the fix loop of `/feature`, step 5).
+5. **PR comments**, only if the user asked: post each CONFIRMED finding as
+   an inline comment with `gh`, one per finding. Never approve or merge.

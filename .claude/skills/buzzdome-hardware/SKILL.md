@@ -11,7 +11,7 @@ journaled.
 
 ## Read first
 
-- `docs/reference/hardware.md`: what is known about the buzzers and the receiver.
+- `docs/hardware-research.md`: what is known about the buzzers and the receiver.
 - `docs/design.md` §2 (buzzer link: layers, receiver thread, 303S
   protocol, learn mode, press to screen, lights and their colours,
   remote) and §7 (stage lights).

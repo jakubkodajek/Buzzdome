@@ -1,7 +1,7 @@
 ---
 name: bug-hunt
-description: Adversarial bug hunt on a module, feature, or the whole app - the bug-hunter tries to break it with reproducible inputs, the verifier confirms, the test-engineer turns confirmed bugs into regression tests. Use when the user asks to find bugs, stress-test, or harden code.
-argument-hint: "[path, feature, or area]"
+description: Adversarial bug hunt on a Buzzdome module, feature or the whole app - the bug-hunter tries to break it with inputs that reproduce, the verifier confirms, the test-engineer turns each confirmed bug into a failing regression test. Use when the user asks to find bugs, stress-test or harden code, or before a release.
+argument-hint: "[path, feature or area]"
 ---
 
 # Bug hunt
@@ -9,10 +9,15 @@ argument-hint: "[path, feature, or area]"
 Target: $ARGUMENTS
 
 1. Slug `bughunt-<area>`; create `.work/<slug>/`.
-2. Delegate to **bug-hunter** with the target and slug. Ask for at least 10 attack
-   ideas and reproductions for every failing one. For game rules include a soak
-   (`SOAK_SHOWS=5000 cargo test --release -p show-sim`) and crash drills.
-3. Delegate to **verifier** to confirm each bug.
-4. For each CONFIRMED bug delegate to **test-engineer** to add a failing regression test.
-5. Report the confirmed bugs ranked by severity with their reproduction commands.
-   Ask the user whether to fix them now (then hand off to **implementer**) or open issues.
+2. Delegate to **bug-hunter** with the slug and the target (paths, and
+   what the area must guarantee). A wide target is split by area (game
+   core, files, drivers, shell) into bug-hunters launched in one message,
+   each with its own `findings-bugs-<area>.md`. Ask for the soak
+   (`make soak`) and crash drills only when the game core or the journal is
+   in scope.
+3. Findings: delegate to **verifier**. None: report what was tried and stop.
+4. For each CONFIRMED bug delegate to **test-engineer** for a failing
+   regression test (one delegation for all of them).
+5. Report the confirmed bugs by severity, each with its reproduction
+   command and its regression test, and the attacks that found nothing.
+   Ask whether to fix them now (then: `/feature`, step 5).

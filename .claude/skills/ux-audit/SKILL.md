@@ -8,16 +8,21 @@ argument-hint: "[window, scene or flow names] (default: every window in the prev
 
 Target: $ARGUMENTS
 
+For the review of one change, use `/review` (it adds `ux-ui-reviewer` when
+a window changed). This skill audits windows as they are.
+
 1. Slug `ux-<area>`; create `.work/<slug>/screens/`.
-2. Start the preview (`make preview`, port 1420). If no browser tool is available,
-   tell the user how to add Playwright MCP (see `docs/agent-workflow.md#tools`).
-   Run the `buzzdome-layout` check for the windows in scope.
-3. Delegate to **ux-ui-reviewer** with the windows and scenes, the flows to test,
-   and the slug.
-4. Delegate to **verifier** to drop findings that are not reproducible in the browser.
-5. Report findings grouped by: blockers (the quizmaster cannot finish a step),
-   projector readability, layout, consistency with the app's conventions, copy (Czech
-   and English). Each with screenshot path and suggested fix.
+2. Start the preview (`make preview`, port 1420). Without a browser tool
+   (Playwright MCP from `.mcp.json`, or Playwright for a script), tell the
+   user and stop: an audit from the code alone is not one.
+3. Run the `buzzdome-layout` check for the windows in scope.
+4. Delegate to **ux-ui-reviewer** with the slug, the windows and scenes and
+   the flows to walk.
+5. Findings: delegate to **verifier** to drop what does not reproduce in
+   the browser.
+6. Report by group: blockers (the quizmaster cannot finish a step),
+   projector readability, layout, the app's conventions, copy (Czech and
+   English). Each with its screenshot path and suggested fix.
 
 ## Whole-UI hunt before a release
 
@@ -29,7 +34,6 @@ what they find. This complements `buzzdome-layout` (geometry: bars, scroll
 boxes, overlap) and follows `buzzdome-ui-change` for every fix.
 
 ### Audit with parallel read-only agents
-
 
 Start the preview once (`make preview`) and give
 every agent the same brief (below), its own area, an ID prefix, its own
@@ -70,8 +74,8 @@ Each finding: `### <prefix><n>: <title>`, then Severity (high: misleads
 live or risks data; medium; low: polish), Where (file:line, scene), What
 the quizmaster sees, Why it matters, Proposed fix (in the repo's
 conventions), Effort (S/M/L). Agents verify each finding in the code (and
-a screenshot where it is visual) and drop what they cannot confirm. Keep
-the findings files outside the repository (project files or scratch).
+a screenshot where it is visual) and drop what they cannot confirm.
+Findings files go under `.work/<slug>/` (gitignored), one per agent.
 
 ### Fix
 
