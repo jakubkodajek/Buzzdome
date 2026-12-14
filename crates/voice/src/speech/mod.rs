@@ -130,7 +130,7 @@ const LABELLED_BY_A_LETTER: &[&str] = &["vitamín", "vitamin", "vitamínu", "pl�
 
 /// Words before two letters with a dash that make them a pair, not a range
 /// ("Zápas A - B", "osa X - Y", "vazba C-H").
-const PAIRED_BY: &[&str] = &["zápas", "zápasu", "utkání", "duel", "vazba", "vazby", "vazbu", "osa", "osy", "osu", "graf", "grafu", "souřadnice", "mezi", "spoj", "spojení", "trasa", "trasy", "linka", "lince"];
+const PAIRED_BY: &[&str] = &["zápas", "zápasu", "utkání", "duel", "vazba", "vazby", "vazbu", "osa", "osy", "osu", "graf", "grafu", "souřadnice", "spoj", "spojení", "trasa", "trasy", "linka", "lince"];
 
 /// The order of a Czech capital letter in the alphabet, for letter ranges.
 fn letter_rank(c: char) -> usize {
@@ -1788,15 +1788,30 @@ impl Reader {
             let to = self.past_space(dash + 1);
             let lone = self.at(to).is_some_and(|c| czech::letter_name(c).is_some()) && !glued_at(&self.chars, to + 1);
             // "A-B-C", "A - B - C - D": a chain of points or an order, not a range (BF571).
-            let before_dash = self.chars[..i].iter().rev().find(|c| !is_space(**c));
-            let chained = matches!(before_dash, Some('-' | '–')) || matches!(self.at(self.past_space(to + 1)), Some('-' | '–'));
+            // Only a lone letter across the other dash makes a chain: "Hlasujte – A–D" is a range (BF581).
+            let lone_at = |at: Option<usize>| {
+                at.is_some_and(|at| {
+                    self.at(at).is_some_and(|c| czech::letter_name(c).is_some())
+                        && (at == 0 || !self.chars[at - 1].is_alphanumeric())
+                        && self.at(at + 1).is_none_or(|c| !c.is_alphanumeric())
+                })
+            };
+            let dash_before = self.chars[..i].iter().rposition(|c| !is_space(*c)).filter(|at| matches!(self.chars[*at], '-' | '–'));
+            let chained_before = lone_at(dash_before.and_then(|at| self.chars[..at].iter().rposition(|c| !is_space(*c))));
+            let dash_after = Some(self.past_space(to + 1)).filter(|at| matches!(self.at(*at), Some('-' | '–')));
+            let chained_after = lone_at(dash_after.map(|at| self.past_space(at + 1)));
+            let chained = chained_before || chained_after;
             // "G-C", "C-C": only up the alphabet; "I–V", "I - X": Roman numerals, left as written.
             let last = self.at(to).unwrap_or(c);
             let rising = letter_rank(last) > letter_rank(c);
             let roman = "IVX".contains(c) && "IVX".contains(last);
             // "Zápas A - B 2:1", "osa X - Y", "vazba C-H": a pair, not a range (BF574).
             let paired = self.word_before(i).is_some_and(|word| PAIRED_BY.contains(&word.to_lowercase().as_str()))
-                || self.chars.get(self.past_space(to + 1)..).unwrap_or_default().iter().take_while(|c| c.is_ascii_digit() || **c == ':').filter(|c| **c == ':').count() == 1;
+                || {
+                    // "2:1" after the pair: a score, with a digit on both sides of one colon (BF580).
+                    let run: Vec<char> = self.chars.get(self.past_space(to + 1)..).unwrap_or_default().iter().take_while(|c| c.is_ascii_digit() || **c == ':').copied().collect();
+                    run.iter().filter(|c| **c == ':').count() == 1 && run.first().is_some_and(char::is_ascii_digit) && run.last().is_some_and(char::is_ascii_digit)
+                };
             if lone && !chained && rising && !roman && !paired {
                 self.out.push_str(" až ");
                 return Some(to);
@@ -2043,8 +2058,12 @@ impl Reader {
         let to = self.past_space(dash + 1);
         let (_, last) = day_at(to)?;
         // "Po - St - Pá": a list of days, not a range (BF575).
-        let chained = matches!(self.chars[..i].iter().rev().find(|c| !is_space(**c)), Some('-' | '–')) || matches!(self.at(self.past_space(to + 2)), Some('-' | '–'));
-        if chained {
+        // Only a day across the other dash makes a chain: "Po–Pá – zavřeno So–Ne" (BF581).
+        let day_ends_at = |at: usize| at >= 2 && day_at(at - 2).is_some() && (at == 2 || !self.chars[at - 3].is_alphanumeric());
+        let chained_before = self.chars[..i].iter().rposition(|c| !is_space(*c)).filter(|at| matches!(self.chars[*at], '-' | '–')).and_then(|at| self.chars[..at].iter().rposition(|c| !is_space(*c))).is_some_and(|at| day_ends_at(at + 1));
+        let dash_after = self.past_space(to + 2);
+        let chained_after = matches!(self.at(dash_after), Some('-' | '–')) && day_at(self.past_space(dash_after + 1)).is_some();
+        if chained_before || chained_after {
             return None;
         }
         self.out.push_str(&format!("{first} až {last}"));
