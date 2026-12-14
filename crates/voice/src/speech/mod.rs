@@ -130,7 +130,7 @@ const LABELLED_BY_A_LETTER: &[&str] = &["vitamín", "vitamin", "vitamínu", "pl�
 
 /// Words before two letters with a dash that make them a pair, not a range
 /// ("Zápas A - B", "osa X - Y", "vazba C-H").
-const PAIRED_BY: &[&str] = &["zápas", "zápasu", "utkání", "duel", "vazba", "vazby", "vazbu", "osa", "osy", "osu", "graf", "grafu", "souřadnice", "spoj", "spojení", "trasa", "trasy", "linka", "lince"];
+const PAIRED_BY: &[&str] = &["zápas", "zápasu", "utkání", "duel", "vazba", "vazby", "vazbu", "osa", "osy", "osu", "graf", "grafu", "souřadnice", "mezi", "spoj", "spojení", "trasa", "trasy", "linka", "lince"];
 
 /// The order of a Czech capital letter in the alphabet, for letter ranges.
 fn letter_rank(c: char) -> usize {
@@ -1788,7 +1788,10 @@ impl Reader {
             let to = self.past_space(dash + 1);
             let lone = self.at(to).is_some_and(|c| czech::letter_name(c).is_some()) && !glued_at(&self.chars, to + 1);
             // "A-B-C", "A - B - C - D": a chain of points or an order, not a range (BF571).
-            // Only a lone letter across the other dash makes a chain: "Hlasujte – A–D" is a range (BF581).
+            // Another dash of the same form makes a chain whatever stands across it ("C - G - Am - F",
+            // BF585); one of another form only with a lone letter across it ("Hlasujte – A–D", BF581).
+            let form = (self.chars[dash], dash != end);
+            let same_form = |at: usize| (self.chars[at], at > 0 && self.chars[at - 1] == ' ') == form;
             let lone_at = |at: Option<usize>| {
                 at.is_some_and(|at| {
                     self.at(at).is_some_and(|c| czech::letter_name(c).is_some())
@@ -1797,9 +1800,9 @@ impl Reader {
                 })
             };
             let dash_before = self.chars[..i].iter().rposition(|c| !is_space(*c)).filter(|at| matches!(self.chars[*at], '-' | '–'));
-            let chained_before = lone_at(dash_before.and_then(|at| self.chars[..at].iter().rposition(|c| !is_space(*c))));
+            let chained_before = dash_before.is_some_and(same_form) || lone_at(dash_before.and_then(|at| self.chars[..at].iter().rposition(|c| !is_space(*c))));
             let dash_after = Some(self.past_space(to + 1)).filter(|at| matches!(self.at(*at), Some('-' | '–')));
-            let chained_after = lone_at(dash_after.map(|at| self.past_space(at + 1)));
+            let chained_after = dash_after.is_some_and(same_form) || lone_at(dash_after.map(|at| self.past_space(at + 1)));
             let chained = chained_before || chained_after;
             // "G-C", "C-C": only up the alphabet; "I–V", "I - X": Roman numerals, left as written.
             let last = self.at(to).unwrap_or(c);
