@@ -157,7 +157,7 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Bylo nám. 15 let.", "Bylo nám. patnáct let."),
     (Cs, "Velké nám. v Hradci.", "Velké náměstí v Hradci."),
     (Cs, "Počet obyvatel: 5.432.", "Počet obyvatel: pět tisíc čtyři sta třicet dva."),
-    (Cs, "Mount Everest (8.848 m) a K2 (8.611).", "Mount Everest (osm tisíc osm set čtyřicet osm metrů) a K2 (osm tisíc šest set jedenáct)."),
+    (Cs, "Mount Everest (8.848 m) a K2 (8.611).", "Mount Everest (osm tisíc osm set čtyřicet osm metrů) a ká dva (osm tisíc šest set jedenáct)."),
     (Cs, "Výška 2.655 a 2.469.", "Výška dva tisíce šest set padesát pět a dva tisíce čtyři sta šedesát devět."),
     (Cs, "Pí je 3.142 a π ≈ 3.142.", "Pí je tři celé sto čtyřicet dva a π ≈ tři celé sto čtyřicet dva."),
     (Cs, "Je to 0.001.", "Je to nula celých nula nula jedna."),
@@ -189,7 +189,7 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Kdy žila sv. Anežka Česká?", "Kdy žila svatá Anežka Česká?"),
     (Cs, "Slovo¹ a poznámka².", "Slovo a poznámka."),
     (Cs, "Izotop ²³⁵U a ¹⁴C.", "Izotop dvě stě třicet pět U a čtrnáct C."),
-    (Cs, "E = mc²", "E rovná se mc na druhou"),
+    (Cs, "E = mc²", "é rovná se mc na druhou"),
     (Cs, "ČSFR, NDR, SRN a KLDR.", "čé es ef er, en dé er, es er en a ká el dé er."),
     (Cs, "Kdo vyhrál MLB a kdo WRC?", "Kdo vyhrál em el bé a kdo vé er cé?"),
     (Cs, "Vyberte 1 správnou odpověď.", "Vyberte jednu správnou odpověď."),
@@ -290,7 +290,7 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (En, "Born in 1990 in. London.", "Born in nineteen ninety in. London."),
     (En, "It is 12 in. long.", "It is twelve inches long."),
     (Cs, "Iont Cl⁻ je záporný.", "Iont Cl⁻ je záporný."),
-    (Cs, "Hlístice C. elegans.", "Hlístice C. elegans."),
+    (Cs, "Hlístice C. elegans.", "Hlístice cé elegans."),
     (Cs, "Byly 2 zlé sestry.", "Byly dvě zlé sestry."),
     (Cs, "Ledecká má 2 zlaté medaile.", "Ledecká má dvě zlaté medaile."),
     (Cs, "ČT 1 uvádí hru.", "čé té jedna uvádí hru."),
@@ -325,7 +325,7 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Do 2. pol. 19. století.", "Do druhé poloviny devatenáctého století."),
     (Cs, "Kolik je 1. pol. zápasu?", "Kolik je první pol. zápasu?"),
     // Round six addendum (BF481-BF490): sums, slashes, hours, karats, capitals.
-    (Cs, "Strana 3 - 5, odstavec 2 - 4.", "Strana tři - pět, odstavec dva - čtyři."),
+    (Cs, "Strana 3 - 5, odstavec 2 - 4.", "Strana tři až pět, odstavec dva až čtyři."),
     (Cs, "Kolik je 5 - 3?", "Kolik je pět minus tři?"),
     (Cs, "Řada 1 - 2 - 3 - 4.", "Řada jedna - dva - tři - čtyři."),
     (Cs, "Otázka 3/4: Kdo napsal Máj?", "Otázka tři/čtyři: Kdo napsal Máj?"),
@@ -370,14 +370,14 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (En, "The abbreviation Mt. stands for mount.", "The abbreviation Mt. stands for mount."),
     (En, "Mt. Everest is the highest.", "Mount Everest is the highest."),
     // After a label one C, D, L or M is a letter; a lone "M." no ordinal (BF508, BF511).
-    (Cs, "Kolo D začíná za 5 minut.", "Kolo D začíná za pět minut."),
-    (Cs, "Část C testu je nejtěžší.", "Část C testu je nejtěžší."),
-    (Cs, "KOLO C", "KOLO C"),
-    (Cs, "Kolo M. začíná.", "Kolo M. začíná."),
-    (Cs, "M. zemřel.", "M. zemřel."),
+    (Cs, "Kolo D začíná za 5 minut.", "Kolo dé začíná za pět minut."),
+    (Cs, "Část C testu je nejtěžší.", "Část cé testu je nejtěžší."),
+    (Cs, "KOLO C", "KOLO cé"),
+    (Cs, "Kolo M. začíná.", "Kolo em začíná."),
+    (Cs, "M. zemřel.", "em zemřel."),
     (Cs, "Kolo IV začíná.", "Kolo čtyři začíná."),
     // "minus" only in a sum asked for right before, or before "=" (BF509, BF516).
-    (Cs, "Kolik bodů je za otázky 1 - 5?", "Kolik bodů je za otázky jedna - pět?"),
+    (Cs, "Kolik bodů je za otázky 1 - 5?", "Kolik bodů je za otázky jedna až pět?"),
     (En, "What is the prize for places 1 - 3?", "What is the prize for places one - three?"),
     (En, "What is his record, 10 - 2?", "What is his record, ten - two?"),
     (Cs, "Kolik je 5 - 3?", "Kolik je pět minus tři?"),
@@ -389,8 +389,8 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "ve 2:00 hodiny", "ve dvě hodiny"),
     (Cs, "Smíchejte 1/2 kg mouky a 1/4 l mléka.", "Smíchejte půl kilogramu mouky a jedna čtvrtina litru mléka."),
     // A letter at the end of a capitals text, and kept acronyms (BF513, BF514).
-    (Cs, "ZNAČKA DRASLÍKU JE K", "Značka draslíku je K"),
-    (Cs, "ZAČÍNÁ NA PÍSMENO S.", "Začíná na písmeno S."),
+    (Cs, "ZNAČKA DRASLÍKU JE K", "Značka draslíku je ká"),
+    (Cs, "ZAČÍNÁ NA PÍSMENO S.", "Začíná na písmeno es."),
     (Cs, "JDE K MOŘI A S PSEM", "Jde k moři a s psem"),
     (En, "WHERE IS THE NEAREST ATM?", "Where is the nearest ATM?"),
     (Cs, "RYCHLOST 90 KM/H.", "Rychlost devadesát kilometrů za hodinu."),
@@ -403,7 +403,7 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "V 1:00 hodinu ráno", "V jednu hodinu ráno"),
     (Cs, "Kolo V: Sport", "Kolo pět: Sport"),
     (En, "Round X, Y or Z?", "Round X, Y or Z?"),
-    (Cs, "Řada V, W nebo Z?", "Řada V, W nebo Z?"),
+    (Cs, "Řada V, W nebo Z?", "Řada vé, dvojité vé nebo zet?"),
     (Cs, "Díl X, S tebou.", "Díl deset, S tebou."),
     (Cs, "1/2 mil. Kč", "půl milionu korun"),
     (Cs, "Má 1/2 Kč a 2 Kč.", "Má půl koruny a dvě koruny."),
@@ -467,7 +467,7 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "5.00 - 6.00 kg", "pět celých nula nula - šest celých nula nula kilogramu"),
     (Cs, "Odpoledne 2.30 - 4.00", "Odpoledne dva třicet až čtyři hodiny"),
     (Cs, "Otevřeno 18.00–2.00", "Otevřeno osmnáct hodin až dvě hodiny"),
-    (Cs, "Po–Pá 7.00–15.00, So 8.00–12.00", "Po–Pá sedm hodin až patnáct hodin, So osm hodin až dvanáct hodin"),
+    (Cs, "Po–Pá 7.00–15.00, So 8.00–12.00", "pondělí až pátek sedm hodin až patnáct hodin, So osm hodin až dvanáct hodin"),
     (Cs, "od 8.00 - 16.30", "od osmi hodin až šestnáct třicet"),
     // An hour's word keeps the case it is written in (BF539).
     (Cs, "za 1:00 hodinu", "za jednu hodinu"),
@@ -559,6 +559,28 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (En, "The pound fell to 1.21 dollars.", "The pound fell to one point two one dollars."),
     (En, "He ran it at 9.58 seconds.", "He ran it at nine point five eight seconds."),
     (En, "The meeting is at 10.30.", "The meeting is at ten thirty."),
+    // A lone capital letter is said by its Czech name, not as an English letter (colleague's
+    // feedback, ADITEG quiz question 3); a Czech word of one letter stays a word.
+    (Cs, "G jako GUMA", "gé jako GUMA"),
+    (Cs, "Protože má tvar písmene O", "Protože má tvar písmene ó"),
+    (Cs, "Proč se O-kroužku říká O-kroužek?", "Proč se ó-kroužku říká ó-kroužek?"),
+    (Cs, "Odpověď je C. Další otázka.", "Odpověď je cé Další otázka."),
+    (Cs, "Plán B, vitamín B12 a dálnice D1.", "Plán bé, vitamín bé dvanáct a dálnice dé jedna."),
+    (Cs, "George W. Bush a K. Čapek", "George dvojité vé Bush a ká Čapek"),
+    (Cs, "V Brně a A to je vše.", "V Brně a A to je vše."),
+    (Cs, "Kdo bydlí U Lípy? A kdo S tebou?", "Kdo bydlí U Lípy? A kdo S tebou?"),
+    (Cs, "Najděte x, když y = 3.", "Najděte iks, když ypsilon rovná se tři."),
+    (Cs, "Napětí 230 V, 20 ° C, Ph.D., AT&T, C++", "Napětí dvě stě třicet voltů, dvacet stupňů C, Ph.D., AT&T, C++"),
+    (Cs, "Výška 1 603 m n. m.", "Výška tisíc šest set tři metrů nad mořem."),
+    // A dash between letters or numbers is "až"; between words it stays (Česko-Maďarsko).
+    (Cs, "Odpovídejte písmeny A-D (nebo A - D).", "Odpovídejte písmeny á až dé (nebo á až dé)."),
+    (Cs, "Odpovídá se tlačítky A–D na bzučáku.", "Odpovídá se tlačítky á až dé na bzučáku."),
+    (Cs, "Za 8-12 dní, kapitoly 8 - 12.", "Za osm až dvanáct dní, kapitoly osm až dvanáct."),
+    (Cs, "Zápas Česko-Maďarsko skončil 3:1.", "Zápas Česko-Maďarsko skončil tři jedna."),
+    (Cs, "Body A-B-C a strana 3 - 5 - 7.", "Body á-bé-cé a strana tři - pět - sedm."),
+    (Cs, "Otevřeno Po–Pá 9–17 h.", "Otevřeno pondělí až pátek devět až sedmnáct hodin."),
+    // The first of a range agrees with the noun after the second.
+    (Cs, "Jednou za 1–2 měsíce, 2–3 hodiny.", "Jednou za jeden až dva měsíce, dvě až tři hodiny."),
 ];
 
 /// Answers and the letters written before them (BF368).
@@ -566,8 +588,8 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     // Answers that name one label with single letters read the letters, also I, V and X (BF521).
     ("Který díl je poslední?", &["Díl X", "Díl Y", "Díl Z"], &["Který díl je poslední?", "Á.", "Díl X.", "Bé.", "Díl Y.", "Cé.", "Díl Z."]),
     ("Která série aut je sportovní?", &["Série M", "Série X", "Série Z"], &["Která série aut je sportovní?", "Á.", "Série M.", "Bé.", "Série X.", "Cé.", "Série Z."]),
-    ("Kdo to byl?", &["A. Lincoln", "C. S. Lewis"], &["Kdo to byl?", "Á.", "A. Lincoln.", "Bé.", "cé es Lewis."]),
-    ("Který klub?", &["A. C. Milán", "B. Mnichov"], &["Který klub?", "Á.", "á cé Milán.", "Bé.", "B. Mnichov."]),
+    ("Kdo to byl?", &["A. Lincoln", "C. S. Lewis"], &["Kdo to byl?", "Á.", "á Lincoln.", "Bé.", "cé es Lewis."]),
+    ("Který klub?", &["A. C. Milán", "B. Mnichov"], &["Který klub?", "Á.", "á cé Milán.", "Bé.", "bé Mnichov."]),
     ("Kolik?", &["a. s.", "b) dvě", "C: tři", "d. čtyři"], &["Kolik?", "Á.", "a. s.", "Bé.", "dvě.", "Cé.", "tři.", "Dé.", "čtyři."]),
     ("Co?", &["A. 5", "B: 10"], &["Co?", "Á.", "pět.", "Bé.", "deset."]),
     // Each answer starts with its own letter: the letter goes (BF453).
@@ -575,7 +597,7 @@ const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     // Letters that run in order go before a capital too (BF470); before another initial they stay.
     ("Jaká barva?", &["A. modrá", "B. Zelená", "C. červená"], &["Jaká barva?", "Á.", "modrá.", "Bé.", "Zelená.", "Cé.", "červená."]),
     ("Kde?", &["A. Praha", "B. Brno"], &["Kde?", "Á.", "Praha.", "Bé.", "Brno."]),
-    ("Co?", &["A. E. coli", "B. Bacillus"], &["Co?", "Á.", "A. E. coli.", "Bé.", "B. Bacillus."]),
+    ("Co?", &["A. E. coli", "B. Bacillus"], &["Co?", "Á.", "á é coli.", "Bé.", "bé Bacillus."]),
     // Degrees in capitals stay as written, as main reads them (BF518).
     ("JAKÝ TITUL MÁ LÉKAŘ?", &["MUDR.", "JUDR.", "ING.", "MGR."], &["Jaký titul má lékař?", "Á.", "MUDR.", "Bé.", "JUDR.", "Cé.", "ING.", "Dé.", "MGR."]),
     // Answers to a question that asks when are clock times (BF536, BF537); other answers read as main.

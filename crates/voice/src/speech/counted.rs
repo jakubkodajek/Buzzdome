@@ -257,6 +257,21 @@ pub(crate) fn one_or_two(n: u64, preposition: Option<&str>, words: &[&str]) -> O
     }
 }
 
+/// "1" as the first of a range before a plural ("1–2 měsíce" is "jeden až
+/// dva měsíce"): the form of one for the noun's gender, in the case its
+/// plural is in; none where that is unsure.
+pub(crate) fn one_before_a_range(preposition: Option<&str>, words: &[&str]) -> Option<&'static str> {
+    let preposition = preposition.map(str::to_lowercase);
+    let noun = words.first()?.to_lowercase();
+    let (kind, forms) = find(&noun, 2)?;
+    let allowed = cases_after(preposition.as_deref());
+    let said: Vec<&'static str> = CASES.iter().zip(forms.split(' ')).filter(|(case, form)| *form == noun.as_str() && allowed.contains(case)).map(|(case, _)| one(kind, *case)).collect();
+    match said.as_slice() {
+        [first, rest @ ..] if rest.iter().all(|other| other == first) => Some(first),
+        _ => None,
+    }
+}
+
 /// The noun of the list with the form `word` in the number `n` asks for
 /// (the singular after 1, the plural after 2), and those forms.
 fn find(word: &str, n: u64) -> Option<(Kind, &'static str)> {
