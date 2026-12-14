@@ -564,7 +564,7 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "G jako GUMA", "gé jako GUMA"),
     (Cs, "Protože má tvar písmene O", "Protože má tvar písmene ó"),
     (Cs, "Proč se O-kroužku říká O-kroužek?", "Proč se ó-kroužku říká ó-kroužek?"),
-    (Cs, "Odpověď je C. Další otázka.", "Odpověď je cé Další otázka."),
+    (Cs, "Odpověď je C. Další otázka.", "Odpověď je cé. Další otázka."),
     (Cs, "Plán B, vitamín B12 a dálnice D1.", "Plán bé, vitamín bé dvanáct a dálnice dé jedna."),
     (Cs, "George W. Bush a K. Čapek", "George dvojité vé Bush a ká Čapek"),
     (Cs, "V Brně a A to je vše.", "V Brně a A to je vše."),
@@ -579,6 +579,20 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Zápas Česko-Maďarsko skončil 3:1.", "Zápas Česko-Maďarsko skončil tři jedna."),
     (Cs, "Body A-B-C a strana 3 - 5 - 7.", "Body á-bé-cé a strana tři - pět - sedm."),
     (Cs, "Otevřeno Po–Pá 9–17 h.", "Otevřeno pondělí až pátek devět až sedmnáct hodin."),
+    // Round 1 (BF571, BF572, BF575, BF576, BF579): no range in a chain, down the alphabet,
+    // between Roman numerals or in a pair; a letter after an answer's word ends its sentence.
+    (Cs, "Seřaďte A - B - C - D.", "Seřaďte á - bé - cé - dé."),
+    (Cs, "Správné pořadí je C - A - D - B.", "Správné pořadí je cé - á - dé - bé."),
+    (Cs, "Vazba C-C a G-C.", "Vazba cé-cé a gé-cé."),
+    (Cs, "Díly I–V.", "Díly I–V."),
+    (Cs, "Hurikány kategorie I - V.", "Hurikány kategorie I - V."),
+    (Cs, "Zápas A - B skončil 2:1.", "Zápas á - bé skončil dva jedna."),
+    (Cs, "Správná odpověď je B. Paříž je hlavní město Francie.", "Správná odpověď je bé. Paříž je hlavní město Francie."),
+    (Cs, "Vitamín C. Ten je v citronu.", "Vitamín cé. Ten je v citronu."),
+    (Cs, "Kdo je J. Lennon? Byl to K. Čapek.", "Kdo je jé Lennon? Byl to ká Čapek."),
+    (Cs, "Hra R. U. R. dala světu slovo robot.", "Hra er ú er dala světu slovo robot."),
+    (Cs, "Po - St - Pá", "Po - St - Pá"),
+    (Cs, "Cukrovka typu I, hurikán kategorie V, V. KOLO", "Cukrovka typu I, hurikán kategorie V, V. KOLO"),
     // The first of a range agrees with the noun after the second.
     (Cs, "Jednou za 1–2 měsíce, 2–3 hodiny.", "Jednou za jeden až dva měsíce, dvě až tři hodiny."),
 ];
@@ -586,8 +600,8 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
 /// Answers and the letters written before them (BF368).
 const ANSWERS: &[(&str, &[&str], &[&str])] = &[
     // Answers that name one label with single letters read the letters, also I, V and X (BF521).
-    ("Který díl je poslední?", &["Díl X", "Díl Y", "Díl Z"], &["Který díl je poslední?", "Á.", "Díl X.", "Bé.", "Díl Y.", "Cé.", "Díl Z."]),
-    ("Která série aut je sportovní?", &["Série M", "Série X", "Série Z"], &["Která série aut je sportovní?", "Á.", "Série M.", "Bé.", "Série X.", "Cé.", "Série Z."]),
+    ("Který díl je poslední?", &["Díl X", "Díl Y", "Díl Z"], &["Který díl je poslední?", "Á.", "Díl iks.", "Bé.", "Díl ypsilon.", "Cé.", "Díl zet."]),
+    ("Která série aut je sportovní?", &["Série M", "Série X", "Série Z"], &["Která série aut je sportovní?", "Á.", "Série em.", "Bé.", "Série iks.", "Cé.", "Série zet."]),
     ("Kdo to byl?", &["A. Lincoln", "C. S. Lewis"], &["Kdo to byl?", "Á.", "á Lincoln.", "Bé.", "cé es Lewis."]),
     ("Který klub?", &["A. C. Milán", "B. Mnichov"], &["Který klub?", "Á.", "á cé Milán.", "Bé.", "bé Mnichov."]),
     ("Kolik?", &["a. s.", "b) dvě", "C: tři", "d. čtyři"], &["Kolik?", "Á.", "a. s.", "Bé.", "dvě.", "Cé.", "tři.", "Dé.", "čtyři."]),

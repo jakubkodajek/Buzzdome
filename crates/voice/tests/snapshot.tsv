@@ -4837,7 +4837,7 @@ csL	Která zkratka znamená doktor práv?;;JUDr.;;MUDr.;;PhDr.;;RNDr.	Která zkr
 cs	Zkratka JUDr. znamená doktor práv.	Zkratka JUDr. znamená doktor práv.
 cs	Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr.	Lékař má titul MUDr., právník JUDr. a přírodovědec RNDr.
 cs	MUDr. Jan Novák	doktor Jan Novák
-csL	Které kolo je hudební?;;Kolo A;;Kolo B;;Kolo C;;Kolo D	Které kolo je hudební? | Á. | Kolo A. | Bé. | Kolo B. | Cé. | Kolo C. | Dé. | Kolo D.
+csL	Které kolo je hudební?;;Kolo A;;Kolo B;;Kolo C;;Kolo D	Které kolo je hudební? | Á. | Kolo á. | Bé. | Kolo bé. | Cé. | Kolo cé. | Dé. | Kolo dé.
 cs	Kolo D začíná za 5 minut.	Kolo dé začíná za pět minut.
 cs	Část C testu je nejtěžší.	Část cé testu je nejtěžší.
 cs	KOLO C	KOLO cé
@@ -4936,7 +4936,7 @@ csL	Jaký titul má zubař?;;MUDr.;;MDDr.;;JUDr.;;Ing.	Jaký titul má zubař? |
 csL	Kdy začíná show?;;v 18:00;;v 19:00;;ve 20:00;;ve 21:00	Kdy začíná show? | Á. | v osmnáct hodin. | Bé. | v devatenáct hodin. | Cé. | ve dvacet hodin. | Dé. | ve dvacet jedna hodin.
 csL	Kolik je 9 - 4?;;3;;4;;5;;6	Kolik je devět minus čtyři? | Á. | tři. | Bé. | čtyři. | Cé. | pět. | Dé. | šest.
 csL	Kolik?;;1/2 l;;1/4 l;;3/4 l;;1 l	Kolik? | Á. | půl litru. | Bé. | jedna čtvrtina litru. | Cé. | tři čtvrtiny litru. | Dé. | jeden litr.
-csL	Které kolo?;;Kolo A;;Kolo B;;Kolo C;;Kolo D	Které kolo? | Á. | Kolo A. | Bé. | Kolo B. | Cé. | Kolo C. | Dé. | Kolo D.
+csL	Které kolo?;;Kolo A;;Kolo B;;Kolo C;;Kolo D	Které kolo? | Á. | Kolo á. | Bé. | Kolo bé. | Cé. | Kolo cé. | Dé. | Kolo dé.
 cs	Adresa: ul. Husova 1	Adresa: ulice Husova jedna
 cs	Adresa: ul. Husova 8	Adresa: ulice Husova osm
 cs	Adresa: ul. Husova 9	Adresa: ulice Husova devět
@@ -5451,9 +5451,9 @@ cs	Sraz 7.45 h u školy.	Sraz sedm čtyřicet pět hodin u školy.
 cs	na 20.15 h	na dvacet patnáct hodin
 csL	V kolik začíná film?;;20.15 h;;19.30 h;;21.00 h	V kolik začíná film? | Á. | dvacet patnáct hodin. | Bé. | devatenáct třicet hodin. | Cé. | dvacet jedna hodin.
 cs	Film začíná ve 20.15 h.	Film začíná ve dvacet patnáct hodin.
-csL	Která série aut je sportovní?;;Série M;;Série X;;Série Z	Která série aut je sportovní? | Á. | Série M. | Bé. | Série X. | Cé. | Série Z.
-csL	Který díl je poslední?;;Díl X;;Díl Y;;Díl Z	Který díl je poslední? | Á. | Díl X. | Bé. | Díl Y. | Cé. | Díl Z.
-csL	Která řada?;;Řada A;;Řada I;;Řada V	Která řada? | Á. | Řada A. | Bé. | Řada I. | Cé. | Řada V.
+csL	Která série aut je sportovní?;;Série M;;Série X;;Série Z	Která série aut je sportovní? | Á. | Série em. | Bé. | Série iks. | Cé. | Série zet.
+csL	Který díl je poslední?;;Díl X;;Díl Y;;Díl Z	Který díl je poslední? | Á. | Díl iks. | Bé. | Díl ypsilon. | Cé. | Díl zet.
+csL	Která řada?;;Řada A;;Řada I;;Řada V	Která řada? | Á. | Řada á. | Bé. | Řada í. | Cé. | Řada vé.
 enL	Which part?;;Part V;;Part W;;Part X	Which part? | A. | Part V. | B. | Part W. | C. | Part X.
 en	Round X, Y or Z?	Round X, Y or Z?
 cs	Řada X je vyprodaná, řada Y volná.	Řada iks je vyprodaná, řada ypsilon volná.
@@ -5518,13 +5518,13 @@ en	Add 1/2 cup of sugar.	Add a half cup of sugar.
 en	About 3/4 of the class passed.	About three quarters of the class passed.
 en	Chapter 1/2 is short.	Chapter one/two is short.
 en	It costs 1/2 dollar.	It costs one/two dollar.
-csL	Který díl je nejlepší?;;Díl A;;Díl B;;Díl X	Který díl je nejlepší? | Á. | Díl A. | Bé. | Díl B. | Cé. | Díl X.
-csL	Která řada?;;Řada V;;Řada W;;Řada Z	Která řada? | Á. | Řada V. | Bé. | Řada W. | Cé. | Řada Z.
+csL	Který díl je nejlepší?;;Díl A;;Díl B;;Díl X	Který díl je nejlepší? | Á. | Díl á. | Bé. | Díl bé. | Cé. | Díl iks.
+csL	Která řada?;;Řada V;;Řada W;;Řada Z	Která řada? | Á. | Řada vé. | Bé. | Řada dvojité vé. | Cé. | Řada zet.
 csL	Která série?;;Série I;;Série II;;Série III	Která série? | Á. | Série jedna. | Bé. | Série dva. | Cé. | Série tři.
 csL	Které kolo?;;Kolo I;;Kolo II;;Kolo V	Které kolo? | Á. | Kolo jedna. | Bé. | Kolo dva. | Cé. | Kolo pět.
 csL	Která kapitola?;;Kapitola X;;Kapitola XI;;Kapitola XII	Která kapitola? | Á. | Kapitola deset. | Bé. | Kapitola jedenáct. | Cé. | Kapitola dvanáct.
-csL	Který vůz?;;Model S;;Model X;;Model Y	Který vůz? | Á. | Model S. | Bé. | Model X. | Cé. | Model Y.
-csL	Kterou část?;;Část A;;Část B;;Část C	Kterou část? | Á. | Část A. | Bé. | Část B. | Cé. | Část C.
+csL	Který vůz?;;Model S;;Model X;;Model Y	Který vůz? | Á. | Model es. | Bé. | Model iks. | Cé. | Model ypsilon.
+csL	Kterou část?;;Část A;;Část B;;Část C	Kterou část? | Á. | Část á. | Bé. | Část bé. | Cé. | Část cé.
 enL	Which series?;;Series X;;Series S;;Series One	Which series? | A. | Series X. | B. | Series S. | C. | Series One.
 enL	Which part?;;Part I;;Part II;;Part III	Which part? | A. | Part one. | B. | Part two. | C. | Part three.
 enL	Which round?;;Round A;;Round B;;Round X	Which round? | A. | Round A. | B. | Round B. | C. | Round X.
@@ -5823,7 +5823,7 @@ en	Henry V and J. R. R. Tolkien wrote what?	Henry V and J. R. R. Tolkien wrote w
 cs	Kapitola V, Z. Novák	Kapitola vé, zet Novák
 cs	Karel IV. a J. A. Komenský	Karel čtvrtý a jé á Komenský
 cs	Kapitola V. Pak kapitola X.	Kapitola pět. Pak kapitola deset.
-csL	Série M;;Série X;;Série Z	Série em. | Á. | Série X. | Bé. | Série Z.
+csL	Série M;;Série X;;Série Z	Série em. | Á. | Série iks. | Bé. | Série zet.
 cs	MR. BEAN	MR. BEAN
 cs	KDO JE MR. A MRS. SMITH?	Kdo je Mr. a Mrs. Smith?
 cs	½ l piva	půl l piva
