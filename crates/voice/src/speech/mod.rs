@@ -120,6 +120,34 @@ const CZECH_LABELS: &[&str] = &[
     "číslem", "čísle", "číslu",
 ];
 
+/// Words after a capital letter that is also a Czech word ("A", "V", "S")
+/// that show it names the letter: "A jako Adam", "Typ V nebo W", "Kolo S je".
+const LETTER_FOLLOWERS: &[&str] = &["jako", "nebo", "či", "a", "i", "je", "jsou", "byl", "byla", "bylo", "má", "mají", "znamená", "značí", "označuje", "platí", "až", "ani"];
+
+/// Small words a capital letter labels ("vitamín C", "plán B", "velké A"):
+/// a dot after the letter there ends a sentence.
+const LABELLED_BY_A_LETTER: &[&str] = &["vitamín", "vitamin", "vitamínu", "plán", "tým", "týmu", "velké", "malé", "písmene", "hepatitida", "známka", "nota", "tón", "tónina", "chromozom", "metro", "lince", "linka"];
+
+/// Words before two letters with a dash that make them a pair, not a range
+/// ("Zápas A - B", "osa X - Y", "vazba C-H").
+const PAIRED_BY: &[&str] = &["zápas", "zápasu", "utkání", "duel", "vazba", "vazby", "vazbu", "osa", "osy", "osu", "graf", "grafu", "souřadnice", "mezi", "spoj", "spojení", "trasa", "trasy", "linka", "lince"];
+
+/// The order of a Czech capital letter in the alphabet, for letter ranges.
+fn letter_rank(c: char) -> usize {
+    "AÁBCČDĎEÉĚFGHIÍJKLMNŇOÓPQRŘSŠTŤUÚŮVWXYÝZŽ".chars().position(|letter| letter == c).unwrap_or(0)
+}
+
+/// Words after a capital "A" or "I" that show it is the conjunction ("tenis
+/// A tak podobně", "I to se počítá").
+const AFTER_THE_CONJUNCTION: &[&str] = &[
+    "tak", "to", "pak", "proto", "také", "taky", "přece", "ještě", "už", "co", "kdo", "když", "jak", "proč", "tedy", "potom", "zase", "navíc", "hlavně", "právě", "ten", "ta", "ty", "ti",
+];
+
+/// Words after which a capital letter and a dot end a sentence ("Správně
+/// C. Další"); elsewhere, as after "je", the dot is an initial's ("Kdo je
+/// J. Lennon?").
+const ENDS_ON_A_LETTER: &[&str] = &["písmeno", "písmenem", "odpověď", "správně", "zní", "varianta", "možnost", "řada", "linka", "lince", "metro", "známka"];
+
 /// Club prefixes after an ordinal: "1. FC" is "první FC".
 const CZECH_CLUBS: &[&str] = &["FC", "FK", "SK", "SC", "AC", "BK", "HC", "TJ", "MFK", "SFC"];
 
@@ -645,6 +673,17 @@ pub fn asks_when(question: &str, language: QuizLanguage) -> bool {
         || words.windows(3).any(|three| matches!(three, ["v" | "ve" | "od" | "do", "kolika", "hodin" | "hod"]))
         || words.windows(3).any(|three| matches!(three, ["kolik", "je" | "bylo" | "bude", "hodin"]))
         || words.iter().any(|word| ["otevřeno", "otevírací", "otvírací", "zavřeno"].contains(word))
+}
+
+/// A capital letter written alone as it is said: in Czech by its Czech
+/// name ("B" is "bé", "W" "dvojité vé"), otherwise as written.
+pub fn letter_named(letter: &str, language: QuizLanguage) -> String {
+    let mut chars = letter.chars();
+    match (chars.next(), chars.next(), language) {
+        (Some('W'), None, QuizLanguage::Cs) => "dvojité vé".into(),
+        (Some(c), None, QuizLanguage::Cs) if !"ÁÉÍÓÚŮÝĚ".contains(c) => czech::letter_name(c).map_or_else(|| letter.to_string(), str::to_owned),
+        _ => letter.to_string(),
+    }
 }
 
 /// The letter of answer `index` (from 0) as it is said, alone: Czech
@@ -1548,6 +1587,11 @@ impl Reader {
             return next;
         }
         if c.is_uppercase() && self.starts_word(i) && self.is_czech() {
+            if let Some(next) = self.day_range(i) {
+                return next;
+            }
+        }
+        if c.is_uppercase() && self.starts_word(i) && self.is_czech() {
             if let Some(next) = self.spelled(i) {
                 return next;
             }
@@ -1557,11 +1601,226 @@ impl Reader {
                 return next;
             }
         }
+        let after_letter_word = c.is_lowercase() && self.word_before(i).is_some_and(|word| ["písmeno", "písmenem", "písmenko", "hláska", "hlásku", "hláskou"].contains(&word.to_lowercase().as_str()));
+        if (c.is_uppercase() || "bcdfghjlmnpqrtwxy".contains(c) || after_letter_word) && self.starts_word(i) && self.is_czech() {
+            if let Some(next) = self.lone_letter(i) {
+                return next;
+            }
+        }
         if let Some(next) = self.operator(i) {
             return next;
         }
         self.out.push(c);
         i + 1
+    }
+
+    /// A Czech capital letter standing alone at `i`, said by its Czech name
+    /// ("G jako GUMA" is "gé jako GUMA", "Odpověď C" is "odpověď cé"): the
+    /// voice would say it as an English letter. Before digits too ("vitamín
+    /// B12", "F1"), and a dash to another one is "až" ("A-D", "A - D").
+    /// Left as written: a one-letter word at the start of a sentence ("V
+    /// Brně", "A to je vše", "K mostu"), a letter after a number ("230 V"),
+    /// and one glued to more ("O'Brien", "H2O"). Where it ends.
+    fn lone_letter(&mut self, i: usize) -> Option<usize> {
+        let c = self.chars[i];
+        // "Á", "É": a Czech vowel the voice says as it is.
+        if "ÁÉÍÓÚŮÝĚ".contains(c) {
+            return None;
+        }
+        let name = czech::letter_name(c.to_uppercase().next()?)?;
+        let mut end = i + 1;
+        let digits = self.digits(end).1;
+        // "O'Brien", "H2O", "C++", "N/m²", "I/35", "E-mail", "C\u{30c}R": part of more
+        // ("O-kroužek" is "ó-kroužek").
+        let glued_at = |chars: &[char], at: usize| {
+            chars.get(at).is_some_and(|c| {
+                c.is_alphanumeric()
+                    || matches!(c, '\'' | '’' | '_' | '&' | '/' | '+' | '#' | '\u{300}'..='\u{36f}')
+                    || (*c == '-' && at > 0 && matches!(chars[at - 1], 'E' | 'e') && chars.get(at + 1).is_some_and(|c| c.is_lowercase()))
+            })
+        };
+        if (digits > end && glued_at(&self.chars, digits)) || (digits == end && glued_at(&self.chars, end)) {
+            return None;
+        }
+        // "Ph.D.", "4.B", ":D", "AT&T", "?q=", "<b>", "kg·m": glued to what is before it,
+        // but "A-D" and "(A)" are not.
+        let opening = |c: char| is_space(c) || matches!(c, '(' | '[' | '{' | '„' | '"' | '\u{201c}' | '\'' | '‚');
+        if i > 0 && !opening(self.chars[i - 1]) && !(matches!(self.chars[i - 1], '-' | '–') && i > 1 && (self.chars[i - 2].is_uppercase() || self.chars[i - 2].is_ascii_digit())) {
+            return None;
+        }
+        let back: Vec<char> = self.chars[..i].iter().rev().copied().filter(|c| !is_space(*c)).take(3).collect();
+        let before = back.first().copied();
+        // "230 V", "4. B", "20 ° C": after a number or a degree.
+        if before.is_some_and(|c| c.is_numeric() || matches!(c, '°' | '⁻') || (c == '.' && back.get(1).is_some_and(|c| c.is_numeric()))) {
+            return None;
+        }
+        // "n. m.", "N. M.", "n. l.": above sea level, of our era.
+        let dot_at = self.chars[..i].iter().rposition(|c| !is_space(*c));
+        let after_n = dot_at.is_some_and(|k| {
+            self.chars[k] == '.' && k >= 1 && matches!(self.chars[k - 1], 'n' | 'N') && (k < 2 || !self.chars[k - 2].is_alphabetic())
+        });
+        let before_ml = matches!(c, 'N' | 'n') && self.at(end) == Some('.') && self.at(end + 1) == Some(' ') && matches!(self.at(end + 2), Some('M' | 'm' | 'L' | 'l')) && self.at(end + 3) == Some('.');
+        if (after_n && matches!(c, 'M' | 'L')) || before_ml {
+            return None;
+        }
+        let sentence_start = before.is_none_or(|c| matches!(c, '.' | '!' | '?' | ':' | '"' | '(' | '\u{201e}' | '\u{201c}' | '\n'));
+        let word_after = if self.at(end) == Some(' ') { next_word(&self.chars[end..]) } else { None };
+        let then = self.at(self.past_space(end)).filter(|_| self.at(end) == Some(' '));
+        let word_before = self.word_before(i);
+        // "V Brně", "A to je vše", "S tebou", "LOH A ZOH", "Bar U Lípy", "Z 80S": a Czech
+        // word of one letter before what it joins, but "A jako Adam", "Typ A nebo B",
+        // "Kolo V je" name the letter.
+        let names_letter = word_after.as_deref().is_some_and(|word| LETTER_FOLLOWERS.contains(&word));
+        let in_capitals = word_before.as_deref().is_some_and(|word| word.chars().any(char::is_uppercase) && !word.chars().any(char::is_lowercase));
+        let after_comma = before == Some(',');
+        let word = match c {
+            'A' | 'I' => {
+                then.is_some_and(char::is_alphanumeric)
+                    && (sentence_start
+                        || in_capitals
+                        || (after_comma && word_after.is_some())
+                        || word_after.as_deref().is_some_and(|word| word.starts_with(char::is_uppercase) || AFTER_THE_CONJUNCTION.contains(&word)))
+            }
+            'K' | 'O' | 'S' | 'U' | 'V' | 'Z' => then.is_some_and(char::is_alphanumeric),
+            _ => false,
+        };
+        if word && !names_letter {
+            return None;
+        }
+        // A small letter: "Najděte x.", "písmeno g", but not a unit after a preposition
+        // or "kolik" ("v m", "kolik g"), nor one with a dot ("s. r. o.").
+        let letter_word = word_before.as_deref().is_some_and(|word| ["písmeno", "písmenem", "písmenko", "hláska", "hlásku", "hláskou"].contains(&word.to_lowercase().as_str()));
+        if c.is_lowercase() {
+            // "v. d.", "t. r.", "p. Novák": a short form after another, or one before a name.
+            let after_short = dot_at.is_some_and(|k| self.chars[k] == '.' && k >= 1 && self.chars[k - 1].is_lowercase() && (k < 2 || !self.chars[k - 2].is_alphabetic()));
+            let rest_after_dot = self.chars.get(end + 1..).unwrap_or_default();
+            let said_alone = rest_after_dot.iter().all(|c| is_space(*c))
+                || letter_word
+                || word_before.as_deref().is_some_and(|word| ["je", "na"].contains(&word.to_lowercase().as_str()));
+            if after_short || (self.at(end) == Some('.') && !said_alone) {
+                return None;
+            }
+            let unit = "mlghtb".contains(c)
+                && word_before.as_deref().is_some_and(|word| ["v", "ve", "na", "za", "do", "od", "po", "při", "kolik", "o", "z", "ze", "k", "ke", "u", "s", "se"].contains(&word.to_lowercase().as_str()));
+            let abbreviation = self.at(end) == Some('.') && !sentence_ends(&self.chars[end + 1..]);
+            if unit || abbreviation || self.at(end) == Some(')') || digits > end {
+                return None;
+            }
+        }
+        // "D)", "B) Praha": an answer's label, as written.
+        if self.at(end) == Some(')') && !matches!(before, Some('-' | '–')) {
+            return None;
+        }
+        // "typu I", "kategorie V", "č. X", "V. KOLO": a Roman numeral the reading of
+        // numerals leaves as written, so this does too (BF576).
+        if "IVX".contains(c) {
+            let numbered = word_before.as_deref().is_some_and(|word| ["typu", "typ", "kategorie", "č", "číslo", "třídy", "stupně", "stupeň"].contains(&word.to_lowercase().as_str()))
+                || (i >= 3 && self.chars[i - 1] == ' ' && self.chars[i - 2] == '.' && self.chars[i - 3] == 'č');
+            let caps_after = self.at(end) == Some('.') && next_word(&self.chars[end + 1..]).is_some_and(|word| word.chars().count() >= 2 && word.chars().all(char::is_uppercase));
+            // "I–V", "Díly I - X", "I–XII": a range of Roman numerals, as written.
+            let roman = |word: &[char]| !word.is_empty() && word.iter().all(|c| "IVXLCDM".contains(*c));
+            let mut back = i;
+            while back > 0 && self.chars[back - 1] == ' ' {
+                back -= 1;
+            }
+            let dash_before = back > 0 && matches!(self.chars[back - 1], '-' | '–');
+            let numeral_before = dash_before && {
+                let mut stop = back - 1;
+                while stop > 0 && self.chars[stop - 1] == ' ' {
+                    stop -= 1;
+                }
+                let mut start = stop;
+                while start > 0 && self.chars[start - 1].is_alphanumeric() {
+                    start -= 1;
+                }
+                roman(&self.chars[start..stop])
+            };
+            let mut ahead = end;
+            while self.at(ahead) == Some(' ') {
+                ahead += 1;
+            }
+            let numeral_after = matches!(self.at(ahead), Some('-' | '–')) && {
+                let mut start = ahead + 1;
+                while self.at(start) == Some(' ') {
+                    start += 1;
+                }
+                let mut stop = start;
+                while self.at(stop).is_some_and(char::is_alphanumeric) {
+                    stop += 1;
+                }
+                roman(&self.chars[start..stop])
+            };
+            if numbered || caps_after || numeral_before || numeral_after {
+                return None;
+            }
+        }
+        // "A. Lincoln", "Petr K.": an initial with its dot.
+        let dotted = digits == end && self.at(end) == Some('.') && self.at(end + 1).is_none_or(|c| !c.is_alphanumeric());
+        // "W" alone is "dvojité vé" ("WC" is spelled "vé cé").
+        self.out.push_str(if matches!(c, 'W' | 'w') { "dvojité vé" } else { name });
+        if digits > end {
+            self.out.push(' ');
+            return Some(self.number(end, None));
+        }
+        if dotted {
+            end += 1;
+            // "A. Lincoln", "Kdo je J. Lennon?": an initial before a name has no pause;
+            // after a label or "odpověď" the letter ends its sentence ("Kolo V. Pak kolo A.").
+            // "Správná odpověď je B. Paříž je …", "Vitamín C. Ten je …": a letter after an
+            // answer's word in its sentence, or after a word it labels, ends it (BF572).
+            let ends_after = word_before.as_deref().is_some_and(|word| {
+                let word = word.to_lowercase();
+                ENDS_ON_A_LETTER.contains(&word.as_str()) || CZECH_LABELS.contains(&word.as_str()) || LABELLED_BY_A_LETTER.contains(&word.as_str())
+            });
+            let sentence_from = self.chars[..i].iter().rposition(|c| matches!(c, '!' | '?' | '\n') || *c == '.').map_or(0, |at| at + 1);
+            let sentence: String = self.chars[sentence_from..i].iter().collect::<String>().to_lowercase();
+            let answered = ["odpověď", "správně", "správná", "správný", "správné", "varianta", "možnost"].iter().any(|word| sentence.contains(word));
+            // "R. U. R.": another initial follows.
+            let initials = self.at(end) == Some(' ') && self.at(end + 1).is_some_and(char::is_uppercase) && self.at(end + 2) == Some('.');
+            if sentence_ends(&self.chars[end..]) && !initials && (ends_after || answered || c.is_lowercase() || next_word(&self.chars[end..]).is_none()) {
+                self.out.push('.');
+            }
+            return Some(end);
+        }
+        // "A-D", "A – D": a range of letters.
+        let dash = self.past_space(end);
+        if matches!(self.at(dash), Some('-' | '–')) && (dash == end) == (self.at(dash + 1) != Some(' ')) {
+            let to = self.past_space(dash + 1);
+            let lone = self.at(to).is_some_and(|c| czech::letter_name(c).is_some()) && !glued_at(&self.chars, to + 1);
+            // "A-B-C", "A - B - C - D": a chain of points or an order, not a range (BF571).
+            // Another dash of the same form makes a chain whatever stands across it ("C - G - Am - F",
+            // BF585); one of another form only with a lone letter across it ("Hlasujte – A–D", BF581).
+            let form = (self.chars[dash], dash != end);
+            let same_form = |at: usize| (self.chars[at], at > 0 && self.chars[at - 1] == ' ') == form;
+            let lone_at = |at: Option<usize>| {
+                at.is_some_and(|at| {
+                    self.at(at).is_some_and(|c| czech::letter_name(c).is_some())
+                        && (at == 0 || !self.chars[at - 1].is_alphanumeric())
+                        && self.at(at + 1).is_none_or(|c| !c.is_alphanumeric())
+                })
+            };
+            let dash_before = self.chars[..i].iter().rposition(|c| !is_space(*c)).filter(|at| matches!(self.chars[*at], '-' | '–'));
+            let chained_before = dash_before.is_some_and(same_form) || lone_at(dash_before.and_then(|at| self.chars[..at].iter().rposition(|c| !is_space(*c))));
+            let dash_after = Some(self.past_space(to + 1)).filter(|at| matches!(self.at(*at), Some('-' | '–')));
+            let chained_after = dash_after.is_some_and(same_form) || lone_at(dash_after.map(|at| self.past_space(at + 1)));
+            let chained = chained_before || chained_after;
+            // "G-C", "C-C": only up the alphabet; "I–V", "I - X": Roman numerals, left as written.
+            let last = self.at(to).unwrap_or(c);
+            let rising = letter_rank(last) > letter_rank(c);
+            let roman = "IVX".contains(c) && "IVX".contains(last);
+            // "Zápas A - B 2:1", "osa X - Y", "vazba C-H": a pair, not a range (BF574).
+            let paired = self.word_before(i).is_some_and(|word| PAIRED_BY.contains(&word.to_lowercase().as_str()))
+                || {
+                    // "2:1" after the pair: a score, with a digit on both sides of one colon (BF580).
+                    let run: Vec<char> = self.chars.get(self.past_space(to + 1)..).unwrap_or_default().iter().take_while(|c| c.is_ascii_digit() || **c == ':').copied().collect();
+                    run.iter().filter(|c| **c == ':').count() == 1 && run.first().is_some_and(char::is_ascii_digit) && run.last().is_some_and(char::is_ascii_digit)
+                };
+            if lone && !chained && rising && !roman && !paired {
+                self.out.push_str(" až ");
+                return Some(to);
+            }
+        }
+        Some(end)
     }
 
     /// A Czech unit with no number after "kolik" ("Kolik km měří rovník?"):
@@ -1782,6 +2041,36 @@ impl Reader {
         let letters: Vec<char> = word.chars().collect();
         self.out.push_str(&names(&letters)?);
         Some(end)
+    }
+
+    /// Czech days written short with a dash between: "Po–Pá" is "pondělí
+    /// až pátek". Where it ends.
+    fn day_range(&mut self, i: usize) -> Option<usize> {
+        const DAYS: [(&str, &str); 7] = [("Po", "pondělí"), ("Út", "úterý"), ("St", "středa"), ("Čt", "čtvrtek"), ("Pá", "pátek"), ("So", "sobota"), ("Ne", "neděle")];
+        let day_at = |at: usize| {
+            DAYS.iter().find(|(short, _)| {
+                let short: Vec<char> = short.chars().collect();
+                self.chars.get(at..at + 2) == Some(&short[..]) && self.at(at + 2).is_none_or(|c| !c.is_alphanumeric())
+            })
+        };
+        let (_, first) = day_at(i)?;
+        let dash = self.past_space(i + 2);
+        if !matches!(self.at(dash), Some('-' | '–')) {
+            return None;
+        }
+        let to = self.past_space(dash + 1);
+        let (_, last) = day_at(to)?;
+        // "Po - St - Pá": a list of days, not a range (BF575).
+        // Only a day across the other dash makes a chain: "Po–Pá – zavřeno So–Ne" (BF581).
+        let day_ends_at = |at: usize| at >= 2 && day_at(at - 2).is_some() && (at == 2 || !self.chars[at - 3].is_alphanumeric());
+        let chained_before = self.chars[..i].iter().rposition(|c| !is_space(*c)).filter(|at| matches!(self.chars[*at], '-' | '–')).and_then(|at| self.chars[..at].iter().rposition(|c| !is_space(*c))).is_some_and(|at| day_ends_at(at + 1));
+        let dash_after = self.past_space(to + 2);
+        let chained_after = matches!(self.at(dash_after), Some('-' | '–')) && day_at(self.past_space(dash_after + 1)).is_some();
+        if chained_before || chained_after {
+            return None;
+        }
+        self.out.push_str(&format!("{first} až {last}"));
+        Some(to + 2)
     }
 
     /// `at`, or past the one space there.
@@ -2209,15 +2498,23 @@ impl Reader {
             // "Otázka 1 zní" names the question: the number stays as it is said alone.
             (Number::Whole(n @ (1 | 2)), QuizLanguage::Cs) => {
                 let before = self.word_before(i);
-                let words = next_words(&self.chars[end..], 2);
+                // "1–2 měsíce", "2 - 3 hodiny": the first of a range agrees with the noun
+                // after the second ("jeden až dva měsíce", "dvě až tři hodiny").
+                let dash = self.past_space(end);
+                let range_end = matches!(self.at(dash), Some('-' | '–'))
+                    .then(|| self.digits(self.past_space(dash + 1)))
+                    .filter(|(digits, right_end)| !digits.is_empty() && self.at(*right_end).is_none_or(|c| !c.is_alphanumeric() && c != '.' && c != ','))
+                    .map(|(_, right_end)| right_end);
+                let words = next_words(&self.chars[range_end.unwrap_or(end)..], 2);
                 let words: Vec<&str> = words.iter().map(String::as_str).take_while(|word| word.starts_with(char::is_lowercase)).collect();
                 // "Otázka 1 zní", "ČT 1 uvádí": a label or an acronym names, not counts.
                 let acronym = before.as_deref().is_some_and(|word| word.chars().count() >= 2 && word.chars().all(char::is_uppercase));
                 // "Ne, Praha 1 má hrad", "Vinnetou 2": a name mid-sentence names too.
                 let name = before.as_deref().is_some_and(|word| is_name(word) && !self.starts_sentence_at(i));
                 let label = acronym || name || before.as_deref().is_some_and(|word| CZECH_LABELS.contains(&word.to_lowercase().as_str()));
+                let preposition = before.as_deref().filter(|word| counted::is_preposition(word));
                 (!label || counted::names_a_noun(*n, &words))
-                    .then(|| counted::one_or_two(*n, before.as_deref().filter(|word| counted::is_preposition(word)), &words))
+                    .then(|| if *n == 1 && range_end.is_some() { counted::one_before_a_range(preposition, &words) } else { counted::one_or_two(*n, preposition, &words) })
                     .flatten()
                     .map_or_else(|| self.cardinal(&number, None), str::to_owned)
             }
@@ -2456,8 +2753,19 @@ impl Reader {
             self.out.push_str(" minus ");
             return to;
         }
-        // "Strana 3 - 5", "Sparta - Slavia 1 - 3": no sum, no range of something
-        // counted; the dash stays a pause, as it was.
+        // "Kapitoly 8 - 12", "otázky 1 - 5": after a label a spaced dash up to a larger
+        // number is a range, "až".
+        let labelled = self.is_czech() && self.word_before(left_start).is_some_and(|word| {
+            let word = word.to_lowercase();
+            CZECH_LABELS.contains(&word.as_str()) || ["strany", "stránky", "odstavec", "odstavce", "řádek", "řádky", "verš", "verše", "body", "otázek", "kapitol", "kola", "dílů"].contains(&word.as_str())
+        });
+        let chain_after = matches!(self.at(self.past_space(right_end)), Some('-' | '–'));
+        if spaced && mark == '-' && labelled && !sum && !era && !chain_after && left.zip(right.parse::<u64>().ok()).is_some_and(|(left, right)| left < right) {
+            self.out.push_str(" až ");
+            return to;
+        }
+        // "Sparta - Slavia 1 - 3": no sum, no range of something counted; the
+        // dash stays a pause, as it was.
         if spaced && mark == '-' && small && !counted && !era {
             return end;
         }
@@ -3714,7 +4022,7 @@ mod tests {
         assert_eq!(cs("Ve XX. století"), "Ve dvacátém století");
         assert_eq!(cs("XX. století"), "dvacáté století");
         assert_eq!(cs("Alžběta II. vládla"), "Alžběta druhá vládla");
-        assert_eq!(cs("Vitamín C a vitamín D"), "Vitamín C a vitamín D");
+        assert_eq!(cs("Vitamín C a vitamín D"), "Vitamín cé a vitamín dé", "letters, not numerals, said by their Czech names");
         assert_eq!(cs("V roce 1945"), "V roce tisíc devět set čtyřicet pět");
         assert_eq!(cs("MIX"), "MIX", "a word in capitals is not a numeral when nothing says so");
     }

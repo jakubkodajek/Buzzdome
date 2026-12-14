@@ -267,7 +267,8 @@ impl Line {
             .iter()
             .enumerate()
             .map(|(i, answer)| match series.as_ref().and_then(|_| answer.trim().rsplit_once(' ')) {
-                Some((label, letter)) => (i, format!("{} {letter}", answer_spoken(label))),
+                // "Vitamín A;;Vitamín B": in Czech the letter by its Czech name (BF573).
+                Some((label, letter)) => (i, format!("{} {}", answer_spoken(label), speech::letter_named(letter, self.language))),
                 None => (i, answer_spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })),
             })
             .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
@@ -355,6 +356,13 @@ mod tests {
         assert_eq!(words(&line("Kdo?", &[]).parts()), ["Kdo?"]);
         assert_eq!(words(&Line { language: QuizLanguage::En, ..line("Who", &["Me"]) }.parts()), ["Who.", "A.", "Me."]);
         assert!(line(" \n ", &["", " "]).is_empty());
+    }
+
+    #[test]
+    fn a_series_of_letters_says_them_by_their_czech_names() {
+        assert_eq!(words(&line("Jaký vitamín?", &["Vitamín A", "Vitamín B", "Vitamín W"]).parts()), ["Jaký vitamín?", "Á.", "Vitamín á.", "Bé.", "Vitamín bé.", "Cé.", "Vitamín dvojité vé."]);
+        assert_eq!(words(&line("Která?", &["Série M", "Série X", "Série Z"]).parts()), ["Která?", "Á.", "Série em.", "Bé.", "Série iks.", "Cé.", "Série zet."], "a letter, not ten (BF521)");
+        assert_eq!(words(&Line { language: QuizLanguage::En, ..line("Which?", &["Plan A", "Plan B"]) }.parts()), ["Which?", "A.", "Plan A.", "B.", "Plan B."]);
     }
 
     #[test]
