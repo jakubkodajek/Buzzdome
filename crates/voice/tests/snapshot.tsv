@@ -1,4 +1,4 @@
-# How each text of the shared read-aloud corpus is read: kind (cs, en; csL, enL for a question and its answers, separated by ";;", read part by part, separated by " | "), text, reading. Regenerate with SNAPSHOT_WRITE=1 cargo test -p voice --test corpus_snapshot and review the diff.
+# How each text of the shared read-aloud corpus is read: kind (cs, en; csL, enL for a question and its answers, separated by ";;", read part by part, separated by " | "; csR, enR for the line that says which of them was right, each right answer marked with a "*" before it), text, reading. Regenerate with SNAPSHOT_WRITE=1 cargo test -p voice --test corpus_snapshot and review the diff.
 cs	Kolik je 0?	Kolik je nula?
 cs	Má 1 000 000 obyvatel.	Má milion obyvatel.
 cs	Má 1.000.000 obyvatel.	Má milion obyvatel.
@@ -8561,3 +8561,15 @@ en	On stage at 8.30 Miles Davis tribute.	On stage at eight point three zero Mile
 en	Screening at 9.15 Point Break.	Screening at nine point one five Point Break.
 en	We leave at 5.30 minutes after the bell.	We leave at five point three zero minutes after the bell.
 en	Round two is at 8.15 second floor bar.	Round two is at eight point one five second floor bar.
+csL	V kolik začíná koncert?;;19.30;;20.15;;21.00	V kolik začíná koncert? | Á. | devatenáct třicet. | Bé. | dvacet patnáct. | Cé. | dvacet jedna nula nula.
+csR	V kolik začíná koncert?;;19.30;;*20.15;;21.00	Správná odpověď je za Bé. | dvacet patnáct.
+csL	Kdy je otevřeno?;;10.00 - 18.00;;9.00 - 17.00	Kdy je otevřeno? | Á. | deset hodin až osmnáct hodin. | Bé. | devět hodin až sedmnáct hodin.
+csR	Kdy je otevřeno?;;*10.00 - 18.00;;9.00 - 17.00	Správná odpověď je za Á. | deset hodin až osmnáct hodin.
+csL	Kde?;;A. Praha;;B. Brno;;C. Ostrava	Kde? | Á. | Praha. | Bé. | Brno. | Cé. | Ostrava.
+csR	Kde?;;A. Praha;;*B. Brno;;C. Ostrava	Správná odpověď je za Bé. | Brno.
+csL	Která?;;Série M;;Série X;;Série Z	Která? | Á. | Série em. | Bé. | Série iks. | Cé. | Série zet.
+csR	Která?;;Série M;;*Série X;;Série Z	Správná odpověď je za Bé. | Série iks.
+csR	Kde?;;*Praha;;Brno;;*Ostrava	Správné odpovědi jsou: | Á. | Praha. | Cé. | Ostrava.
+enR	Where?;;A. Paris;;*B. Rome;;C. Oslo	The right answer is B. | Rome.
+enR	Which?;;Plan M;;*Plan X;;Plan Z	The right answer is B. | Plan X.
+enR	When does the shop open?;;8.30;;*9.15;;10.00	The right answer is B. | nine point one five.

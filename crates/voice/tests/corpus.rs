@@ -663,6 +663,7 @@ fn answers_keep_initials_and_drop_their_letter() {
             question: (*question).to_string(),
             answers: answers.iter().map(|answer| (*answer).to_string()).collect(),
             correct: false,
+            right: vec![],
             language: Cs,
             voice: 0,
             speed: 100,

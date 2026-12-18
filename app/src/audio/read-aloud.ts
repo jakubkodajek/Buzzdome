@@ -70,7 +70,18 @@ function lineOf(settings: QuizSettings): VoiceLine {
 function said(line: VoiceLine, dictionary: readonly Pronunciation[]): VoiceLine | null {
   const say = (text: string) => pronounce(text, dictionary);
   const spoken = dictionary.length === 0 ? line : { ...line, title: say(line.title), question: say(line.question), answers: line.answers.map(say) };
-  return [spoken.title, spoken.question, ...spoken.answers].some((text) => /[\p{L}\p{N}%§½⅓¼¾]/u.test(text)) ? spoken : null;
+  return heardTexts(spoken).some((text) => /[\p{L}\p{N}%§½⅓¼¾]/u.test(text)) ? spoken : null;
+}
+
+/** Whether the `i`th answer of `line` is said: every answer, or of a right-answer line only the right ones (`VoiceLine.right`). */
+function answerSaid(line: VoiceLine, i: number): boolean {
+  return !line.correct || line.right === undefined || line.right.length === 0 || line.right.includes(i);
+}
+
+/** The texts of `line` the voice says: a right-answer line says only its right answers, not its question. */
+function heardTexts(line: VoiceLine): string[] {
+  const answers = line.answers.filter((_, i) => answerSaid(line, i));
+  return line.correct ? answers : [line.title, line.question, ...answers];
 }
 
 /**
@@ -81,6 +92,12 @@ function said(line: VoiceLine, dictionary: readonly Pronunciation[]): VoiceLine 
 function asSentence(text: string): string {
   const kept = text.replace(/[\s,\-–—]+$/u, "");
   return /[.!?…:;]["“”'’)\]»«]*$/u.test(kept) ? kept : `${kept}.`;
+}
+
+/** The question of `slide` as the voice reads it: its "read as" text, or as written. */
+function questionRead(slide: Extract<Slide, { type: "question" }>): string {
+  const readAs = slide.readAs?.trim() ?? "";
+  return readAs !== "" ? readAs : slide.text.trim();
 }
 
 /**
@@ -96,8 +113,7 @@ export function voiceLine(
   dictionary: readonly Pronunciation[] = [],
 ): VoiceLine | null {
   if (slide?.type !== "question" || what === "off") return null;
-  const readAs = slide.readAs?.trim() ?? "";
-  const question = readAs !== "" ? readAs : slide.text.trim();
+  const question = questionRead(slide);
   const answers = what === "questionAndAnswers" ? slide.answers.map((answer) => answer.trim()) : [];
   return said({ ...lineOf(settings), question, answers }, dictionary);
 }
@@ -105,16 +121,21 @@ export function voiceLine(
 /**
  * Which of `slide`'s answers was right, said once it is shown: "the right
  * answer is B: Paris" (`voice::Line::correct`). The answers that give all
- * the points, or, when none does, every one that gives some. Null for a
- * question with no answers to choose from, or none marked right.
+ * the points, or, when none does, every one that gives some, marked
+ * (`VoiceLine.right`) among the whole list and with the question as read,
+ * so that the voice reads each as the question's clip does (an answer's
+ * own letter, a letter series, times after "Kdy?"); neither is said. Null
+ * for a question with no answers to choose from, or none marked right.
  */
 export function answerLine(slide: Slide | null | undefined, settings: QuizSettings, dictionary: readonly Pronunciation[] = []): VoiceLine | null {
   if (slide?.type !== "question") return null;
   const right = rightAnswers(slide);
   const full = right.filter((answer) => answer.share === FULL_SHARE);
   const told = new Set((full.length > 0 ? full : right).map((answer) => answer.answer));
-  const answers = slide.answers.map((answer, i) => (told.has(i) ? answer.trim() : ""));
-  return said({ ...lineOf(settings), answers, correct: true }, dictionary);
+  const answers = slide.answers.map((answer) => answer.trim());
+  const places = answers.flatMap((_, i) => (told.has(i) ? [i] : []));
+  if (places.length === 0) return null;
+  return said({ ...lineOf(settings), question: questionRead(slide), answers, right: places, correct: true }, dictionary);
 }
 
 /**
@@ -213,7 +234,7 @@ export function showLines(quiz: Quiz, view: Pick<GameView, "readAloud" | "readCo
       view.readInfoSlides ? infoLine(slide, settings, dictionary) : null,
     ];
     return lines.filter((line): line is VoiceLine => {
-      const key = line && JSON.stringify([line.title, line.question, line.answers, line.correct]);
+      const key = line && JSON.stringify([line.title, line.question, line.answers, line.correct, line.right ?? []]);
       if (!line || !key || seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -437,7 +458,7 @@ const SPOKEN_LETTERS: Record<QuizLanguage, readonly string[]> = {
  */
 export function lineText(line: VoiceLine): string {
   const letters = SPOKEN_LETTERS[line.language];
-  const answers = line.answers.flatMap((text, i) => (text.trim() === "" || i >= letters.length ? [] : [{ letter: letters[i], text: text.trim() }]));
+  const answers = line.answers.flatMap((text, i) => (text.trim() === "" || i >= letters.length || !answerSaid(line, i) ? [] : [{ letter: letters[i], text: text.trim() }]));
   const t = translator(line.language);
   // A right answer with nothing to say is not read at all, its lead-in neither.
   if (line.correct && answers.length === 0) return "";

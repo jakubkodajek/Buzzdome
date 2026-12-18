@@ -451,7 +451,7 @@ mod tests {
     }
 
     fn line(text: &str) -> Line {
-        Line { title: String::new(), question: text.into(), answers: vec![], correct: false, language: quiz_core::QuizLanguage::Cs, voice: 0, speed: quiz_core::DEFAULT_VOICE_SPEED }
+        Line { title: String::new(), question: text.into(), answers: vec![], correct: false, right: vec![], language: quiz_core::QuizLanguage::Cs, voice: 0, speed: quiz_core::DEFAULT_VOICE_SPEED }
     }
 
     #[test]

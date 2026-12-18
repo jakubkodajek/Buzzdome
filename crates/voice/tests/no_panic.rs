@@ -50,7 +50,7 @@ fn no_text_or_answer_list_makes_the_reader_panic() {
                 (false, _) => text(&mut rng),
             })
             .collect();
-        let line = Line { title: text(&mut rng), question: text(&mut rng), answers, correct: round % 3 == 0, language, voice: 0, speed: 100 };
+        let line = Line { title: text(&mut rng), question: text(&mut rng), answers, correct: round % 3 == 0, right: vec![], language, voice: 0, speed: 100 };
         let _ = line.parts();
         let _ = line.checked().parts();
     }
