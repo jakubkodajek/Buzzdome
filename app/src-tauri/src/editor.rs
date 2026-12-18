@@ -345,7 +345,18 @@ fn unsaved(app: &AppHandle, pointer: &Pointer) -> bool {
     pointer.unsaved || app.state::<UnkeptEdits>().has(&pointer.folder)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// In tests: writing `draft.json` fails while it still reads, as when
+    /// another program holds it.
+    static POINTER_WRITE_FAILS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn write_pointer(dir: &Path, pointer: &Pointer) -> CmdResult<()> {
+    #[cfg(test)]
+    if POINTER_WRITE_FAILS.get() {
+        return Err(AppError::file(FileAction::Write, &dir.join(POINTER_FILE), std::io::Error::other("held by another program")));
+    }
     let json = serde_json::to_string_pretty(pointer).expect("a pointer serializes: strings, a flag and problems");
     Ok(quiz_file::write_atomic(&dir.join(POINTER_FILE), json.as_bytes())?)
 }
@@ -565,10 +576,20 @@ pub fn editor_pending(app: AppHandle, draft: String, edit: u64) {
 /// crash in between leaves at worst a pointer that asks once too often,
 /// never an edited quiz under a pointer that says saved. `pointer` may be
 /// one not written yet (`Unwritten`), which a pointer written replaces.
+/// When marking it unsaved cannot be written but `draft.json` already says
+/// unsaved (edited before a save whose pointer was not written), the quiz
+/// is written and the marked pointer kept to write later (`Unwritten`).
 fn keep_edit(dir: &Path, root: &Path, unwritten: &mut Unwritten, pointer: Pointer, quiz: &Quiz, unsaved: bool) -> CmdResult<()> {
     match (pointer.unsaved, unsaved) {
         (false, true) => {
-            unwritten.write(dir, &Pointer { unsaved, ..pointer })?;
+            let marked = Pointer { unsaved, ..pointer };
+            if let Err(e) = unwritten.write(dir, &marked) {
+                let stored_unsaved = read_pointer(dir).ok().flatten().is_some_and(|stored| stored.folder == marked.folder && stored.unsaved);
+                if !stored_unsaved {
+                    return Err(e);
+                }
+                unwritten.0 = Some(marked);
+            }
             Ok(quiz_file::write_quiz_json(root, quiz)?)
         }
         (true, false) => {
@@ -1131,6 +1152,48 @@ mod tests {
         let stored = read_pointer(&dir).unwrap().unwrap();
         assert_eq!((stored.unsaved, stored.source_stamp), (true, stamp_now(&source)));
         assert!(current_known(&dir, &mut unwritten, "draft-1").unwrap().1.unsaved, "not written back as saved");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_edit_after_a_save_whose_pointer_was_not_written_is_kept_while_the_stored_pointer_says_unsaved() {
+        let dir = editor_dir("edit-stored-unsaved");
+        let root = dir.join("draft-1");
+        fs::create_dir_all(&root).unwrap();
+        let quiz = Quiz::new("Quiz", Vec::new());
+        quiz_file::write_quiz_json(&root, &quiz).unwrap();
+        let source = dir.join("final.quiz");
+        quiz_file::save(&quiz, &root, &source, None).unwrap();
+        // Edited, then saved: the stored pointer says unsaved, and another program holds it.
+        let edited = stamped(&source);
+        write_pointer(&dir, &edited).unwrap();
+        let mut unwritten = Unwritten::default();
+        POINTER_WRITE_FAILS.set(true);
+        record_save(&dir, &mut unwritten, edited, &source);
+        let (_, known) = current_known(&dir, &mut unwritten, "draft-1").unwrap();
+        assert!(!known.unsaved);
+        // The next edit is written to the draft, under the stored pointer that says unsaved.
+        let mut changed = quiz.clone();
+        changed.title = "Changed after the save".into();
+        keep_edit(&dir, &root, &mut unwritten, known, &changed, true).unwrap();
+        assert_eq!(quiz_file::read_quiz_json(&root).unwrap().title, "Changed after the save");
+        assert!(read_pointer(&dir).unwrap().unwrap().unsaved, "a crash now still asks before closing");
+        let (_, known) = current_known(&dir, &mut unwritten, "draft-1").unwrap();
+        assert_eq!((known.unsaved, known.source_stamp), (true, stamp_now(&source)));
+        // Once it can be written, the next command stores it, marked unsaved.
+        POINTER_WRITE_FAILS.set(false);
+        current_known(&dir, &mut unwritten, "draft-1").unwrap();
+        assert!(unwritten.0.is_none());
+        let stored = read_pointer(&dir).unwrap().unwrap();
+        assert_eq!((stored.unsaved, stored.source_stamp), (true, stamp_now(&source)));
+        // Under a stored pointer that says saved, an edit that cannot mark it is not written.
+        let saved = Pointer { unsaved: false, ..stamped(&source) };
+        write_pointer(&dir, &saved).unwrap();
+        POINTER_WRITE_FAILS.set(true);
+        assert!(keep_edit(&dir, &root, &mut Unwritten::default(), saved, &quiz, true).is_err());
+        POINTER_WRITE_FAILS.set(false);
+        assert_eq!(quiz_file::read_quiz_json(&root).unwrap().title, "Changed after the save");
+        assert!(!read_pointer(&dir).unwrap().unwrap().unsaved);
         fs::remove_dir_all(&dir).unwrap();
     }
 
