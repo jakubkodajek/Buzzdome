@@ -36,7 +36,7 @@ export function receiverChip(t: Translate, info: ReceiverInfo | null, wasReady: 
   const status = info?.status;
   if (!info || !status) return null;
   const text = receiverStatusText(t, status, info.platform);
-  const chip = (label: StringKey, more?: StringKey): HardwareChip => ({ tab: "receiver", tone: "warn", label, detail: more ? `${text} ${t(more)}` : text });
+  const chip = (label: StringKey, more?: StringKey): HardwareChip => ({ tab: "receiver", tone: "warn", label, detail: more ? `${text}. ${t(more)}` : text });
   switch (status.kind) {
     case "connected":
       if (awaitsAnswer(status.protocol)) return chip("receiverChipNotReady");

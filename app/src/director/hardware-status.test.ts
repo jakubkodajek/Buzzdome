@@ -31,6 +31,7 @@ describe("receiverChip", () => {
       expect(receiverReady(info(status))).toBe(false);
       expect(receiverChip(t, info(status), false)).toMatchObject({ tab: "receiver", tone: "warn", label: "receiverChipNoButtons" });
     }
+    expect(receiverChip(t, info(rawOnly), false)?.detail).toBe(`Connected: Base (1234:5678), protocol: raw reports only. ${t("receiverNoButtons")}`);
     const learned: ReceiverStatus = { ...connected, protocol: { type: "learned", buttons: 4 } };
     expect(receiverReady(info(learned))).toBe(true);
     expect(receiverChip(t, info(learned), true)).toBeNull();

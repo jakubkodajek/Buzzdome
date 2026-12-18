@@ -86,7 +86,7 @@ describe("launchCheck", () => {
     const rawOnly = receiver({ kind: "connected", device, protocol: { type: "rawOnly" }, hasLights: false, learnable: true });
     const found = item("receiver", { receiver: rawOnly });
     expect(found).toMatchObject({ state: "warn", fixes: ["receiverTab"] });
-    expect(found?.text).toContain(t("receiverNoButtons"));
+    expect(found?.text).toBe(`Connected: CP2110 (10c4:1819), protocol: raw reports only. ${t("receiverNoButtons")} ${t("launchKeyboardOnly")}`);
     expect(found?.text).toContain("Until then only the keyboard and the on-screen buzzers work.");
     const chosen = { ...rawOnly, chosen: { vendorId: 0x1234, productId: 0x5678, usagePage: null, interfaceNumber: null } };
     expect(item("receiver", { receiver: chosen })).toMatchObject({ state: "warn", fixes: ["receiverAuto", "receiverTab"] });

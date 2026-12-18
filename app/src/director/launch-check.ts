@@ -98,7 +98,7 @@ function receiverCheck(t: Translate, info: ReceiverInfo | null): CheckItem {
   // Connected, but its reports give no press: a device chosen by mistake, say, which the app opens at every start.
   if (info.status.kind === "connected" && !awaitsAnswer(info.status.protocol)) {
     const back: CheckFix[] = info.chosen ? ["receiverAuto", ...fixes] : fixes;
-    return { part: "receiver", state: "warn", text: `${text} ${t("receiverNoButtons")} ${t("launchKeyboardOnly")}`, fixes: back };
+    return { part: "receiver", state: "warn", text: `${text}. ${t("receiverNoButtons")} ${t("launchKeyboardOnly")}`, fixes: back };
   }
   const state = info.status.kind === "error" ? "problem" : "warn";
   return { part: "receiver", state, text: `${text} ${t("launchKeyboardOnly")}`, fixes };

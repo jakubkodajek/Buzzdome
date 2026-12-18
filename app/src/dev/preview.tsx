@@ -105,6 +105,8 @@ const lightsStore = params.get("lights");
 const oneMonitor = params.get("monitors") === "one";
 /** `stalls`: the voices download connects without end, as on a captive network. */
 const voicesStall = params.get("voices") === "stalls";
+/** `rawOnly`: a chosen device is connected that the app reads raw reports only from, so it reads no buzzer. */
+const receiverRawOnly = params.get("receiver") === "rawOnly";
 /** The slides, the fourth broken when asked (`broken`). */
 const maybeBroken = (slides: Quiz["slides"]): Quiz["slides"] =>
   broken === "slide" ? slides.map((slide, i) => (i === 3 ? ({ ...slide, answers: null } as unknown as Quiz["slides"][number]) : slide)) : slides;
@@ -1390,10 +1392,12 @@ mockIPC(
         return new Promise((resolve) => setTimeout(() => resolve("Vítejte v pekárně Novák, pečeme od roku 1921."), 500));
       case "receiver_info":
         return {
-          status: { kind: "error", problem: "cannotOpen", detail: "access denied" },
+          status: receiverRawOnly
+            ? { kind: "connected", device: { path: "1", vendorId: 0x046d, productId: 0xc52b, manufacturer: "Logitech", product: "USB Receiver", serialNumber: null, usagePage: 1, usage: 6, interfaceNumber: 0 }, protocol: { type: "rawOnly" }, hasLights: false, learnable: true }
+            : { kind: "error", problem: "cannotOpen", detail: "access denied" },
           initError: null,
           settingsError: null,
-          chosen: null,
+          chosen: receiverRawOnly ? { vendorId: 0x046d, productId: 0xc52b, usagePage: 1, interfaceNumber: 0 } : null,
           learnedButtons: 0,
           learn: { active: false, buzzer: null, button: null, samples: 0, canSave: false },
           recent: [],
