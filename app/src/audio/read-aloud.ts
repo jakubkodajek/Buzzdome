@@ -13,6 +13,7 @@ import { useApp, useDispatch, useReport } from "../app-context";
 import { DEFAULT_QUIZ_SETTINGS, FIRST_MALE_VOICE, FULL_SHARE, MAX_VOICE, MAX_VOICE_SPEED, MIN_VOICE_SPEED, VOICE_SPEED_STEP } from "../bindings/Constants";
 import { useLatest, usePlayerVolume, useSoundLevels } from "../hooks";
 import { fileUrl } from "../media";
+import { heardBackground } from "../theme/background";
 import { rightAnswers, settingsOf } from "../quiz";
 import { createStore, useStore } from "../store";
 import { ANSWER_LETTERS } from "../answers";
@@ -555,12 +556,13 @@ export interface ReadAloudControl {
 /**
  * Whether `slide` has sound of its own that the voice would talk over: a
  * sound, however it starts (on the slide, with the clock, which runs as the
- * question shows, or when the quizmaster plays it), or a video that plays
- * by itself and is heard. Such a slide is read only when asked.
+ * question shows, or when the quizmaster plays it), a video that plays
+ * by itself and is heard, or a background video with its sound on
+ * (`heardBackground`). Such a slide is read only when asked.
  */
 export function soundsItself(slide: Slide): boolean {
   const video = slide.video;
-  return (slide.sound !== null && slide.sound.volume > 0) || (video !== null && video.autoplay && !video.muted && video.volume > 0);
+  return (slide.sound !== null && slide.sound.volume > 0) || (video !== null && video.autoplay && !video.muted && video.volume > 0) || heardBackground(slide) !== null;
 }
 
 /**
@@ -596,15 +598,19 @@ export function momentOf(view: GameView | null): ReadingKind | null {
 /**
  * Whether `slide` sounds itself once its answer is shown, so that its right
  * answer is read only when asked: a replay part of its sound or of a heard
- * video, a heard video that repeats until the slide ends, or its sound
- * still playing (`soundPlays`, which only the Director's player knows). A
- * music round's slide whose song has ended has its answer read as usual.
+ * video, a heard video that repeats until the slide ends, a heard
+ * background video that repeats and is not synced (a synced one pauses once
+ * the question is over, BG-4), or its sound still playing (`soundPlays`,
+ * which only the Director's player knows). A music round's slide whose
+ * song has ended has its answer read as usual.
  */
 export function soundsAtAnswer(slide: Slide, soundPlays: boolean): boolean {
   const sound = slide.sound;
   const video = slide.video;
   const heardVideo = video !== null && video.autoplay && !video.muted && video.volume > 0;
-  return soundPlays || (sound !== null && sound.volume > 0 && sound.replay !== null) || (heardVideo && (video.replay !== null || video.repeat));
+  const background = heardBackground(slide);
+  const backgroundPlays = background !== null && background.repeat && !background.sync;
+  return soundPlays || (sound !== null && sound.volume > 0 && sound.replay !== null) || (heardVideo && (video.replay !== null || video.repeat)) || backgroundPlays;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { useApp } from "./app-context";
+import { useMediaLevel } from "./hooks";
 import { VideoIcon } from "./icons";
 import { isVideo, mediaFileName, MediaRootContext, themeFileUrl, useMediaUrl } from "./media";
 import { ShowVideo } from "./slide-video";
@@ -198,9 +199,14 @@ export function StageBackground(props: { layers: BackgroundLayer[]; mode?: Scree
   );
 }
 
+/** A background video; heard (not `muted`) it sounds at the Volume and Music levels, as every video of the show does. */
 function BackgroundVideo(props: { src: string; playing: boolean; loop: boolean; muted: boolean; preload: "auto" | "metadata"; onError: () => void }) {
   const { src, playing, loop, muted, preload, onError } = props;
   const video = useRef<HTMLVideoElement>(null);
+  const level = useMediaLevel();
+  useEffect(() => {
+    if (video.current) video.current.volume = level;
+  }, [src, level]);
   useEffect(() => {
     const element = video.current;
     if (!element) return;

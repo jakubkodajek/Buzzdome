@@ -334,6 +334,14 @@ describe("soundsItself", () => {
     expect(soundsItself(slide({ video: video(false) }))).toBe(false);
     expect(soundsItself(slide({ video: video(true, true) }))).toBe(false);
   });
+
+  it("counts a background video with its sound on, as a slide video with sound", () => {
+    const background = { file: "media/ambience.mp4", repeat: true, muted: false, sync: false };
+    expect(soundsItself(slide({ background }))).toBe(true);
+    expect(soundsItself(slide({ background: { ...background, sync: true } }))).toBe(true);
+    expect(soundsItself(slide({ background: { ...background, muted: true } }))).toBe(false);
+    expect(soundsItself(slide({ background: { ...background, file: "media/hall.jpg" } }))).toBe(false);
+  });
 });
 
 describe("soundsAtAnswer", () => {
@@ -353,6 +361,15 @@ describe("soundsAtAnswer", () => {
     expect(soundsAtAnswer(slide({ video: video({ replay }) }), false)).toBe(true);
     expect(soundsAtAnswer(slide({ video: video({ repeat: true }) }), false)).toBe(true);
     expect(soundsAtAnswer(slide({ video: video({ replay, muted: true }) }), false)).toBe(false);
+  });
+
+  it("leaves it to be read when asked under a heard background video that repeats and plays on after the question", () => {
+    const background = { file: "media/ambience.mp4", repeat: true, muted: false, sync: false };
+    expect(soundsAtAnswer(slide({ background }), false)).toBe(true);
+    // A synced one pauses once the question is over, and one that does not repeat has ended, as a slide video's.
+    expect(soundsAtAnswer(slide({ background: { ...background, sync: true } }), false)).toBe(false);
+    expect(soundsAtAnswer(slide({ background: { ...background, repeat: false } }), false)).toBe(false);
+    expect(soundsAtAnswer(slide({ background: { ...background, muted: true } }), false)).toBe(false);
   });
 });
 
