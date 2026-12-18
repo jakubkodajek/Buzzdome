@@ -876,7 +876,7 @@ const SHEET_IMPORT: SheetImport = {
 /** Other backend calls that change something, as `{ cmd, ...payload }`, for the same checks. */
 const called: unknown[] = [];
 (window as unknown as { called: unknown[] }).called = called;
-/** A venue's lights for the Lights tab: two fixtures, three looks. */
+/** A venue's lights for the Lights tab: three fixtures, three looks. */
 /** The buzzers' default colours (`colours::LightColours`). */
 const BUZZER_COLOURS: LightColours = { off: "#000000", ready: "#0000ff", answered: "#2a2a2a", waiting: "#ffff00", locked: "#2a2a2a", first: "#ffffff", correct: "#00ff00", wrong: "#ff0000" };
 
@@ -891,6 +891,8 @@ const LIGHTS_SETUP: LightsSetup = {
       channels: [{ kind: "dimmer" }, { kind: "red" }, { kind: "green" }, { kind: "blue" }, { kind: "shutter", open: 10, closed: 0 }, { kind: "fixed", value: 0 }, { kind: "unused" }],
       labels: ["Dimmer", "Red", "Green", "Blue", "Shutter", "Mode", "Speed"],
     },
+    // A library mode whose dimmer is a range: the colours go out at full, the range carries the level.
+    { id: 3, name: "Wash", address: 17, channels: [{ kind: "dimmerRange", dark: 0, bright: 240 }, { kind: "red" }, { kind: "green" }, { kind: "blue" }], labels: [] },
   ],
   looks: [
     { id: 1, name: "Uvítání", colors: ["#FF8800", "#AA00FF"], intensity: 80, effect: "chase", stepMs: 1500, fadeMs: 1000, fixtures: [], strobe: 0, channels: [] },
@@ -1439,10 +1441,11 @@ mockIPC(
       case "lights_check_change":
         return null;
       case "lights_universe": {
-        // The first fixture in the "Question" blue, the second in red.
+        // The first fixture in the "Question" blue, the second in red, the third in green at a quarter.
         const slots = new Array<number>(512).fill(0);
         slots.splice(0, 4, 255, 0, 80, 255);
         slots.splice(8, 7, 200, 255, 0, 0, 0, 0, 0);
+        slots.splice(16, 4, 60, 0, 255, 0);
         return slots;
       }
       case "lights_library":
