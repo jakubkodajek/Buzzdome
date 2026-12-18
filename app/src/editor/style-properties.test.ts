@@ -88,6 +88,39 @@ describe("a text's font row", () => {
     expect(commonRows(rows(stored)).mixed.has("headline.font")).toBe(true);
   });
 
+  it("compares and pastes a text at its theme's size by the size it is drawn at", () => {
+    const rows = (slides: Slide[]) => slides.map((slide) => styleProperties(t, { slide, update: () => {} }).look("headline"));
+    const font = (slide: Slide) => rowOf(styleProperties(t, { slide, update: () => {} }).look("headline"), "headline.font");
+    // At the theme's size: a 110 px title is drawn at 230 % of the normal text, a 66 px question at 138 %.
+    const [title, question] = [newSlide("billboard", "b"), newSlide("question", "q")];
+    expect([font(title).value?.value, font(question).value?.value]).toMatchObject([{ size: 230, bold: true }, { size: 138, bold: true }]);
+    expect(commonRows(rows([title, question])).mixed.has("headline.font")).toBe(true);
+    // A title stored at 60 % of its size is drawn at 138 %, as the question at its theme's size.
+    const smaller = { ...title, style: { headline: { size: 60 } } } as Slide;
+    expect(commonRows(rows([smaller, question])).mixed.has("headline.font")).toBe(false);
+    // Pasted on a text box: drawn as large and as bold as where it was copied, a title as large as a text box is drawn.
+    for (const [from, size] of [[question, 138], [title, 200]] as const) {
+      let boxed = addObject(newSlide("billboard", "c"), { kind: "text", text: "Kolo 1" }, NEW_TEXT_BOX, {})!.slide;
+      const item = (boxed.layout?.length ?? 0) - 1;
+      const boxFont = () => rowOf(styleProperties(t, { slide: boxed, update: (change) => (boxed = change(boxed)) }).boxLook(item), `item${item}.font`);
+      pasteAction(boxFont(), copiedValue(font(from))!)?.();
+      const box = boxed.layout?.[item];
+      expect(box?.kind === "text" ? box.style : null).toMatchObject({ size, bold: true });
+    }
+    // Pasted on a text of the same kind at its theme's size, nothing of its own is stored.
+    let other = newSlide("question", "r");
+    const otherFont = rowOf(styleProperties(t, { slide: other, update: (change) => (other = change(other)) }).look("headline"), "headline.font");
+    pasteAction(otherFont, copiedValue(font(question))!)?.();
+    expect(other.style?.headline ?? {}).toEqual({ font: undefined, size: undefined, bold: undefined, italic: undefined, underline: undefined });
+  });
+
+  it("goes back to the theme's look of each text on Reset of several slides", () => {
+    let slides: Slide[] = [newSlide("billboard", "b"), newSlide("question", "q")].map((slide) => ({ ...slide, style: { headline: { size: 150, italic: true } } }) as Slide);
+    const font = rowOf(styleProperties(t, { slide: slides[0], update: (change) => (slides = slides.map(change)) }).look("headline"), "headline.font");
+    resetValue(font);
+    expect(slides.map((slide) => slide.style?.headline ?? {})).toEqual([0, 1].map(() => ({ font: undefined, size: undefined, bold: undefined, italic: undefined, underline: undefined })));
+  });
+
   it("goes back to the theme's look on Reset, on every kind of text", () => {
     for (const slide of [newSlide("billboard", "b"), newSlide("question", "q"), newSlide("explanation", "e"), newSlide("endOfRound", "r")]) {
       for (const part of ["headline", "text", "answers"] as const) {

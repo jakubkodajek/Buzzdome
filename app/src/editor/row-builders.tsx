@@ -182,14 +182,9 @@ export function rowBuilders(t: Translate) {
     options: RowOptions = {},
   ) => {
     const { value, themeBold, sizing, change, resize, place } = font;
-    const drawn: FontValue = {
-      font: value.font,
-      size: value.size === undefined ? undefined : shownSize(value.size, sizing),
-      bold: value.bold ?? themeBold,
-      italic: value.italic,
-      underline: value.underline,
-    };
-    const initial: FontValue = { bold: themeBold };
+    const drawn: FontValue = { font: value.font, size: shownSize(value.size, sizing), bold: value.bold ?? themeBold, italic: value.italic, underline: value.underline };
+    // The theme's look as drawn, for whether Reset changes anything (`resetValue` sets each text's own theme's).
+    const initial: FontValue = { size: shownSize(undefined, sizing), bold: themeBold };
     return row(id, label, description, <FontBox label={t(label)} value={value} themeBold={themeBold} sizing={sizing} onChange={change} onSize={resize} />, {
       wide: true,
       ...options,
