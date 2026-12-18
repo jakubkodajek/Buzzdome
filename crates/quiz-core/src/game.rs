@@ -1319,6 +1319,18 @@ impl Game {
         self.quiz.settings.jokers.saturating_sub(u8::try_from(played).unwrap_or(u8::MAX))
     }
 
+    /// The jokers played in the show, as (slide, buzzer): on questions that
+    /// ended, and on the current or next one (`joker_slide`).
+    pub fn played_jokers(&self) -> impl Iterator<Item = (usize, BuzzerId)> + '_ {
+        self.jokers.iter().copied()
+    }
+
+    /// Whether the question on slide `slide` ended in this show
+    /// (`closed_questions`).
+    pub fn question_ended(&self, slide: usize) -> bool {
+        self.closed_questions.contains(&slide)
+    }
+
     /// True when the screen shows the current slide's video: a slide with a
     /// video whose screen has room for it (a ranking has none).
     fn shows_video(&self) -> bool {
