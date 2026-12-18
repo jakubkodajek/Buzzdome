@@ -79,11 +79,13 @@ export function TeamList({ teams, players, picked, onPick }: TeamListProps) {
     onPick(null);
   };
   // The typed names stay in the field until they are kept, so one refused (too many teams) is not lost.
-  const addDraft = () => {
+  // True when names were sent.
+  const addDraft = (): boolean => {
     const names = parseTeamNames(draft);
     // Cleared once they are kept, unless more was typed meanwhile; blank text is cleared at once.
     if (names.length === 0) setDraft("");
     else add(names, () => setDraft((now) => (now === draft ? "" : now)));
+    return names.length > 0;
   };
   // A file of names is small: a big one is the wrong file, refused before it is read and sent.
   const importFile = async (chosen: File) =>
@@ -168,7 +170,11 @@ export function TeamList({ teams, players, picked, onPick }: TeamListProps) {
           maxLength={MAX_NAME_CHARS}
           placeholder={t("teamNamePlaceholder")}
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && addDraft()}
+          onKeyDown={(e) => {
+            // In a show the field lets go of focus once a late team is sent, so the show's keys work again;
+            // before one it keeps it for the next name.
+            if (e.key === "Enter" && addDraft() && players) e.currentTarget.blur();
+          }}
           onPaste={(e) => {
             // Several lines pasted at once are several teams.
             const text = e.clipboardData.getData("text");
@@ -177,7 +183,7 @@ export function TeamList({ teams, players, picked, onPick }: TeamListProps) {
             add(parseTeamNames(text));
           }}
         />
-        <button onClick={addDraft}>{t("addTeam")}</button>
+        <button onClick={() => addDraft()}>{t("addTeam")}</button>
         <button title={t("importTeamsHint")} onClick={() => file.current?.click()}>
           {t("importTeams")}
         </button>
