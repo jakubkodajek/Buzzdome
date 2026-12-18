@@ -202,7 +202,7 @@ fn drill(seed: u64, root: &Path) {
                 fs::create_dir_all(&dir).unwrap();
                 fs::write(dir.join("meta.json"), serde_json::to_vec(&meta(&quiz, started_ms, rules_version)).unwrap()).unwrap();
                 let begun = rng.chance(50);
-                if begun || number % 2 == 0 {
+                if begun || number.is_multiple_of(2) {
                     fs::write(dir.join("journal.jsonl"), b"").unwrap();
                 }
                 if begun {
