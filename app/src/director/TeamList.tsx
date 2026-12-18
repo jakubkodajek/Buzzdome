@@ -176,11 +176,13 @@ export function TeamList({ teams, players, picked, onPick }: TeamListProps) {
             if (e.key === "Enter" && addDraft() && players) e.currentTarget.blur();
           }}
           onPaste={(e) => {
-            // Several lines pasted at once are several teams.
+            // Several lines pasted at once are several teams; in a show the field then lets go of focus, as after Enter.
             const text = e.clipboardData.getData("text");
             if (!/[\r\n]/.test(text)) return;
             e.preventDefault();
-            add(parseTeamNames(text));
+            const names = parseTeamNames(text);
+            add(names);
+            if (names.length > 0 && players) e.currentTarget.blur();
           }}
         />
         <button onClick={() => addDraft()}>{t("addTeam")}</button>
