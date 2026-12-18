@@ -518,9 +518,10 @@ pub struct Resolved {
     /// range, say), as `Quiz::read_json` lists them (`ReadQuiz::dropped`).
     /// A slide added is named "new N", N counting the slides added.
     pub dropped: Vec<ValidationError>,
-    /// The ids the reply gives the slides it adds (`NEW_ID_PREFIX`), the
-    /// one of "new N" at N - 1, which `apply_resolved` names them by.
-    pub added: Vec<String>,
+    /// The entries of `dropped` on a slide added, by their place in it,
+    /// each with the id the reply gives that slide (`NEW_ID_PREFIX`),
+    /// which `apply_resolved` names them by.
+    pub dropped_on_added: Vec<(usize, String)>,
 }
 
 /// An attachment as a slide can show it: its reference in the draft, and
@@ -586,7 +587,8 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
         };
         let place = |number: usize| -> Option<String> { places(number).pop().flatten() };
         // What the change wrote that did not read: on a slide (by its name), or of the quiz.
-        let mut pending: Vec<(String, Vec<Problem>)> = Vec::new();
+        // A slide added also has the id the reply gives it.
+        let mut pending: Vec<(String, Option<String>, Vec<Problem>)> = Vec::new();
         let mut quiz_dropped: Vec<ValidationError> = Vec::new();
         let is_there = |id: &String| working.slides.iter().any(|slide| slide.id == *id);
         let made: Vec<QuizChange> = match change.action {
@@ -603,10 +605,9 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                     .map(|(mut slide, problems)| {
                         added += 1;
                         let name = format!("new {}", slides_added + pending.len() + 1);
-                        pending.push((name, problems));
                         slide.id = (added..).map(|k| format!("{NEW_ID_PREFIX}{k}")).find(|id| !quiz.slides.iter().any(|s| s.id == *id)).expect("an id is free");
                         added = slide.id[NEW_ID_PREFIX.len()..].parse().unwrap_or(added);
-                        resolved.added.push(slide.id.clone());
+                        pending.push((name, Some(slide.id.clone()), problems));
                         slide
                     })
                     .collect();
@@ -628,7 +629,7 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                 .and_then(|id| working.slides.iter().find(|slide| slide.id == id))
                 .and_then(|slide| edited_slide(slide, &change.set, attachments, &working.categories, &mut shuffle))
                 .map(|(edited, problems)| {
-                    pending.push((edited.id.clone(), problems));
+                    pending.push((edited.id.clone(), None, problems));
                     vec![QuizChange::ReplaceSlide { slide: Box::new(edited) }]
                 })
                 .unwrap_or_default(),
@@ -653,6 +654,7 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
         };
         let mut done = false;
         for mut one in made {
+            quiz_dropped.extend(unsafe_media(&one).into_iter().map(ValidationError::of_quiz));
             without_unsafe_media(&mut one);
             let before = working.clone();
             apply_one(&mut working, &one, &mut ids);
@@ -677,8 +679,13 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
             resolved.left_out += 1;
             continue;
         }
-        for (slide, problems) in pending {
-            resolved.dropped.extend(problems.into_iter().map(|problem| ValidationError::on_slide(slide.clone(), problem)));
+        for (slide, reply_id, problems) in pending {
+            for problem in problems {
+                if let Some(id) = &reply_id {
+                    resolved.dropped_on_added.push((resolved.dropped.len(), id.clone()));
+                }
+                resolved.dropped.push(ValidationError::on_slide(slide.clone(), problem));
+            }
         }
     }
     // A slide keeps only a category the quiz has once the changes are made.
@@ -746,19 +753,13 @@ pub fn apply(quiz: &Quiz, changes: &[QuizChange]) -> Quiz {
 /// quiz gives it, not "new N", so an assistant finds it there.
 pub fn apply_resolved(quiz: &Quiz, resolved: &Resolved) -> (Quiz, Vec<ValidationError>) {
     let (changed, ids) = applied(quiz, &resolved.changes);
-    let named = |id: &str| -> Option<String> {
-        let number: usize = id.strip_prefix("new ")?.parse().ok()?;
-        let given = ids.of(resolved.added.get(number.checked_sub(1)?)?);
-        changed.slides.iter().any(|slide| slide.id == given).then_some(given)
-    };
-    let dropped = resolved
-        .dropped
-        .iter()
-        .map(|error| match error.slide_id.as_deref().and_then(named) {
-            Some(id) => ValidationError { slide_id: Some(id), ..error.clone() },
-            None => error.clone(),
-        })
-        .collect();
+    let mut dropped = resolved.dropped.clone();
+    for (at, reply_id) in &resolved.dropped_on_added {
+        let given = ids.of(reply_id);
+        if let Some(error) = dropped.get_mut(*at).filter(|_| changed.slides.iter().any(|slide| slide.id == given)) {
+            error.slide_id = Some(given);
+        }
+    }
     (changed, dropped)
 }
 
@@ -949,13 +950,33 @@ fn without_unsafe_media(change: &mut QuizChange) {
     }
 }
 
+/// The files of `change`, one of the quiz's own fields, outside the
+/// quiz's media folder, which `without_unsafe_media` takes out, each as
+/// the problem it is (an empty name is no file, so not said). A slide's
+/// are said by `playable`.
+fn unsafe_media(change: &QuizChange) -> Vec<Problem> {
+    let cut = |file: &str| !file.trim().is_empty() && !quiz_core::is_safe_reference(file);
+    let issue = |file: &str| quiz_core::media::check_reference(file, &[]).err().unwrap_or(quiz_core::MediaIssue::BadName);
+    match change {
+        QuizChange::SetCategories { categories } => categories
+            .iter()
+            .filter_map(|category| category.media().filter(|file| cut(file)).map(|file| Problem::CategoryMedia { name: category.name.trim().to_string(), file: file.to_string(), issue: issue(file) }))
+            .collect(),
+        QuizChange::SetSounds { sounds } => sounds.files().filter(|(_, file)| cut(file)).map(|(slot, file)| Problem::SoundMedia { slot, file: file.to_string(), issue: issue(file) }).collect(),
+        QuizChange::SetWelcome { welcome } => welcome.files().filter(|(_, file)| cut(file)).map(|(place, file)| Problem::WelcomeMedia { place, file: file.to_string(), issue: issue(file) }).collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// `slide` with only the files it can play: each in the quiz's media
 /// folder (`Slide::drop_unsafe_media`), a picture or a video but not both,
 /// and neither on an end of round or the final; and a free layout only
 /// where its type takes one, with at most `MAX_LAYOUT_ITEMS` objects. With
-/// it, what was cut that reading the slide does not say: each file outside
-/// the media folder (an empty name is no file, so not said), and the
-/// layout's objects past the most.
+/// it, what was cut that reading the slide (`unread_in_slide`) does not
+/// already say: each file outside the media folder (an empty name is no
+/// file, so not said), a video written beside a picture, and the layout's
+/// objects past the most. A picture, a video or a layout on an end of
+/// round or the final is said by reading the slide.
 fn playable(mut slide: Slide) -> (Slide, Vec<Problem>) {
     let mut cut = Vec::new();
     for (file, kinds) in slide.media() {
@@ -968,8 +989,8 @@ fn playable(mut slide: Slide) -> (Slide, Vec<Problem>) {
         }
     }
     slide.drop_unsafe_media();
-    if slide.picture.is_some() {
-        slide.video = None;
+    if slide.picture.is_some() && slide.video.take().is_some() && slide.content.slide_type().plays().picture_and_video {
+        cut.push(Problem::PictureAndVideo);
     }
     if !slide.content.slide_type().plays().picture_and_video {
         slide.picture = None;
@@ -1305,31 +1326,34 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
     let mut changes = Vec::new();
     // Each field is read on its own, so one the quiz model cannot read loses no other.
     for (key, value) in patch {
-        let unread_value = || ValidationError::of_quiz(Problem::ValueUnread { path: key.clone() });
+        // A value left out as written: the quiz keeps the one it has.
+        let left_out = || ValidationError::of_quiz(Problem::ValueLeftOut { path: key.clone() });
         // A list written as something else (one entry, a text) is left out: the list stays as it is.
         if ["categories", "pronunciations"].contains(&key.as_str()) && !value.is_array() && !value.is_null() {
-            dropped.push(unread_value());
+            dropped.push(ValidationError::of_quiz(Problem::ListUnread { path: key.clone() }));
             continue;
         }
         let written = value.clone();
         let mut one = own.clone();
         merge(&mut one, &json!({ key.clone(): value }));
         let Ok(quiz_core::ReadQuiz { quiz: read, dropped: unread }) = Quiz::read_value(one) else {
-            dropped.push(unread_value());
+            dropped.push(left_out());
             continue;
         };
-        // Only what this field lost: the quiz around it reads as it is.
+        // Only what this field lost: the quiz around it reads as it is. A theme
+        // that does not read is said below, as a theme the app does not have.
         let known = ["title", "theme", "settings", "sounds", "welcome", "categories", "pronunciations"].contains(&key.as_str());
-        dropped.extend(unread.into_iter().filter(|error| error.slide_id.is_none() && known));
+        dropped.extend(unread.into_iter().filter(|error| error.slide_id.is_none() && known && error.problem != Problem::ThemeUnread));
         changes.push(match key.as_str() {
             "title" => QuizChange::SetTitle { title: read.title },
             "theme" => match read.theme.filter(|theme| themes.contains(theme)) {
                 Some(theme) => QuizChange::SetTheme { theme },
-                // A theme the app does not have is said, once, even when another field changes.
+                // A theme the app does not have, or none (a change cannot take a theme away),
+                // is left out and said, also when another field changes; none for a quiz
+                // without a theme changes nothing.
                 None => {
-                    let unread = ValidationError::of_quiz(Problem::ThemeUnread);
-                    if !dropped.contains(&unread) {
-                        dropped.push(unread);
+                    if !(written.is_null() && quiz.theme.is_none()) {
+                        dropped.push(left_out());
                     }
                     continue;
                 }
@@ -2178,7 +2202,7 @@ mod tests {
         let mut start = quiz();
         start.pronunciations = (0..30).map(|n| Pronunciation { word: format!("word{n}"), say_as: "x".into() }).collect();
         start.categories = vec![serde_json::from_value(json!({ "id": "c1", "name": "Zeměpis" })).unwrap()];
-        let unread = |path: &str| ValidationError::of_quiz(Problem::ValueUnread { path: path.into() });
+        let unread = |path: &str| ValidationError::of_quiz(Problem::ListUnread { path: path.into() });
         for written in [json!({ "word": "Connery", "sayAs": "Koneri" }), json!("Connery: Koneri")] {
             let done = resolve(&start, &edits(json!([{ "action": "quiz", "set": { "title": "Nový", "pronunciations": written } }])), &[], None, &[], 1);
             let changed = apply(&start, &done.changes);
@@ -2263,7 +2287,93 @@ mod tests {
         let done = resolved(json!([{ "action": "quiz", "set": { "title": "Nový", "theme": "builtin.nosuch" } }]));
         let changed = apply(&quiz(), &done.changes);
         assert_eq!((changed.title.as_str(), changed.theme.as_deref()), ("Nový", None));
-        assert_eq!(done.dropped, [ValidationError::of_quiz(Problem::ThemeUnread)]);
+        let left_out = [ValidationError::of_quiz(Problem::ValueLeftOut { path: "theme".into() })];
+        assert_eq!(done.dropped, left_out);
+        // A quiz with a theme keeps it, and is told so: for a theme the app does not have,
+        // one that does not read, and none, which a change cannot set.
+        let mut themed = quiz();
+        themed.theme = Some("builtin.night".into());
+        for written in [json!("builtin.nosuch"), json!(5), Value::Null] {
+            let done = resolve(&themed, &edits(json!([{ "action": "quiz", "set": { "title": "Nový", "theme": written } }])), &[], None, &["builtin.classic".into(), "builtin.night".into()], 1);
+            let changed = apply(&themed, &done.changes);
+            assert_eq!((changed.title.as_str(), changed.theme.as_deref()), ("Nový", Some("builtin.night")), "{written}");
+            assert_eq!(done.dropped, left_out, "{written}");
+        }
+        // None for a quiz without a theme is what it has: nothing to say.
+        let done = resolved(json!([{ "action": "quiz", "set": { "title": "Nový", "theme": null } }]));
+        assert!(done.dropped.is_empty(), "{done:?}");
+    }
+
+    #[test]
+    fn a_value_of_the_quiz_written_so_it_does_not_read_is_left_out_and_kept() {
+        let done = resolved(json!([{ "action": "quiz", "set": { "title": 5, "settings": { "startOnNext": true } } }]));
+        let changed = apply(&quiz(), &done.changes);
+        assert_eq!(changed.title, quiz().title);
+        assert!(changed.settings.start_on_next, "the other field is changed");
+        assert_eq!(done.dropped, [ValidationError::of_quiz(Problem::ValueLeftOut { path: "title".into() })]);
+    }
+
+    #[test]
+    fn a_file_outside_the_quiz_left_out_of_the_quizs_own_fields_is_said() {
+        use quiz_core::{MediaIssue, SoundSlot, WelcomeFile};
+        let set = json!({
+            "sounds": { "slots": { "correct": { "file": "../x.mp3" }, "wrong": { "file": "media/no.mp3" } } },
+            "welcome": { "logo": "C:/logo.png", "intro": "media/intro.mp4" },
+            "categories": [{ "name": "Filmy", "background": { "file": "media/../film.jpg" } }, { "name": "Sport", "background": { "file": "media/sport.jpg" } }],
+        });
+        let done = resolved(json!([{ "action": "quiz", "set": set }]));
+        let changed = apply(&quiz(), &done.changes);
+        assert_eq!(changed.media_files().into_iter().collect::<Vec<_>>(), ["media/brno.jpg", "media/intro.mp4", "media/no.mp3", "media/sport.jpg"]);
+        let mut said = done.dropped.clone();
+        said.sort_by_key(ToString::to_string);
+        let mut expected = vec![
+            ValidationError::of_quiz(Problem::SoundMedia { slot: SoundSlot::Correct, file: "../x.mp3".into(), issue: MediaIssue::NotInMediaFolder }),
+            ValidationError::of_quiz(Problem::WelcomeMedia { place: WelcomeFile::Logo, file: "C:/logo.png".into(), issue: MediaIssue::NotInMediaFolder }),
+            ValidationError::of_quiz(Problem::CategoryMedia { name: "Filmy".into(), file: "media/../film.jpg".into(), issue: MediaIssue::BadName }),
+        ];
+        expected.sort_by_key(ToString::to_string);
+        assert_eq!(said, expected);
+        assert!(said.iter().any(|error| error.welcome), "the logo is on the welcome screen");
+    }
+
+    #[test]
+    fn a_video_written_beside_a_picture_is_left_out_and_said() {
+        let done = resolved(json!([
+            { "action": "add", "after": 3, "slides": [{ "type": "billboard", "title": "X", "picture": "media/a.jpg", "video": "media/a.mp4" }] },
+            { "action": "edit", "slide": 1, "set": { "picture": "media/b.jpg", "video": { "file": "media/b.mp4" } } },
+        ]));
+        let QuizChange::InsertSlides { slides, .. } = &done.changes[0] else { panic!("{done:?}") };
+        assert_eq!((slides[0].picture.as_deref(), slides[0].video.is_none()), (Some("media/a.jpg"), true));
+        let QuizChange::ReplaceSlide { slide: edited } = &done.changes[1] else { panic!("{done:?}") };
+        assert_eq!((edited.picture.as_deref(), edited.video.is_none()), (Some("media/b.jpg"), true));
+        assert_eq!(done.dropped, [ValidationError::on_slide("new 1", Problem::PictureAndVideo), ValidationError::on_slide("r1", Problem::PictureAndVideo)]);
+        // A picture alone takes the place of a video: nothing is said.
+        let mut with_video = quiz();
+        with_video.slides[0] = slide(json!({ "id": "r1", "type": "billboard", "title": "Kolo 1", "text": "", "video": { "file": "media/v.mp4" } }));
+        let done = resolve(&with_video, &edits(json!([{ "action": "edit", "slide": 1, "set": { "picture": "media/b.jpg" } }])), &[], None, &[], 1);
+        assert_eq!(done.changes.len(), 1, "{done:?}");
+        assert!(done.dropped.is_empty(), "{done:?}");
+    }
+
+    #[test]
+    fn a_slide_whose_id_looks_like_an_added_slides_name_keeps_what_it_left_out() {
+        let mut start = quiz();
+        start.slides[0].id = "new 1".into();
+        let done = resolve(&start, &edits(json!([
+            { "action": "add", "after": 3, "slides": [{ "type": "billboard", "title": "X", "style": { "headline": { "size": 999 } } }] },
+            { "action": "edit", "slide": 1, "set": { "title": "Y", "style": { "text": { "size": 999 } } } },
+        ])), &[], None, &[], 1);
+        let style = |path: &str| Problem::StyleUnread { path: path.into() };
+        let mut labels: Vec<_> = done.dropped.iter().map(|error| (error.slide_id.clone().unwrap(), error.problem.clone())).collect();
+        labels.sort_by_key(|(id, _)| id.clone());
+        assert_eq!(labels, [("new 1".to_string(), style("style.headline")), ("new 1".to_string(), style("style.text"))], "both are labelled new 1 in the reply");
+        let (changed, dropped) = apply_resolved(&start, &done);
+        let on = |problem: &Problem| dropped.iter().find(|error| error.problem == *problem).and_then(|error| error.slide_id.clone()).unwrap();
+        assert_eq!(on(&style("style.text")), "new 1", "the slide edited keeps its own id");
+        let added = on(&style("style.headline"));
+        assert_ne!(added, "new 1");
+        let named = changed.slides.iter().find(|slide| slide.id == added).expect("the changed quiz has the slide added");
+        assert!(matches!(&named.content, SlideContent::Billboard { title, .. } if title == "X"), "{named:?}");
     }
 
     #[test]

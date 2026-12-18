@@ -299,6 +299,8 @@ const PROBLEM_KEYS: Record<Exclude<Problem["code"], ProblemApart>, StringKey> = 
   categoryStyleUnread: "problemCategoryStyleUnread",
   themeUnread: "problemThemeUnread",
   valueUnread: "problemValueUnread",
+  listUnread: "problemListUnread",
+  valueLeftOut: "problemValueLeftOut",
   unknownCategory: "problemUnknownCategory",
   duplicateCategoryId: "problemDuplicateCategoryId",
   categoryIdInvalid: "problemCategoryIdInvalid",

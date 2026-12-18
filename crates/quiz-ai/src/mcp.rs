@@ -816,7 +816,7 @@ mod tests {
             check["leftOut"],
             json!([
                 format!("slide {added}: the style value style.headline cannot be read"),
-                "the value pronunciations cannot be read as written, so the default or the nearest value allowed applies"
+                "the value pronunciations is no list, so it was left out and the list stays as it is; addPronunciations and removePronunciations change single entries"
             ]),
             "{}",
             text(&replies[1])

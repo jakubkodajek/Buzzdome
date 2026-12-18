@@ -728,6 +728,16 @@ pub enum Problem {
     /// `settings.jokers` or `timeLimit`.
     #[error("the value {path} cannot be read as written, so the default or the nearest value allowed applies")]
     ValueUnread { path: String },
+    /// Only where an AI change is made: a list of the quiz (`categories`,
+    /// `pronunciations`) written as something else, one entry or a text,
+    /// left out, so the list stays as it is.
+    #[error("the value {path} is no list, so it was left out and the list stays as it is{}", list_hint(path))]
+    ListUnread { path: String },
+    /// Only where an AI change is made: a value of the quiz the change
+    /// wrote that the quiz cannot take (a theme the app does not have, a
+    /// value of the wrong kind), left out, so the quiz keeps the one it has.
+    #[error("the value {path} as written is not one the quiz takes, so it was left out and the quiz keeps the one it has")]
+    ValueLeftOut { path: String },
     /// On a slide whose category the quiz does not have; in
     /// `ReadQuiz::dropped`, the slide read without it.
     #[error("the slide's category is not in the quiz")]
@@ -794,6 +804,16 @@ pub enum Problem {
     /// Answer `answer` (from 0) of a question has more than `max` characters.
     #[error("answer {answer} has more than {max} characters")]
     AnswerTooLong { answer: usize, max: usize },
+}
+
+/// What `Problem::ListUnread` adds for the list `path`: how single entries
+/// of the pronunciation list change without writing the whole list.
+fn list_hint(path: &str) -> &'static str {
+    if path == "pronunciations" {
+        "; addPronunciations and removePronunciations change single entries"
+    } else {
+        ""
+    }
 }
 
 impl Problem {
