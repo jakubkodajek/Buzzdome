@@ -322,6 +322,30 @@ fn renaming_a_player_to_a_name_another_has_takes_it_from_them() {
     assert!(replayed.players().map(|p| &p.name).eq(show.game.players().map(|p| &p.name)));
 }
 
+/// Buzzer 1 paired with the team Owls, then buzzer 2 added by hand under
+/// the same name, typed another way, in a show begun under `rules_version`.
+fn added_under_a_name_another_has(rules_version: u32) -> Show {
+    let mut show = Show::under(rules_version, vec![question("q1", AnswerMode::Everyone)]);
+    show.run(0, Command::SetTeams { names: names(&["Owls"]) }).unwrap();
+    show.press(0, 1, Button::Big);
+    show.run(0, Command::PairTeam { buzzer: 1, name: "Owls".into() }).unwrap();
+    show.run(0, Command::AddPlayer { buzzer: 2, name: " owls".into() }).unwrap();
+    show
+}
+
+#[test]
+fn adding_a_player_with_a_name_another_has_takes_it_from_them() {
+    let show = added_under_a_name_another_has(RULES_VERSION);
+    let names_now: Vec<(u16, String)> = show.game.players().map(|p| (p.buzzer, p.name.clone())).collect();
+    assert_eq!(names_now, vec![(1, String::new()), (2, "owls".into())], "a name is never on two buzzers");
+    assert_eq!(teams(&show.game), vec![("Owls".into(), Some(2))]);
+    assert_eq!(Game::replay(show.game.quiz().clone(), &show.journal, RULES_VERSION), show.game);
+
+    // A show begun before rules version 10 replays with the name on both, as it was played.
+    let older = added_under_a_name_another_has(9);
+    assert_eq!(older.game.players().filter(|p| p.name.eq_ignore_ascii_case("owls")).count(), 2);
+}
+
 #[test]
 fn everyone_answers_scores_by_speed_and_closes_when_all_answered() {
     let mut show = Show::new(vec![question("q1", AnswerMode::Everyone)]);

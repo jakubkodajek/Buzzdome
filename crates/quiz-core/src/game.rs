@@ -66,7 +66,9 @@ pub const MAX_BUZZER_ID: BuzzerId = BuzzerId::MAX;
 /// time up do: with its clock left to run out and nobody left to answer,
 /// as everyone having answered, for the step the quiz's settings then take
 /// (`Game::end_running`). A joker can be played on an interim final ranking
-/// shown in full for the question after it (`Game::joker_slide`).
+/// shown in full for the question after it (`Game::joker_slide`). A player
+/// added with a name another player has takes it from them, as renaming
+/// does (`Command::AddPlayer`).
 pub const RULES_VERSION: u32 = 10;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -308,6 +310,8 @@ pub enum Command {
     SetReading { part: ReadPart, on: bool },
     JudgeRight,
     JudgeWrong,
+    /// Registers a buzzer's player; from rules version 10, as with
+    /// `RenamePlayer`, a player who had that name loses it.
     #[serde(rename_all = "camelCase")]
     AddPlayer { buzzer: BuzzerId, name: String },
     /// Names a buzzer's player; as with `PairTeam`, a player who had that
@@ -1633,6 +1637,10 @@ impl Game {
                 if self.players.contains_key(buzzer) {
                     return Err(GameError::DuplicateBuzzer(*buzzer));
                 }
+                // Before rules version 10 a player added by hand kept a name another player had.
+                if self.rules_version >= 10 {
+                    self.take_name_from_others(*buzzer, &clean_name(name));
+                }
                 Ok(vec![self.join(*buzzer, name.clone())])
             }
             Command::SetTeams { names } => {
@@ -1642,11 +1650,7 @@ impl Game {
             Command::RenamePlayer { buzzer, name } | Command::PairTeam { buzzer, name } => {
                 let name = clean_name(name);
                 self.player_mut(*buzzer)?;
-                for player in self.players.values_mut() {
-                    if player.buzzer != *buzzer && same_name(&player.name, &name) {
-                        player.name.clear();
-                    }
-                }
+                self.take_name_from_others(*buzzer, &name);
                 self.player_mut(*buzzer)?.name = name;
                 Ok(vec![])
             }
@@ -1779,6 +1783,16 @@ impl Game {
             effects.extend(self.close_answered(now));
         }
         Ok(effects)
+    }
+
+    /// Clears `name` from every player but `buzzer`'s, so a name is never
+    /// on two buzzers (`same_name`).
+    fn take_name_from_others(&mut self, buzzer: BuzzerId, name: &str) {
+        for player in self.players.values_mut() {
+            if player.buzzer != buzzer && same_name(&player.name, name) {
+                player.name.clear();
+            }
+        }
     }
 
     /// Registers a new player, switched on, and lights their buzzer. In a
