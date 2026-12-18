@@ -279,7 +279,7 @@ function errorWords(t: Translate, error: Exclude<AppError, { code: "file" }>): s
 }
 
 /** Problems worded with their own parameters, see `problemText`. */
-type ProblemApart = "media" | "categoryMedia" | "soundMedia" | "welcomeMedia" | "volume" | "partEmpty" | "replayNotOnQuestion" | "answerEmpty" | "textTooLong" | "answerTooLong";
+type ProblemApart = "valueUnread" | "media" | "categoryMedia" | "soundMedia" | "welcomeMedia" | "volume" | "partEmpty" | "replayNotOnQuestion" | "answerEmpty" | "textTooLong" | "answerTooLong";
 
 const PROBLEM_KEYS: Record<Exclude<Problem["code"], ProblemApart>, StringKey> = {
   duplicateSlideId: "problemDuplicateSlideId",
@@ -298,7 +298,6 @@ const PROBLEM_KEYS: Record<Exclude<Problem["code"], ProblemApart>, StringKey> = 
   styleUnread: "problemStyleUnread",
   categoryStyleUnread: "problemCategoryStyleUnread",
   themeUnread: "problemThemeUnread",
-  valueUnread: "problemValueUnread",
   unknownCategory: "problemUnknownCategory",
   duplicateCategoryId: "problemDuplicateCategoryId",
   categoryIdInvalid: "problemCategoryIdInvalid",
@@ -377,6 +376,11 @@ export function problemText(t: Translate, problem: Problem): string {
       return t(problem.media === "audio" ? "problemSoundPartEmpty" : "problemVideoPartEmpty");
     case "replayNotOnQuestion":
       return t(problem.media === "audio" ? "problemSoundReplayNotOnQuestion" : "problemVideoReplayNotOnQuestion");
+    // An entry of the pronunciation list that does not read is left out, and no default takes its place.
+    case "valueUnread": {
+      const entry = /^pronunciations\.(\d+)$/.exec(problem.path);
+      return entry ? t("problemPronunciationUnread", { n: Number(entry[1]) + 1 }) : t("problemValueUnread", { path: problem.path });
+    }
     default:
       return t(PROBLEM_KEYS[problem.code], params(problem));
   }

@@ -111,6 +111,12 @@ describe("problemText", () => {
     );
     expect(problemText(en, { code: "media", file: "media/a.png", issue: { type: "missing" } })).toBe("media/a.png: the file is missing");
   });
+
+  it("says a pronunciation entry that cannot be read is left out, not that a default applies", () => {
+    expect(problemText(en, { code: "valueUnread", path: "pronunciations.0" })).toBe("Row 1 of the pronunciation list cannot be read and is left out.");
+    expect(problemText(cs, { code: "valueUnread", path: "pronunciations.11" })).toBe("Řádek 12 slovníčku výslovnosti nejde přečíst, a tak je vynechaný.");
+    expect(problemText(en, { code: "valueUnread", path: "settings.timeLimit" })).toBe("The value settings.timeLimit cannot be read as written, so the default or the nearest value allowed applies.");
+  });
 });
 
 describe("import notes", () => {
