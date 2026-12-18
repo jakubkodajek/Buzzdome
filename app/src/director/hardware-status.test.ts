@@ -24,6 +24,18 @@ describe("receiverChip", () => {
     expect(receiverChip(t, info(failed), false)).toMatchObject({ tab: "receiver", tone: "warn", label: "receiverChipFailed" });
   });
 
+  it("names a receiver connected through a protocol that reads no button: raw reports only, or learned with none", () => {
+    const rawOnly: ReceiverStatus = { ...connected, protocol: { type: "rawOnly" } };
+    const noneLearned: ReceiverStatus = { ...connected, protocol: { type: "learned", buttons: 0 } };
+    for (const status of [rawOnly, noneLearned]) {
+      expect(receiverReady(info(status))).toBe(false);
+      expect(receiverChip(t, info(status), false)).toMatchObject({ tab: "receiver", tone: "warn", label: "receiverChipNoButtons" });
+    }
+    const learned: ReceiverStatus = { ...connected, protocol: { type: "learned", buttons: 4 } };
+    expect(receiverReady(info(learned))).toBe(true);
+    expect(receiverChip(t, info(learned), true)).toBeNull();
+  });
+
   it("names one unplugged after it worked, not one never plugged in, closed or not available here", () => {
     expect(receiverChip(t, info(looking), true)).toMatchObject({ label: "receiverChipLost" });
     expect(receiverChip(t, info({ kind: "searching", selector: { vendorId: 1, productId: 2, usagePage: null, interfaceNumber: null } }), true)).toMatchObject({ label: "receiverChipLost" });

@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { diskSize } from "../format";
 import type { Lang, Translate } from "../i18n";
-import { receiverStatusText } from "../messages";
+import { awaitsAnswer, receiverStatusText } from "../messages";
 import { readPreference, writePreference } from "../preferences";
 import type { Preparing } from "../audio/read-aloud";
 import type { GameView, MonitorInfo, ProjectorWindow, ReceiverInfo } from "../types";
@@ -21,7 +21,7 @@ export type CheckPart = "receiver" | "buzzers" | "projector" | "sound" | "voice"
 export type CheckState = "ok" | "warn" | "problem" | "todo";
 
 /** What the check offers to put a part right. */
-export type CheckFix = "receiverTab" | "teamsTab" | "mediaTab" | "openProjector" | "placeProjector" | "playSound" | "soundHeard" | "readAloudOn" | "readAloudOff" | "voiceLevelBack" | "effectsLevelBack";
+export type CheckFix = "receiverTab" | "receiverAuto" | "teamsTab" | "mediaTab" | "openProjector" | "placeProjector" | "playSound" | "soundHeard" | "readAloudOn" | "readAloudOff" | "voiceLevelBack" | "effectsLevelBack";
 
 export interface CheckItem {
   part: CheckPart;
@@ -95,6 +95,11 @@ function receiverCheck(t: Translate, info: ReceiverInfo | null): CheckItem {
   if (!info.status) return { part: "receiver", state: "warn", text: t("receiverUnavailable"), fixes };
   const text = receiverStatusText(t, info.status, info.platform);
   if (receiverReady(info)) return { part: "receiver", state: "ok", text, fixes: [] };
+  // Connected, but its reports give no press: a device chosen by mistake, say, which the app opens at every start.
+  if (info.status.kind === "connected" && !awaitsAnswer(info.status.protocol)) {
+    const back: CheckFix[] = info.chosen ? ["receiverAuto", ...fixes] : fixes;
+    return { part: "receiver", state: "warn", text: `${text} ${t("receiverNoButtons")} ${t("launchKeyboardOnly")}`, fixes: back };
+  }
   const state = info.status.kind === "error" ? "problem" : "warn";
   return { part: "receiver", state, text: `${text} ${t("launchKeyboardOnly")}`, fixes };
 }

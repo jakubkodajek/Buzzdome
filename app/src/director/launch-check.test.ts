@@ -82,6 +82,18 @@ describe("launchCheck", () => {
     expect(item("receiver", { receiver: null })).toMatchObject({ state: "todo", text: "Checking…", fixes: [] });
   });
 
+  it("warns of a receiver connected that reads no button, offering to find one automatically when a receiver was chosen", () => {
+    const rawOnly = receiver({ kind: "connected", device, protocol: { type: "rawOnly" }, hasLights: false, learnable: true });
+    const found = item("receiver", { receiver: rawOnly });
+    expect(found).toMatchObject({ state: "warn", fixes: ["receiverTab"] });
+    expect(found?.text).toContain(t("receiverNoButtons"));
+    expect(found?.text).toContain("Until then only the keyboard and the on-screen buzzers work.");
+    const chosen = { ...rawOnly, chosen: { vendorId: 0x1234, productId: 0x5678, usagePage: null, interfaceNumber: null } };
+    expect(item("receiver", { receiver: chosen })).toMatchObject({ state: "warn", fixes: ["receiverAuto", "receiverTab"] });
+    const noneLearned = receiver({ kind: "connected", device, protocol: { type: "learned", buttons: 0 }, hasLights: false, learnable: true });
+    expect(item("receiver", { receiver: noneLearned })?.state).toBe("warn");
+  });
+
   it("names the teams without a buzzer, the first five", () => {
     const names = ["A", "B", "C", "D", "E", "F", "G"];
     const teams = [{ name: "Owls", buzzer: 1 }, ...names.map((name) => ({ name, buzzer: null }))];

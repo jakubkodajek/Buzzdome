@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../app-context";
 import { useLatest, useLightsStatus, useReceiverInfo } from "../hooks";
 import type { StringKey, Translate } from "../i18n";
-import { awaitsAnswer, outputErrorText, receiverStatusText } from "../messages";
+import { awaitsAnswer, outputErrorText, readsButtons, receiverStatusText } from "../messages";
 import type { LightsStatus, ReceiverInfo } from "../types";
 
 /** A part of the hardware the status bar names, with the tab that shows and puts it right. */
@@ -20,24 +20,27 @@ export interface HardwareChip {
   detail: string | null;
 }
 
-/** Whether the receiver hears the buzzers now. */
+/** Whether the receiver hears the buzzers now: connected, answering, and through a protocol that reads their buttons. */
 export function receiverReady(info: ReceiverInfo | null): boolean {
-  return info?.status?.kind === "connected" && !awaitsAnswer(info.status.protocol);
+  return info?.status?.kind === "connected" && !awaitsAnswer(info.status.protocol) && readsButtons(info.status.protocol);
 }
 
 /**
- * The receiver's chip: when it fails, waits for its base station, or is
- * gone after it worked (`wasReady`). One that was never plugged in, is
+ * The receiver's chip: when it fails, waits for its base station, reads
+ * no button (a device chosen by mistake, say), or is gone after it worked
+ * (`wasReady`). One that was never plugged in, is
  * closed or is not available on this computer gives none: a show plays
  * without hardware, and the check before the show said so.
  */
 export function receiverChip(t: Translate, info: ReceiverInfo | null, wasReady: boolean): HardwareChip | null {
   const status = info?.status;
   if (!info || !status) return null;
-  const chip = (label: StringKey): HardwareChip => ({ tab: "receiver", tone: "warn", label, detail: receiverStatusText(t, status, info.platform) });
+  const text = receiverStatusText(t, status, info.platform);
+  const chip = (label: StringKey, more?: StringKey): HardwareChip => ({ tab: "receiver", tone: "warn", label, detail: more ? `${text} ${t(more)}` : text });
   switch (status.kind) {
     case "connected":
-      return awaitsAnswer(status.protocol) ? chip("receiverChipNotReady") : null;
+      if (awaitsAnswer(status.protocol)) return chip("receiverChipNotReady");
+      return readsButtons(status.protocol) ? null : chip("receiverChipNoButtons", "receiverNoButtons");
     case "error":
       return chip("receiverChipFailed");
     case "looking":

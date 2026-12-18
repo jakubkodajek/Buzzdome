@@ -516,6 +516,12 @@ export function awaitsAnswer(protocol: ProtocolKind): boolean {
   return protocol.type === "enjoy303s" && !protocol.answered;
 }
 
+/** Whether the protocol turns the receiver's reports into presses: not raw reports only, nor learned with no button. */
+export function readsButtons(protocol: ProtocolKind): boolean {
+  if (protocol.type === "rawOnly") return false;
+  return protocol.type !== "learned" || protocol.buttons > 0;
+}
+
 
 const IMPORT_ISSUE_KEYS: Record<ImportIssue["code"], StringKey> = {
   noQuestionColumn: "importNoQuestionColumn",
