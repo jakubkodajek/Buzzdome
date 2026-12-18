@@ -1072,9 +1072,11 @@ impl Quiz {
             if written_items > slide.layout.as_ref().map_or(0, Vec::len) {
                 found(Problem::LayoutItemUnread);
             }
-            // A text box's own style, as a slide's: each object read in its place when none was left out.
+            // A text box's own style, as a slide's: each object read by its place in the file,
+            // those that did not read being left out of the layout.
             if let (Some(Value::Array(items)), Some(read)) = (written_layout, slide.layout.as_ref()) {
-                for (index, (written, item)) in items.iter().zip(read).enumerate().filter(|_| items.len() == read.len()) {
+                let kept = items.iter().enumerate().filter(|(_, item)| crate::layout::lenient_items::reads(item));
+                for ((index, written), item) in kept.zip(read) {
                     if let crate::layout::ItemContent::Text { style, .. } = &item.content {
                         let read = serde_json::to_value(style).expect("a style serializes");
                         let mut paths = Vec::new();
@@ -2157,6 +2159,19 @@ mod tests {
         assert_eq!(read.dropped, [ValidationError::on_slide(String::from("b"), Problem::StyleUnread { path: "layout.0.style.size".into() })]);
         let ItemContent::Text { style, .. } = &read.quiz.slides[0].layout.as_ref().unwrap()[0].content else { panic!("a text box") };
         assert_eq!(style.bold, Some(true), "the rest of its style is kept");
+    }
+
+    #[test]
+    fn a_text_boxs_style_is_said_by_its_place_also_when_another_object_does_not_read() {
+        let text = |style: serde_json::Value| json!({ "kind": "text", "text": "a", "style": style, "x": 0, "y": 0, "w": 100, "h": 100 });
+        let shape = json!({ "kind": "shape", "x": 0, "y": 0, "w": 100, "h": 100 });
+        let boxes = json!([text(json!({ "bold": true })), shape, text(json!({ "color": "red", "italic": true }))]);
+        let read = Quiz::read_json(&laid_out(boxes).to_string()).unwrap();
+        let on_b = |problem| ValidationError::on_slide(String::from("b"), problem);
+        assert_eq!(read.dropped, [on_b(Problem::LayoutItemUnread), on_b(Problem::StyleUnread { path: "layout.2.style.color".into() })]);
+        let items = read.quiz.slides[0].layout.as_ref().unwrap();
+        let ItemContent::Text { style, .. } = &items[1].content else { panic!("a text box") };
+        assert_eq!((items.len(), style.italic), (2, Some(true)));
     }
 
     #[test]
