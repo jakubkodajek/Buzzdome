@@ -8,7 +8,7 @@ import { useApp } from "../app-context";
 import { useLatest, useLightsStatus, useReceiverInfo } from "../hooks";
 import type { StringKey, Translate } from "../i18n";
 import { awaitsAnswer, outputErrorText, readsButtons, receiverStatusText } from "../messages";
-import type { LightsStatus, ReceiverInfo } from "../types";
+import type { LightsStatus, ReceiverInfo, ReceiverStatus } from "../types";
 
 /** A part of the hardware the status bar names, with the tab that shows and puts it right. */
 export interface HardwareChip {
@@ -23,6 +23,26 @@ export interface HardwareChip {
 /** Whether the receiver hears the buzzers now: connected, answering, and through a protocol that reads their buttons. */
 export function receiverReady(info: ReceiverInfo | null): boolean {
   return info?.status?.kind === "connected" && !awaitsAnswer(info.status.protocol) && readsButtons(info.status.protocol);
+}
+
+/**
+ * The look of the Receiver tab's status line: green only while the receiver
+ * hears the buzzers, a warning for one connected that reads no button, blue
+ * while it is waited for, red when it fails.
+ */
+export function receiverLook(status: ReceiverStatus | null): "connected" | "warn" | "searching" | "error" | "off" {
+  switch (status?.kind) {
+    case "connected":
+      if (awaitsAnswer(status.protocol)) return "searching";
+      return readsButtons(status.protocol) ? "connected" : "warn";
+    case "looking":
+    case "searching":
+      return "searching";
+    case "error":
+      return "error";
+    default:
+      return "off";
+  }
 }
 
 /**
