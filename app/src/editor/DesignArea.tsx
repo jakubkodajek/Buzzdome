@@ -139,11 +139,12 @@ export function DesignArea({ quiz, index, slide, context, element, playingBackgr
     // A question's answers stay above the bar's band.
     const answers = "part" in drag.target && drag.target.part === "answers";
     const limit = answers && band ? bandLimit(band) : null;
+    // Kept on the stage as it moves or grows, as it will be once placed (`placeTarget`), with enough of it there to pick it up.
+    const whole = wholeOnStage(drag.target);
     const now = drag.handle
-      ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey !== keepsShape(slide, drag.target, drag.handle), drag.others, reach, limit)
+      ? resizeFrame(drag.start, drag.handle, dx / drag.scale, dy / drag.scale, event.shiftKey !== keepsShape(slide, drag.target, drag.handle), drag.others, reach, limit, whole)
       : moveFrame(drag.start, dx / drag.scale, dy / drag.scale, drag.others, reach);
-    // Kept on the stage as it moves, as it will be once placed (`placeTarget`), with enough of it there to pick it up.
-    const kept = drag.handle ? clampFrame(now.frame) : keptOnStage(clampFrame(now.frame), wholeOnStage(drag.target));
+    const kept = drag.handle ? clampFrame(now.frame) : keptOnStage(clampFrame(now.frame), whole);
     setDrag({ ...drag, now: { ...now, frame: answers && !drag.handle ? heldAboveBand(kept, band) : kept } });
   };
   // How much smaller than set the selected part's or text box's text is drawn to fit its box (`FreeSlide`), for a note.

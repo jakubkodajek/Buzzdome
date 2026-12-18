@@ -68,7 +68,11 @@ export function moveFrame(start: Frame, dx: number, dy: number, others: readonly
  * nearest target line within reach. Never smaller than `MIN_FRAME_SIDE`.
  * With `limit` (a question's answers above the bar's band) its bottom
  * stops there: it is drawn no larger, in its shape with `keepRatio`, and
- * lifted only where it cannot be smaller.
+ * lifted only where it cannot be smaller. It grows no larger than the
+ * stage, so the side across from the handle stays where it is
+ * (`clampFrame` would cut it from that side); with `whole` (the clock's
+ * bar, `keptOnStage`) the edges it moves stop at the stage's edges.
+ * Its edges are rounded, not its size, so the side that stays never moves.
  */
 export function resizeFrame(
   start: Frame,
@@ -79,6 +83,7 @@ export function resizeFrame(
   others: readonly Frame[],
   reach: number | null,
   limit: number | null = null,
+  whole = false,
 ): { frame: Frame; guides: Guides } {
   const west = handle.includes("w");
   const east = handle.includes("e");
@@ -97,6 +102,11 @@ export function resizeFrame(
     if (south) bottom = snap(bottom, at.y);
   }
   if (limit !== null && south) bottom = Math.min(bottom, limit);
+  // No larger than the stage, and with `whole` no further than its edges.
+  if (west) left = Math.max(left, right - STAGE_WIDTH, whole ? 0 : -Infinity);
+  if (east) right = Math.min(right, left + STAGE_WIDTH, whole ? STAGE_WIDTH : Infinity);
+  if (north) top = Math.max(top, bottom - STAGE_HEIGHT, whole ? 0 : -Infinity);
+  if (south) bottom = Math.min(bottom, top + STAGE_HEIGHT, whole ? STAGE_HEIGHT : Infinity);
   // At least the least side, from the side that stays.
   if (right - left < MIN_FRAME_SIDE) {
     if (west) left = right - MIN_FRAME_SIDE;
@@ -113,16 +123,23 @@ export function resizeFrame(
     const least = Math.max(MIN_FRAME_SIDE / start.w, MIN_FRAME_SIDE / start.h);
     // Below `limit`: from a top that stays, as high as reaches it; round a middle that stays, twice its way to it.
     const room = limit === null || north ? null : south ? limit - top : 2 * (limit - (start.y + start.h / 2));
-    const scale = Math.max(Math.min(change, room === null ? Infinity : room / start.h), least);
+    // From a right or bottom side that stays, no wider or higher than the stage (`clampFrame` would cut it from that side);
+    // with `whole`, within the stage from the sides that stay.
+    const middle = { x: start.x + start.w / 2, y: start.y + start.h / 2 };
+    const across = whole ? (west ? right : east ? STAGE_WIDTH - left : 2 * Math.min(middle.x, STAGE_WIDTH - middle.x)) : west ? STAGE_WIDTH : Infinity;
+    const down = whole ? (north ? bottom : south ? STAGE_HEIGHT - top : 2 * Math.min(middle.y, STAGE_HEIGHT - middle.y)) : north ? STAGE_HEIGHT : Infinity;
+    const most = Math.min(room === null ? Infinity : room / start.h, across / start.w, down / start.h);
+    const scale = Math.max(Math.min(change, most), least);
     const w = start.w * scale;
     const h = start.h * scale;
     // The side across from the handle stays; a side the handle does not move stays round its middle.
-    left = west ? right - w : east ? left : start.x + start.w / 2 - w / 2;
+    left = west ? right - w : east ? left : middle.x - w / 2;
     right = left + w;
-    top = north ? bottom - h : south ? top : start.y + start.h / 2 - h / 2;
+    top = north ? bottom - h : south ? top : middle.y - h / 2;
     bottom = top + h;
   }
-  const frame = { x: Math.round(left), y: Math.round(top), w: Math.round(right - left), h: Math.round(bottom - top) };
+  const [x, y] = [Math.round(left), Math.round(top)];
+  const frame = { x, y, w: Math.round(right) - x, h: Math.round(bottom) - y };
   // Where it cannot be smaller, lifted to the limit.
   if (limit !== null && frame.y + frame.h > limit) frame.y = Math.max(0, limit - frame.h);
   if (reach === null || keepRatio) return { frame, guides: NO_GUIDES };
