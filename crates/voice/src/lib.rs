@@ -176,6 +176,18 @@ fn letter_series(typed: &[(usize, &String)]) -> Option<String> {
     label.filter(|_| !roman_only)
 }
 
+/// Whether every typed answer but the `index`th ends with a Roman numeral,
+/// one of them of two letters or more ("Karel IV;;Jiří V;;Ludvík XIV",
+/// "III;;IV;;V"): a one-letter numeral among them is a numeral too.
+fn among_numerals(typed: &[(usize, &String)], index: usize) -> bool {
+    let numeral = |answer: &str| {
+        let last = answer.trim().trim_end_matches('.').rsplit(' ').next().unwrap_or_default();
+        (!last.is_empty() && last.chars().all(|c| "IVXLCDM".contains(c))).then_some(last.len())
+    };
+    let others: Vec<Option<usize>> = typed.iter().filter(|(i, _)| *i != index).map(|(_, answer)| numeral(answer)).collect();
+    !others.is_empty() && others.iter().all(Option::is_some) && others.iter().any(|length| length.is_some_and(|length| length >= 2))
+}
+
 /// `answer` without the letter and dot it starts with (`has_own_letter`);
 /// any other answer, a blank one too, as it is.
 fn own_letter_dropped(answer: &str) -> &str {
@@ -249,12 +261,11 @@ impl Line {
         // A text with nothing to say ("-", "?") is passed over as an empty one.
         // The answers to a question that asks when ("Kdy je otevřeno?") read "9.00 - 17.00" as times.
         let answers_when = speech::asks_when(&self.question, self.language);
-        let said_as = |text: &str, answer: bool| {
-            let said = bounded(speech::spoken_in(&cleaned(text), self.language, answer && answers_when));
+        let said_as = |text: &str, answer: bool, among_numerals: bool| {
+            let said = bounded(speech::spoken_answer(&cleaned(text), self.language, answer && answers_when, among_numerals));
             if said.chars().any(char::is_alphanumeric) { said } else { String::new() }
         };
-        let spoken = |text: &str| said_as(text, false);
-        let answer_spoken = |text: &str| said_as(text, true);
+        let spoken = |text: &str| said_as(text, false, false);
         let mut parts = Vec::new();
         let title = spoken(&self.title);
         if !title.is_empty() {
@@ -276,14 +287,15 @@ impl Line {
         // "Série M;;Série X;;Série Z", "Part V;;Part W;;Part X": one label and a
         // letter each, some not Roman: the letters name, so "X" is no ten (BF521).
         let series = letter_series(&typed);
+        let answer_spoken = |text: &str, i: usize| said_as(text, true, among_numerals(&typed, i));
         let answers: Vec<(usize, String)> = self
             .answers
             .iter()
             .enumerate()
             .map(|(i, answer)| match series.as_ref().and_then(|_| answer.trim().rsplit_once(' ')) {
                 // "Vitamín A;;Vitamín B": in Czech the letter by its Czech name (BF573).
-                Some((label, letter)) => (i, format!("{} {}", answer_spoken(label), speech::letter_named(letter, self.language))),
-                None => (i, answer_spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) })),
+                Some((label, letter)) => (i, format!("{} {}", answer_spoken(label, i), speech::letter_named(letter, self.language))),
+                None => (i, answer_spoken(if lettered_list { own_letter_dropped(answer) } else { without_letter(answer, i) }, i)),
             })
             .filter(|(i, answer)| !answer.is_empty() && !speech::letter(*i, self.language).is_empty())
             // A right answer line with its whole list says only the right ones.

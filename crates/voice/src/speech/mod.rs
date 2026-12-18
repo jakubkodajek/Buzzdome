@@ -627,8 +627,16 @@ pub fn spoken(text: &str, language: QuizLanguage) -> String {
 /// `text` as `spoken` says it, as the answer to a question that asks when
 /// (`asks_when`): there a Czech "9.00 - 17.00" is a range of times of day.
 pub fn spoken_in(text: &str, language: QuizLanguage, answers_when: bool) -> String {
+    spoken_answer(text, language, answers_when, false)
+}
+
+/// `text` as `spoken_in` says it, as one answer of a list whose other
+/// answers are Roman numerals (`among_numerals`: "Karel IV;;Jiří V",
+/// "III;;IV;;V"): there a one-letter numeral reads as they do, an ordinal
+/// after a name and as written alone, not as a letter.
+pub fn spoken_answer(text: &str, language: QuizLanguage, answers_when: bool, among_numerals: bool) -> String {
     let expanded = expand_abbreviations(&unshouted(text, language), language);
-    Reader { chars: expanded.chars().collect(), language, answers_when, out: String::new() }.read()
+    Reader { chars: expanded.chars().collect(), language, answers_when, among_numerals, out: String::new() }.read()
 }
 
 /// Whether `word` (in small letters) is a form of a measure's word after a
@@ -910,9 +918,12 @@ fn joins_titles(rest: &[char]) -> bool {
 /// ("ZNAMENÁ", "NEBO"), unless another title and a name follow the join.
 fn names_someone(rest: &[char]) -> bool {
     // "DR. (HOUSE)", "Dr. „House“": the name in brackets or quotes.
+    let opening = |c: &char| matches!(c, '(' | '"' | '„' | '“' | '«' | '»');
     let spaces = rest.iter().take_while(|c| is_space(**c)).count();
-    if spaces > 0 && matches!(rest.get(spaces), Some('(' | '"' | '„' | '“' | '«' | '»')) {
-        let unbracketed: Vec<char> = rest[..spaces].iter().chain(&rest[spaces + 1..]).copied().collect();
+    if spaces > 0 && rest.get(spaces).is_some_and(opening) {
+        // The whole run of brackets and quotes at once ("DR. ((„HOUSE"), the spaces between them too.
+        let marks = rest[spaces..].iter().take_while(|c| is_space(**c) || opening(c)).count();
+        let unbracketed: Vec<char> = rest[..spaces].iter().chain(&rest[spaces + marks..]).copied().collect();
         return names_someone(&unbracketed);
     }
     let Some(word) = next_word(rest) else { return false };
@@ -1535,6 +1546,8 @@ struct Reader {
     language: QuizLanguage,
     /// The text answers a question that asks when (`asks_when`).
     answers_when: bool,
+    /// The text is an answer among Roman numerals (`spoken_answer`).
+    among_numerals: bool,
     out: String,
 }
 
@@ -1829,7 +1842,7 @@ impl Reader {
         if !self.is_czech() || !self.starts_word(i) || self.word_before(i)?.to_lowercase() != "kolik" {
             return None;
         }
-        let (unit, end) = self.unit_at(i)?;
+        let (unit, end) = self.unit_found(i, true)?;
         self.out.push_str(self.unit_words(unit, Count::Many));
         Some(self.after_unit(unit.symbol, end))
     }
@@ -1960,7 +1973,8 @@ impl Reader {
         let tight = i > 0 && digit(self.at(i - 1)) && digit(self.at(i + 1));
         let spaced = i > 1 && self.chars[i - 1] == ' ' && digit(self.at(i - 2)) && self.at(i + 1) == Some(' ') && digit(self.at(i + 2));
         let words = match c {
-            '+' if i > 0 && between(self.at(i - 1)) && between(self.at(i + 1)) => ["plus", "plus"],
+            // "+420 …", "+5 °C" at the start of a text too.
+            '+' if (i > 0 && between(self.at(i - 1)) && between(self.at(i + 1))) || (i == 0 && digit(self.at(i + 1))) => ["plus", "plus"],
             '=' if i > 0 && between(self.at(i - 1)) && between(self.at(i + 1)) => ["rovná se", "equals"],
             '×' if i > 0 && between(self.at(i - 1)) && between(self.at(i + 1)) => ["krát", "times"],
             '&' if i > 0 && between(self.at(i - 1)) && between(self.at(i + 1)) => ["a", "and"],
@@ -1975,7 +1989,7 @@ impl Reader {
             _ => return None,
         };
         let word = words[usize::from(!self.is_czech())];
-        let before = if self.out.ends_with(' ') { "" } else { " " };
+        let before = if self.out.is_empty() || self.out.ends_with(' ') { "" } else { " " };
         let after = if self.at(i + 1) == Some(' ') { "" } else { " " };
         self.out.push_str(&format!("{before}{word}{after}"));
         // "3x4": the number after a letter does not start a word of its own.
@@ -2078,6 +2092,26 @@ impl Reader {
         if self.at(at) == Some(' ') { at + 1 } else { at }
     }
 
+    /// Whether the number at `i` is written after a "+" (`Some(true)`), or is
+    /// a later group of such a number kept apart ("123" of "+420 123 456",
+    /// `Some(false)`); none for any other.
+    fn after_plus(&self, i: usize) -> Option<bool> {
+        let mut at = i;
+        let mut first = true;
+        loop {
+            let spaces = self.chars[..at].iter().rev().take_while(|c| is_space(**c)).count();
+            at -= spaces;
+            match at.checked_sub(1).map(|k| self.chars[k]) {
+                Some('+') => return Some(first),
+                Some(c) if c.is_ascii_digit() && spaces > 0 => {
+                    at -= self.chars[..at].iter().rev().take_while(|c| c.is_ascii_digit()).count();
+                    first = false;
+                }
+                _ => return None,
+            }
+        }
+    }
+
     /// The digits from `i`, and where they end.
     fn digits(&self, i: usize) -> (String, usize) {
         let digits: String = self.chars.get(i..).unwrap_or_default().iter().take_while(|c| c.is_ascii_digit()).collect();
@@ -2133,6 +2167,19 @@ impl Reader {
                 let metric = self.unit_at(end).is_some_and(|(unit, _)| ["km", "m", "cm", "mm", "kg", "g", "t", "l", "ml", "ha", "km²", "km2", "m²", "m2", "m³", "m3"].contains(&unit.symbol));
                 let amount = round || counts || before.is_none() && next_word(&self.chars[end..]).is_none() || (metric && small_before && !before.as_deref().is_some_and(|word| ["The", "the"].contains(&word)));
                 if label || named || zero || plus || (spaced_groups == 1 && !amount) {
+                    (whole, end) = (start_whole.clone(), start_end);
+                }
+            }
+            // "+420 123 456 789": a phone number's groups stay apart after a "+", each read on its
+            // own; an amount with a sign stays one ("+1 250 000 Kč", "+250 000 Kč").
+            if self.is_czech() && spaced_groups > 0 {
+                let round = whole[start_whole.len()..].chars().all(|c| c == '0');
+                let apart = match self.after_plus(i) {
+                    Some(true) => start_whole.len() >= 2 && spaced_groups >= 2 && !round,
+                    Some(false) => true,
+                    None => false,
+                };
+                if apart {
                     (whole, end) = (start_whole, start_end);
                 }
             }
@@ -2337,6 +2384,12 @@ impl Reader {
     /// The unit written at `i` after a number, one space before it allowed,
     /// and where it ends.
     fn unit_at(&self, i: usize) -> Option<(&'static Unit, usize)> {
+        self.unit_found(i, false)
+    }
+
+    /// `unit_at`; `asked` right after "kolik", where a capital unit that is also a
+    /// word ("V") is the unit whatever follows ("Kolik V má zásuvka?").
+    fn unit_found(&self, i: usize, asked: bool) -> Option<(&'static Unit, usize)> {
         let start = if matches!(self.at(i), Some(' ' | '\u{a0}' | '\u{202f}')) { i + 1 } else { i };
         UNITS.iter().find_map(|unit| {
             let end = start + unit.symbol.chars().count();
@@ -2357,7 +2410,11 @@ impl Reader {
             let a_word = featuring
                 || model
                 || year
-                || if unit.symbol == "s" { !self.seconds(i, rest) } else { AMBIGUOUS_UNITS.contains(&unit.symbol) && next_word(rest).is_some() };
+                || if unit.symbol == "s" {
+                    !self.seconds(i, rest)
+                } else {
+                    AMBIGUOUS_UNITS.contains(&unit.symbol) && next_word(rest).is_some() && !(asked && unit.symbol.starts_with(char::is_uppercase))
+                };
             (written && alone && !a_word).then_some((unit, end))
         })
     }
@@ -2997,11 +3054,10 @@ impl Reader {
                     QuizLanguage::Cs => czech::cardinal(n, None),
                     QuizLanguage::En => english::cardinal(n),
                 };
-                // "1.000", "1.05": each digit after a leading zero.
-                if group.len() > 1 && group.starts_with('0') {
-                    group.chars().map(|digit| say(u64::from(digit.to_digit(10).unwrap_or(0)))).collect::<Vec<_>>().join(" ")
-                } else {
-                    say(group.parse().unwrap_or(0))
+                // "1.000", "1.05": each digit after a leading zero; so is a group too long for a number.
+                match group.parse::<u64>() {
+                    Ok(n) if group.len() <= MAX_DIGITS && !(group.len() > 1 && group.starts_with('0')) => say(n),
+                    _ => group.chars().map(|digit| say(u64::from(digit.to_digit(10).unwrap_or(0)))).collect::<Vec<_>>().join(" "),
                 }
             })
             .collect();
@@ -3030,6 +3086,13 @@ impl Reader {
         }
         let (minutes, minutes_end) = self.digits(hours_end + 1);
         if minutes.len() != 2 || self.at(minutes_end).is_some_and(|c| c.is_alphanumeric()) {
+            return None;
+        }
+        // "1:50 000", "1:25,000": a ratio's thousands group follows, as on a map's scale; but
+        // "v 12:30 100 lidí" after a word of time is a time.
+        let group = if self.is_czech() { [' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() } else { [',', ' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() };
+        let thousands = self.at(minutes_end).is_some_and(|c| group.contains(&c)) && self.digits(minutes_end + 1).0.len() == 3;
+        if thousands && !before.as_deref().is_some_and(|word| time_words.contains(&word)) {
             return None;
         }
         // "won by 0.01 s", "grew by 3.25%", "at 2.50 m": a decimal, not a time.
@@ -3231,7 +3294,7 @@ impl Reader {
         let second = tokens.len().checked_sub(2).map(|k| tokens[k].as_str()).unwrap_or_default();
         let a_time = |token: &str| {
             let chars: Vec<char> = token.chars().collect();
-            let reader = Reader { chars: chars.clone(), language: self.language, answers_when: false, out: String::new() };
+            let reader = Reader { chars: chars.clone(), language: self.language, answers_when: false, among_numerals: false, out: String::new() };
             reader.dotted_time_end(0) == Some(chars.len())
         };
         // "9.00–12.00", "9.00 - 17.00": a range of two times; this one first ...
@@ -3770,6 +3833,12 @@ impl Reader {
                 if single && dotted && word_after.as_deref().is_some_and(|word| NAME_PARTICLES.contains(&word)) {
                     return None;
                 }
+                // "V. o. s.": letters each with a dot, a company form's, no ordinal.
+                let next = rest.iter().position(|c| !is_space(*c));
+                let abbreviated = next.is_some_and(|k| k > 0 && rest[k].is_alphabetic() && rest.get(k + 1) == Some(&'.') && rest.get(k + 2).is_none_or(|c| !c.is_alphanumeric()));
+                if single && dotted && abbreviated {
+                    return None;
+                }
                 let small_after = word_after.as_deref().filter(|word| word.starts_with(char::is_lowercase));
                 // "T. G. M. zemřel", "Karel M. vyhrál", "Tým M. vede": one large letter
                 // and a dot after an initial or a word is an initial, not an ordinal (as
@@ -3797,7 +3866,7 @@ impl Reader {
                     let word = word.to_lowercase();
                     counted::is_preposition(&word)
                 });
-                let ruler = after_name && !preposition && !large && (!single || dotted) && small_after.is_none_or(|word| !["století", "tisíciletí"].contains(&word));
+                let ruler = after_name && !preposition && !large && (!single || dotted || self.among_numerals) && small_after.is_none_or(|word| !["století", "tisíciletí"].contains(&word));
                 let counted = before.as_deref().is_some_and(is_czech_counted);
                 if large && !counted && !(dotted && small_after.is_some()) {
                     return None;
@@ -3808,6 +3877,11 @@ impl Reader {
                         self.out.push('.');
                     }
                     return Some(end + usize::from(dotted));
+                }
+                // "III;;IV;;V": one letter among numerals stays as written, as they do, not a letter's name.
+                if self.among_numerals && single && !ruler && !(dotted && small_after.is_some()) {
+                    self.out.push_str(&numeral);
+                    return Some(end);
                 }
                 let form = if ruler {
                     regnal_form(before.as_deref().unwrap_or_default())

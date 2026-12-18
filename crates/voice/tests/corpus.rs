@@ -603,10 +603,34 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Cukrovka typu I, hurikán kategorie V, V. KOLO", "Cukrovka typu I, hurikán kategorie V, V. KOLO"),
     // The first of a range agrees with the noun after the second.
     (Cs, "Jednou za 1–2 měsíce, 2–3 hodiny.", "Jednou za jeden až dva měsíce, dvě až tři hodiny."),
+    // A map scale with a thousands group is a ratio, not a time and loose digits; a time after a word of time stays one.
+    (Cs, "Měřítko 1:50 000.", "Měřítko jedna:padesát tisíc."),
+    (Cs, "Měřítko 1:10\u{a0}000.", "Měřítko jedna:deset tisíc."),
+    (En, "Scale 1:25,000.", "Scale one:twenty-five thousand."),
+    (Cs, "V 12:30 100 lidí.", "V dvanáct třicet sto lidí."),
+    // A phone number after a "+" keeps its groups apart, and the "+" is said, at the start too.
+    (Cs, "Telefon +420 123 456 789.", "Telefon plus čtyři sta dvacet sto dvacet tři čtyři sta padesát šest sedm set osmdesát devět."),
+    (Cs, "+420 777 123 456", "plus čtyři sta dvacet sedm set sedmdesát sedm sto dvacet tři čtyři sta padesát šest"),
+    (Cs, "Zisk +1 250 000 Kč.", "Zisk plus milion dvě stě padesát tisíc korun."),
+    (Cs, "Zisk +250 000 Kč.", "Zisk plus dvě stě padesát tisíc korun."),
+    // "V. o. s.", a company form, is no ordinal.
+    (Cs, "Firma XY, V. o. s.", "Firma XY, vé o. s."),
+    (Cs, "V. ročník", "pátý ročník"),
+    // A unit asked after "kolik" whatever follows it.
+    (Cs, "Kolik V má zásuvka?", "Kolik voltů má zásuvka?"),
+    (Cs, "Kolik V?", "Kolik voltů?"),
+    // A version's group too long for a number is said digit by digit.
+    (Cs, "Verze 1.99999999999999999999", concat!("Verze jedna tečka", " devět devět devět devět devět devět devět devět devět devět", " devět devět devět devět devět devět devět devět devět devět")),
+    (En, "Version 1.99999999999999999999", concat!("Version one point", " nine nine nine nine nine nine nine nine nine nine", " nine nine nine nine nine nine nine nine nine nine")),
 ];
 
 /// Answers and the letters written before them (BF368).
 const ANSWERS: &[(&str, &[&str], &[&str])] = &[
+    // A one-letter Roman numeral among Roman numerals reads as they do: an ordinal after a name, as written alone.
+    ("Který král?", &["Karel IV", "Václav IV", "Jiří V", "Ludvík XIV"], &["Který král?", "Á.", "Karel čtvrtý.", "Bé.", "Václav čtvrtý.", "Cé.", "Jiří pátý.", "Dé.", "Ludvík čtrnáctý."]),
+    ("Kolik je 2 + 3 římsky?", &["III", "IV", "V", "VI"], &["Kolik je dva plus tři římsky?", "Á.", "III.", "Bé.", "IV.", "Cé.", "V.", "Dé.", "VI."]),
+    // ... but not among other answers.
+    ("Kdo?", &["Malcolm X", "Martin King"], &["Kdo?", "Á.", "Malcolm iks.", "Bé.", "Martin King."]),
     // Answers that name one label with single letters read the letters, also I, V and X (BF521).
     ("Který díl je poslední?", &["Díl X", "Díl Y", "Díl Z"], &["Který díl je poslední?", "Á.", "Díl iks.", "Bé.", "Díl ypsilon.", "Cé.", "Díl zet."]),
     ("Která série aut je sportovní?", &["Série M", "Série X", "Série Z"], &["Která série aut je sportovní?", "Á.", "Série em.", "Bé.", "Série iks.", "Cé.", "Série zet."]),

@@ -55,3 +55,13 @@ fn no_text_or_answer_list_makes_the_reader_panic() {
         let _ = line.checked().parts();
     }
 }
+
+#[test]
+fn a_long_run_of_brackets_after_a_title_is_read_without_overflowing_the_stack() {
+    for language in [Cs, En] {
+        for opening in ["(", "„", "\""] {
+            let text = format!("DR. {} HOUSE", opening.repeat(1995));
+            assert!(!voice::speech::spoken(&text, language).is_empty());
+        }
+    }
+}
