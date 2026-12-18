@@ -638,8 +638,10 @@ separated by `;`: `intro.mp4{start-at=00:00:05;loop=false}`. Times are
 
 Export leaves the answer time, points and penalty empty where they are
 the defaults, writes only the settings that differ from these defaults, every
-media file next to the CSV file under its own name (numbered when another
-file has it), and the right answers in brackets, so an exported quiz
+media file a cell names next to the CSV file under its own name (numbered
+when another file has it; the welcome screen's, the quiz sounds', the
+categories' and free-layout pictures have no column and stay in the quiz),
+and the right answers in brackets, so an exported quiz
 imports as it was, except that every right answer comes back with all of
 the points (the sheet has no column for a share) and a section title on
 several lines comes back on one: the first line of a section's cell is its
