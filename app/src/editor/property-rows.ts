@@ -23,6 +23,12 @@ export type RowValue =
   | { kind: "color"; value: Color | null; initial?: Color | null; set: (color: Color | null) => void }
   /** Null: no gradient, the theme's look. */
   | { kind: "gradient"; value: Gradient | null; initial?: null; set: (gradient: Gradient | null) => void }
+  /**
+   * A font as it is drawn, so texts of other sizes compare and paste by
+   * their look: a size of its own as a share of the normal text
+   * (`shownSize`; none for the theme's size), bold whether or not the
+   * theme's is; `set` stores it for each text.
+   */
   | { kind: "font"; value: FontValue; initial?: FontValue; set: (font: FontValue) => void };
 
 export interface PropertyRow {
