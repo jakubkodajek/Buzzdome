@@ -23,6 +23,7 @@ use quiz_core::{
     QuizSettings, ReadAloud, ReadPart, ShapeChange, Slide, SlideContent, Stamped, VideoClip, FULL_SHARE, MAX_AFTER_REVEAL_DELAY_S, MAX_ALL_ANSWERED_DELAY_S, MAX_ANSWERS, MAX_EVERYONE_ANSWERS,
     MAX_JOKERS, MAX_POINTS, MAX_TEAMS, MIN_EVERYONE_ANSWERS, PRESS_GRACE_MS, REPLAYS_AS_PLAYED_FROM, RULES_VERSION,
 };
+use quiz_core::game::same_name;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The most buzzers a show is planned for (specification, BZ-1).
@@ -613,6 +614,16 @@ impl Show {
         }
         if let (Command::TakeQuiz { .. }, Ok(_)) = (&stamped.command, result) {
             check_jokers_taken(before, after);
+        }
+        // From rules version 10 a name is on one buzzer at most: a player
+        // added, renamed or paired under another's name takes it from them.
+        if after.rules_version() >= 10 {
+            let named: Vec<_> = after.players().filter(|p| !p.name.is_empty()).collect();
+            for (i, a) in named.iter().enumerate() {
+                for b in &named[i + 1..] {
+                    assert!(!same_name(&a.name, &b.name), "buzzers {} and {} are both named {:?}: {stamped:?}", a.buzzer, b.buzzer, a.name);
+                }
+            }
         }
         if result.is_ok() {
             check_ends_alike(before, after, stamped, result);
