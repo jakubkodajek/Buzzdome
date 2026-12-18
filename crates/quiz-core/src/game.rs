@@ -267,8 +267,10 @@ pub enum Command {
     Press { buzzer: BuzzerId, button: Button },
     /// Advance the show one step (Space).
     Next,
-    /// Jump to a slide; a question there starts from the beginning. Refused
-    /// while a question is in play (`Controls::go_to`).
+    /// Jump to a slide; a question there starts from the beginning, or,
+    /// from rules version 6, comes back with its answer shown when it
+    /// ended earlier in the show (`Game::closed_questions`). Refused while
+    /// a question is in play (`Controls::go_to`).
     #[serde(rename_all = "camelCase")]
     GoTo { slide: usize },
     /// Skip the remaining slides and show the final scores; refused as `GoTo` is.
