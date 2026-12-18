@@ -6,7 +6,7 @@
 //! installed (docs/releasing.md).
 
 use crate::error::{AppError, CmdResult};
-use crate::{app_log, lock_show, off_ui, read_show, Inner};
+use crate::{app_log, lock_show, off_ui, read_show, stage_lights, Inner};
 use serde::Serialize;
 use std::time::Duration;
 use tauri::async_runtime::Mutex;
@@ -178,9 +178,12 @@ fn install(app: &AppHandle, update: &Update, bytes: &[u8]) -> CmdResult<()> {
         inner.updating = true;
     }
     app_log::note(&format!("installing version {} over {}", update.version, update.current_version));
+    // The app ends without its exit event (`stage_lights::release`).
+    stage_lights::release(app);
     // On Windows the installer takes over and the app ends here.
     if let Err(e) = update.install(bytes) {
         app_log::note(&format!("installing version {} failed: {e}", update.version));
+        stage_lights::reopen(app);
         lock_show(app).updating = false;
         return Err(e.into());
     }

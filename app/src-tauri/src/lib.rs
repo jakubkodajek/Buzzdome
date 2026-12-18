@@ -1395,8 +1395,15 @@ pub fn run() {
             read_aloud::voice_remove,
             read_aloud::voice_clip,
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Every way the app ends but an update (`updates::install`)
+            // comes here: Quit, the Director's window closed, the app menu.
+            if let tauri::RunEvent::Exit = event {
+                stage_lights::release(app);
+            }
+        });
 }
 
 #[cfg(test)]
