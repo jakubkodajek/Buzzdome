@@ -333,24 +333,41 @@ fn apply_journaled(inner: &mut Inner, command: Command, at_ms: u64) -> CmdResult
     if inner.recovery_due {
         return Err(inner.save_problem.clone().unwrap_or(AppError::JournalBroken));
     }
-    // The buzzers take the step's mode before the write, which can take a
-    // while: a press read meanwhile under the mode before would pass the
-    // round's checks (a buzzer pressed while dark, `buzzers::enjoy303s`)
-    // and reach the show after the step. A write that fails puts the mode back.
+    // A step into a round, or into answers, gives the buzzers its mode
+    // before the write, which can take a while: a press read meanwhile
+    // under the mode before would pass the round's checks (a buzzer
+    // pressed while dark, `buzzers::enjoy303s`) and reach the show after
+    // the step. A write that fails puts the mode back; the step tried
+    // again starts the round afresh. Any other step tells them once it is
+    // written (`light_buzzers`): a press read meanwhile reaches the show
+    // after the step, which judges it. Leaving a round and coming back
+    // would start the receiver's round again, and a write that fails would
+    // then leave every buzzer's timer counting from before it.
     let before = game.buzzer_mode();
     let driver = &mut inner.driver;
+    let mut told_early = false;
     let applied = apply_and_journal_then(game, inner.session.as_mut(), &stamped, |next| {
-        if next.buzzer_mode() != before {
+        if takes_mode_before_write(before, next.buzzer_mode()) {
             driver.set_mode(next.buzzer_mode());
+            told_early = true;
         }
     });
     note_saved(inner, &applied);
-    if applied.is_err() {
+    if applied.is_err() && told_early {
         send_mode(inner);
     }
     let (next, effects) = applied?;
     inner.game = Some(next);
     Ok(Some(effects))
+}
+
+/// Whether the buzzers take the mode of a step from `before` to `next`
+/// before the step is written (`apply_journaled`): one that begins a
+/// fastest-finger round or the answers to a question.
+fn takes_mode_before_write(before: BuzzerMode, next: BuzzerMode) -> bool {
+    let begins_round = next.takes_buzzes() && !before.takes_buzzes();
+    let begins_answers = next == BuzzerMode::Answers && before != BuzzerMode::Answers;
+    begins_round || begins_answers
 }
 
 /// Keeps whether a journal write worked, for the Director (`save_problem`).
@@ -2203,11 +2220,85 @@ mod tests {
         told.lock().unwrap().clear();
         apply_journaled(&mut inner, Command::Press { buzzer: 3, button: quiz_core::Button::Big }, 2_100).unwrap();
         assert!(told.lock().unwrap().is_empty());
-        // A step not written leaves the buzzers in the mode of the step before.
+        // A step out of the round that is not written leaves the buzzers in
+        // the round: they hear of the step only once it is written.
         told.lock().unwrap().clear();
         inner.session.as_mut().unwrap().break_for_test();
         assert!(apply_journaled(&mut inner, Command::Next, 3_000).is_err());
-        assert_eq!(*told.lock().unwrap(), ["mode Off", "mode FastestFinger"]);
+        assert!(told.lock().unwrap().is_empty(), "{:?}", told.lock().unwrap());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_step_into_a_round_that_is_not_written_puts_the_mode_back() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let root = sessions_dir("enter-round-not-written");
+        let quiz = Quiz::from_json(DEMO_QUIZ).unwrap();
+        let fastest_finger = quiz
+            .slides
+            .iter()
+            .position(|slide| matches!(&slide.content, quiz_core::SlideContent::Question(q) if q.mode == quiz_core::AnswerMode::FastestFinger))
+            .unwrap();
+        let mut inner = Inner { driver: Box::new(Recording(told.clone())), ..journaled_show(&root, vec![]) };
+        inner.session.as_mut().unwrap().break_for_test();
+        assert!(apply_journaled(&mut inner, Command::GoTo { slide: fastest_finger }, 2_000).is_err());
+        assert_eq!(*told.lock().unwrap(), ["mode FastestFinger", "mode Register"]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn only_a_step_into_a_round_or_into_answers_gives_the_buzzers_its_mode_before_it_is_written() {
+        use BuzzerMode::*;
+        let early: Vec<(BuzzerMode, BuzzerMode)> = [Off, Register, Answers, FastestFinger, Buzzed, Results]
+            .into_iter()
+            .flat_map(|before| [Off, Register, Answers, FastestFinger, Buzzed, Results].map(|next| (before, next)))
+            .filter(|&(before, next)| takes_mode_before_write(before, next))
+            .collect();
+        let expected = [
+            (Off, Answers),
+            (Off, FastestFinger),
+            (Off, Buzzed),
+            (Register, Answers),
+            (Register, FastestFinger),
+            (Register, Buzzed),
+            (Answers, FastestFinger),
+            (Answers, Buzzed),
+            (FastestFinger, Answers),
+            (Buzzed, Answers),
+            (Results, Answers),
+            (Results, FastestFinger),
+            (Results, Buzzed),
+        ];
+        assert_eq!(early, expected);
+    }
+
+    #[test]
+    fn a_step_out_of_a_round_that_is_not_written_leaves_the_round_running() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let root = sessions_dir("leave-round-not-written");
+        let quiz = Quiz::from_json(DEMO_QUIZ).unwrap();
+        let fastest_finger = quiz
+            .slides
+            .iter()
+            .position(|slide| matches!(&slide.content, quiz_core::SlideContent::Question(q) if q.mode == quiz_core::AnswerMode::FastestFinger))
+            .unwrap();
+        let big = |buzzer| Command::Press { buzzer, button: quiz_core::Button::Big };
+        let commands = vec![big(1), big(2), big(3), Command::GoTo { slide: fastest_finger }, big(3)];
+        let mut inner = Inner { driver: Box::new(Recording(told.clone())), ..journaled_show(&root, commands) };
+        assert_eq!(inner.game.as_ref().unwrap().buzzer_mode(), BuzzerMode::Buzzed, "team 3's buzz is judged");
+        // The journal refuses the quizmaster's Right and End question. The
+        // receiver would take leaving the round and coming back as a new
+        // round, and drop every later buzz as pressed before it.
+        inner.session.as_mut().unwrap().break_for_test();
+        assert!(apply_journaled(&mut inner, Command::JudgeRight, 6_000).is_err());
+        assert!(apply_journaled(&mut inner, Command::CloseQuestion, 6_100).is_err());
+        assert!(told.lock().unwrap().is_empty(), "the round runs on: {:?}", told.lock().unwrap());
+        // The next write works: Wrong goes on with the round, and another team buzzes in.
+        inner.session.as_mut().unwrap().repair_for_test();
+        let effects = apply_journaled(&mut inner, Command::JudgeWrong, 7_000).unwrap().unwrap();
+        light_buzzers(&mut inner, &effects);
+        assert!(told.lock().unwrap().iter().all(|told| !told.starts_with("mode") || told == "mode FastestFinger"), "{:?}", told.lock().unwrap());
+        assert!(apply_journaled(&mut inner, big(2), 7_500).unwrap().is_some(), "team 2's buzz plays");
         fs::remove_dir_all(&root).unwrap();
     }
 
