@@ -122,7 +122,7 @@ app.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schemaVersion` | number | `6` when a slide has a free [`layout`](#free-layout), else `5`, so a quiz without one still opens in apps from before version 6. Version 1 to 5 files open with the same meaning (see Versioning); a file with a higher version is refused with a message. |
+| `schemaVersion` | number | `6` when a slide has a free [`layout`](#free-layout), else `5`, so a quiz without one still opens in apps from before version 6. Version 1 to 5 files open with the same meaning (see Versioning); a file with a higher version, or with no whole number from 1 here, is refused with a message. |
 | `title` | text | Shown on the welcome screen and in the Director. |
 | `theme` | text or `null` | Id of the look of the screens (`builtin.classic`, `builtin.studio`, `builtin.night`, `builtin.showtime`, `builtin.neon`, `builtin.daylight`, `builtin.aurora`, `builtin.sunset`, `builtin.chalkboard`, `builtin.gala`, `builtin.bakchus`, `builtin.bakchus-contours`, later installed themes, such as those an AI assistant made with `save_theme`, spec 5.2). Missing, `null` or not installed: the default look, so a quiz never fails to open or play over it. A value that is not a theme id (dot-separated parts of lower-case letters, digits, `-` and `_`, at least two parts, at most 100 bytes) reads as missing. |
 | `slides` | list | The show in order. |

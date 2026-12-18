@@ -1017,7 +1017,16 @@ impl Quiz {
     pub fn read_value(mut value: serde_json::Value) -> Result<ReadQuiz, QuizJsonError> {
         use serde_json::Value;
         let syntax = |e: serde_json::Error| QuizJsonError::Syntax(e.to_string());
-        let version = value.get("schemaVersion").and_then(Value::as_u64).unwrap_or(0);
+        // A whole number from 1: any other would read as no version, and
+        // migrating it as the oldest would take every right answer away.
+        let version = match value.get("schemaVersion") {
+            None if value.is_object() => return Err(QuizJsonError::Syntax("missing field `schemaVersion`".to_owned())),
+            None => 0,
+            Some(written) => match written.as_u64() {
+                Some(version) if version >= 1 => version,
+                _ => return Err(QuizJsonError::Syntax(format!("schemaVersion {written} is not a version: a whole number from 1"))),
+            },
+        };
         if version > u64::from(SCHEMA_VERSION) {
             let found = u32::try_from(version).unwrap_or(u32::MAX);
             return Err(QuizJsonError::NewerSchema { found, supported: SCHEMA_VERSION });
@@ -1452,6 +1461,23 @@ mod tests {
             Err(QuizJsonError::NewerSchema { found: 99, supported: SCHEMA_VERSION })
         );
         assert!(matches!(Quiz::from_json("{"), Err(QuizJsonError::Syntax(_))));
+    }
+
+    #[test]
+    fn a_schema_version_that_is_no_version_does_not_open_rather_than_lose_the_answers() {
+        let slides = r#"[{"id": "q", "type": "question", "mode": "everyone", "text": "?", "answers": ["a", "b"], "correct": [{"answer": 1, "share": 100}]}]"#;
+        for version in ["0", "5.5", "-1", "\"6\"", "null"] {
+            let json = format!(r#"{{"schemaVersion": {version}, "title": "x", "slides": {slides}}}"#);
+            let read = Quiz::read_json(&json);
+            assert!(matches!(read, Err(QuizJsonError::Syntax(ref message)) if message.contains("schemaVersion")), "{version}: {read:?}");
+        }
+        // A quiz without a version is no quiz file either.
+        let missing = Quiz::read_json(&format!(r#"{{"title": "x", "slides": {slides}}}"#));
+        assert!(matches!(missing, Err(QuizJsonError::Syntax(ref message)) if message.contains("schemaVersion")), "{missing:?}");
+        // Version 1 is the oldest, and its `correct` is one index.
+        let oldest = Quiz::read_json(r#"{"schemaVersion": 1, "title": "x", "slides": [{"id": "q", "type": "question", "mode": "everyone", "text": "?", "answers": ["a", "b"], "correct": 1}]}"#).unwrap();
+        let SlideContent::Question(question) = &oldest.quiz.slides[0].content else { unreachable!() };
+        assert_eq!((question.correct.len(), oldest.dropped), (1, Vec::new()));
     }
 
     /// The problems `validate` finds in these slides.
