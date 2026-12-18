@@ -1166,7 +1166,7 @@ pub(crate) struct Played {
 /// Feeds a press made at `at_ms`, on a buzzer, a key or an on-screen
 /// buzzer, into the running show, if any.
 pub(crate) fn play_press(app: &AppHandle, press: Press, at_ms: u64) -> Played {
-    let mut inner = lock_show(app);
+    let mut inner = show_thread::lock(app);
     let late = inner.game.as_ref().is_some_and(|game| game.joins_late(press.buzzer));
     let command = Command::Press { buzzer: press.buzzer, button: press.button };
     let used = matches!(execute_at(app, &mut inner, command, at_ms), Ok(true));

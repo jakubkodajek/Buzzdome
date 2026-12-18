@@ -20,7 +20,7 @@ use buzzers::receiver::ReceiverEvent;
 use buzzers::Press;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -131,7 +131,7 @@ pub async fn run<T: Send + 'static>(
     job: impl FnOnce(&AppHandle, &mut Inner, u64) -> CmdResult<T> + Send + 'static,
 ) -> CmdResult<T> {
     let at_ms = now_ms();
-    let (work, handed) = hand_over(move |app: &AppHandle| job(app, &mut lock_show(app), at_ms));
+    let (work, handed) = hand_over(move |app: &AppHandle| job(app, &mut lock(app), at_ms));
     queue(app, ShowEvent::Job { at_ms, work })?;
     let watch = app.state::<Watch>().inner().clone();
     off_ui(move || match handed.wait(WATCH_EVERY, || watch.stuck(Instant::now())) {
@@ -203,6 +203,18 @@ impl<T> Handed<T> {
     }
 }
 
+/// Takes the show state on the show thread. Starting or resuming a show
+/// holds it on another thread while it reads and writes files, which can
+/// take seconds on a slow disk: the thread waits for that without counting
+/// as stuck (`Watch::waiting`), and its own work is watched from the moment
+/// it has the state.
+pub(crate) fn lock(app: &AppHandle) -> MutexGuard<'_, Inner> {
+    match app.try_state::<Watch>() {
+        Some(watch) => watch.waiting(|| lock_show(app)),
+        None => lock_show(app),
+    }
+}
+
 /// Why the running show is not saved now, as the Director was last told
 /// (`NOT_SAVED_EVENT`). Read without the show state, which a write that
 /// hangs holds.
@@ -242,6 +254,17 @@ impl Watch {
         self.watched.lock().unwrap().busy_since = Some(Instant::now());
         let done = work();
         self.watched.lock().unwrap().busy_since = None;
+        done
+    }
+
+    /// Runs `wait`, a wait for what another thread holds, inside `busy`
+    /// work without counting it: the work counts again from its end.
+    fn waiting<T>(&self, wait: impl FnOnce() -> T) -> T {
+        let was_busy = self.watched.lock().unwrap().busy_since.take().is_some();
+        let done = wait();
+        if was_busy {
+            self.watched.lock().unwrap().busy_since = Some(Instant::now());
+        }
         done
     }
 
@@ -334,7 +357,7 @@ impl Ticker {
     /// the Director when saving the show starts or stops failing, or no
     /// longer hangs (`Watch::tell_if_stuck`).
     fn tick(&mut self, app: &AppHandle, now: u64) {
-        let mut inner = lock_show(app);
+        let mut inner = lock(app);
         match due_now(&inner, now) {
             Some(due) => {
                 if self.retry.may_try(Instant::now()) {
@@ -496,6 +519,29 @@ mod tests {
         for handed in handed {
             assert_eq!(handed.wait(EVERY, || false), Outcome::Done(()));
         }
+    }
+
+    #[test]
+    fn waiting_for_the_show_state_another_thread_holds_is_not_being_stuck() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let watch = Watch::new({
+            let told = told.clone();
+            move |problem: &Option<AppError>| told.lock().unwrap().push(problem.clone())
+        });
+        watch.busy(|| {
+            // A resume holds the show state for longer than a write may take.
+            watch.waiting(|| {
+                watch.tell_if_stuck(Instant::now() + STUCK_AFTER * 2);
+                assert!(!watch.stuck(Instant::now() + STUCK_AFTER * 2));
+            });
+            assert!(told.lock().unwrap().is_empty(), "{:?}", told.lock().unwrap());
+            // Once the thread has it, its own work is watched from then on.
+            assert!(!watch.stuck(Instant::now() + STUCK_AFTER / 2));
+            assert!(watch.stuck(Instant::now() + STUCK_AFTER * 2));
+        });
+        // Outside the thread's work, waiting marks nothing busy.
+        watch.waiting(|| ());
+        assert!(!watch.stuck(Instant::now() + STUCK_AFTER * 10));
     }
 
     #[test]
