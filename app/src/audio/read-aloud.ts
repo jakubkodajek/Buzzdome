@@ -702,12 +702,13 @@ export function readingSwitchedOn(quiz: ReadAloud): ReadAloud {
 }
 
 /**
- * What a tap on the Director's Questions switch reads next: the question
- * with its answers, from off or from the question alone (as a quiz may
- * start), and off from there; so the switch reaches every answer too.
+ * What a tap on the Director's Questions switch reads next: a lit switch
+ * (reading anything) goes off, and a dark one reads the question with its
+ * answers. A quiz that reads the question alone reaches its answers with
+ * two taps.
  */
 export function readingTapped(what: ReadAloud): ReadAloud {
-  return what === "questionAndAnswers" ? "off" : "questionAndAnswers";
+  return what === "off" ? "questionAndAnswers" : "off";
 }
 
 /** The quizmaster's switch of reading out in the running show (`Command::SetReadAloud`). */

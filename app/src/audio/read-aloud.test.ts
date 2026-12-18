@@ -357,10 +357,15 @@ describe("soundsAtAnswer", () => {
 });
 
 describe("readingTapped", () => {
-  it("turns answers on from off or from the question alone, and everything off from there", () => {
+  it("turns the question with its answers on from off, and everything off from there", () => {
     expect(readingTapped("off")).toBe("questionAndAnswers");
-    expect(readingTapped("question")).toBe("questionAndAnswers");
     expect(readingTapped("questionAndAnswers")).toBe("off");
+  });
+
+  it("switches a lit switch off when the show reads the question alone, not adding the answers", () => {
+    expect(readingTapped("question")).toBe("off");
+    // Two taps still reach the answers of a quiz that reads the question alone.
+    expect(readingTapped(readingTapped("question"))).toBe("questionAndAnswers");
   });
 });
 
