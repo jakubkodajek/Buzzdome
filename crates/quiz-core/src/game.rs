@@ -65,7 +65,8 @@ pub const MAX_BUZZER_ID: BuzzerId = BuzzerId::MAX;
 /// 10: Next ends a question in the grace after time up as End question and
 /// time up do: with its clock left to run out and nobody left to answer,
 /// as everyone having answered, for the step the quiz's settings then take
-/// (`Game::end_running`).
+/// (`Game::end_running`). A joker can be played on an interim final ranking
+/// shown in full for the question after it (`Game::joker_slide`).
 pub const RULES_VERSION: u32 = 10;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
@@ -1254,24 +1255,28 @@ impl Game {
     /// as they are shown (`starts_as_shown`), also between questions: on
     /// the slide before a question that has not ended (the lobby, a
     /// billboard announcing it, an explanation, the end of a round, or the
-    /// answer of the question before), the question Next shows next.
+    /// answer of the question before), the question Next shows next. From
+    /// rules version 10 also on an interim final ranking once it is shown
+    /// in full (its last step, where Next leaves it), not during the drum
+    /// roll and the places, while the quizmaster steps through them.
     pub fn joker_slide(&self) -> Option<usize> {
-        match self.phase {
-            Phase::Question(QuestionStep::Ready | QuestionStep::Running { .. }) => Some(self.slide),
+        let between_questions = match self.phase {
+            Phase::Question(QuestionStep::Ready | QuestionStep::Running { .. }) => return Some(self.slide),
             Phase::Welcome
             | Phase::Lobby
             | Phase::Billboard
             | Phase::Explanation
             | Phase::EndOfRound
-            | Phase::Question(QuestionStep::Revealed { .. })
-                if self.rules_version >= 7 =>
-            {
-                let next = self.following()?;
-                let question = matches!(self.quiz.slides.get(next).map(|s| &s.content), Some(SlideContent::Question(_)));
-                (question && !self.closed_questions.contains(&next)).then_some(next)
-            }
-            _ => None,
+            | Phase::Question(QuestionStep::Revealed { .. }) => self.rules_version >= 7,
+            Phase::Final { step } => self.rules_version >= 10 && step >= FINAL_LAST_STEP,
+            _ => false,
+        };
+        if !between_questions {
+            return None;
         }
+        let next = self.following()?;
+        let question = matches!(self.quiz.slides.get(next).map(|s| &s.content), Some(SlideContent::Question(_)));
+        (question && !self.closed_questions.contains(&next)).then_some(next)
     }
 
     /// Whether the player's joker can be played (`on`) or taken back now

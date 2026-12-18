@@ -3405,6 +3405,47 @@ fn a_joker_is_played_between_questions_for_the_next_one() {
     assert!(!older.controls().set_joker);
 }
 
+#[test]
+fn a_joker_is_played_on_an_interim_ranking_shown_in_full_for_the_question_after_it() {
+    let slides = vec![question("q1", AnswerMode::Everyone), final_slide("interim"), question("q2", AnswerMode::Everyone)];
+    let mut quiz = Quiz::new("Test", slides);
+    quiz.settings.jokers = 1;
+    let mut show = Show { game: Game::new(quiz.clone()), journal: Vec::new() };
+    show.press(0, 1, Button::Big);
+    show.press(0, 2, Button::Big);
+    show.run(1_000, Command::Next).unwrap();
+    show.press(1_500, 1, Button::B);
+    show.press(1_500, 2, Button::A);
+    show.run(2_000, Command::Next).unwrap(); // the answer
+    show.run(3_000, Command::Next).unwrap(); // the interim ranking
+    // Not during the drum roll and the places, while Next stays on the slide.
+    for step in 0..FINAL_LAST_STEP {
+        assert_eq!(show.game.phase(), &Phase::Final { step });
+        assert_eq!(show.game.joker_slide(), None, "step {step}");
+        assert!(!show.game.controls().set_joker);
+        show.run(4_000 + u64::from(step), Command::Next).unwrap();
+    }
+    // Shown in full, the ranking is the slide just before the question.
+    assert_eq!(show.game.phase(), &Phase::Final { step: FINAL_LAST_STEP });
+    assert_eq!(show.game.joker_slide(), Some(2));
+    assert!(show.game.controls().set_joker);
+    let before_the_joker = show.journal.len();
+    show.run(5_000, Command::SetJoker { buzzer: 1, on: true }).unwrap();
+    assert!(show.game.joker_chosen(1) && show.game.jokers_left(1) == 0);
+
+    // The question starts as it is shown, with the joker on.
+    show.run(6_000, Command::Next).unwrap();
+    assert!(matches!(step(&show.game), QuestionStep::Running { .. }));
+    assert!(show.game.plays_joker(1) && !show.game.plays_joker(2));
+    assert_eq!(Game::replay(quiz.clone(), &show.journal, RULES_VERSION), show.game);
+
+    // A show begun before rules version 10 took no joker there.
+    let older = Game::replay(quiz, &show.journal[..before_the_joker], 9);
+    assert_eq!(older.phase(), &Phase::Final { step: FINAL_LAST_STEP });
+    assert_eq!(older.joker_slide(), None);
+    assert!(!older.controls().set_joker);
+}
+
 /// A two-question quiz played to its second question's start, with the
 /// first answered right by buzzer 1 (100 points).
 fn played_to_the_second_question() -> Show {
