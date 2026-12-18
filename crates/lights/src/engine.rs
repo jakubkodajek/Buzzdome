@@ -57,7 +57,8 @@ pub struct Held {
 #[ts(export)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum OutputStatus {
-    /// No output chosen.
+    /// No output chosen, or it was let go of as the app ends
+    /// (`Lights::release`).
     Off,
     Connected { name: String },
     /// Opening or sending failed; it is tried again every `RETRY_AFTER`.
@@ -234,6 +235,9 @@ impl Thread {
                     self.let_go();
                     self.released = true;
                     self.output_retry = None;
+                    // No frame goes out until `reopen`, whose output shows
+                    // as connected again once one did.
+                    self.update(|s| s.output = OutputStatus::Off);
                     let _ = done.send(());
                 }
                 Ok(Message::Reopen) => {
@@ -546,6 +550,20 @@ mod tests {
         lights.reopen();
         wait_until(|| sent.lock().unwrap()[released.len()..].contains(&77));
         assert_eq!(sent.lock().unwrap()[released.len()..released.len() + 2], [255, 255]);
+    }
+
+    #[test]
+    fn a_released_output_shows_as_off_until_it_is_reopened_and_sends_a_frame() {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let lights = Lights::start(setup(), Held::default(), || 0, warming_openers(&sent), |_: &LightsStatus| {});
+        wait_until(|| matches!(lights.status().output, OutputStatus::Connected { .. }));
+        assert!(lights.release(Duration::from_secs(2)), "released in time");
+        assert_eq!(lights.status().output, OutputStatus::Off, "no frame goes out, so it is not connected");
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(lights.status().output, OutputStatus::Off);
+        // An update that failed to install: the output opens again.
+        lights.reopen();
+        wait_until(|| matches!(lights.status().output, OutputStatus::Connected { .. }));
     }
 
     #[test]
