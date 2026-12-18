@@ -13,7 +13,7 @@
 use crate::error::{AppError, CmdResult};
 use crate::helper_process::{self, Ended};
 use crate::model_install::{ModelErrors, ModelFiles, VoiceDownload};
-use crate::{app_log, off_ui, DiskWork};
+use crate::{app_log, off_ui, refuse_during_show};
 use quiz_file::FileAction;
 use serde::Serialize;
 use std::fs;
@@ -82,7 +82,7 @@ pub struct Voice {
     /// other is started until the model is installed again or removed, so
     /// a broken one is not loaded again for every question.
     broken: AtomicBool,
-    /// Set once the clips were pruned in this run (`prune_once`).
+    /// Set once pruning the clips began in this run (`prune_once`).
     pruned: AtomicBool,
 }
 
@@ -175,17 +175,17 @@ impl Voice {
         }
     }
 
-    /// Prunes the clips (`prune_clips`) once in a run, between shows: while
-    /// one runs or begins (`DiskWork`) it waits for a later call.
+    /// Prunes the clips (`prune_clips`) once in a run, between shows: it
+    /// stops deleting when a show begins, and never keeps one from
+    /// beginning. Not large disk work (`DiskWork`), which would refuse a
+    /// show, also the one resumed after a crash, while the Director's first
+    /// call (`voice_model`) prunes.
     fn prune_once(&self, app: &AppHandle) {
-        if self.pruned.load(Ordering::Relaxed) {
-            return;
-        }
-        let Ok(_disk) = DiskWork::begin(app) else { return };
         if self.pruned.swap(true, Ordering::Relaxed) {
             return;
         }
-        let pruned = prune_clips(&self.clips, SystemTime::now(), MAX_CLIPS_BYTES);
+        let between_shows = || refuse_during_show(app).is_ok();
+        let pruned = prune_clips(&self.clips, SystemTime::now(), MAX_CLIPS_BYTES, &between_shows);
         if pruned.files > 0 {
             app_log::note(&format!("voice clips: {} files deleted, {} bytes", pruned.files, pruned.bytes));
         }
@@ -222,11 +222,18 @@ struct Pruned {
 /// when it was ended while writing (older than `PARTIAL_LEFT_AFTER`), the
 /// clips not used (`mark_used`) in `KEEP_UNUSED` before `now`, and beyond
 /// `max_bytes` the least recently used. Other files stay; one that cannot be
-/// deleted (the windows play it) stays until the next time.
-fn prune_clips(folder: &Path, now: SystemTime, max_bytes: u64) -> Pruned {
+/// deleted (the windows play it) stays until the next time. Each file is
+/// deleted only while `between_shows` says no show runs: one that begins
+/// keeps the rest, as its journal must not wait for the disk.
+fn prune_clips(folder: &Path, now: SystemTime, max_bytes: u64, between_shows: &dyn Fn() -> bool) -> Pruned {
     let mut pruned = Pruned::default();
     let Ok(entries) = fs::read_dir(folder) else { return pruned };
+    let mut show_began = false;
     let mut delete = |path: &Path, bytes: u64| {
+        show_began = show_began || !between_shows();
+        if show_began {
+            return false;
+        }
         let deleted = fs::remove_file(path).is_ok();
         if deleted {
             pruned.files += 1;
@@ -500,7 +507,7 @@ mod tests {
     fn clips_not_used_for_weeks_and_partial_files_left_by_a_killed_render_are_deleted() {
         let (voice, dir) = voice("prune");
         let clips = voice.clips.clone();
-        assert_eq!(prune_clips(&clips, SystemTime::now(), MAX_CLIPS_BYTES), Pruned::default(), "no folder yet");
+        assert_eq!(prune_clips(&clips, SystemTime::now(), MAX_CLIPS_BYTES, &|| true), Pruned::default(), "no folder yet");
         fs::create_dir_all(&clips).unwrap();
         let now = SystemTime::now();
         let recent = file_aged(&clips, "recent.wav", 10, now, 3 * DAY);
@@ -509,7 +516,7 @@ mod tests {
         // One being written now, and a file that is not a clip, stay.
         let writing = file_aged(&clips, "writing.wav.partial", 5, now, Duration::from_secs(1));
         let other = file_aged(&clips, "notes.txt", 5, now, 10 * KEEP_UNUSED);
-        assert_eq!(prune_clips(&clips, now, MAX_CLIPS_BYTES), Pruned { files: 2, bytes: 25 });
+        assert_eq!(prune_clips(&clips, now, MAX_CLIPS_BYTES, &|| true), Pruned { files: 2, bytes: 25 });
         assert!(recent.is_file() && writing.is_file() && other.is_file());
         assert!(!unused.exists() && !left.exists());
         let _ = fs::remove_dir_all(&dir);
@@ -525,10 +532,32 @@ mod tests {
         let older = file_aged(&clips, "b.wav", 40, now, 5 * DAY);
         let newer = file_aged(&clips, "c.wav", 40, now, 2 * DAY);
         let newest = file_aged(&clips, "d.wav", 40, now, Duration::ZERO);
-        assert_eq!(prune_clips(&clips, now, 100), Pruned { files: 2, bytes: 80 });
+        assert_eq!(prune_clips(&clips, now, 100, &|| true), Pruned { files: 2, bytes: 80 });
         assert!(!oldest.exists() && !older.exists());
         assert!(newer.is_file() && newest.is_file());
-        assert_eq!(prune_clips(&clips, now, 100), Pruned::default(), "within the limit");
+        assert_eq!(prune_clips(&clips, now, 100, &|| true), Pruned::default(), "within the limit");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pruning_stops_deleting_once_a_show_begins() {
+        let (voice, dir) = voice("prune-show");
+        let clips = voice.clips.clone();
+        fs::create_dir_all(&clips).unwrap();
+        let now = SystemTime::now();
+        let old: Vec<PathBuf> = ["a.wav", "b.wav", "c.wav"].iter().map(|name| file_aged(&clips, name, 10, now, KEEP_UNUSED + DAY)).collect();
+        let fresh: Vec<PathBuf> = ["d.wav", "e.wav"].iter().map(|name| file_aged(&clips, name, 40, now, DAY)).collect();
+        // A show runs: nothing is deleted.
+        assert_eq!(prune_clips(&clips, now, 50, &|| false), Pruned::default());
+        assert!(old.iter().chain(&fresh).all(|path| path.is_file()));
+        // One begins after the first file was deleted: the rest stay.
+        let asked = std::cell::Cell::new(0);
+        let between_shows = || {
+            asked.set(asked.get() + 1);
+            asked.get() == 1
+        };
+        assert_eq!(prune_clips(&clips, now, 50, &between_shows), Pruned { files: 1, bytes: 10 });
+        assert_eq!(old.iter().chain(&fresh).filter(|path| path.is_file()).count(), 4);
         let _ = fs::remove_dir_all(&dir);
     }
 
