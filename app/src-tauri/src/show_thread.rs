@@ -15,7 +15,7 @@
 
 use crate::error::{AppError, CmdResult};
 use crate::pump::{Pump, Timed};
-use crate::{execute_at, hardware, lock_show, now_ms, off_ui, play_press, retry_recovery, stage_lights, Inner};
+use crate::{check_journal, execute_at, hardware, lock_show, now_ms, off_ui, play_press, retry_recovery, stage_lights, Inner};
 use buzzers::receiver::ReceiverEvent;
 use buzzers::Press;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,6 +28,9 @@ use tauri::{AppHandle, Emitter, Manager};
 const TICK: Duration = Duration::from_millis(50);
 /// How often the windows get the running clock (seconds and points on screen).
 const CLOCK_EVENT_EVERY: Duration = Duration::from_millis(250);
+/// How often the thread looks whether the show's journal is still there
+/// (`check_journal`).
+const JOURNAL_CHECK_EVERY: Duration = Duration::from_secs(2);
 /// How long a due command that failed waits before it is tried again.
 const RETRY_DUE_AFTER: Duration = Duration::from_secs(1);
 /// How long the thread may take over one thing before it counts as stuck,
@@ -88,7 +91,7 @@ pub fn start(app: &AppHandle, queue: Sender<ShowEvent>, events: Receiver<ShowEve
         .spawn(move || {
             let (app, watch) = (show_app, show_watch);
             let mut pump = Pump::new(events);
-            let mut ticker = Ticker { last_clock_event: Instant::now(), retry: Retry::default(), watch: watch.clone() };
+            let mut ticker = Ticker { last_clock_event: Instant::now(), last_journal_check: Instant::now(), retry: Retry::default(), watch: watch.clone() };
             // The app keeps a sender as long as it runs.
             while pump.once(TICK, now_ms, |event| watch.busy(|| handle(&app, event)), |now| watch.busy(|| ticker.tick(&app, now))) {}
         })
@@ -305,6 +308,7 @@ impl Watched {
 /// The show thread's bookkeeping between rounds.
 struct Ticker {
     last_clock_event: Instant,
+    last_journal_check: Instant,
     retry: Retry,
     watch: Watch,
 }
@@ -353,9 +357,10 @@ impl Retry {
 impl Ticker {
     /// Issues a time-driven command due at `now`, such as "time is up", or
     /// a resumed show's recovery that the journal refused (`retry_recovery`),
-    /// or else sends the running clock to the windows now and then. Then tells
-    /// the Director when saving the show starts or stops failing, or no
-    /// longer hangs (`Watch::tell_if_stuck`).
+    /// or else sends the running clock to the windows now and then. Looks
+    /// now and then whether the show's journal is still there
+    /// (`check_journal`). Then tells the Director when saving the show
+    /// starts or stops failing, or no longer hangs (`Watch::tell_if_stuck`).
     fn tick(&mut self, app: &AppHandle, now: u64) {
         let mut inner = lock(app);
         match due_now(&inner, now) {
@@ -385,6 +390,10 @@ impl Ticker {
         }
         // The stage lights follow a stage that time changes, such as the last seconds.
         stage_lights::follow(app, inner.game.as_ref(), inner.session.is_some(), &[], now);
+        if self.last_journal_check.elapsed() >= JOURNAL_CHECK_EVERY {
+            self.last_journal_check = Instant::now();
+            check_journal(&mut inner);
+        }
         self.watch.tell(inner.save_problem.clone());
     }
 }

@@ -398,9 +398,27 @@ fn takes_mode_before_write(before: BuzzerMode, next: BuzzerMode) -> bool {
 /// Keeps whether a journal write worked, for the Director (`save_problem`).
 fn note_saved<T>(inner: &mut Inner, applied: &CmdResult<T>) {
     match applied {
-        Ok(_) if inner.session.is_some() => inner.save_problem = None,
+        // A journal gone from its folder still takes lines (`check_journal`).
+        Ok(_) => {
+            if let Some(session) = &inner.session {
+                inner.save_problem = session.journal_gone().map(AppError::from);
+            }
+        }
         Err(e) if e.is_not_saved() => inner.save_problem = Some(e.clone()),
         _ => {}
+    }
+}
+
+/// Looks whether the running show's journal is still where a resume reads
+/// it (`Session::check_journal`), and when it is gone, tells the Director
+/// the show is not saved, unless it already says why. The show runs on, so
+/// the quizmaster can still export its results.
+pub(crate) fn check_journal(inner: &mut Inner) {
+    if let Some(gone) = inner.session.as_mut().and_then(Session::check_journal) {
+        if inner.save_problem.is_none() {
+            app_log::note(&format!("the show is not saved: {gone}"));
+            inner.save_problem = Some(gone.into());
+        }
     }
 }
 
@@ -2278,6 +2296,22 @@ mod tests {
         inner.session.as_mut().unwrap().break_for_test();
         assert!(apply_journaled(&mut inner, Command::Next, 3_000).is_err());
         assert!(told.lock().unwrap().is_empty(), "{:?}", told.lock().unwrap());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_journal_deleted_during_the_show_keeps_the_director_saying_the_show_is_not_saved() {
+        let root = sessions_dir("journal-deleted");
+        let mut inner = journaled_show(&root, vec![Command::Press { buzzer: 1, button: quiz_core::Button::Big }]);
+        check_journal(&mut inner);
+        assert_eq!(inner.save_problem, None);
+        let dir = fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
+        fs::remove_file(dir.join("journal.jsonl")).unwrap();
+        check_journal(&mut inner);
+        assert!(matches!(&inner.save_problem, Some(AppError::ShowNotSaved { .. })), "{:?}", inner.save_problem);
+        // The next step is written to the open file, which no resume reads: the warning stays.
+        apply_journaled(&mut inner, Command::Press { buzzer: 2, button: quiz_core::Button::Big }, 5_000).unwrap().unwrap();
+        assert!(matches!(&inner.save_problem, Some(AppError::ShowNotSaved { .. })), "{:?}", inner.save_problem);
         fs::remove_dir_all(&root).unwrap();
     }
 
