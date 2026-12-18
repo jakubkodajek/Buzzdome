@@ -667,7 +667,7 @@ const strings = {
     readAloudOff: "Vypnuto",
     readAloudQuestion: "Jen otázku",
     readAloudQuestionAndAnswers: "Otázku i odpovědi",
-    readAloudHint: "Když se otázka objeví, režie ji automaticky přečte vybraným hlasem, z reproduktorů režie jako ostatní zvuky show. Snímek s vlastním zvukem (ať hraje hned, s časem, nebo ho pustíte) nebo s videem, které hraje samo, se automaticky nečte; přečte se tlačítkem. Čtení skončí, když někdo zabzučí, otázka skončí nebo se ukáže správná odpověď; tlačítkem v režii ho zastavíte nebo pustíte znovu. Tady se nastavuje, jak předčítání začne; v režii ho jde pro běžící show kdykoli zapnout nebo vypnout přepínačem Otázky vlevo dole (klepnutí na rozsvícený přepínač čtení vypne, na zhasnutý čte otázku s odpověďmi).",
+    readAloudHint: "Když se otázka objeví, režie ji automaticky přečte vybraným hlasem, z reproduktorů režie jako ostatní zvuky show. Snímek s vlastním zvukem (ať hraje hned, s časem, nebo ho pustíte) nebo s videem, které se spustí automaticky, se automaticky nečte; přečte se tlačítkem. Čtení skončí, když někdo zabzučí, otázka skončí nebo se ukáže správná odpověď; tlačítkem v režii ho zastavíte nebo pustíte znovu. Tady se nastavuje, jak předčítání začne; v režii ho jde pro běžící show kdykoli zapnout nebo vypnout přepínačem Otázky vlevo dole (klepnutí na rozsvícený přepínač čtení vypne, na zhasnutý čte otázku s odpověďmi).",
     voiceChoice: "Hlas",
     voiceSpeed: "Rychlost čtení",
     voiceSpeedHint: "100 % je přirozené tempo hlasu.",

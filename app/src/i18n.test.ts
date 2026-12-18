@@ -33,9 +33,9 @@ describe("i18n", () => {
 
   it("says in Czech that the show does a step automaticky, as the word table has it", () => {
     const cs = translator("cs");
-    for (const key of ["lateJoin", "errAutoStepHeld"] as const) {
+    for (const key of ["lateJoin", "errAutoStepHeld", "readAloudHint"] as const) {
       expect(cs(key, { buzzer: 7 }), key).toContain("automaticky");
-      expect(cs(key, { buzzer: 7 }), key).not.toMatch(/(^|[^\p{L}])sama([^\p{L}]|$)/u);
+      expect(cs(key, { buzzer: 7 }), key).not.toMatch(/(^|[^\p{L}])(sama|samo|sám)([^\p{L}]|$)/u);
     }
   });
 
