@@ -190,6 +190,13 @@ describe("an object dragged on the canvas while its slide changes", () => {
     // Its text typed or changed by the AI: the objects are where they were.
     expect(sameLayout(boxes, { ...boxes, text: "Nové" } as Slide)).toBe(true);
     expect(sameLayout(question, { ...question, text: "Nové" })).toBe(true);
+    // A text box's colour or text set in the panel as the press takes the focus from its field.
+    const restyled = { ...boxes, layout: boxes.layout?.map((item) => (item.kind === "text" ? { ...item, text: "Jiný", style: { color: "#FF0000" } } : item)) } as Slide;
+    expect(sameLayout(boxes, restyled)).toBe(true);
+    // Two objects swapped in their order, or one of them moved.
+    const swapped = { ...boxes, layout: boxes.layout && [...boxes.layout].reverse() } as Slide;
+    expect(sameLayout(boxes, swapped)).toBe(false);
+    expect(sameLayout(boxes, { ...boxes, layout: boxes.layout?.map((item, i) => (i === 4 ? { ...item, x: item.x + 10 } : item)) } as Slide)).toBe(false);
     // A text box deleted, another slide shown, the layout undone.
     expect(sameLayout(boxes, removeObject(boxes, 4))).toBe(false);
     expect(sameLayout(boxes, { ...boxes, id: "other" })).toBe(false);

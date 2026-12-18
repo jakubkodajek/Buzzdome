@@ -83,12 +83,15 @@ export function wholeOnStage(target: LayoutTarget): boolean {
 
 /**
  * Whether `now` is still the slide `pressed` and its objects are where they
- * were (its free layout, or none, unchanged): an object dragged on the
- * canvas is let go when not, as Escape does, so its release moves nothing
- * on another slide or another object that took its place.
+ * were (each object of its free layout, or none, in its place and frame):
+ * an object dragged on the canvas is let go when not, as Escape does, so
+ * its release moves nothing on another slide or another object that took
+ * its place.
  */
 export function sameLayout(pressed: Slide, now: Slide): boolean {
-  return pressed.id === now.id && JSON.stringify(pressed.layout ?? null) === JSON.stringify(now.layout ?? null);
+  // Where each object is and what it is, not its look or text: a field the press leaves may set those as the drag begins.
+  const placed = (slide: Slide) => JSON.stringify(slide.layout?.map((item) => [item.kind, item.kind === "part" ? item.part : null, item.x, item.y, item.w, item.h]) ?? null);
+  return pressed.id === now.id && placed(pressed) === placed(now);
 }
 
 /** The element a free layout marks the box of `element` with (`FreeSlide`): the answers' box for any answer (`partElement`). */
