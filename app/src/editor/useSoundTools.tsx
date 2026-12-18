@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../app-context";
 import { useLatest } from "../hooks";
-import { sameSpan } from "../audio/clip-player";
 import { MAX_DECODED_MINUTES } from "../audio/decode";
 import { decibels } from "../format";
 import { mediaFileName, mediaUrl } from "../media";
@@ -9,7 +8,7 @@ import type { Slide } from "../types";
 import type { OpenQuiz } from "./editor-state";
 import type { Edit } from "./history";
 import { LoudnessDialog } from "./LoudnessDialog";
-import { LOUDNESS_STATUS_KEYS, measureSound, normalizedGain, readLoudnessTarget, unreadSound } from "./normalize";
+import { LOUDNESS_STATUS_KEYS, measureSound, normalizedGain, playsMeasured, readLoudnessTarget, unreadSound } from "./normalize";
 import { setSoundOptions, setVideoOptions } from "./slides";
 import { TrimDialog } from "./TrimDialog";
 import { VideoTrimDialog } from "./VideoTrimDialog";
@@ -59,7 +58,7 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
     measureSound(mediaUrl(open.mediaRoot, sound.file), sound).then(
       (measured) => {
         // Only while the slide still plays the part that was measured: another file or part picked meanwhile is left as it is.
-        const stillMeasured = (s: Slide | undefined) => s?.sound?.file === sound.file && sameSpan(s.sound.part, sound.part);
+        const stillMeasured = (s: Slide | undefined) => playsMeasured(s?.sound, sound);
         const now = latestQuiz.current;
         if (now && !stillMeasured(now.slides.find((s) => s.id === id))) return caution(t("normalizeSoundChanged"));
         const change = normalizedGain(sound.gainDb, measured, readLoudnessTarget());
@@ -107,7 +106,13 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
           quiz={quiz}
           mediaRoot={open.mediaRoot}
           onApply={(gains) => {
-            edit({ type: "batch", edits: [...gains].map(([id, gainDb]) => ({ type: "updateSlide", id, update: (s: Slide) => setSoundOptions(s, { gainDb }) })) });
+            // Only where the slide still plays the file and part measured, as for one sound.
+            const edits: Edit[] = [...gains].map(([id, { gainDb, sound }]) => ({
+              type: "updateSlide",
+              id,
+              update: (s: Slide) => (playsMeasured(s.sound, sound) ? setSoundOptions(s, { gainDb }) : s),
+            }));
+            edit({ type: "batch", edits });
             notify(t("loudnessApplied", { n: gains.size }));
           }}
           onClose={() => setLoudness(false)}
