@@ -60,7 +60,7 @@ pub fn format_guide() -> String {
          \"pronunciations\" ([{{\"word\":\"Connery\",\"sayAs\":\"Koneri\"}}]: how the voice says a word it reads wrongly, wherever it reads it; \
          a whole word, in small or capital letters alike, but a word of one letter or all in capitals only as written (\"NATO\" is not \"nato\"); \
          an inflected form needs its own entry; two entries for one word are one, the first kept; at most {MAX_PRONUNCIATIONS} entries of {MAX_PRONUNCIATION_CHARS} characters; \
-         a list is the whole list as it is to be, and \"addPronunciations\" and \"removePronunciations\" change single entries).\n\
+         a list is the whole list as it is to be (a value that is no list changes nothing), and \"addPronunciations\" and \"removePronunciations\" change single entries).\n\
          A slide takes on a category's look when its \"category\" changes; to apply a changed category again, set \"category\" to null \
          in one change and to the id in the next. Leave a sound's \"gainDb\" 0 (the quizmaster's Normalize sets it), and give a \
          sound or video a \"part\" only with times the quizmaster gives: you cannot tell how long a file is.\n\
@@ -518,6 +518,9 @@ pub struct Resolved {
     /// range, say), as `Quiz::read_json` lists them (`ReadQuiz::dropped`).
     /// A slide added is named "new N", N counting the slides added.
     pub dropped: Vec<ValidationError>,
+    /// The ids the reply gives the slides it adds (`NEW_ID_PREFIX`), the
+    /// one of "new N" at N - 1, which `apply_resolved` names them by.
+    pub added: Vec<String>,
 }
 
 /// An attachment as a slide can show it: its reference in the draft, and
@@ -603,6 +606,7 @@ pub fn resolve(quiz: &Quiz, edits: &ModelEdits, attachments: &[Option<AttachedFi
                         pending.push((name, problems));
                         slide.id = (added..).map(|k| format!("{NEW_ID_PREFIX}{k}")).find(|id| !quiz.slides.iter().any(|s| s.id == *id)).expect("an id is free");
                         added = slide.id[NEW_ID_PREFIX.len()..].parse().unwrap_or(added);
+                        resolved.added.push(slide.id.clone());
                         slide
                     })
                     .collect();
@@ -734,12 +738,38 @@ impl Ids {
 /// `change_quiz`). Added slides get ids no slide has; a change of a slide
 /// that is not there does nothing.
 pub fn apply(quiz: &Quiz, changes: &[QuizChange]) -> Quiz {
+    applied(quiz, changes).0
+}
+
+/// `apply` of `resolved`'s changes, and what they left out
+/// (`Resolved::dropped`) with each slide added named by the id the changed
+/// quiz gives it, not "new N", so an assistant finds it there.
+pub fn apply_resolved(quiz: &Quiz, resolved: &Resolved) -> (Quiz, Vec<ValidationError>) {
+    let (changed, ids) = applied(quiz, &resolved.changes);
+    let named = |id: &str| -> Option<String> {
+        let number: usize = id.strip_prefix("new ")?.parse().ok()?;
+        let given = ids.of(resolved.added.get(number.checked_sub(1)?)?);
+        changed.slides.iter().any(|slide| slide.id == given).then_some(given)
+    };
+    let dropped = resolved
+        .dropped
+        .iter()
+        .map(|error| match error.slide_id.as_deref().and_then(named) {
+            Some(id) => ValidationError { slide_id: Some(id), ..error.clone() },
+            None => error.clone(),
+        })
+        .collect();
+    (changed, dropped)
+}
+
+/// `quiz` with `changes` made, and the ids the slides added got.
+fn applied(quiz: &Quiz, changes: &[QuizChange]) -> (Quiz, Ids) {
     let mut quiz = quiz.clone();
     let mut ids = Ids::fresh();
     for change in changes {
         apply_one(&mut quiz, change, &mut ids);
     }
-    quiz
+    (quiz, ids)
 }
 
 /// `change` made in `quiz`.
@@ -843,10 +873,12 @@ fn format_like(mut slide: Slide, category: &Category) -> Slide {
 fn new_slide(written: &Map<String, Value>, attachments: &[Option<AttachedFile>], categories: &[Category], shuffle: &mut Shuffler) -> Option<(Slide, Vec<Problem>)> {
     let mut fields = written.clone();
     fields.insert("id".into(), json!(""));
-    plain_fields(&mut fields, attachments, shuffle, None);
-    let unread = unread_in_slide(&Value::Object(fields.clone()));
+    let mut unread = plain_fields(&mut fields, attachments, shuffle, None);
+    unread.extend(unread_in_slide(&Value::Object(fields.clone())));
     let slide: Slide = serde_json::from_value(Value::Object(fields.clone())).ok()?;
-    with_category_look(slide, None, true, &fields, categories).map(playable).map(|slide| (slide, unread))
+    let (slide, cut) = playable(with_category_look(slide, None, true, &fields, categories)?);
+    unread.extend(cut);
+    Some((slide, unread))
 }
 
 /// What of `written`, a slide as the model's change makes it, the quiz
@@ -862,17 +894,26 @@ fn unread_in_slide(written: &Value) -> Vec<Problem> {
 
 /// `slide` with the fields `set` changes (a merge patch: null removes a
 /// field), and the look of a category it takes on under the style `set`
-/// changes; none when the quiz model cannot read the result.
+/// changes; none when the quiz model cannot read the result. A layout
+/// written as no list (one object, a text) is left out, so the slide
+/// keeps the layout it has.
 fn edited_slide(slide: &Slide, set: &Map<String, Value>, attachments: &[Option<AttachedFile>], categories: &[Category], shuffle: &mut Shuffler) -> Option<(Slide, Vec<Problem>)> {
     let mut patch = set.clone();
     patch.remove("id");
+    let mut unread = Vec::new();
+    if patch.get("layout").is_some_and(|layout| !layout.is_array() && !layout.is_null()) {
+        patch.remove("layout");
+        unread.push(Problem::LayoutItemUnread);
+    }
     let mut value = serde_json::to_value(slide).ok()?;
-    plain_fields(&mut patch, attachments, shuffle, Some(&value));
+    unread.extend(plain_fields(&mut patch, attachments, shuffle, Some(&value)));
     merge(&mut value, &Value::Object(patch.clone()));
-    let unread = unread_in_slide(&value);
+    unread.extend(unread_in_slide(&value));
     let mut edited: Slide = serde_json::from_value(value).ok()?;
     edited.id = slide.id.clone();
-    with_category_look(edited, slide.category.as_deref(), false, &patch, categories).map(playable).map(|slide| (slide, unread))
+    let (edited, cut) = playable(with_category_look(edited, slide.category.as_deref(), false, &patch, categories)?);
+    unread.extend(cut);
+    Some((edited, unread))
 }
 
 /// `slide`, which had the category `had`, with the look of a category it
@@ -911,8 +952,21 @@ fn without_unsafe_media(change: &mut QuizChange) {
 /// `slide` with only the files it can play: each in the quiz's media
 /// folder (`Slide::drop_unsafe_media`), a picture or a video but not both,
 /// and neither on an end of round or the final; and a free layout only
-/// where its type takes one, with at most `MAX_LAYOUT_ITEMS` objects.
-fn playable(mut slide: Slide) -> Slide {
+/// where its type takes one, with at most `MAX_LAYOUT_ITEMS` objects. With
+/// it, what was cut that reading the slide does not say: each file outside
+/// the media folder (an empty name is no file, so not said), and the
+/// layout's objects past the most.
+fn playable(mut slide: Slide) -> (Slide, Vec<Problem>) {
+    let mut cut = Vec::new();
+    for (file, kinds) in slide.media() {
+        if !file.trim().is_empty() && !quiz_core::is_safe_reference(file) {
+            let issue = quiz_core::media::check_reference(file, kinds).err().unwrap_or(quiz_core::MediaIssue::BadName);
+            let problem = Problem::Media { file: file.to_string(), issue };
+            if !cut.contains(&problem) {
+                cut.push(problem);
+            }
+        }
+    }
     slide.drop_unsafe_media();
     if slide.picture.is_some() {
         slide.video = None;
@@ -925,10 +979,11 @@ fn playable(mut slide: Slide) -> Slide {
     if slide.content.slide_type().parts().is_empty() {
         slide.layout = None;
     }
-    if let Some(items) = &mut slide.layout {
+    if let Some(items) = slide.layout.as_mut().filter(|items| items.len() > quiz_core::MAX_LAYOUT_ITEMS) {
         items.truncate(quiz_core::MAX_LAYOUT_ITEMS);
+        cut.push(Problem::TooManyLayoutItems { max: quiz_core::MAX_LAYOUT_ITEMS });
     }
-    slide
+    (slide, cut)
 }
 
 /// RFC 7386 JSON merge patch: `patch`'s fields replace `target`'s, objects
@@ -956,8 +1011,9 @@ fn merge(target: &mut Value, patch: &Value) {
 /// `wrong` as answers in shuffled order with the right one correct,
 /// numbers for correct answers, `fastest` for the fastest finger, a file
 /// written as `attachment:N` as the attachment's reference, a picture in
-/// place of a video and back. `before` is the slide being edited.
-fn plain_fields(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>], shuffle: &mut Shuffler, before: Option<&Value>) {
+/// place of a video and back. `before` is the slide being edited. With
+/// them, the files left out because they are none (`files`).
+fn plain_fields(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>], shuffle: &mut Shuffler, before: Option<&Value>) -> Vec<Problem> {
     if let Some(kind) = fields.get("type").and_then(Value::as_str).map(|kind| kind.trim().to_ascii_lowercase().replace(['_', '-', ' '], "")) {
         let (kind, mode) = match kind.as_str() {
             "fastestfinger" | "fastest" | "buzz" => ("question", Some("fastestFinger")),
@@ -1049,13 +1105,25 @@ fn plain_fields(fields: &mut Map<String, Value>, attachments: &[Option<AttachedF
         let notes = fields.get("notes").or_else(|| before.and_then(|b| b.get("notes"))).and_then(Value::as_str).unwrap_or_default().trim().to_string();
         fields.insert("notes".into(), json!(if notes.is_empty() { reason } else { format!("{notes}\n{reason}") }));
     }
-    files(fields, attachments);
+    files(fields, attachments)
 }
 
 /// The files of a slide's fields: `attachment:N` as the attachment's
 /// reference, a clip written as its file alone as `{"file": ...}`, and a
-/// slide given a picture loses its video and back.
-fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) {
+/// slide given a picture loses its video and back. A file written that is
+/// none (an attachment the quizmaster did not give, say) is left out, and
+/// said in what this returns.
+fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) -> Vec<Problem> {
+    let mut unread = Vec::new();
+    // A file left out as written: an attachment that is not there is missing; anything else is no file name.
+    let left_out = |written: &Value, unread: &mut Vec<Problem>| {
+        let text = written.as_str().map_or_else(|| written.to_string(), |text| text.trim().to_string());
+        if written.is_null() || text.is_empty() {
+            return;
+        }
+        let issue = if text.starts_with("attachment") { quiz_core::MediaIssue::Missing } else { quiz_core::MediaIssue::BadName };
+        unread.push(Problem::Media { file: text, issue });
+    };
     let file = |value: &Value| -> Option<String> {
         let text = value.as_str()?.trim();
         let number = text.strip_prefix("attachment").map(|rest| rest.trim_start_matches([':', ' ', '#']));
@@ -1070,12 +1138,16 @@ fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) 
             Value::String(s) => s.trim().parse().ok(),
             _ => None,
         };
-        if let Some(attached) = number.and_then(|n| n.checked_sub(1)).and_then(|i| attachments.get(i)).cloned().flatten() {
-            match attached.kind {
-                quiz_core::MediaKind::Video => fields.insert("video".into(), json!({ "file": attached.reference })),
-                quiz_core::MediaKind::Audio => fields.insert("sound".into(), json!({ "file": attached.reference })),
-                quiz_core::MediaKind::Image => fields.insert("picture".into(), json!(attached.reference)),
-            };
+        match number.and_then(|n| n.checked_sub(1)).and_then(|i| attachments.get(i)).cloned().flatten() {
+            Some(attached) => {
+                match attached.kind {
+                    quiz_core::MediaKind::Video => fields.insert("video".into(), json!({ "file": attached.reference })),
+                    quiz_core::MediaKind::Audio => fields.insert("sound".into(), json!({ "file": attached.reference })),
+                    quiz_core::MediaKind::Image => fields.insert("picture".into(), json!(attached.reference)),
+                };
+            }
+            None if !text_of(&n).trim().is_empty() => left_out(&json!(format!("attachment:{}", text_of(&n).trim())), &mut unread),
+            None => {}
         }
     }
     if let Some(picture) = fields.get("picture").filter(|v| !v.is_null()) {
@@ -1085,6 +1157,7 @@ fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) 
                 fields.entry("video").or_insert(Value::Null);
             }
             None => {
+                left_out(picture, &mut unread);
                 fields.remove("picture");
             }
         }
@@ -1102,6 +1175,7 @@ fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) 
                 }
             }
             None => {
+                left_out(&written, &mut unread);
                 fields.remove(clip);
             }
         }
@@ -1114,11 +1188,15 @@ fn files(fields: &mut Map<String, Value>, attachments: &[Option<AttachedFile>]) 
                     item["file"] = json!(reference);
                     true
                 }
-                None => false,
+                None => {
+                    left_out(&written, &mut unread);
+                    false
+                }
             },
             _ => true,
         });
     }
+    unread
 }
 
 /// A correct answer as `quiz.json` writes it, from an index, an object, or
@@ -1195,9 +1273,10 @@ pub(crate) fn text_of(value: &Value) -> String {
 /// value read by the quiz model, the theme only one of `themes`, a
 /// category without an id given one and one with an id given before left
 /// out. A list (`categories`, `pronunciations`) is the whole list as it is
-/// to be; single entries of the pronunciation list change with
+/// to be, and a value written for one that is no list is left out, so the
+/// list stays; single entries of the pronunciation list change with
 /// `addPronunciations` (an entry replacing the one of its word, else
-/// added at the end) and `removePronunciations` (words). With them, what
+/// added at the end; a second one for a word it gave is left out) and `removePronunciations` (words). With them, what
 /// the quiz model read without (`ReadQuiz::dropped`).
 fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Vec<QuizChange>, Vec<ValidationError>) {
     let mut own = serde_json::to_value(quiz).expect("a quiz serializes");
@@ -1226,10 +1305,19 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
     let mut changes = Vec::new();
     // Each field is read on its own, so one the quiz model cannot read loses no other.
     for (key, value) in patch {
+        let unread_value = || ValidationError::of_quiz(Problem::ValueUnread { path: key.clone() });
+        // A list written as something else (one entry, a text) is left out: the list stays as it is.
+        if ["categories", "pronunciations"].contains(&key.as_str()) && !value.is_array() && !value.is_null() {
+            dropped.push(unread_value());
+            continue;
+        }
         let written = value.clone();
         let mut one = own.clone();
         merge(&mut one, &json!({ key.clone(): value }));
-        let Ok(quiz_core::ReadQuiz { quiz: read, dropped: unread }) = Quiz::read_value(one) else { continue };
+        let Ok(quiz_core::ReadQuiz { quiz: read, dropped: unread }) = Quiz::read_value(one) else {
+            dropped.push(unread_value());
+            continue;
+        };
         // Only what this field lost: the quiz around it reads as it is.
         let known = ["title", "theme", "settings", "sounds", "welcome", "categories", "pronunciations"].contains(&key.as_str());
         dropped.extend(unread.into_iter().filter(|error| error.slide_id.is_none() && known));
@@ -1237,7 +1325,14 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
             "title" => QuizChange::SetTitle { title: read.title },
             "theme" => match read.theme.filter(|theme| themes.contains(theme)) {
                 Some(theme) => QuizChange::SetTheme { theme },
-                None => continue,
+                // A theme the app does not have is said, once, even when another field changes.
+                None => {
+                    let unread = ValidationError::of_quiz(Problem::ThemeUnread);
+                    if !dropped.contains(&unread) {
+                        dropped.push(unread);
+                    }
+                    continue;
+                }
             },
             "settings" => QuizChange::SetSettings { settings: read.settings },
             "sounds" => QuizChange::SetSounds { sounds: read.sounds },
@@ -1281,6 +1376,8 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
                 None => dropped.push(unread()),
             }
         }
+        // The words these entries gave: a second entry for one of them is left out, as in a whole list.
+        let mut given: HashSet<String> = HashSet::new();
         for (index, written) in entries(added).iter().enumerate() {
             let unread = || ValidationError::of_quiz(Problem::ValueUnread { path: format!("addPronunciations.{index}") });
             // An entry that does not read, or longer than an entry may be, is left out and said.
@@ -1289,12 +1386,21 @@ fn quiz_changes(quiz: &Quiz, set: &Map<String, Value>, themes: &[String]) -> (Ve
                 continue;
             };
             entry.word = entry.word.trim().to_owned();
+            let key = Pronunciation::key(&entry.word);
+            if given.contains(&key) {
+                dropped.push(unread());
+                continue;
+            }
             match list.iter().position(|old| same(&old.word, &entry.word)) {
                 Some(at) => list[at] = entry,
                 // A full list takes no more: the rest are said as left out.
-                None if list.len() >= quiz_core::text_limits::MAX_PRONUNCIATIONS => dropped.push(unread()),
+                None if list.len() >= quiz_core::text_limits::MAX_PRONUNCIATIONS => {
+                    dropped.push(unread());
+                    continue;
+                }
                 None => list.push(entry),
             }
+            given.insert(key);
         }
         changes.retain(|change| !matches!(change, QuizChange::SetPronunciations { .. }));
         changes.push(QuizChange::SetPronunciations { pronunciations: list });
@@ -2065,5 +2171,113 @@ mod tests {
             }
             assert_eq!(serde_json::to_value(&changed).unwrap(), case["expected"], "{name}");
         }
+    }
+
+    #[test]
+    fn a_list_of_the_quiz_written_as_no_list_keeps_the_list_and_is_said() {
+        let mut start = quiz();
+        start.pronunciations = (0..30).map(|n| Pronunciation { word: format!("word{n}"), say_as: "x".into() }).collect();
+        start.categories = vec![serde_json::from_value(json!({ "id": "c1", "name": "Zeměpis" })).unwrap()];
+        let unread = |path: &str| ValidationError::of_quiz(Problem::ValueUnread { path: path.into() });
+        for written in [json!({ "word": "Connery", "sayAs": "Koneri" }), json!("Connery: Koneri")] {
+            let done = resolve(&start, &edits(json!([{ "action": "quiz", "set": { "title": "Nový", "pronunciations": written } }])), &[], None, &[], 1);
+            let changed = apply(&start, &done.changes);
+            assert_eq!(changed.pronunciations, start.pronunciations, "the list stays: {written}");
+            assert_eq!(changed.title, "Nový", "the other field is changed");
+            assert_eq!(done.dropped, [unread("pronunciations")], "{written}");
+            // Alone, it changes nothing: left out and said.
+            let alone = resolve(&start, &edits(json!([{ "action": "quiz", "set": { "pronunciations": written } }])), &[], None, &[], 1);
+            assert_eq!((alone.changes.len(), alone.left_out), (0, 1), "{alone:?}");
+            assert_eq!(alone.dropped, [unread("pronunciations")]);
+        }
+        // The categories, the other list, the same.
+        let done = resolve(&start, &edits(json!([{ "action": "quiz", "set": { "title": "Nový", "categories": { "name": "Filmy" } } }])), &[], None, &[], 1);
+        let changed = apply(&start, &done.changes);
+        assert_eq!(changed.categories, start.categories);
+        assert_eq!(done.dropped, [unread("categories")]);
+    }
+
+    #[test]
+    fn an_edit_whose_layout_is_no_list_keeps_the_slides_layout_and_says_so() {
+        let mut start = quiz();
+        start.slides[0] = slide(json!({ "id": "r1", "type": "billboard", "title": "Kolo 1", "text": "", "layout": [
+            { "x": 0, "y": 0, "w": 800, "h": 300, "kind": "part", "part": "title" },
+            { "x": 0, "y": 400, "w": 800, "h": 300, "kind": "text", "text": "Vítejte" },
+        ] }));
+        for written in [json!({ "kind": "text", "text": "Nový", "x": 0, "y": 0, "w": 100, "h": 100 }), json!("text")] {
+            let done = resolve(&start, &edits(json!([{ "action": "edit", "slide": 1, "set": { "title": "Kolo 2", "layout": written } }])), &[], None, &[], 1);
+            let changed = apply(&start, &done.changes);
+            assert_eq!(changed.slides[0].layout, start.slides[0].layout, "the layout stays: {written}");
+            assert!(matches!(&changed.slides[0].content, SlideContent::Billboard { title, .. } if title == "Kolo 2"));
+            assert_eq!(done.dropped, [ValidationError::on_slide("r1", Problem::LayoutItemUnread)], "{written}");
+        }
+        // Null still lays the slide out by its type again.
+        let done = resolve(&start, &edits(json!([{ "action": "edit", "slide": 1, "set": { "layout": null } }])), &[], None, &[], 1);
+        assert_eq!(apply(&start, &done.changes).slides[0].layout, None);
+        assert!(done.dropped.is_empty(), "{done:?}");
+    }
+
+    #[test]
+    fn layout_objects_past_the_most_and_files_a_slide_cannot_have_are_said() {
+        use quiz_core::{MediaIssue, MAX_LAYOUT_ITEMS};
+        let boxes: Vec<Value> = (0..MAX_LAYOUT_ITEMS + 5).map(|n| json!({ "kind": "text", "text": format!("T{n}"), "x": 0, "y": 0, "w": 100, "h": 100 })).collect();
+        let layout = json!([
+            { "x": 0, "y": 0, "w": 300, "h": 300, "kind": "picture", "file": "../../secret.png" },
+            { "x": 0, "y": 0, "w": 300, "h": 300, "kind": "picture", "file": "attachment:9" },
+            { "x": 0, "y": 0, "w": 300, "h": 300, "kind": "picture", "file": "media/mapa.png" },
+        ]);
+        let done = resolved(json!([
+            { "action": "add", "after": 3, "slides": [{ "type": "billboard", "title": "X", "layout": boxes }] },
+            { "action": "edit", "slide": 2, "set": { "layout": layout, "sound": { "file": "https://x.y/a.mp3" } } },
+        ]));
+        let QuizChange::InsertSlides { slides, .. } = &done.changes[0] else { panic!("{done:?}") };
+        assert_eq!(slides[0].layout.as_ref().map(Vec::len), Some(MAX_LAYOUT_ITEMS));
+        let QuizChange::ReplaceSlide { slide } = &done.changes[1] else { panic!("{done:?}") };
+        assert_eq!(slide.layout.as_ref().map(Vec::len), Some(1), "only the picture in the media folder stays");
+        assert_eq!(slide.sound, None);
+        let mut said = done.dropped.clone();
+        said.sort_by_key(ToString::to_string);
+        let missing = |file: &str, issue: MediaIssue| ValidationError::on_slide("q1", Problem::Media { file: file.into(), issue });
+        let mut expected = vec![
+            ValidationError::on_slide("new 1", Problem::TooManyLayoutItems { max: MAX_LAYOUT_ITEMS }),
+            missing("../../secret.png", MediaIssue::NotInMediaFolder),
+            missing("attachment:9", MediaIssue::Missing),
+            missing("https://x.y/a.mp3", MediaIssue::NotInMediaFolder),
+        ];
+        expected.sort_by_key(ToString::to_string);
+        assert_eq!(said, expected);
+    }
+
+    #[test]
+    fn a_second_entry_for_one_word_in_one_change_is_left_out_and_said() {
+        let changes = json!([{ "action": "quiz", "set": { "addPronunciations": [{ "word": "Connery", "sayAs": "Koneri" }, { "word": "connery", "sayAs": "WRONG" }] } }]);
+        let done = resolved(changes);
+        let changed = apply(&quiz(), &done.changes);
+        let words: Vec<_> = changed.pronunciations.iter().map(|entry| (entry.word.as_str(), entry.say_as.as_str())).collect();
+        assert_eq!(words, [("Connery", "Koneri")]);
+        assert_eq!(done.dropped, [ValidationError::of_quiz(Problem::ValueUnread { path: "addPronunciations.1".into() })]);
+    }
+
+    #[test]
+    fn a_theme_the_app_does_not_have_is_said_also_beside_another_field() {
+        let done = resolved(json!([{ "action": "quiz", "set": { "title": "Nový", "theme": "builtin.nosuch" } }]));
+        let changed = apply(&quiz(), &done.changes);
+        assert_eq!((changed.title.as_str(), changed.theme.as_deref()), ("Nový", None));
+        assert_eq!(done.dropped, [ValidationError::of_quiz(Problem::ThemeUnread)]);
+    }
+
+    #[test]
+    fn what_an_added_slide_left_out_is_named_by_the_id_the_changed_quiz_gives_it() {
+        let quiz = quiz();
+        let done = resolved(json!([
+            { "action": "add", "after": 3, "slides": [{ "type": "explanation", "text": "A" }, { "type": "billboard", "title": "X", "style": { "headline": { "size": 999 } } }] },
+        ]));
+        assert_eq!(done.dropped, [ValidationError::on_slide("new 2", Problem::StyleUnread { path: "style.headline".into() })]);
+        let (changed, dropped) = apply_resolved(&quiz, &done);
+        assert_eq!(changed, apply(&quiz, &done.changes));
+        let id = dropped[0].slide_id.clone().expect("on a slide");
+        let named = changed.slides.iter().find(|slide| slide.id == id).expect("the changed quiz has the slide named");
+        assert!(matches!(&named.content, SlideContent::Billboard { title, .. } if title == "X"), "{named:?}");
+        assert_eq!(dropped[0].problem, done.dropped[0].problem);
     }
 }
