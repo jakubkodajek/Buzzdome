@@ -165,6 +165,26 @@ describe("launchCheck", () => {
     expect(item("voice", { voice: { ...ready.voice, level: 0 } })?.state).toBe("ok");
   });
 
+  it("warns that a reading will not be heard while the media player's volume is at zero", () => {
+    const view = { ...ready.view, readAloud: "question" } as const;
+    const found = item("voice", { view, muted: "player", voice: { ...ready.voice, preparing: { state: "ready", total: 4 } } });
+    expect(found).toMatchObject({ state: "warn", text: t("launchVoicePlayerMuted"), fixes: ["mediaTab", "readAloudOff"] });
+    expect(item("voice", { muted: "player" })?.state).toBe("ok");
+  });
+
+  it("calls clips that failed a problem when no system voice reads them instead", () => {
+    const view = { ...ready.view, readAloud: "question" } as const;
+    const failed = { state: "failed", failed: 3, total: 40 } as const;
+    expect(item("voice", { view, voice: { ...ready.voice, preparing: failed } })).toMatchObject({ state: "warn", text: t("launchVoiceFailed", { failed: 3, total: 40 }) });
+    for (const systemVoice of [null, undefined]) {
+      expect(item("voice", { view, voice: { ...ready.voice, preparing: failed, systemVoice } })).toMatchObject({
+        state: "problem",
+        text: t("launchVoiceFailedUnread", { failed: 3, total: 40, language: "Czech" }),
+        fixes: ["readAloudOff"],
+      });
+    }
+  });
+
   it("tells how far the clips are when the show reads, and offers to switch it off", () => {
     const reading = { ...ready.view, readAloud: "question" } as const;
     const voice = (preparing: LaunchFacts["voice"]["preparing"], ...system: [string | null | undefined] | []) =>
