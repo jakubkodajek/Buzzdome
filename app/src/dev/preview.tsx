@@ -744,6 +744,25 @@ const SCENES: Record<string, GameView | null> = {
     buzzes: [{ buzzer: 3, button: "big", state: "answering" }],
     controls: { ...NO_CONTROLS, judge: true, restartQuestion: true },
   }),
+  // A free title and a text box with one long word in a narrow frame: drawn smaller with the word whole, not broken at
+  // full size; a word too long for its box even at the floor (the box at the right) breaks, drawn as large as it fits so.
+  freeLongWord: view({
+    phase: { phase: "billboard" },
+    slideIndex: 0,
+    slide: {
+      ...quiz.slides[0],
+      title: "Nejneobhospodařovávatelnějšími",
+      layout: [
+        { kind: "part", part: "title", x: 660, y: 200, w: 600, h: 300 },
+        { kind: "text", text: "Nejneobhospodařovávatelnějšími", x: 660, y: 600, w: 600, h: 300 },
+        { kind: "text", text: LONG_WORD, x: 1400, y: 200, w: 300, h: 300 },
+      ],
+    } as Quiz["slides"][number],
+  }, "nextSlide"),
+  // Free answers in a narrow frame, one a long word: the answers drawn smaller with it whole.
+  freeLongWordAnswers: view({
+    slide: { ...quiz.slides[1], answers: ["Nejneobhospodařovávatelnějšími", "Ano", "Ne", "Možná"], layout: [{ kind: "part", part: "question", x: 60, y: 160, w: 1080, h: 260 }, { kind: "part", part: "answers", x: 40, y: 440, w: 900, h: 400 }] } as Quiz["slides"][number],
+  }, "startQuestion"),
   // A text box too small for its text: drawn smaller, down to the floor.
   freeSmallBox: view({ phase: { phase: "billboard" }, slideIndex: 0, slide: { ...quiz.slides[0], layout: [{ kind: "text", text: words(400), x: 700, y: 400, w: 500, h: 200 }] } }, "nextSlide"),
 };
