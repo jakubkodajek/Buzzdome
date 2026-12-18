@@ -13,9 +13,11 @@ import { useSoundTools, type SoundTools } from "./useSoundTools";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ ask: vi.fn(), message: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (path: string) => `asset://${path}`, invoke: vi.fn() }));
+/** The measurement each normalize waits for: at once, unless a test holds it. */
+const measuring = vi.hoisted(() => ({ next: () => Promise.resolve({}) }));
 vi.mock("./normalize", async (original) => ({
   ...(await original<typeof import("./normalize")>()),
-  measureSound: () => Promise.resolve({}),
+  measureSound: () => measuring.next(),
   normalizedGain: () => ({ gainDb: -3, status: "changed", message: "normalizeDone" }),
 }));
 
@@ -61,5 +63,29 @@ describe("normalizing one sound", () => {
   it("does not say it is done when the editor no longer takes edits (Studio left, or another quiz opening)", async () => {
     expect(await normalizeWith(false)).toHaveLength(1);
     expect(notices.map((n) => n.tone)).toEqual(["warn"]);
+  });
+
+  it("does not say it is done when the slide's sound changed while it was measured", async () => {
+    let measured: (value: object) => void = () => {};
+    measuring.next = () => new Promise((resolve) => (measured = resolve));
+    const edits: Edit[] = [];
+    function Harness({ quiz }: { quiz: OpenQuiz }) {
+      tools = useSoundTools(quiz, (edit) => {
+        edits.push(edit);
+        return true;
+      });
+      return null;
+    }
+    const render = (quiz: OpenQuiz) => act(() => root.render(createElement(AppProvider, { show, children: createElement(Harness, { quiz }) })));
+    render(open);
+    await act(async () => tools.normalize("s1"));
+    // Another file picked for the slide before the measurement ends.
+    const replaced = setSound(newSlide("question", "s1"), "media/b.mp3");
+    render({ ...open, history: { ...open.history, present: { slides: [replaced] } as unknown as Quiz } });
+    await act(async () => measured({}));
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    measuring.next = () => Promise.resolve({});
+    expect(edits).toHaveLength(0);
+    expect(notices.map((n) => [n.tone, n.text])).toEqual([["warn", "Hlasitost zvuku se nezměnila: zvuk snímku se mezitím změnil. Vyrovnejte ho znovu."]]);
   });
 });

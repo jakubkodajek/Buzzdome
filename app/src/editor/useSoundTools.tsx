@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../app-context";
+import { useLatest } from "../hooks";
 import { sameSpan } from "../audio/clip-player";
 import { MAX_DECODED_MINUTES } from "../audio/decode";
 import { decibels } from "../format";
@@ -37,6 +38,8 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
   const [trimOf, setTrimOf] = useState<{ id: string; media: "sound" | "video" } | null>(null);
   const [loudness, setLoudness] = useState(false);
   const quiz = open?.history.present ?? null;
+  // The quiz as it is when a measurement ends, which may be long after it began.
+  const latestQuiz = useLatest(quiz);
   const slides = quiz?.slides ?? [];
   const trimSlide = trimOf === null ? undefined : slides.find((s) => s.id === trimOf.id);
   // A change made meanwhile (an AI reply, a picked picture that replaces the video) can take the trimmed sound or video away.
@@ -55,10 +58,14 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
     if (!open || !sound) return;
     measureSound(mediaUrl(open.mediaRoot, sound.file), sound).then(
       (measured) => {
+        // Only while the slide still plays the part that was measured: another file or part picked meanwhile is left as it is.
+        const stillMeasured = (s: Slide | undefined) => s?.sound?.file === sound.file && sameSpan(s.sound.part, sound.part);
+        const now = latestQuiz.current;
+        if (now && !stillMeasured(now.slides.find((s) => s.id === id))) return caution(t("normalizeSoundChanged"));
         const change = normalizedGain(sound.gainDb, measured, readLoudnessTarget());
         const { gainDb } = change;
-        // Only while the sound still plays the part that was measured; measured once the editor no longer takes it, nothing changed.
-        const taken = gainDb === null || updateSlide(id, (s) => (s.sound?.file === sound.file && sameSpan(s.sound.part, sound.part) ? setSoundOptions(s, { gainDb }) : s));
+        // Measured once the editor no longer takes it, nothing changed.
+        const taken = gainDb === null || updateSlide(id, (s) => (stillMeasured(s) ? setSoundOptions(s, { gainDb }) : s));
         if (!taken) return caution(t("normalizeNotTaken"));
         // Silent, too short or limited: it did not come out as asked.
         const done = change.status === "changed" || change.status === "atTarget";
