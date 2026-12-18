@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { translator, type StringKey } from "../src/i18n";
-import { STEP_PAUSE_MS } from "../src/step-guard";
+import { FIRST_STEP_PAUSE_MS, STEP_PAUSE_MS } from "../src/step-guard";
 import type { GameView } from "../src/types";
 import { Session, WebDriverError, type ElementRef } from "./webdriver";
 
@@ -368,18 +368,24 @@ export class App {
    * Waits until the Director shows the show's current step, then for the
    * step pause: the guard counts the pause from when the window shows a step
    * (`StepGuard.shown`), which on a busy machine can be well after the
-   * backend took it. Before a step that does not come from the Director's
-   * buttons or keys too, such as a key of the receiver's remote.
+   * backend took it, and holds a show's first step longer
+   * (`FIRST_STEP_PAUSE_MS`, the Director's `data-first-step`). Before a step
+   * that does not come from the Director's buttons or keys too, such as a
+   * key of the receiver's remote.
    */
   async stepPause(): Promise<void> {
     const view = await this.view();
+    let first = false;
     if (view) {
       await waitFor(`the Director to show step ${view.stepNo}`, async () => {
-        const shown = await this.page.execute<string | null>("return document.querySelector('.director')?.dataset.step ?? null;");
-        return shown !== null && Number(shown) >= view.stepNo;
+        const shown = await this.page.execute<{ step: string | null; first: boolean }>(
+          "const director = document.querySelector('.director'); return { step: director?.dataset.step ?? null, first: director?.dataset.firstStep !== undefined };",
+        );
+        first = shown.first;
+        return shown.step !== null && Number(shown.step) >= view.stepNo;
       });
     }
-    await sleep(STEP_PAUSE_MS + 100);
+    await sleep((first ? FIRST_STEP_PAUSE_MS : STEP_PAUSE_MS) + 100);
   }
 
   /**
