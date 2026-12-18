@@ -133,6 +133,31 @@ impl Inner {
         Ok(())
     }
 
+    /// Refuses to install a new version of the app, which ends it, while a
+    /// show runs, a model is put in place or other large disk work runs
+    /// (`DiskWork`): ending the app would cut that work off.
+    fn may_install_update(&self) -> CmdResult<()> {
+        refuse_show(self)?;
+        if self.voice_unpacking > 0 {
+            return Err(AppError::VoiceInstalling);
+        }
+        if self.disk_work > 0 {
+            return Err(AppError::DiskBusy);
+        }
+        Ok(())
+    }
+
+    /// Refuses large disk work (`DiskWork`) or putting a model in place
+    /// (`model_install::Unpacking`) while a show runs or a new version of
+    /// the app is being installed, which ends the app.
+    pub(crate) fn may_begin_disk_work(&self) -> CmdResult<()> {
+        refuse_show(self)?;
+        if self.updating {
+            return Err(AppError::UpdateInstalling);
+        }
+        Ok(())
+    }
+
     /// Whether a command or press given at `at_ms` came before the running
     /// show began, while it started: it was meant for no show or the one
     /// before, and does not reach this one.
@@ -645,10 +670,10 @@ pub(crate) fn refuse_during_show(app: &AppHandle) -> CmdResult<()> {
 pub(crate) struct DiskWork<'a>(&'a AppHandle);
 
 impl<'a> DiskWork<'a> {
-    /// Marks it, unless a show runs.
+    /// Marks it, unless a show runs or an update is being installed.
     pub(crate) fn begin(app: &'a AppHandle) -> CmdResult<DiskWork<'a>> {
         let mut inner = lock_show(app);
-        refuse_show(&inner)?;
+        inner.may_begin_disk_work()?;
         inner.disk_work += 1;
         Ok(DiskWork(app))
     }
@@ -1386,6 +1411,33 @@ mod tests {
         assert_eq!(inner.may_start_show(), Ok(()));
         inner.game = Some(Game::new(Quiz::new("Quiz", Vec::new())));
         assert_eq!(inner.may_start_show(), Err(AppError::ShowRunning));
+    }
+
+    #[test]
+    fn no_update_installs_while_a_show_the_voice_or_disk_work_runs() {
+        let mut inner = Inner::new();
+        assert_eq!(inner.may_install_update(), Ok(()));
+        inner.voice_unpacking = 1;
+        assert_eq!(inner.may_install_update(), Err(AppError::VoiceInstalling));
+        inner.voice_unpacking = 0;
+        // A Save to a USB stick: installing would end the app mid-save.
+        inner.disk_work = 1;
+        assert_eq!(inner.may_install_update(), Err(AppError::DiskBusy));
+        inner.disk_work = 0;
+        assert_eq!(inner.may_install_update(), Ok(()));
+        inner.game = Some(Game::new(Quiz::new("Quiz", Vec::new())));
+        assert_eq!(inner.may_install_update(), Err(AppError::ShowRunning));
+    }
+
+    #[test]
+    fn no_disk_work_or_model_unpacking_begins_while_a_show_runs_or_an_update_installs() {
+        let mut inner = Inner::new();
+        assert_eq!(inner.may_begin_disk_work(), Ok(()));
+        inner.updating = true;
+        assert_eq!(inner.may_begin_disk_work(), Err(AppError::UpdateInstalling));
+        inner.updating = false;
+        inner.game = Some(Game::new(Quiz::new("Quiz", Vec::new())));
+        assert_eq!(inner.may_begin_disk_work(), Err(AppError::ShowRunning));
     }
 
     #[test]
