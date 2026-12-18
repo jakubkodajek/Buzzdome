@@ -2724,6 +2724,42 @@ fn a_clock_left_to_run_out_closes_at_time_up_as_everyone_having_answered() {
     assert_eq!(step(&show.game), QuestionStep::Closed);
 }
 
+/// A question everyone answered whose clock is left to run out, with the
+/// step everyone answering takes, running from 2 000 to 12 000, in a show
+/// begun under `rules_version`.
+fn run_out_and_everyone_answered(rules_version: u32) -> Show {
+    everyone_answered(running(show_setting_under(rules_version, vec![question("q1", AnswerMode::Everyone)], |s| {
+        s.run_clock_out = true;
+        s.all_answered = AllAnswered::Reveal;
+    })))
+}
+
+#[test]
+fn next_and_end_question_in_the_grace_after_time_up_both_take_the_step_everyone_answering_takes() {
+    let auto_reveal = Some(AutoStepView { action: AutoStep::Reveal, in_ms: 3_000, total_ms: 3_000 });
+    for command in [Command::Next, Command::CloseQuestion] {
+        // Ended 100 ms after zero, as time up would end it 150 ms later.
+        let mut show = run_out_and_everyone_answered(RULES_VERSION);
+        show.run(12_100, command.clone()).unwrap();
+        assert_eq!(step(&show.game), QuestionStep::Closed);
+        assert_eq!(show.game.view(12_100).auto_step, auto_reveal, "{command:?}");
+        assert_eq!(show.game.due_command(15_100), Some(Command::Next), "{command:?}");
+        assert_eq!(Game::replay(show.game.quiz().clone(), &show.journal, RULES_VERSION), show.game);
+        // Ended before time up, it waits for the quizmaster either way.
+        let mut show = run_out_and_everyone_answered(RULES_VERSION);
+        show.run(11_900, command.clone()).unwrap();
+        assert_eq!((show.game.view(11_900).auto_step, show.game.due_command(600_000)), (None, None), "{command:?}");
+    }
+
+    // A show begun before rules version 10 waited for Next after Next in the grace.
+    let mut older = run_out_and_everyone_answered(9);
+    older.run(12_100, Command::Next).unwrap();
+    assert_eq!((older.game.view(12_100).auto_step, older.game.due_command(600_000)), (None, None));
+    let mut older = run_out_and_everyone_answered(9);
+    older.run(12_100, Command::CloseQuestion).unwrap();
+    assert_eq!(older.game.view(12_100).auto_step, auto_reveal);
+}
+
 #[test]
 fn a_player_can_change_their_answer_while_the_question_runs_if_the_quiz_lets_them() {
     let mut show = running(show_setting(vec![question("q1", AnswerMode::Everyone)], |s| s.change_answer = true));

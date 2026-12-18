@@ -62,7 +62,11 @@ pub const MAX_BUZZER_ID: BuzzerId = BuzzerId::MAX;
 /// with fewer jokers takes back jokers played on questions not ended
 /// (`Command::TakeQuiz`). A pause in the grace after time up leaves the
 /// clock to close the question (`PRESS_GRACE_MS`).
-pub const RULES_VERSION: u32 = 9;
+/// 10: Next ends a question in the grace after time up as End question and
+/// time up do: with its clock left to run out and nobody left to answer,
+/// as everyone having answered, for the step the quiz's settings then take
+/// (`Game::end_running`).
+pub const RULES_VERSION: u32 = 10;
 
 /// The oldest `RULES_VERSION` whose shows replay today as they were played:
 /// every later change applies only to shows begun under it
@@ -1581,11 +1585,7 @@ impl Game {
                 _ => Err(GameError::NotNow),
             },
             Command::CloseQuestion => match &self.phase {
-                Phase::Question(QuestionStep::Running { clock }) => {
-                    // A clock left to run out with nobody left to answer (`closes_as_answered`).
-                    let answered = clock.expired(now) && self.quiz.settings.run_clock_out && self.nobody_left_to_answer();
-                    Ok(if answered { self.close_answered(now) } else { self.close_question(now) })
-                }
+                Phase::Question(QuestionStep::Running { .. }) => Ok(self.end_running(now)),
                 _ => Err(GameError::NotNow),
             },
             Command::RestartQuestion => {
@@ -1898,6 +1898,18 @@ impl Game {
         self.close_question(now)
     }
 
+    /// Ends the running question at `now`, by time up or by the
+    /// quizmaster's hand (`CloseQuestion`, and from rules version 10 Next):
+    /// once its time is up, a clock left to run out with nobody left to
+    /// answer closes it as everyone having answered (`close_answered`),
+    /// so one ended in the grace after time up (`PRESS_GRACE_MS`) takes the
+    /// step time up would; else as the quizmaster's, which waits for Next.
+    fn end_running(&mut self, now: u64) -> Vec<Effect> {
+        let expired = self.clock().is_some_and(|clock| clock.expired(now));
+        let answered = expired && self.quiz.settings.run_clock_out && self.nobody_left_to_answer();
+        if answered { self.close_answered(now) } else { self.close_question(now) }
+    }
+
     /// Whether a step the show would now begin to take by itself waits for
     /// the quizmaster's Next instead: from rules version 9 while the
     /// leaderboard is on the projector, as opening it holds a step already
@@ -2090,7 +2102,9 @@ impl Game {
                 Ok(if held { vec![self.lights_now()] } else { vec![] })
             }
             NextStep::StartQuestion => Ok(self.start_clock(now)),
-            NextStep::EndQuestion => Ok(self.close_question(now)),
+            // Before rules version 10 Next ended it as the quizmaster's, also in the grace after time up.
+            NextStep::EndQuestion if self.rules_version < 10 => Ok(self.close_question(now)),
+            NextStep::EndQuestion => Ok(self.end_running(now)),
             NextStep::ShowAnswer => {
                 self.reveal(None, now);
                 // Dark after a fastest-finger question nobody won, also
