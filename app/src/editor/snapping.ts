@@ -123,11 +123,11 @@ export function resizeFrame(
     const least = Math.max(MIN_FRAME_SIDE / start.w, MIN_FRAME_SIDE / start.h);
     // Below `limit`: from a top that stays, as high as reaches it; round a middle that stays, twice its way to it.
     const room = limit === null || north ? null : south ? limit - top : 2 * (limit - (start.y + start.h / 2));
-    // From a right or bottom side that stays, no wider or higher than the stage (`clampFrame` would cut it from that side);
-    // with `whole`, within the stage from the sides that stay.
+    // From a right or bottom side, or round a middle, that stays, no wider or higher than the stage (`clampFrame` would
+    // cut it from one side); with `whole`, within the stage from the sides that stay.
     const middle = { x: start.x + start.w / 2, y: start.y + start.h / 2 };
-    const across = whole ? (west ? right : east ? STAGE_WIDTH - left : 2 * Math.min(middle.x, STAGE_WIDTH - middle.x)) : west ? STAGE_WIDTH : Infinity;
-    const down = whole ? (north ? bottom : south ? STAGE_HEIGHT - top : 2 * Math.min(middle.y, STAGE_HEIGHT - middle.y)) : north ? STAGE_HEIGHT : Infinity;
+    const across = whole ? (west ? right : east ? STAGE_WIDTH - left : 2 * Math.min(middle.x, STAGE_WIDTH - middle.x)) : east ? Infinity : STAGE_WIDTH;
+    const down = whole ? (north ? bottom : south ? STAGE_HEIGHT - top : 2 * Math.min(middle.y, STAGE_HEIGHT - middle.y)) : south ? Infinity : STAGE_HEIGHT;
     const most = Math.min(room === null ? Infinity : room / start.h, across / start.w, down / start.h);
     const scale = Math.max(Math.min(change, most), least);
     const w = start.w * scale;
