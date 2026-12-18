@@ -1070,8 +1070,8 @@ fn export_row(slide: &Slide, categories: &[Category], language: QuizLanguage, fi
             set(Field::Penalty, unless(question.penalty.into(), 0));
             set(Field::ReadAs, question.read_as.clone());
         }
-        SlideContent::Billboard { title, text } if text.is_empty() => kind(Kind::Section, title.clone()),
-        SlideContent::Billboard { title, text } => kind(Kind::Section, format!("{title}\n{text}")),
+        SlideContent::Billboard { title, text } if text.is_empty() => kind(Kind::Section, one_line(title)),
+        SlideContent::Billboard { title, text } => kind(Kind::Section, format!("{}\n{text}", one_line(title))),
         SlideContent::EndOfRound { title } => kind(Kind::EndOfRound, title.clone()),
         SlideContent::Explanation { text } => kind(Kind::Explanation, text.clone()),
         SlideContent::Final { title } => kind(Kind::Results, title.clone()),
@@ -1101,6 +1101,17 @@ fn export_row(slide: &Slide, categories: &[Category], language: QuizLanguage, fi
         }
     }
     row
+}
+
+/// A section's title for its cell, whose first line is the title and the
+/// rest the text (`billboard`): a title on several lines is written on one,
+/// its lines joined by spaces, so none of it comes back as the text.
+fn one_line(title: &str) -> String {
+    if title.contains(['\n', '\r']) {
+        title.lines().map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>().join(" ")
+    } else {
+        title.to_string()
+    }
 }
 
 /// The settings shared by sounds and videos that differ from `default`'s.
@@ -1776,6 +1787,22 @@ mod tests {
         let back = question(slides(&imported)[0]);
         assert_eq!(back.answers.len(), 2);
         assert_eq!(back.answers[correct(back)[0]], "Right");
+    }
+
+    #[test]
+    fn a_section_title_on_several_lines_exports_on_one_so_it_comes_back_as_the_title() {
+        let section = |title: &str, text: &str| SlideContent::Billboard { title: title.into(), text: text.into() };
+        let quiz = Quiz::new("Quiz", vec![
+            Slide::new("a", section("Kolo 1\nHistorie", "Body\nmore")),
+            Slide::new("b", section("Kolo 2\r\n\nZeměpis ", "")),
+            Slide::new("c", section("", "Only text")),
+        ]);
+        let rows = export_table(&quiz, QuizLanguage::En, |reference| Some(reference.to_string()));
+        assert_eq!(cell(&rows, 1, Field::Text), "Kolo 1 Historie\nBody\nmore");
+        assert_eq!(cell(&rows, 2, Field::Text), "Kolo 2 Zeměpis");
+        let imported = import_tables(&[Table { name: String::new(), first_row: 1, rows, ..Table::default() }], &[], 3).unwrap();
+        let back: Vec<&SlideContent> = imported.slides.iter().map(|(_, slide)| &slide.content).collect();
+        assert_eq!(back, [&section("Kolo 1 Historie", "Body\nmore"), &section("Kolo 2 Zeměpis", ""), &section("", "Only text")]);
     }
 
     #[test]
