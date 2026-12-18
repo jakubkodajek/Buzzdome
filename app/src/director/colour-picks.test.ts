@@ -73,6 +73,25 @@ describe("light colour picks", () => {
     expect(server.sets[1]).toEqual({ ...DEFAULTS, wrong: "#aa00ff" });
   });
 
+  it("puts a light back to its old colour picked before the screen shows the change", async () => {
+    const server = backend();
+    const picks = createColourPicks(server.send);
+    // Both picked from the set on screen, where wrong is still red.
+    const first = picks.pick(DEFAULTS, "wrong", "#aa00ff");
+    const back = picks.pick(DEFAULTS, "wrong", "#ff0000");
+    await server.answer();
+    await server.answer();
+    await Promise.all([first, back]);
+    expect(server.sets).toEqual([{ ...DEFAULTS, wrong: "#aa00ff" }, DEFAULTS]);
+  });
+
+  it("sends nothing for the colour a light already has", async () => {
+    const server = backend();
+    const picks = createColourPicks(server.send);
+    await picks.pick(DEFAULTS, "wrong", "#FF0000");
+    expect(server.sets).toEqual([]);
+  });
+
   it("starts from the set on screen again after a reset", async () => {
     const server = backend();
     const picks = createColourPicks(server.send);

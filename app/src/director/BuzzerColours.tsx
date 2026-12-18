@@ -61,7 +61,6 @@ export function BuzzerColours({ info, reload }: { info: ReceiverInfo; reload: ()
       ),
     );
   const choose = (light: Light, colour: Rgb) => {
-    if (sameColor(colour, info.colours[light])) return;
     picks
       .pick(info.colours, light, colour)
       .then(

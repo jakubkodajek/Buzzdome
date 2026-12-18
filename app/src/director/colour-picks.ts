@@ -2,13 +2,15 @@
 // A pick sent as the set on screen would carry the colours from before a pick
 // still on its way, and put them back.
 
+import { sameColor } from "../theme/color";
 import type { Light, LightColours, Rgb } from "../types";
 
 export interface ColourPicks {
   /**
    * Sends `colour` for `light` once the picks before it are answered, on
    * top of the last one the backend took; `shown` is the set on screen,
-   * used until a pick is taken. Rejects as the backend does.
+   * used until a pick is taken. Sends nothing when the light already has
+   * `colour` there. Rejects as the backend does.
    */
   pick(shown: LightColours, light: Light, colour: Rgb): Promise<void>;
   /**
@@ -31,7 +33,9 @@ export function createColourPicks(send: (colours: LightColours) => Promise<void>
   return {
     pick: (shown, light, colour) =>
       queue(async () => {
-        const colours = { ...(taken ?? shown), [light]: colour };
+        const base = taken ?? shown;
+        if (sameColor(base[light], colour)) return;
+        const colours = { ...base, [light]: colour };
         await send(colours);
         taken = colours;
       }),

@@ -69,4 +69,19 @@ describe("buzzer colours", () => {
       { ...colours, wrong: "#aa00ff", correct: "#00ffff" },
     ]);
   });
+
+  it("puts a light back to its old colour picked before the window loaded the first pick back", async () => {
+    let answerFirst = () => {};
+    vi.mocked(api.receiverSetColours)
+      .mockReset()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (answerFirst = resolve)))
+      .mockImplementationOnce(() => Promise.resolve());
+    await act(async () => root.render(createElement(AppProvider, { show: () => undefined, children: createElement(BuzzerColours, { info, reload: () => undefined }) })));
+    // Wrong to purple, then straight back to red, which the screen still shows.
+    await pick(6, "Fialová");
+    await pick(6, "Červená");
+    await act(async () => answerFirst());
+    const sent = vi.mocked(api.receiverSetColours).mock.calls.map(([set]) => set);
+    expect(sent).toEqual([{ ...colours, wrong: "#aa00ff" }, colours]);
+  });
 });
