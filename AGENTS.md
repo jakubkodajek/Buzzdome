@@ -151,8 +151,9 @@ before calling a change done.
 - English for all code, comments, commit messages, docs and identifiers.
 - Installed apps update themselves from GitHub releases of this repository, so
   only a release reaches them. To release: raise `version` in
-  `app/src-tauri/tauri.conf.json`, merge to main, wait for `check` and
-  `windows-tests`, then push an annotated tag of that commit,
+  `app/src-tauri/tauri.conf.json`, merge to main, wait for `check`,
+  `windows-tests`, `e2e / linux` and `e2e / windows`, then push an
+  annotated tag of that commit,
   `git tag -a v<version> -m "<notes in Czech>" -m "[en]" -m "<notes in English>" origin/main && git push origin v<version>`,
   and Jakub approves the run (Review deployments, environment `release`).
   The tag's message is what the quizmaster reads before updating, in the
