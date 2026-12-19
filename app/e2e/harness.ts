@@ -467,13 +467,17 @@ export class App {
    * quizmaster would, except those whose text or title holds the words of
    * one of `skip`. After each click the Director must still
    * render, log no error and the backend must still answer. Gives what was
-   * clicked, by label.
+   * clicked, by label. Fails when nothing shown matches `scope`: a scope
+   * that no longer matches (a class renamed) would otherwise pass without a
+   * click. A scope that is there may hold no button to press.
    */
   async clickEverything(scope: string, skip: (StringKey | { text: string })[] = []): Promise<string[]> {
     const skipped = skip.map((label) => (typeof label === "string" ? t(label) : label.text));
     const clicked = new Set<string>();
     // A button drawn anew while the driver lists or reads it (the Receiver tab's list of buzzers heard).
     const redrawn = (error: unknown) => error instanceof WebDriverError && error.error === "stale element reference";
+    // A scope may hold no button (a tab with only a hint), but it must be there.
+    await waitFor(`the scope ${scope} of the button crawl`, async () => (await this.count(scope)) > 0);
     for (let round = 0; round < 300; round++) {
       let target: { element: ElementRef; label: string } | null = null;
       // A button this round could not read, which the next round lists again.
