@@ -229,8 +229,10 @@ draws slides without a show.
   it happening twice. A command behind a burst of quick writes is only
   waited for. The show thread takes the show state through
   `show_thread::lock`: time spent waiting for a start or resume that holds
-  the state on a worker thread does not count toward `STUCK_AFTER`, and
-  its own work is watched from the moment it has the state. The step being saved is made once the write finishes, which
+  the state on a worker thread does not count toward `STUCK_AFTER`; such
+  a wait counts as stuck only after 9 s (`STUCK_WAITING_AFTER`), so a
+  journal write that hangs during a start or resume is still told, and
+  the thread's own work is watched from the moment it has the state. The step being saved is made once the write finishes, which
   the banner says, so it is not given twice. Presses, from the buzzers,
   keys and on-screen buzzers alike, are never given up: they wait in the
   queue and count by their time once the write finishes.

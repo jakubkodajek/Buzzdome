@@ -37,6 +37,11 @@ const RETRY_DUE_AFTER: Duration = Duration::from_secs(1);
 /// and the commands waiting for it are given up. A journal write takes
 /// milliseconds; one to a disk that does not answer may never finish.
 pub const STUCK_AFTER: Duration = Duration::from_secs(3);
+/// How long the thread may wait for the show state a start or resume holds
+/// on another thread (`Watch::waiting`) before it counts as stuck: that
+/// reads and writes files, which takes longer than one write, but a journal
+/// write that hangs there is told as any other.
+const STUCK_WAITING_AFTER: Duration = Duration::from_secs(STUCK_AFTER.as_secs() * 3);
 /// How often the watchdog, and a command waiting for the thread, look
 /// whether it is stuck.
 const WATCH_EVERY: Duration = Duration::from_millis(500);
@@ -209,8 +214,8 @@ impl<T> Handed<T> {
 /// Takes the show state on the show thread. Starting or resuming a show
 /// holds it on another thread while it reads and writes files, which can
 /// take seconds on a slow disk: the thread waits for that without counting
-/// as stuck (`Watch::waiting`), and its own work is watched from the moment
-/// it has the state.
+/// as stuck until `STUCK_WAITING_AFTER` (`Watch::waiting`), and its own work
+/// is watched from the moment it has the state.
 pub(crate) fn lock(app: &AppHandle) -> MutexGuard<'_, Inner> {
     match app.try_state::<Watch>() {
         Some(watch) => watch.waiting(|| lock_show(app)),
@@ -243,6 +248,8 @@ type Notify = dyn Fn(&Option<AppError>) + Send + Sync;
 struct Watched {
     /// Since when the thread is on what it is doing, if anything.
     busy_since: Option<Instant>,
+    /// Since when that work waits for what another thread holds (`Watch::waiting`).
+    waiting_since: Option<Instant>,
     /// What the Director was last told about saving the show.
     told: Option<AppError>,
 }
@@ -261,17 +268,26 @@ impl Watch {
     }
 
     /// Runs `wait`, a wait for what another thread holds, inside `busy`
-    /// work without counting it: the work counts again from its end.
+    /// work, counted as stuck only after `STUCK_WAITING_AFTER`: the work
+    /// counts again from its end.
     fn waiting<T>(&self, wait: impl FnOnce() -> T) -> T {
-        let was_busy = self.watched.lock().unwrap().busy_since.take().is_some();
+        let was_busy = {
+            let mut watched = self.watched.lock().unwrap();
+            let was_busy = watched.busy_since.take().is_some();
+            watched.waiting_since = was_busy.then(Instant::now);
+            was_busy
+        };
         let done = wait();
+        let mut watched = self.watched.lock().unwrap();
+        watched.waiting_since = None;
         if was_busy {
-            self.watched.lock().unwrap().busy_since = Some(Instant::now());
+            watched.busy_since = Some(Instant::now());
         }
         done
     }
 
-    /// Whether one thing has held the thread up for `STUCK_AFTER` by `now`.
+    /// Whether one thing has held the thread up for `STUCK_AFTER` by `now`,
+    /// or a wait for the show state for `STUCK_WAITING_AFTER`.
     fn stuck(&self, now: Instant) -> bool {
         self.watched.lock().unwrap().stuck(now)
     }
@@ -294,7 +310,8 @@ impl Watch {
 
 impl Watched {
     fn stuck(&self, now: Instant) -> bool {
-        self.busy_since.is_some_and(|since| now.saturating_duration_since(since) >= STUCK_AFTER)
+        let held = |since: Option<Instant>, limit: Duration| since.is_some_and(|since| now.saturating_duration_since(since) >= limit);
+        held(self.busy_since, STUCK_AFTER) || held(self.waiting_since, STUCK_WAITING_AFTER)
     }
 
     fn tell(&mut self, problem: Option<AppError>, notify: &Notify) {
@@ -551,6 +568,24 @@ mod tests {
         // Outside the thread's work, waiting marks nothing busy.
         watch.waiting(|| ());
         assert!(!watch.stuck(Instant::now() + STUCK_AFTER * 10));
+    }
+
+    #[test]
+    fn a_start_or_resume_that_holds_the_show_state_far_longer_than_a_write_counts_as_stuck() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let watch = Watch::new({
+            let told = told.clone();
+            move |problem: &Option<AppError>| told.lock().unwrap().push(problem.clone())
+        });
+        watch.busy(|| {
+            // Its journal write hangs: the Director is told, and queued commands are given up.
+            watch.waiting(|| {
+                assert!(watch.stuck(Instant::now() + STUCK_AFTER * 4));
+                watch.tell_if_stuck(Instant::now() + STUCK_AFTER * 4);
+            });
+            assert!(!watch.stuck(Instant::now() + STUCK_AFTER / 2), "the thread's own work counts from when it has the state");
+        });
+        assert_eq!(*told.lock().unwrap(), [Some(AppError::SaveHangs)]);
     }
 
     #[test]
