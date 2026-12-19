@@ -181,7 +181,15 @@ describe("Studio", () => {
   test.skipIf(process.platform !== "linux")("a spreadsheet imported through the picker adds its questions after the selected slide, and the show plays them", async () => {
     const sheet = join(data, "otazky.csv");
     writeFileSync(sheet, "Question;Answer 1;Answer 2;Points\r\nHlavní město Francie?;[Paříž];Lyon;10\r\nKolik je 2 + 2?;3;[4];5\r\n");
-    const before = await slideCount();
+    // A slide that is not the last one is selected, so an import that only appends shows.
+    await addQuestion("Kdo napsal Babičku?");
+    await addQuestion("Kolik nohou má pavouk?");
+    await app.page.click(await app.$(".thumbnails > ol:not(.fixed-items) > li.thumbnail:first-child"));
+    await waitFor("the first slide selected", async () => (await app.count(".thumbnails > ol:not(.fixed-items) > li.thumbnail:first-child.selected")) === 1);
+    const slidesBefore = draft()?.slides ?? [];
+    const before = slidesBefore.length;
+    expect(await slideCount()).toBe(before);
+    expect(before).toBeGreaterThanOrEqual(2);
     await app.press("ribbonFile");
     await app.press("backstageImport");
     await app.press("importFromSheet");
@@ -196,6 +204,9 @@ describe("Studio", () => {
     });
     expect(imported.france).toMatchObject({ points: 10 });
     expect(imported.sum).toMatchObject({ points: 5 });
+    // In the sheet's order right after the selected slide; the slides after it follow them.
+    const ids = (draft()?.slides ?? []).map((s) => s.id);
+    expect(ids).toEqual([slidesBefore[0].id, imported.france.id, imported.sum.id, ...slidesBefore.slice(1).map((s) => s.id)]);
 
     // The show plays the quiz with them.
     if ((await app.count(".backstage")) > 0) await app.page.click(await app.$(".backstage-back"));
