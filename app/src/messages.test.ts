@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { translator } from "./i18n";
 import type { AiConnected, Assistant, ConnectChange } from "./types";
-import { aiConnectionText, awaitsAnswer, errorNotice, errorText, importIssueText, placesText, problemText, protocolText, receiverProblemText, settingsLostNotice, thrownText } from "./messages";
+import { aiConnectionText, awaitsAnswer, connectedHearing, errorNotice, errorText, importIssueText, placesText, problemText, protocolText, receiverProblemText, settingsLostNotice, thrownText } from "./messages";
 
 const cs = translator("cs");
 const en = translator("en");
@@ -154,6 +154,14 @@ describe("receiver texts", () => {
     expect(awaitsAnswer({ type: "enjoy303s", answered: false })).toBe(true);
     expect(awaitsAnswer({ type: "enjoy303s", answered: true })).toBe(false);
     expect(awaitsAnswer({ type: "rawOnly" })).toBe(false);
+  });
+
+  it("tells a connected receiver that hears the buzzers from one still set up and one that reads no button", () => {
+    expect(connectedHearing({ type: "enjoy303s", answered: false })).toBe("awaiting");
+    expect(connectedHearing({ type: "enjoy303s", answered: true })).toBe("hears");
+    expect(connectedHearing({ type: "learned", buttons: 5 })).toBe("hears");
+    expect(connectedHearing({ type: "learned", buttons: 0 })).toBe("noButtons");
+    expect(connectedHearing({ type: "rawOnly" })).toBe("noButtons");
   });
 
   it("says where a file that was not read went, or that it was left alone, with why apart", () => {

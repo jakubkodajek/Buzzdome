@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../app-context";
 import { useLatest, useLightsStatus, useReceiverInfo } from "../hooks";
 import type { StringKey, Translate } from "../i18n";
-import { awaitsAnswer, outputErrorText, readsButtons, receiverStatusText } from "../messages";
+import { connectedHearing, outputErrorText, receiverStatusText } from "../messages";
 import type { LightsStatus, ReceiverInfo, ReceiverStatus } from "../types";
 
 /** A part of the hardware the status bar names, with the tab that shows and puts it right. */
@@ -22,8 +22,11 @@ export interface HardwareChip {
 
 /** Whether the receiver hears the buzzers now: connected, answering, and through a protocol that reads their buttons. */
 export function receiverReady(info: ReceiverInfo | null): boolean {
-  return info?.status?.kind === "connected" && !awaitsAnswer(info.status.protocol) && readsButtons(info.status.protocol);
+  return info?.status?.kind === "connected" && connectedHearing(info.status.protocol) === "hears";
 }
+
+/** The status line's look of a connected receiver by what it hears. */
+const CONNECTED_LOOK = { awaiting: "searching", noButtons: "warn", hears: "connected" } as const;
 
 /**
  * The look of the Receiver tab's status line: green only while the receiver
@@ -33,8 +36,7 @@ export function receiverReady(info: ReceiverInfo | null): boolean {
 export function receiverLook(status: ReceiverStatus | null): "connected" | "warn" | "searching" | "error" | "off" {
   switch (status?.kind) {
     case "connected":
-      if (awaitsAnswer(status.protocol)) return "searching";
-      return readsButtons(status.protocol) ? "connected" : "warn";
+      return CONNECTED_LOOK[connectedHearing(status.protocol)];
     case "looking":
     case "searching":
       return "searching";
@@ -59,8 +61,14 @@ export function receiverChip(t: Translate, info: ReceiverInfo | null, wasReady: 
   const chip = (label: StringKey, more?: StringKey): HardwareChip => ({ tab: "receiver", tone: "warn", label, detail: more ? `${text}. ${t(more)}` : text });
   switch (status.kind) {
     case "connected":
-      if (awaitsAnswer(status.protocol)) return chip("receiverChipNotReady");
-      return readsButtons(status.protocol) ? null : chip("receiverChipNoButtons", "receiverNoButtons");
+      switch (connectedHearing(status.protocol)) {
+        case "awaiting":
+          return chip("receiverChipNotReady");
+        case "noButtons":
+          return chip("receiverChipNoButtons", "receiverNoButtons");
+        default:
+          return null;
+      }
     case "error":
       return chip("receiverChipFailed");
     case "looking":

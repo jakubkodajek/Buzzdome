@@ -528,6 +528,17 @@ export function readsButtons(protocol: ProtocolKind): boolean {
   return protocol.type !== "learned" || protocol.buttons > 0;
 }
 
+/**
+ * What a connected receiver hears through `protocol`, the one call the
+ * status line, the status bar and the check before a show decide by:
+ * still waiting for its set-up's answer, no button (a device chosen by
+ * mistake, say), or the buzzers.
+ */
+export function connectedHearing(protocol: ProtocolKind): "awaiting" | "noButtons" | "hears" {
+  if (awaitsAnswer(protocol)) return "awaiting";
+  return readsButtons(protocol) ? "hears" : "noButtons";
+}
+
 
 const IMPORT_ISSUE_KEYS: Record<ImportIssue["code"], StringKey> = {
   noQuestionColumn: "importNoQuestionColumn",
