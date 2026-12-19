@@ -180,6 +180,10 @@ draws slides without a show.
   (`Voice::installing`) are taken before the show state, never under it:
   installing an update or the voice model marks the show state
   (`updating`, `voice_unpacking`) so that no show begins meanwhile.
+  Installing an update is refused with `diskBusy` or `voiceInstalling`
+  while disk work or a model unpack runs, both before the download and
+  again before installing, and disk work and model unpacking are refused
+  with `updateInstalling` while an update installs.
   The themes folder's locks (`.lock`, held by an AI app's server while it
   puts a design in place, and `.show`, the app's hold while a show runs)
   are files other processes take too, so they are never waited on under
@@ -213,7 +217,10 @@ draws slides without a show.
   (`saveHangs`), and a command the thread has not begun is given up
   (`showBusy`) and never made, so the quizmaster can give it again without
   it happening twice. A command behind a burst of quick writes is only
-  waited for. The step being saved is made once the write finishes, which
+  waited for. The show thread takes the show state through
+  `show_thread::lock`: time spent waiting for a start or resume that holds
+  the state on a worker thread does not count toward `STUCK_AFTER`, and
+  its own work is watched from the moment it has the state. The step being saved is made once the write finishes, which
   the banner says, so it is not given twice. Presses, from the buzzers,
   keys and on-screen buzzers alike, are never given up: they wait in the
   queue and count by their time once the write finishes.
@@ -1943,9 +1950,24 @@ disk writes. `execute_at`
 applies the command to a copy of the game, appends it to the journal
 (fsync'd file), swaps the new state in, sends light effects to the driver,
 and only then emits the new state to the windows. If the journal write
-fails, the press is rejected and the screen does not change. A new show's
+fails, the press is rejected and the screen does not change. Only a step
+that begins a fastest-finger round (into FastestFinger or Buzzed from a
+mode that takes no buzzes) or begins answers (into Answers) gives the
+buzzers its mode before the journal write, and a failed write puts that
+mode back; every other step gives the buzzers its mode only once it is
+written. A failed write out of a round must not make the receiver end and
+restart the round, which resets `round_from_ms` and drops every later
+buzz as stale. A new show's
 session folder, and the journal's entry in it, are synced to disk when the
-show starts, so a power cut cannot lose the journal itself. Commands from
+show starts, so a power cut cannot lose the journal itself. Its
+`journal.jsonl` is created and synced before its `quiz.json`, so a session
+folder with `quiz.json` but no journal lost it, and resuming it is refused
+(`showNotRead`) instead of resuming an empty show from the lobby. Every
+2 s the show thread checks that the journal's path still names the open
+file (the same device and inode on Unix; on Windows only that the name is
+still there); if not, the Director shows `showNotSaved` (the show's journal
+was deleted) until the show ends. The show runs on so its results can
+still be exported, but nothing is saved any more. Commands from
 the windows (`dispatch`: keyboard and on-screen buzzers, the quizmaster's
 buttons) are timed the same way: the time is read before the press or
 command joins the show queue (`show_thread::press`, `show_thread::run`),
@@ -2533,7 +2555,9 @@ change what a replay does.
 Sends a frame every 25 ms (the output's `frame_every`), as fixtures expect
 a steady signal. An output that fails is dropped and opened again a second
 later; the status (`off`, `connected`, `lost` with why) goes to the Director
-as the `lights-status` event. A frame's status and universe are shared
+as the `lights-status` event. An output shows as connected only once its
+first frame was sent, since an Art-Net or sACN socket opens with no
+network at all. A frame's status and universe are shared
 before it is sent, so the preview never lags what fixtures show. Messages
 to OSC and MIDI go out on the same thread as they arrive; each target opens
 and retries on its own. Nothing on the thread looks up a name: network
@@ -2648,6 +2672,14 @@ unverified on the hardware, so the Director calls it experimental:
 4. On close, three frames of the setup's dark look, which the lights
    thread sends before it lets the output go (`dark_frames_at_release`).
    The plug-in warms up with frames of zeros.
+
+The release runs on the app's `RunEvent::Exit` (Quit, the Director
+window closed, the app menu) and before an update installs, waiting at
+most 200 ms, and is undone (`Lights::reopen`) if the install fails. Only
+an output that asks for dark frames at release (this one) sends them; the
+others keep their last frame (Jakub's decision of 2026-12-18). While the
+output is let go, the Lights tab shows it as off; it shows as connected
+again once it has been reopened and has sent a frame.
 
 On Windows, libusb opens only a device bound to a driver it supports, such
 as WinUSB (libusb wiki, Windows, <https://github.com/libusb/libusb/wiki/Windows>);
