@@ -1,6 +1,7 @@
 // Evening out the loudness of a quiz's sounds (SN-9): the target the
 // quizmaster chose, and measuring the part of a sound that plays.
 
+import { sameSpan } from "../audio/clip-player";
 import { decodeAudioFile, SoundTooLong } from "../audio/decode";
 import { LOUDNESS_TARGETS, normalization, type Loudness, type LoudnessStatus, type LoudnessTarget, type Normalization } from "../audio/loudness";
 import { measureParts } from "../audio/measure";
@@ -24,6 +25,11 @@ export function writeLoudnessTarget(target: LoudnessTarget): void {
 export async function measureSound(url: string, sound: Pick<SoundClip, "part">): Promise<Loudness> {
   const [loudness] = await measureParts(await decodeAudioFile(url), [sound.part]);
   return loudness;
+}
+
+/** Whether `sound` still plays the file and part `measured` was measured on: a gain worked out for another one does not fit it. */
+export function playsMeasured(sound: Pick<SoundClip, "file" | "part"> | null | undefined, measured: Pick<SoundClip, "file" | "part">): boolean {
+  return sound?.file === measured.file && sameSpan(sound.part, measured.part);
 }
 
 /** Why a sound was not measured: its file could not be read, or is too long to read whole. */

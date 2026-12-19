@@ -66,10 +66,11 @@ export function useBackendEvent<E extends keyof BackendEvents>(event: E, handler
 }
 
 /**
- * Loads a value once on mount and again whenever the returned `reload` is
- * called. A load that finishes after a newer one started is dropped.
+ * A value loaded whenever the returned `reload` is called, `initial` until
+ * then. A load that finishes after a newer one started, or after unmount,
+ * is dropped.
  */
-function useLoadedValue<T>(load: () => Promise<T>, initial: T): [T, () => void] {
+function useLoader<T>(load: () => Promise<T>, initial: T): [T, () => void] {
   const [value, setValue] = useState<T>(initial);
   const generation = useRef(0);
   const latestLoad = useLatest(load);
@@ -82,19 +83,30 @@ function useLoadedValue<T>(load: () => Promise<T>, initial: T): [T, () => void] 
       })
       .catch((e) => console.error(e));
   }, [latestLoad]);
-  useEffect(() => {
-    reload();
-    return () => {
+  useEffect(
+    () => () => {
       generation.current += 1;
-    };
-  }, [reload]);
+    },
+    [],
+  );
   return [value, reload];
 }
 
-/** `useLoadedValue`, loading again on every `refreshOn` event. */
+/** `useLoader`, loading once on mount too. */
+function useLoadedValue<T>(load: () => Promise<T>, initial: T): [T, () => void] {
+  const [value, reload] = useLoader(load, initial);
+  useEffect(reload, [reload]);
+  return [value, reload];
+}
+
+/**
+ * `useLoader`, loading again on every `refreshOn` event. The first load
+ * waits until the event is listened to, as `usePushedValue` does, so a
+ * change made while the window registers for it is not missed.
+ */
 function useBackendValue<T>(load: () => Promise<T>, initial: T, refreshOn: keyof BackendEvents): T {
-  const [value, reload] = useLoadedValue(load, initial);
-  useBackendEvent(refreshOn, reload);
+  const [value, reload] = useLoader(load, initial);
+  useBackendEvent(refreshOn, reload, reload);
   return value;
 }
 
