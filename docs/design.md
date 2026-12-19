@@ -2404,11 +2404,14 @@ section 3).
    for WKWebView. When a test fails, each window's screenshot and text go up
    as the `e2e-output` artifact.
 
-A newer push to a branch cancels that branch's running checks; main checks
-every merge.
+A newer push to a branch cancels that branch's running checks. On main a
+running Build is kept, but a merge made while another merge's Build waits
+cancels the waiting one, and `release.yml` refuses to tag that commit until
+it is re-run ("Re-run all jobs" on its cancelled run).
 
-`.github/workflows/nightly.yml` runs every night that main has a new commit
-(and always on "Run workflow"):
+`.github/workflows/nightly.yml` runs every scheduled night until a night's
+soak has passed on main's head (no time window, as GitHub starts scheduled
+runs hours late), and always on "Run workflow":
 30 000 random shows with up to 50 buzzers (`crates/show-sim`), 10 000 crash
 drills through the real journal (`app/src-tauri/src/crash_drill.rs`), both in
 release and from seeds no earlier night used, and the E2E suite five times on Linux and once on Windows.
@@ -2422,6 +2425,9 @@ and published as GitHub releases of this repository by
 `.github/workflows/release.yml`, merging
 `tauri.release.conf.json` so the bundler signs the updater files with the
 release key.
+Its prepare job refuses a tag unless `check`, `windows-tests`,
+`e2e / linux` and `e2e / windows` passed on its commit; a flaky E2E run
+is re-run before tagging, and installers still do not wait for E2E.
 Its build job waits for Jakub's approval (the `release` environment's
 required reviewer), since the workflow file comes from the tagged commit. It runs no action from another repository, and publishes only
 updates that verify against the public key in the built commit for the
