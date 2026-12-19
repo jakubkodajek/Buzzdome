@@ -44,7 +44,8 @@ jobs:
           # A question GitHub does not answer runs the night: minutes are cheaper than a missed soak.
           passed=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs" -f check_name=soak -X GET \
             --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length') || passed=0
-          if [ "$passed" = 0 ]; then
+          # An empty or unexpected answer runs the night too.
+          if ! [ "${passed:-0}" -gt 0 ] 2>/dev/null; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "A night's soak has passed on main's head $GITHUB_SHA already; skipping the night."
