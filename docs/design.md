@@ -197,7 +197,10 @@ draws slides without a show.
   `receiver.json` changes one at a time (`SettingsChange`, whose lock is
   never taken under the show state), so two quick clicks cannot lose either
   change; and every atomic write has a temporary file of its own
-  (`quiz_file::write_atomic`). The editor's commands that open, save or
+  (`quiz_file::write_atomic`): `.{name}.{pid}-{n}.saving`, or for a name
+  over 120 bytes `.{first 80 bytes}~{16 hex of its SHA-256}.{pid}-{n}.saving`,
+  so a name up to the 255-byte limit saves; the cleanup of stale twins
+  knows both. The editor's commands that open, save or
   copy large files, or read a sheet, are refused during a show, and so are
   the media library's copies; while one runs it marks the show state
   (`DiskWork`, `disk_work`), so no show begins until it is done (`diskBusy`).
@@ -453,11 +456,18 @@ so a wrong value reads as missing (the theme's look) instead of refusing
 the quiz. A font name cannot hold quotes, so the UI can put it in a style
 sheet as it is.
 
+A `quiz.json` whose `schemaVersion` is missing, 0, fractional, negative
+or not a number is refused as a syntax error before any migration
+(`Quiz::read_value`): migrating it as version 1 would empty every
+question's right answers.
+
 Reading a quiz (`Quiz::read_json`) also says what it left out
 (`ReadQuiz::dropped`): a `theme` that is no theme id (`ThemeUnread`; the
 quiz then has the default look), style values that did not read
 (`SlideStyle::left_out`, by comparing the file's `style` with the style
-read) and what a slide's type cannot play (`drop_unplayable`), each as the
+read; a text box's by its path, `layout.N.style.key`, also when another
+object of the same layout did not read, objects being matched by their
+place in the file) and what a slide's type cannot play (`drop_unplayable`), each as the
 `Problem` it would be. Opening a file in the editor writes the draft
 without them and marks it unsaved; `draft.json` keeps the list until the
 draft is saved, and File › Info shows it, so a save never removes
@@ -741,7 +751,13 @@ table view toggle. It edits a quiz; it never touches a running show.
   next to the CSV (`place_file`, shared with media imports: the same name
   with the same bytes is reused, another gets a number) and writes the file
   atomically, skipping a media reference that would leave the quiz
-  (`SheetExport.refused`). `quiz-file` holds the extensions
+  (`SheetExport.refused`). Export and the sheet template copy only the
+  media the sheet's cells name (each slide's picture, sound, video and
+  background; `quiz_core::exported_media`); the welcome screen's, the quiz
+  sounds', the categories' and free-layout media are neither copied nor
+  reported missing. A section title with line breaks is exported on one
+  line, its lines joined by spaces, as a section cell's first line is its
+  title. `quiz-file` holds the extensions
   (`SHEET_EXTENSIONS`, `CSV_EXTENSION`); `sheet.ts` holds the separator per
   language and the sample sheet.
 - **Test run.** F5 (from the start) and Shift+F5 (from the selected slide)
