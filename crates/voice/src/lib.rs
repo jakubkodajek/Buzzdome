@@ -243,6 +243,11 @@ impl Line {
         let mut right: Vec<usize> = self.right.iter().copied().filter(|i| *i < answers.len()).collect();
         right.sort_unstable();
         right.dedup();
+        // Right places none of which is an answer: no answer is said as the
+        // right one (an empty list would say them all).
+        if self.correct && !self.right.is_empty() && right.is_empty() {
+            answers.clear();
+        }
         Line {
             title: cleaned(&self.title),
             question: cleaned(&self.question),
@@ -488,6 +493,12 @@ mod tests {
     fn a_checked_line_keeps_only_right_places_among_its_answers() {
         let checked = right_of("Kde?", &["Brno", "Praha", "", ""], &[7, 1, 1, 3]).checked();
         assert_eq!((checked.answers.len(), checked.right.as_slice()), (2, [1].as_slice()));
+    }
+
+    #[test]
+    fn a_right_answer_line_whose_right_places_all_fall_off_its_answers_says_none_of_them() {
+        let checked = right_of("Kde?", &["Praha", "Brno", ""], &[2]).checked();
+        assert!(checked.parts().is_empty(), "{:?}", words(&checked.parts()));
     }
 
     #[test]
