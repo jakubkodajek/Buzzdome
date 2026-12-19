@@ -1498,10 +1498,12 @@ its text, and the answers); `crates/voice` decides how it is said
   "měřítko"/"scale"); otherwise it is a time ("Koncert 20:15 300
   diváků"). Right after "kolik", a capital unit that is also a word ("V",
   and "A" for amperes, which is read as a unit only there) is the unit at
-  the end (with nothing, "?" or "!" after it) or before a lowercase word that is not a joining word ("Kolik V
-  má zásuvka?", "Kolik A teče?"); before a capitalised word or a joining
-  word it stays as written ("Kolik V Praze", "Kolik A a B?"), and so it does
-  before other punctuation ("Kolik A. Dvořák", "Kolik A, B a C?"). The
+  the end or before a lowercase word that is not a joining word ("Kolik V
+  má zásuvka?", "Kolik V.", "Kolik A teče?"); before a capitalised word or a joining
+  word it stays as written ("Kolik V Praze", "Kolik A a B?"). "A" is at
+  the end only with nothing, "?" or "!" after it: before other
+  punctuation it is a letter ("Kolik A. Dvořák", "Kolik A, B a C?"),
+  while "V" stays the unit ("Kolik V, když …", "Kolik V: 230, nebo 400?"). The
   rule cannot tell a verb from another lowercase word, so "Kolik A
   dostal Petr?" says amperes and "Kolik V roce?" volts (a quiz that
   means a grade or the preposition writes `readAs`). A

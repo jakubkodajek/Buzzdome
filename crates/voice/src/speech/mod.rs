@@ -2428,8 +2428,8 @@ impl Reader {
     }
 
     /// `unit_at`; `asked` right after "kolik", where a capital unit that is also a
-    /// word ("V", "A") is the unit before a verb or at the end, with nothing,
-    /// "?" or "!" after it ("Kolik V má zásuvka?", "Kolik A?"), but the word before a name or a joining word
+    /// word ("V", "A") is the unit before a verb or at the end ("Kolik V má
+    /// zásuvka?", "Kolik V.", "Kolik A?"; "A" with nothing, "?" or "!" after it), but the word before a name or a joining word
     /// ("Kolik V Praze žije lidí?", "Kolik A a B").
     fn unit_found(&self, i: usize, asked: bool) -> Option<(&'static Unit, usize)> {
         let start = if matches!(self.at(i), Some(' ' | '\u{a0}' | '\u{202f}')) { i + 1 } else { i };
@@ -2461,9 +2461,10 @@ impl Reader {
                     let a_verb = next_word(rest).is_none_or(|word| {
                         word.starts_with(char::is_lowercase) && !["a", "i", "nebo", "či", "ani", "jako", "až"].contains(&word.as_str())
                     });
-                    // "Kolik A?" ends with the unit, but "Kolik A. Dvořák", "Kolik A, B a C?" go on.
+                    // "Kolik A?" ends with the unit, but "Kolik A. Dvořák", "Kolik A, B a C?" go on
+                    // with a letter; "V" is the unit before any mark ("Kolik V, když …", "Kolik V.").
                     let at_end = rest.iter().find(|c| !is_space(**c)).is_none_or(|c| matches!(c, '?' | '!'));
-                    let goes_on = capital && next_word(rest).is_none() && !at_end;
+                    let goes_on = capital && unit.symbol == "A" && next_word(rest).is_none() && !at_end;
                     ambiguous && (next_word(rest).is_some() || goes_on) && !(capital && a_verb && !goes_on)
                 };
             (written && alone && !a_word).then_some((unit, end))
