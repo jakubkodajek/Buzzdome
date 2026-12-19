@@ -44,8 +44,10 @@ pub struct EditorLock(Mutex<Unwritten>);
 /// file is written, so `draft.json` names the source, its stamp and its
 /// unsaved flag as they were before the save. This one is the draft's
 /// until a write works, which every editor command tries again
-/// (`Unwritten::pointer`). In memory only: after a restart the draft is as
-/// `draft.json` says, which at worst asks once too often and loses nothing.
+/// (`Unwritten::pointer`). In memory only, and the quizmaster is not told:
+/// after a restart the draft is as `draft.json` says. After a Save that
+/// asks once too often; after a Save As it names the file saved from, not
+/// the one saved to, so the next Save writes over that file without asking.
 #[derive(Default)]
 pub struct Unwritten(Option<Pointer>);
 

@@ -626,8 +626,9 @@ table view toggle. It edits a quiz; it never touches a running show.
   `draft.json` cannot be written after a save has written the quiz file,
   the save still succeeds: the saved pointer stays in memory under the
   editor lock (`editor::Unwritten`) and every editor command tries to
-  write it again; after a restart the draft is as `draft.json` says
-  (asks once too often, loses nothing). An edit made meanwhile is still
+  write it again; after a restart the draft is as `draft.json` says: after
+  a Save it asks once too often, but after a Save As it names the file
+  saved from, so the next Save writes over that file without asking. An edit made meanwhile is still
   written to the draft's `quiz.json` when the stored `draft.json` already
   says unsaved; otherwise the edit is refused. The quizmaster is not
   warned about the unwritten pointer (it is only logged). The
