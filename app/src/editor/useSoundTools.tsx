@@ -8,7 +8,7 @@ import type { Slide } from "../types";
 import type { OpenQuiz } from "./editor-state";
 import type { Edit } from "./history";
 import { LoudnessDialog } from "./LoudnessDialog";
-import { LOUDNESS_STATUS_KEYS, measureSound, normalizedGain, playsMeasured, readLoudnessTarget, unreadSound } from "./normalize";
+import { gainsStillMeasured, LOUDNESS_STATUS_KEYS, measureSound, normalizedGain, playsMeasured, readLoudnessTarget, unreadSound } from "./normalize";
 import { setSoundOptions, setVideoOptions } from "./slides";
 import { TrimDialog } from "./TrimDialog";
 import { VideoTrimDialog } from "./VideoTrimDialog";
@@ -107,13 +107,17 @@ export function useSoundTools(open: OpenQuiz | null, edit: (edit: Edit, mergeKey
           mediaRoot={open.mediaRoot}
           onApply={(gains) => {
             // Only where the slide still plays the file and part measured, as for one sound.
-            const edits: Edit[] = [...gains].map(([id, { gainDb, sound }]) => ({
+            const { kept, changed } = gainsStillMeasured(latestQuiz.current?.slides ?? [], gains);
+            const edits: Edit[] = kept.map(([id, { gainDb, sound }]) => ({
               type: "updateSlide",
               id,
               update: (s: Slide) => (playsMeasured(s.sound, sound) ? setSoundOptions(s, { gainDb }) : s),
             }));
-            edit({ type: "batch", edits });
-            notify(t("loudnessApplied", { n: gains.size }));
+            if (edits.length > 0) {
+              edit({ type: "batch", edits });
+              notify(t("loudnessApplied", { n: edits.length }));
+            }
+            if (changed > 0) caution(t("loudnessSomeChanged", { n: changed }));
           }}
           onClose={() => setLoudness(false)}
         />

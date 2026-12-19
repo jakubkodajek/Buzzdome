@@ -421,7 +421,8 @@ draws slides without a show.
     was taken on: a slide given another sound or part while the window is
     open (an AI reply) counts as measured again only once the new one is
     measured, a removed slide no longer counts, and Apply sets a gain only
-    where the slide still plays the file and part measured.
+    where the slide still plays the file and part measured; its note
+    counts only those, and a caution counts the ones left as they were.
 - **Background video.** `StageBackground` (`slide-media.tsx`) plays it with
   its options. Sync
   with quiz reads `GameView.onHold` from the core (a player answering, the

@@ -32,6 +32,19 @@ export function playsMeasured(sound: Pick<SoundClip, "file" | "part"> | null | u
   return sound?.file === measured.file && sameSpan(sound.part, measured.part);
 }
 
+/**
+ * Of `gains` worked out per slide id, those whose slide in `slides` still
+ * plays what was measured (`playsMeasured`), and how many slides changed
+ * or went meanwhile, which are left as they are.
+ */
+export function gainsStillMeasured<T extends { sound: Pick<SoundClip, "file" | "part"> }>(
+  slides: readonly { id: string; sound: Pick<SoundClip, "file" | "part"> | null }[],
+  gains: ReadonlyMap<string, T>,
+): { kept: [string, T][]; changed: number } {
+  const kept = [...gains].filter(([id, { sound }]) => playsMeasured(slides.find((s) => s.id === id)?.sound, sound));
+  return { kept, changed: gains.size - kept.length };
+}
+
 /** Why a sound was not measured: its file could not be read, or is too long to read whole. */
 export type UnreadSound = "failed" | "tooLong";
 
