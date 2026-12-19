@@ -43,7 +43,7 @@ jobs:
           # A night's jobs are check runs of the commit it ran on (GITHUB_SHA, main's head when it started).
           # A question GitHub does not answer runs the night: minutes are cheaper than a missed soak.
           passed=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs" -f check_name=soak -X GET \
-            --jq '[.check_runs[] | select(.conclusion == "success")] | length') || passed=0
+            --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length') || passed=0
           if [ "$passed" = 0 ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else

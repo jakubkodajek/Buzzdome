@@ -87,7 +87,7 @@ jobs:
           fi
           for check in check windows-tests "e2e / linux" "e2e / windows"; do
             passed=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs" -f check_name="$check" -X GET \
-              --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+              --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length')
             if [ "$passed" = 0 ]; then
               echo "::error::The check \"$check\" has not passed on $GITHUB_SHA. Once it has, re-run this workflow."
               exit 1
