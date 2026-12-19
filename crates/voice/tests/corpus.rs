@@ -608,17 +608,26 @@ const READINGS: &[(QuizLanguage, &str, &str)] = &[
     (Cs, "Měřítko 1:10\u{a0}000.", "Měřítko jedna:deset tisíc."),
     (En, "Scale 1:25,000.", "Scale one:twenty-five thousand."),
     (Cs, "V 12:30 100 lidí.", "V dvanáct třicet sto lidí."),
+    (Cs, "Koncert 20:15 300 diváků.", "Koncert dvacet patnáct tři sta diváků."),
     // A phone number after a "+" keeps its groups apart, and the "+" is said, at the start too.
     (Cs, "Telefon +420 123 456 789.", "Telefon plus čtyři sta dvacet sto dvacet tři čtyři sta padesát šest sedm set osmdesát devět."),
     (Cs, "+420 777 123 456", "plus čtyři sta dvacet sedm set sedmdesát sedm sto dvacet tři čtyři sta padesát šest"),
     (Cs, "Zisk +1 250 000 Kč.", "Zisk plus milion dvě stě padesát tisíc korun."),
     (Cs, "Zisk +250 000 Kč.", "Zisk plus dvě stě padesát tisíc korun."),
+    (Cs, "Zisk +25 300 000 Kč.", "Zisk plus dvacet pět milionů tři sta tisíc korun."),
+    (Cs, "Rozdíl +10 500 000 bodů.", "Rozdíl plus deset milionů pět set tisíc bodů."),
+    (Cs, "Zisk +12 345 678 Kč.", "Zisk plus dvanáct milionů tři sta čtyřicet pět tisíc šest set sedmdesát osm korun."),
+    (Cs, "+1 212 555 0100", "plus jedna dvě stě dvanáct pět set padesát pět nula jedna nula nula"),
     // "V. o. s.", a company form, is no ordinal.
     (Cs, "Firma XY, V. o. s.", "Firma XY, vé o. s."),
     (Cs, "V. ročník", "pátý ročník"),
     // A unit asked after "kolik" whatever follows it.
     (Cs, "Kolik V má zásuvka?", "Kolik voltů má zásuvka?"),
     (Cs, "Kolik V?", "Kolik voltů?"),
+    (Cs, "Kolik A teče?", "Kolik ampérů teče?"),
+    // ... but before a name a capital "V" is the preposition, and before "a" or "nebo" a letter.
+    (Cs, "Kolik V Praze žije lidí?", "Kolik V Praze žije lidí?"),
+    (Cs, "Kolik A a B?", "Kolik á a bé?"),
     // A version's group too long for a number is said digit by digit.
     (Cs, "Verze 1.99999999999999999999", concat!("Verze jedna tečka", " devět devět devět devět devět devět devět devět devět devět", " devět devět devět devět devět devět devět devět devět devět")),
     (En, "Version 1.99999999999999999999", concat!("Version one point", " nine nine nine nine nine nine nine nine nine nine", " nine nine nine nine nine nine nine nine nine nine")),

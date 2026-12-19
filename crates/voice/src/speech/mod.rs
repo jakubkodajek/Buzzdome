@@ -300,6 +300,10 @@ const UNITS: &[Unit] = &[
 /// after it ("za 5 s." but "v roce 1989 s Václavem").
 const AMBIGUOUS_UNITS: &[&str] = &["s", "V", "ha", "mi"];
 
+/// Units read only when asked for after "kolik" ("Kolik A teče?"): after a
+/// number a capital "A" more often names a class or a group ("5 A").
+const ASKED_UNITS: &[Unit] = &[unit("A", M, ["ampér", "ampéry", "ampérů", "ampéru"], ["ampere", "amperes"])];
+
 /// Units that count other units: "5 mil. Kč".
 const SCALES: &[&str] = &["tis.", "mil.", "mld."];
 
@@ -2170,12 +2174,17 @@ impl Reader {
                     (whole, end) = (start_whole.clone(), start_end);
                 }
             }
-            // "+420 123 456 789": a phone number's groups stay apart after a "+", each read on its
-            // own; an amount with a sign stays one ("+1 250 000 Kč", "+250 000 Kč").
+            // "+420 123 456 789", "+1 212 555 0100": a phone number's groups stay apart after a
+            // "+", each read on its own; an amount with a sign stays one, told by what follows
+            // it, a unit or a counted noun ("+12 345 678 Kč", "+10 500 000 bodů"), or by its
+            // round last group ("+25 300 000").
             if self.is_czech() && spaced_groups > 0 {
-                let round = whole[start_whole.len()..].chars().all(|c| c == '0');
+                let thousands = whole.ends_with("000");
+                let words = next_words(&self.chars[end..], 2);
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                let measured = self.unit_at(end).is_some() || counted::names_a_noun(5, &words);
                 let apart = match self.after_plus(i) {
-                    Some(true) => start_whole.len() >= 2 && spaced_groups >= 2 && !round,
+                    Some(true) => spaced_groups >= 2 && !thousands && !measured,
                     Some(false) => true,
                     None => false,
                 };
@@ -2388,10 +2397,13 @@ impl Reader {
     }
 
     /// `unit_at`; `asked` right after "kolik", where a capital unit that is also a
-    /// word ("V") is the unit whatever follows ("Kolik V má zásuvka?").
+    /// word ("V", "A") is the unit before a verb or at the end ("Kolik V má
+    /// zásuvka?", "Kolik A?"), but the word before a name or a joining word
+    /// ("Kolik V Praze žije lidí?", "Kolik A a B").
     fn unit_found(&self, i: usize, asked: bool) -> Option<(&'static Unit, usize)> {
         let start = if matches!(self.at(i), Some(' ' | '\u{a0}' | '\u{202f}')) { i + 1 } else { i };
-        UNITS.iter().find_map(|unit| {
+        let asked_units = if asked { ASKED_UNITS } else { &[] };
+        UNITS.iter().chain(asked_units).find_map(|unit| {
             let end = start + unit.symbol.chars().count();
             let written = self.chars.get(start..end)?.iter().copied().eq(unit.symbol.chars());
             let alone = !unit.symbol.ends_with(char::is_alphabetic) || self.at(end).is_none_or(|c| !c.is_alphanumeric());
@@ -2413,7 +2425,12 @@ impl Reader {
                 || if unit.symbol == "s" {
                     !self.seconds(i, rest)
                 } else {
-                    AMBIGUOUS_UNITS.contains(&unit.symbol) && next_word(rest).is_some() && !(asked && unit.symbol.starts_with(char::is_uppercase))
+                    let capital = asked && unit.symbol.starts_with(char::is_uppercase);
+                    let ambiguous = AMBIGUOUS_UNITS.contains(&unit.symbol) || asked_units.iter().any(|asked| asked.symbol == unit.symbol);
+                    let a_verb = next_word(rest).is_none_or(|word| {
+                        word.starts_with(char::is_lowercase) && !["a", "i", "nebo", "či", "ani", "jako", "až"].contains(&word.as_str())
+                    });
+                    ambiguous && next_word(rest).is_some() && !(capital && a_verb)
                 };
             (written && alone && !a_word).then_some((unit, end))
         })
@@ -3088,11 +3105,13 @@ impl Reader {
         if minutes.len() != 2 || self.at(minutes_end).is_some_and(|c| c.is_alphanumeric()) {
             return None;
         }
-        // "1:50 000", "1:25,000": a ratio's thousands group follows, as on a map's scale; but
-        // "v 12:30 100 lidí" after a word of time is a time.
+        // "1:50 000", "1:25,000", "měřítko 2:50 000": a map's scale, one to a thousands group or
+        // after a word for a scale, is a ratio; but "v 12:30 100 lidí", "Koncert 20:15 300
+        // diváků" are a time and a count.
         let group = if self.is_czech() { [' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() } else { [',', ' ', '\u{a0}', '\u{202f}', '\u{2009}'].as_slice() };
         let thousands = self.at(minutes_end).is_some_and(|c| group.contains(&c)) && self.digits(minutes_end + 1).0.len() == 3;
-        if thousands && !before.as_deref().is_some_and(|word| time_words.contains(&word)) {
+        let scale = before.as_deref().is_some_and(|word| ["měřítko", "měřítka", "měřítku", "měřítkem", "scale"].contains(&word));
+        if thousands && separator == ':' && (hours == "1" || scale) && !before.as_deref().is_some_and(|word| time_words.contains(&word)) {
             return None;
         }
         // "won by 0.01 s", "grew by 3.25%", "at 2.50 m": a decimal, not a time.
