@@ -746,8 +746,11 @@ table view toggle. It edits a quiz; it never touches a running show.
   stage, so the side across from the handle stays; the clock's bar is
   also kept on the stage, and frame edges are rounded, not sizes
   (`snapping.ts`, `resizeFrame`). With Shift, a side handle scales an
-  object round the middle of the other axis, and that axis is kept no
-  larger than the stage. A drag is let go, as with Escape, when the slide
+  object round the middle of the other axis, and any handle keeps the
+  object no larger than the stage, except a question's answers above
+  the bar's band, which a handle moving the right edge grows until
+  their bottom reaches the band, wider than the stage if it must (then
+  cut to the stage's width). A drag is let go, as with Escape, when the slide
   shown changes or one of its layout objects is moved, removed or
   reordered under it (Delete, Undo, PageDown, an AI reply), and its
   release then moves nothing. A change to an object's look or text, such
