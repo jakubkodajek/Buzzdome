@@ -480,7 +480,10 @@ before version 5 takes a fastest-finger buzz from any button and lets a
 player who joins during the question play in it at once, one begun before version 6 asks a question
 it goes back to again, one begun before version 7 waits for Next to
 start a question's clock, and one begun before version 8 takes no buzz
-while one is judged instead of queuing them. Version 3 also
+while one is judged instead of queuing them. One begun before version 10
+closes a question Next ends in the grace after time up as the
+quizmaster's, plays no joker on an interim ranking, and lets a player be
+added with a name another player has. Version 3 also
 changed what is not kept so (ties, accents in names), so a show begun
 before it, or under a newer app's rules, resumes with a warning that its
 scores may differ (`RulesChanged`); from version 3 on
@@ -905,6 +908,9 @@ packages users will install are read the same way.
   so the player's name is the only record; `GameView.teams` (`TeamView`)
   derives the pairs. `PairTeam` gives a buzzer a name and takes it from any
   other player; renaming a player in the table pairs or unpairs the same way.
+  From rules version 10 `AddPlayer` also takes a name another player has
+  (`Game::take_name_from_others`), so a name is on one buzzer at most;
+  show-sim checks this after every command.
 - **Director.** `TeamList.tsx` sits beside the players table: buzzers
   without a team, the team names with their buzzers, and adding, pasting or
   loading names (typed or pasted: `team-names.ts`, one per line; a file:
@@ -1023,7 +1029,9 @@ packages users will install are read the same way.
   `asking`); from rules version 7, whose questions start as they are
   shown, also the next question's on the slide before it (the lobby, a
   billboard announcing it, an explanation, an end of round, or the
-  answer of the question before; `Game::joker_slide`), so a joker always covers all or nothing of what the question
+  answer of the question before; `Game::joker_slide`), and from rules
+  version 10 on an interim final ranking once it is shown in full (its
+  last step, where Next leaves it), so a joker always covers all or nothing of what the question
   gives. `credit` doubles the points, gain or penalty, and the player's
   mark keeps the doubled amount, so `RestartQuestion` takes back what was
   given and the joker stays on the question asked again. Entering a slide
@@ -1942,7 +1950,12 @@ grace covers presses the receiver thread has read but not yet passed on.
 Later presses are refused. A question the quizmaster ends (or a switch
 closes) in that grace ends timed out, as by time up, and gives the
 time's-up cue too (`Game::close_question`): sound, stage-light flash and
-the OSC/MIDI cue, once whichever way it closes. Each round, the thread reads the clock once,
+the OSC/MIDI cue, once whichever way it closes. With a clock left to run
+out (`run_clock_out`) and nobody left to answer, a question ended in that
+grace closes as everyone having answered (`Game::end_running`,
+`close_answered`) and takes the step time up would; from rules version 10
+Next ends it this way too, as End question always did, where before Next
+closed it as the quizmaster's, which waits. Each round, the thread reads the clock once,
 handles the events received up to then and ticks at that moment; events
 that come in meanwhile wait for the next round, so a burst of presses never
 holds the clock or time up back.
@@ -2371,7 +2384,7 @@ them.
 | Results: what each question gave whom, joker, penalty for no answer, a question asked again, rounds, hand adjustments, reset; Results tab, CSV export and the print style | `cargo test` (`game_flow`, `quiz-file` sheet; show-sim checks that marks and adjustments add up to every score after every command), `npm test` (`results`), E2E (Results tab, CSV export through the picker), the print style in headless Chromium against the preview | pass; the print dialog itself on Windows and macOS **not tested** |
 | Loudness measurement | `npm test`: a full-scale 997 Hz sine in one channel measures -3.01 LUFS as BS.1770-4 states; gating, channel sum, part, peak limit | pass |
 | Trim and Normalize volume windows, video trim window, background video menu and options, slide video (intro pause, Play video, speed, volume, part, holding with the show, blur and mosaic, replay) | headless Chromium against the preview with generated test media (a song and a test-pattern video, not in the repo) | pass |
-| Game rules under random shows: refused commands change nothing, controls match what the game accepts, scores add up, results only after close, places as the game ranks them (shared on a tie, 1, 1, 3), replay from the journal gives the same game; 1 to 50 buzzers, random quizzes of every slide kind | `crates/show-sim` (`cargo test -p show-sim`: 40 shows on every push; 30 000 and a 3000-step evening nightly); 30 000 shows locally | pass |
+| Game rules under random shows: refused commands change nothing, controls match what the game accepts, scores add up, results only after close, places as the game ranks them (shared on a tie, 1, 1, 3), a name on one buzzer from rules version 10, replay from the journal gives the same game; 1 to 50 buzzers, random quizzes of every slide kind | `crates/show-sim` (`cargo test -p show-sim`: 40 shows on every push; 30 000 and a 3000-step evening nightly); 30 000 shows locally | pass |
 | Crash and resume through the real journal, incl. a torn, zeroed or garbage last line, with the random shows' rule checks after every step | `crash_drill.rs` (40 per push, 10 000 nightly) | pass |
 | The real app end to end: show, crash and resume, every Director and editor button, file picker | `app/e2e` on Linux (WebKitGTK) and Windows (WebView2, no file picker), Linux on every push and five times nightly, Windows on main and once nightly | Linux pass; Windows see the PR's checks |
 | Media through the asset protocol, autoplay of video and sound | needs the installed app on each OS | **not tested** |
