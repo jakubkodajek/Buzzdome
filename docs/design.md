@@ -1488,7 +1488,10 @@ its text, and the answers); `crates/voice` decides how it is said
   and "A" for amperes, which is read as a unit only there) is the unit at
   the end or before a lowercase word that is not a joining word ("Kolik V
   má zásuvka?", "Kolik A teče?"); before a capitalised word or a joining
-  word it stays as written ("Kolik V Praze", "Kolik A a B?"). A
+  word it stays as written ("Kolik V Praze", "Kolik A a B?"). The
+  rule cannot tell a verb from another lowercase word, so "Kolik A
+  dostal Petr?" says amperes and "Kolik V roce?" volts (a quiz that
+  means a grade or the preposition writes `readAs`). A
   one-letter Roman numeral among Roman numeral answers reads as they do
   ("Jiří V" beside "Karel IV"). "V. o. s." is no ordinal. A version group
   too long for a number is said digit by digit.
