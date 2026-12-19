@@ -595,7 +595,15 @@ table view toggle. It edits a quiz; it never touches a running show.
   an operation is told to the backend at once (`editor_pending`, no lock),
   so `UnkeptEdits` and closing the app count it as unsaved until a write
   with that number or a higher one arrives. `draft.json` is marked unsaved
-  before the edited `quiz.json` is written and saved only after it. The
+  before the edited `quiz.json` is written and saved only after it. If
+  `draft.json` cannot be written after a save has written the quiz file,
+  the save still succeeds: the saved pointer stays in memory under the
+  editor lock (`editor::Unwritten`) and every editor command tries to
+  write it again; after a restart the draft is as `draft.json` says
+  (asks once too often, loses nothing). An edit made meanwhile is still
+  written to the draft's `quiz.json` when the stored `draft.json` already
+  says unsaved; otherwise the edit is refused. The quizmaster is not
+  warned about the unwritten pointer (it is only logged). The
   slide clipboard and a copied property value belong to their draft, so
   a slide never brings a media name into another quiz. A test run holds
   the draft folder it plays from: switching drafts keeps it.
@@ -1501,6 +1509,14 @@ its text, and the answers); `crates/voice` decides how it is said
   language, voice, speed, the parts' words and pauses), so an edited question gets a new clip and an
   old one is never played for it; the file is written beside its name and
   renamed. The app's asset scope (one for every window) includes the folder.
+  Serving a clip marks it used (its modified time, at most once a day).
+  Clips are pruned once per app run (on the Director's first
+  `voice_model` call, or the first rendering `voice_clip`): `.partial`
+  files older than an hour, clips unused for 8 weeks, then the least
+  recently used clips beyond 1 GiB; a deleted clip is rendered again when
+  asked for. Pruning is not `DiskWork`: it never refuses a show, and it
+  stops deleting as soon as a show begins (`refuse_during_show` before
+  each delete).
 - **Show.** Once a show with reading on is loaded, the Director renders
   the clip of each line it will read not kept yet (`showLines`: the
   questions, their right answers and the info slides, as switched), one
