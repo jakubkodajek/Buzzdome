@@ -93,8 +93,16 @@ const CZECH_QUEENS: &[&str] = &[
 /// +420 777 123 456"); after any other word they are one signed amount
 /// ("Rozdíl je +1 234 567").
 const CZECH_PHONE_WORDS: &[&str] = &[
-    "tel", "telefon", "telefonu", "telefonem", "mobil", "mobilu", "mobilem", "fax", "faxu", "číslo", "čísla", "čísle", "číslem", "volejte", "zavolejte", "volat", "zavolat", "kontakt",
+    "tel", "telefon", "telefonu", "telefonem", "mobil", "mobilu", "mobilem", "fax", "faxu", "faxem", "volejte", "zavolejte", "volat", "zavolat", "kontakt",
 ];
+
+/// Words for a number, lowercased, which name a phone number only after a
+/// phone word or one of `CZECH_PHONE_KINDS` ("telefonní číslo", "Tel. č.");
+/// alone they name any number ("Číslo +1 234 567 je velké").
+const CZECH_NUMBER_WORDS: &[&str] = &["číslo", "čísla", "čísle", "číslem", "č"];
+
+/// Words that make a number a phone's: "telefonní číslo +420 …".
+const CZECH_PHONE_KINDS: &[&str] = &["telefonní", "telefonního", "telefonním", "mobilní", "mobilního", "mobilním", "faxové", "faxového", "kontaktní", "kontaktního", "kontaktním"];
 
 /// Czech words after which a Roman numeral is a number: "Epizoda IV" is
 /// "epizoda čtyři".
@@ -2131,19 +2139,48 @@ impl Reader {
     }
 
     /// Whether the "+" before the number at `i` can begin a phone number:
-    /// with no word before it ("+420 …", "(+420 …)") or after a phone word
-    /// ("Tel.:+420 …", "Volejte „+420 …“"), past spaces and punctuation.
+    /// with no word before it ("+420 …", "(+420 …)"), after a phone word
+    /// past spaces and punctuation ("Tel.:+420 …", "Volejte „+420 …“",
+    /// "Telefonní číslo +420 …").
     fn phone_before(&self, i: usize) -> bool {
         let Some(plus) = self.chars[..i].iter().rposition(|c| !is_space(*c)) else {
             return true;
         };
-        let end = self.chars[..plus].iter().rposition(|c| c.is_alphanumeric()).map_or(0, |at| at + 1);
-        if end == 0 {
+        self.phone_at_plus(plus)
+    }
+
+    /// `phone_before` for the "+" at `plus`.
+    fn phone_at_plus(&self, plus: usize) -> bool {
+        match self.word_back(plus) {
+            None => true,
+            Some((word, _)) if word.is_empty() => false,
+            Some(_) => self.names_phone(plus),
+        }
+    }
+
+    /// The word, lowercased, that ends last before `at` past spaces and
+    /// punctuation, and where it starts; an empty word for a digit there,
+    /// none for nothing.
+    fn word_back(&self, at: usize) -> Option<(String, usize)> {
+        let end = self.chars[..at].iter().rposition(|c| c.is_alphanumeric())? + 1;
+        let start = self.chars[..end].iter().rposition(|c| !c.is_alphabetic()).map_or(0, |at| at + 1);
+        if start == end {
+            return Some((String::new(), end));
+        }
+        Some((self.chars[start..end].iter().collect::<String>().to_lowercase(), start))
+    }
+
+    /// Whether the words before `at` name a phone: a phone word, or a number
+    /// word after one or after a kind of phone ("Tel. č.", "telefonní číslo").
+    fn names_phone(&self, at: usize) -> bool {
+        let Some((word, start)) = self.word_back(at) else {
+            return false;
+        };
+        if CZECH_PHONE_WORDS.contains(&word.as_str()) {
             return true;
         }
-        let start = self.chars[..end].iter().rposition(|c| !c.is_alphabetic()).map_or(0, |at| at + 1);
-        let word: String = self.chars[start..end].iter().collect::<String>().to_lowercase();
-        CZECH_PHONE_WORDS.contains(&word.as_str())
+        CZECH_NUMBER_WORDS.contains(&word.as_str())
+            && (self.word_back(start).is_some_and(|(kind, _)| CZECH_PHONE_KINDS.contains(&kind.as_str())) || self.names_phone(start))
     }
 
     /// The digits from `i`, and where they end.
