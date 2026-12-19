@@ -73,8 +73,9 @@ export function moveFrame(start: Frame, dx: number, dy: number, others: readonly
  * (`clampFrame` would cut it from that side); with `whole` (the clock's
  * bar, `keptOnStage`) the edges it moves stop at the stage's edges. One
  * exception: with `limit` and `keepRatio`, a handle that moves the right
- * edge grows it until its bottom reaches the limit, wider than the stage
- * if it must, and `clampFrame` then cuts its width.
+ * edge and also the bottom ("se", or "e" round its middle) grows it until
+ * its bottom reaches the limit, wider than the stage if it must, and
+ * `clampFrame` then cuts its width.
  * Its edges are rounded, not its size, so the side that stays never moves.
  */
 export function resizeFrame(
@@ -127,10 +128,10 @@ export function resizeFrame(
     // Below `limit`: from a top that stays, as high as reaches it; round a middle that stays, twice its way to it.
     const room = limit === null || north ? null : south ? limit - top : 2 * (limit - (start.y + start.h / 2));
     // No wider or higher than the stage (`clampFrame` would cut it from one side); with `whole`, within the stage from
-    // the sides that stay. Below `limit` a handle that moves the right edge grows it until it reaches the limit, wider
-    // than the stage if it must, which `clampFrame` then cuts.
+    // the sides that stay. Below `limit` a handle that moves both the right and the bottom edge (or the right edge round
+    // a middle) grows it until it reaches the limit, wider than the stage if it must, which `clampFrame` then cuts.
     const middle = { x: start.x + start.w / 2, y: start.y + start.h / 2 };
-    const across = whole ? (west ? right : east ? STAGE_WIDTH - left : 2 * Math.min(middle.x, STAGE_WIDTH - middle.x)) : east && limit !== null ? Infinity : STAGE_WIDTH;
+    const across = whole ? (west ? right : east ? STAGE_WIDTH - left : 2 * Math.min(middle.x, STAGE_WIDTH - middle.x)) : east && room !== null ? Infinity : STAGE_WIDTH;
     const down = whole ? (north ? bottom : south ? STAGE_HEIGHT - top : 2 * Math.min(middle.y, STAGE_HEIGHT - middle.y)) : STAGE_HEIGHT;
     const most = Math.min(room === null ? Infinity : room / start.h, across / start.w, down / start.h);
     const scale = Math.max(Math.min(change, most), least);

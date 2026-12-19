@@ -158,6 +158,14 @@ describe("resizing a question's answers above the bar's band", () => {
     expect(frame.x).toBe(answers.x);
   });
 
+  it("keeps the shape with Shift from the top right corner, no wider than the stage", () => {
+    const { frame } = resizeFrame(answers, "ne", 1000, -1000, true, [], null, limit);
+    expect(frame.w).toBeLessThanOrEqual(STAGE_WIDTH);
+    expect(frame.w / frame.h).toBeCloseTo(answers.w / answers.h, 1);
+    expect([frame.x, frame.y + frame.h]).toEqual([answers.x, answers.y + answers.h]);
+    expect(clampFrame(frame)).toEqual(frame);
+  });
+
   it("is lifted where it cannot be smaller, so it does not jump when let go", () => {
     const low = { x: 110, y: limit - 10, w: 400, h: 40 };
     const { frame } = resizeFrame(low, "s", 0, -100, false, [], null, limit);
