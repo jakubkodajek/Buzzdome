@@ -15,14 +15,15 @@ export interface ColourPicks {
   pick(shown: LightColours, light: Light, colour: Rgb): Promise<void>;
   /**
    * Runs `change` (a reset to the defaults) after the picks before it; once
-   * it is done, later picks start again from the set on screen.
+   * it is done, later picks start from the set it gives, the one the
+   * backend holds now, or from the set on screen when it gives none.
    */
-  replace(change: () => Promise<void>): Promise<void>;
+  replace(change: () => Promise<LightColours | void>): Promise<void>;
 }
 
 /** Light colour picks sent with `send` one after another, each carrying those taken before it. */
 export function createColourPicks(send: (colours: LightColours) => Promise<void>): ColourPicks {
-  /** The set the backend took last; null until a pick is taken, or after a reset. */
+  /** The set the backend took last; null until a pick is taken, or after a reset that gave none. */
   let taken: LightColours | null = null;
   let last: Promise<unknown> = Promise.resolve();
   const queue = (turn: () => Promise<void>) => {
@@ -41,8 +42,7 @@ export function createColourPicks(send: (colours: LightColours) => Promise<void>
       }),
     replace: (change) =>
       queue(async () => {
-        await change();
-        taken = null;
+        taken = (await change()) ?? null;
       }),
   };
 }

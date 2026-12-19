@@ -2285,7 +2285,8 @@ them for every receiver that connects and passes them to the protocol
 the Director sends colour picks one after another, each on top of the set
 the backend accepted last (`director/colour-picks.ts`), as
 `receiver_set_colours` stores the whole set; a reset goes through the same
-queue. The 303S driver repaints the buzzers when they change, so a new colour
+queue, and picks after it start from the set `receiver_info` gives once it
+is done. The 303S driver repaints the buzzers when they change, so a new colour
 shows at once, also mid-question. Not in a fastest-finger round, nor while
 its buzz is judged: there the driver keeps the new colours until the mode
 leaves the round (`encode_mode`), as a buzzer that turned another colour

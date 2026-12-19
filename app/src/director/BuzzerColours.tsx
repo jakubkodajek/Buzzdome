@@ -57,7 +57,18 @@ export function BuzzerColours({ info, reload }: { info: ReceiverInfo; reload: ()
   const reset = () =>
     run(
       confirmAction(t, t("buzzerColoursResetConfirm"), t("buzzerColoursReset")).then((yes) =>
-        yes ? picks.replace(api.receiverResetColours).then(() => setError(null)).finally(reload) : undefined,
+        yes
+          ? picks
+              // Picks made before the window loads the colours again start from the defaults now held.
+              .replace(() =>
+                api
+                  .receiverResetColours()
+                  .then(api.receiverInfo)
+                  .then((now) => now.colours),
+              )
+              .then(() => setError(null))
+              .finally(reload)
+          : undefined,
       ),
     );
   const choose = (light: Light, colour: Rgb) => {

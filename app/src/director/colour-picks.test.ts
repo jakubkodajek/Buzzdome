@@ -92,6 +92,21 @@ describe("light colour picks", () => {
     expect(server.sets).toEqual([]);
   });
 
+  it("starts from the set the reset left, not the old one still on screen", async () => {
+    const server = backend();
+    const picks = createColourPicks(server.send);
+    const first = picks.pick(DEFAULTS, "wrong", "#aa00ff");
+    await server.answer();
+    await first;
+    const customised: LightColours = { ...DEFAULTS, wrong: "#aa00ff" };
+    await picks.replace(() => Promise.resolve(DEFAULTS));
+    // Picked before the window has loaded the colours again.
+    const after = picks.pick(customised, "correct", "#00ffff");
+    await server.answer();
+    await after;
+    expect(server.sets[1]).toEqual({ ...DEFAULTS, correct: "#00ffff" });
+  });
+
   it("starts from the set on screen again after a reset", async () => {
     const server = backend();
     const picks = createColourPicks(server.send);
