@@ -1482,11 +1482,11 @@ its text, and the answers); `crates/voice` decides how it is said
   and "three quarters" (were "tattoo" and "three or four"). Czech
   spelled acronyms are still heard unevenly ("HIV" read as "há í vé"
   is often misheard); a quiz that cares writes them in `readAs`.
-  Further rules (2026-12-18): after a "+" written right before the
-  digits and after no operand, Czech keeps a number's spaced groups
-  apart, read one by one as a phone number ("+420 123 456 789",
-  "+1 212 555 0100"; a sum's plus, "1 234 567 + 2 345 678", keeps
-  them whole), unless a unit or counted noun follows it or its last
+  Further rules (2026-12-18): after a "+" that follows no operand,
+  Czech keeps a number's spaced groups apart, read one by one as a
+  phone number ("+420 123 456 789", "Tel.:+420 123 456 789"; a plus
+  after a digit or a closing bracket is a sum's, "1 234 567 + 2 345
+  678", and keeps them whole), unless a unit or counted noun follows it or its last
   group is "000"; then it is a signed amount ("+25 300 000 Kč", "+10 500
   000 bodů"). A "+" at the start of a text is said. "H:MM" followed by a
   thousands group is a ratio only for a map scale ("1:50 000", or after

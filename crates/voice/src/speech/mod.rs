@@ -2098,9 +2098,10 @@ impl Reader {
 
     /// Whether the number at `i` is written after a "+" (`Some(true)`), or is
     /// a later group of such a number kept apart ("123" of "+420 123 456",
-    /// `Some(false)`); none for any other. The "+" sits right before the
-    /// first digit and after no operand ("+420 …", "(+420 …"); a sum's plus
-    /// ("1 234 567 + 2 345 678", "3+2 345 678") is none.
+    /// `Some(false)`); none for any other. A "+" right after an operand, a
+    /// digit or a closing bracket with or without spaces between, is a
+    /// sum's plus ("1 234 567 + 2 345 678", "3+2 345 678", "(1 + 2) + 3 456
+    /// 789"), so none; any other is a sign ("+420 …", "Tel.:+420 …").
     fn after_plus(&self, i: usize) -> Option<bool> {
         let mut at = i;
         let mut first = true;
@@ -2109,8 +2110,8 @@ impl Reader {
             at -= spaces;
             match at.checked_sub(1).map(|k| self.chars[k]) {
                 Some('+') => {
-                    let signed = spaces == 0 && at.checked_sub(2).map(|k| self.chars[k]).is_none_or(|c| is_space(c) || matches!(c, '(' | '[' | '{'));
-                    return signed.then_some(first);
+                    let operand = self.chars[..at - 1].iter().rev().find(|c| !is_space(**c)).is_some_and(|c| c.is_ascii_digit() || matches!(c, ')' | ']' | '}'));
+                    return (!operand).then_some(first);
                 }
                 Some(c) if c.is_ascii_digit() && spaces > 0 => {
                     at -= self.chars[..at].iter().rev().take_while(|c| c.is_ascii_digit()).count();
