@@ -8573,3 +8573,7 @@ csR	Kde?;;*Praha;;Brno;;*Ostrava	Správné odpovědi jsou: | Á. | Praha. | Cé.
 enR	Where?;;A. Paris;;*B. Rome;;C. Oslo	The right answer is B. | Rome.
 enR	Which?;;Plan M;;*Plan X;;Plan Z	The right answer is B. | Plan X.
 enR	When does the shop open?;;8.30;;*9.15;;10.00	The right answer is B. | nine point one five.
+cs	Kolik je 1 234 567 + 2 345 678?	Kolik je milion dvě stě třicet čtyři tisíc pět set šedesát sedm plus dva miliony tři sta čtyřicet pět tisíc šest set sedmdesát osm?
+cs	Kolik je 3 + 2 345 678?	Kolik je tři plus dva miliony tři sta čtyřicet pět tisíc šest set sedmdesát osm?
+cs	Kolik je 1 234 567+2 345 678?	Kolik je milion dvě stě třicet čtyři tisíc pět set šedesát sedm plus dva miliony tři sta čtyřicet pět tisíc šest set sedmdesát osm?
+cs	Volejte (+420 123 456 789).	Volejte (+čtyři sta dvacet sto dvacet tři čtyři sta padesát šest sedm set osmdesát devět).
