@@ -291,12 +291,22 @@ export function useAppIcon(): IconColor | null {
 
 /** The player's volume in percent, everything the show plays sounds at; full until loaded. */
 export function usePlayerVolume(): number {
-  return usePushedValue("media-volume", api.mediaVolume) ?? MAX_PLAYER_VOLUME;
+  return useLoadedPlayerVolume() ?? MAX_PLAYER_VOLUME;
+}
+
+/** `usePlayerVolume`; null until loaded. */
+export function useLoadedPlayerVolume(): number | null {
+  return usePushedValue("media-volume", api.mediaVolume);
 }
 
 /** How loud the voice, the show's effects and its music play, in percent of the player's volume; full until loaded. */
 export function useSoundLevels(): SoundLevels {
-  return usePushedValue("sound-levels", api.soundLevels) ?? FULL_LEVELS;
+  return useLoadedSoundLevels() ?? FULL_LEVELS;
+}
+
+/** `useSoundLevels`; null until loaded. */
+export function useLoadedSoundLevels(): SoundLevels | null {
+  return usePushedValue("sound-levels", api.soundLevels);
 }
 
 /** What a slide's own sound or video and the media player play at (`mediaLevel`). */

@@ -10,8 +10,8 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api } from "../api";
 import { useApp, useDispatch, useReport } from "../app-context";
-import { DEFAULT_QUIZ_SETTINGS, FIRST_MALE_VOICE, FULL_SHARE, MAX_VOICE, MAX_VOICE_SPEED, MIN_VOICE_SPEED, VOICE_SPEED_STEP } from "../bindings/Constants";
-import { useLatest, usePlayerVolume, useSoundLevels } from "../hooks";
+import { DEFAULT_QUIZ_SETTINGS, FIRST_MALE_VOICE, FULL_SHARE, MAX_PLAYER_VOLUME, MAX_VOICE, MAX_VOICE_SPEED, MIN_VOICE_SPEED, VOICE_SPEED_STEP } from "../bindings/Constants";
+import { useLatest, useLoadedPlayerVolume, useLoadedSoundLevels, usePlayerVolume, useSoundLevels } from "../hooks";
 import { fileUrl } from "../media";
 import { heardBackground } from "../theme/background";
 import { rightAnswers, settingsOf } from "../quiz";
@@ -496,12 +496,15 @@ const speaker = {
   /** Who waits for its clip to render before it speaks (`say`); none once it speaks or is stopped. */
   preparing: createStore<Speaker | null>(null),
   current: null as Speaking | null,
+  /** The gain set (`setGain`) while what speaks still waits for its clip; it goes on at that once it starts. */
+  gain: null as number | null,
   turn: 0,
 
   /** Makes `who` the one that speaks, stopping what spoke before: its turn, and what to call when it ends. */
   begin(who: Speaker): { mine: number; ended: () => void } {
     this.stop();
     const mine = ++this.turn;
+    this.gain = null;
     this.speaking.set(who);
     const ended = () => {
       if (this.turn !== mine) return;
@@ -541,8 +544,10 @@ const speaker = {
     this.preparing.set(null);
     const started = await say(line, gain, system, ended);
     if (this.turn !== mine) started?.stop();
-    else if (started) this.current = started;
-    else ended();
+    else if (started) {
+      this.current = started;
+      if (this.gain !== null) started.setGain?.(this.gain);
+    } else ended();
     if (failure !== null) throw failure;
   },
 
@@ -554,9 +559,11 @@ const speaker = {
     this.preparing.set(null);
   },
 
-  /** What `who` reads goes on at `gain`. */
+  /** What `who` reads goes on at `gain`, or starts at it when its clip is still coming. */
   setGain(who: Speaker, gain: number) {
-    if (this.speaking.get() === who) this.current?.setGain?.(gain);
+    if (this.speaking.get() !== who) return;
+    if (this.current) this.current.setGain?.(gain);
+    else this.gain = gain;
   },
 
   /** Stops what `who` reads, and nothing else. */
@@ -648,7 +655,7 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
   // `slideSoundPlays`: the slide's own sound plays now (the Director's `useSlideSound`).
   const reading = view ? showReading(view) : null;
   const system = useSystemVoice(view?.settings.language ?? DEFAULT_QUIZ_SETTINGS.language);
-  const gain = useVoiceGain();
+  const { gain, known } = useKnownVoiceGain();
   const speaking = useStore(speaker.speaking) === "show";
   useEffect(() => speaker.setGain("show", gain), [gain]);
 
@@ -670,6 +677,15 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
     cancelPending();
     speaker.stopIf("show");
   }, []);
+
+  // Until the levels load the gain is full (`useSoundLevels`), so a reading may
+  // begin before they say the voice is muted (the view came first): it stops
+  // then, as if it had never started, and nothing waits for it.
+  const wasKnown = useRef(known);
+  useEffect(() => {
+    if (known && !wasKnown.current && gain === 0) stop();
+    wasKnown.current = known;
+  }, [known, gain, stop]);
 
   // Each moment is read once as it comes, unless its slide sounds itself then.
   const slideIndex = view?.slideIndex ?? null;
@@ -794,6 +810,14 @@ export function useReadPartSwitch(view: GameView | null, part: ReadPart): ReadPa
 export function useVoiceGain(withLevel = true): number {
   const level = useSoundLevels().voice;
   return (withLevel ? playerLevel(level) : 1) * playerLevel(usePlayerVolume());
+}
+
+/** `useVoiceGain`, and whether the levels it comes from have loaded (`known`); until then it is full. */
+function useKnownVoiceGain(): { gain: number; known: boolean } {
+  const levels = useLoadedSoundLevels();
+  const volume = useLoadedPlayerVolume();
+  const gain = playerLevel(levels?.voice ?? MAX_PLAYER_VOLUME) * playerLevel(volume ?? MAX_PLAYER_VOLUME);
+  return { gain, known: levels !== null && volume !== null };
 }
 
 /** Whether the window's voice speaks anything now (a question, a try or a sample), so the show's music makes way. */

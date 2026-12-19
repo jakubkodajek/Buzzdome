@@ -7,21 +7,49 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProvider } from "../app-context";
 import { DEFAULT_QUIZ_SETTINGS } from "../bindings/Constants";
 import type { GameView, Slide, SoundLevels } from "../types";
+import { playerLevel } from "./clip-player";
 import { useReadAloud, type ReadAloudControl } from "./read-aloud";
 
 const calls: { command: string; args: unknown }[] = [];
 let levels: SoundLevels;
 let volume: number;
+/** The levels as they load when they come later than the show's view; none loads them at once. */
+let levelsLoad: Promise<SoundLevels> | null;
+/** The clip the voice gets; none while it is still being looked up. */
+let clipPath: string | null;
+/** The clip as it comes when it comes later; none gives `clipPath` at once. */
+let clipLoad: Promise<{ path: string; words: string }> | null;
+/** Each clip played: the gain it started at, then each it was set to. */
+const played: number[][] = [];
+
+vi.mock("./context", () => ({ audioContext: () => ({ destination: null }) }));
+vi.mock("./clip-player", async (original) => {
+  const actual = await original<typeof import("./clip-player")>();
+  class ClipPlayer {
+    onEnd: (() => void) | null = null;
+    private readonly gains: number[];
+    constructor(_url: string, gain = 1) {
+      this.gains = [gain];
+      played.push(this.gains);
+    }
+    play() {}
+    dispose() {}
+    setGain(gain: number) {
+      this.gains.push(gain);
+    }
+  }
+  return { ...actual, ClipPlayer };
+});
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
 vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (path: string) => `asset://${path}`,
   invoke: (command: string, args: unknown) => {
     calls.push({ command, args });
-    if (command === "sound_levels") return Promise.resolve(levels);
+    if (command === "sound_levels") return levelsLoad ?? Promise.resolve(levels);
     if (command === "media_volume") return Promise.resolve(volume);
     // A clip that is still being looked up: the reading goes on until it is stopped.
-    if (command === "voice_clip") return new Promise(() => undefined);
+    if (command === "voice_clip") return clipLoad ?? (clipPath === null ? new Promise(() => undefined) : Promise.resolve({ path: clipPath, words: "" }));
     return Promise.resolve();
   },
 }));
@@ -90,10 +118,32 @@ async function questionComesOn() {
   };
 }
 
+/** What the show sent once a question came on before the levels, and the levels then loaded as `loaded`. */
+async function levelsLoadAfterQuestion(loaded: SoundLevels) {
+  let load: (loaded: SoundLevels) => void = () => undefined;
+  levelsLoad = new Promise((resolve) => {
+    load = resolve;
+  });
+  await render(viewAt({ phase: "question", step: "ready" } as GameView["phase"]));
+  await settle();
+  const before = { clips: calls.filter((call) => call.command === "voice_clip").length, speaking: control.speaking };
+  await act(async () => load(loaded));
+  await settle();
+  return {
+    before,
+    readingDone: calls.some((call) => call.command === "dispatch" && (call.args as { command: { type: string } }).command.type === "readingDone"),
+    speaking: control.speaking,
+  };
+}
+
 beforeEach(() => {
   calls.length = 0;
+  played.length = 0;
   levels = { voice: 100, effects: 100, music: 100 };
   volume = 100;
+  levelsLoad = null;
+  clipPath = null;
+  clipLoad = null;
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
 
@@ -117,5 +167,31 @@ describe("useReadAloud", () => {
   it("starts no reading with the player's volume at zero", async () => {
     volume = 0;
     expect(await questionComesOn()).toEqual({ clips: 0, readingDone: true });
+  });
+
+  it("stops a reading begun before the levels loaded once they say the voice is muted, so the clock starts", async () => {
+    expect(await levelsLoadAfterQuestion({ ...levels, voice: 0 })).toEqual({ before: { clips: 1, speaking: true }, readingDone: true, speaking: false });
+  });
+
+  it("stops a clip already playing when the levels load late and say the voice is muted", async () => {
+    clipPath = "/clips/q.wav";
+    const seen = await levelsLoadAfterQuestion({ ...levels, voice: 0 });
+    expect(played).toHaveLength(1);
+    expect(seen).toEqual({ before: { clips: 1, speaking: true }, readingDone: true, speaking: false });
+  });
+
+  it("keeps a reading begun before the levels loaded when they say the voice is heard", async () => {
+    expect(await levelsLoadAfterQuestion({ ...levels, voice: 50 })).toEqual({ before: { clips: 1, speaking: true }, readingDone: false, speaking: true });
+  });
+
+  it("plays a clip that comes after the levels loaded at the level they set", async () => {
+    let arrive: (clip: { path: string; words: string }) => void = () => undefined;
+    clipLoad = new Promise((resolve) => {
+      arrive = resolve;
+    });
+    expect((await levelsLoadAfterQuestion({ ...levels, voice: 50 })).speaking).toBe(true);
+    await act(async () => arrive({ path: "/clips/q.wav", words: "" }));
+    await settle();
+    expect(played.map((gains) => gains[gains.length - 1])).toEqual([playerLevel(50)]);
   });
 });
