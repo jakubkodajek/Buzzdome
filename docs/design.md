@@ -1490,9 +1490,11 @@ its text, and the answers); `crates/voice` decides how it is said
   after a digit or a closing bracket is a sum's, "1 234 567 + 2 345
   678", and keeps them whole), unless a unit or counted noun follows it, its last
   group is "000", or a word before the "+" names no phone (only "tel.",
-  "telefon", "mobil", "fax", "volejte", "zavolejte", "kontakt" and
-  their forms, "číslo" or "č." after one of them or after "telefonní"
-  or the like, or no word, keep the groups apart); then it is a
+  "telefon", "mobil", "fax", "volejte", "zavolejte", "kontakt",
+  "infolinka", "linka" and their forms, also with "na" between ("Volejte
+  na +420 …"), "číslo" or "č." after one of them or after "telefonní"
+  or the like, no word, or a phone number read apart and a comma,
+  "nebo", "či" or "a" before, keep the groups apart); then it is a
   signed amount ("+25 300 000 Kč", "+10 500 000 bodů", "Rozdíl je +1 234
   567", "Číslo +1 234 567 je velké"). A "+" at the start of a text is said. "H:MM" followed by a
   thousands group is a ratio only for a map scale ("1:50 000", or after

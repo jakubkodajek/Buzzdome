@@ -88,12 +88,13 @@ const CZECH_QUEENS: &[&str] = &[
     "Alžběta", "Kateřina", "Marie", "Anna", "Viktorie", "Isabela", "Markéta", "Eliška", "Ludmila", "Kristýna", "Johana", "Žofie", "Blanka", "Terezie",
 ];
 
-/// Czech words before a phone number, lowercased: after one of them, or
-/// with no word before, a "+" number's groups are read apart ("Tel.
-/// +420 777 123 456"); after any other word they are one signed amount
-/// ("Rozdíl je +1 234 567").
+/// Czech words before a phone number, lowercased: after one of them, with
+/// "na" between ("Volejte na +420 …"), or with no word before, a "+"
+/// number's groups are read apart ("Tel. +420 777 123 456"); after any
+/// other word they are one signed amount ("Rozdíl je +1 234 567").
 const CZECH_PHONE_WORDS: &[&str] = &[
-    "tel", "telefon", "telefonu", "telefonem", "mobil", "mobilu", "mobilem", "fax", "faxu", "faxem", "volejte", "zavolejte", "volat", "zavolat", "kontakt",
+    "tel", "telefon", "telefonu", "telefonem", "mobil", "mobilu", "mobilem", "fax", "faxu", "faxem", "volejte", "zavolejte", "volat", "zavolat", "kontakt", "infolinka", "infolinku",
+    "infolinky", "infolince", "linka", "linku", "linky", "lince",
 ];
 
 /// Words for a number, lowercased, which name a phone number only after a
@@ -103,6 +104,9 @@ const CZECH_NUMBER_WORDS: &[&str] = &["číslo", "čísla", "čísle", "číslem
 
 /// Words that make a number a phone's: "telefonní číslo +420 …".
 const CZECH_PHONE_KINDS: &[&str] = &["telefonní", "telefonního", "telefonním", "mobilní", "mobilního", "mobilním", "faxové", "faxového", "kontaktní", "kontaktního", "kontaktním"];
+
+/// Words that join a second phone number to one read apart: "+420 … nebo +420 …".
+const CZECH_PHONE_JOINS: &[&str] = &["nebo", "či", "a"];
 
 /// Czech words after which a Roman numeral is a number: "Epizoda IV" is
 /// "epizoda čtyři".
@@ -2141,7 +2145,8 @@ impl Reader {
     /// Whether the "+" before the number at `i` can begin a phone number:
     /// with no word before it ("+420 …", "(+420 …)"), after a phone word
     /// past spaces and punctuation ("Tel.:+420 …", "Volejte „+420 …“",
-    /// "Telefonní číslo +420 …").
+    /// "Volejte na +420 …", "Telefonní číslo +420 …"), or after a phone
+    /// number read apart and a comma or "nebo" ("+420 …, +420 …").
     fn phone_before(&self, i: usize) -> bool {
         let Some(plus) = self.chars[..i].iter().rposition(|c| !is_space(*c)) else {
             return true;
@@ -2151,7 +2156,19 @@ impl Reader {
 
     /// `phone_before` for the "+" at `plus`.
     fn phone_at_plus(&self, plus: usize) -> bool {
-        match self.word_back(plus) {
+        let Some(before) = self.chars[..plus].iter().rposition(|c| !is_space(*c)) else {
+            return true;
+        };
+        let word = self.word_back(plus);
+        let joined = if matches!(self.chars[before], ',' | ';') {
+            Some(before)
+        } else {
+            word.as_ref().filter(|(word, _)| CZECH_PHONE_JOINS.contains(&word.as_str())).map(|(_, start)| *start)
+        };
+        if joined.is_some_and(|at| self.phone_apart_before(at)) {
+            return true;
+        }
+        match word {
             None => true,
             Some((word, _)) if word.is_empty() => false,
             Some(_) => self.names_phone(plus),
@@ -2170,8 +2187,9 @@ impl Reader {
         Some((self.chars[start..end].iter().collect::<String>().to_lowercase(), start))
     }
 
-    /// Whether the words before `at` name a phone: a phone word, or a number
-    /// word after one or after a kind of phone ("Tel. č.", "telefonní číslo").
+    /// Whether the words before `at` name a phone: a phone word, "na" after
+    /// one ("Volejte na"), or a number word after one or after a kind of
+    /// phone ("Tel. č.", "telefonní číslo", "Volejte na číslo").
     fn names_phone(&self, at: usize) -> bool {
         let Some((word, start)) = self.word_back(at) else {
             return false;
@@ -2179,8 +2197,30 @@ impl Reader {
         if CZECH_PHONE_WORDS.contains(&word.as_str()) {
             return true;
         }
+        if word == "na" {
+            return self.names_phone(start);
+        }
         CZECH_NUMBER_WORDS.contains(&word.as_str())
             && (self.word_back(start).is_some_and(|(kind, _)| CZECH_PHONE_KINDS.contains(&kind.as_str())) || self.names_phone(start))
+    }
+
+    /// Whether a phone number read apart ends right before `at`: a "+" and
+    /// three spaced groups at least, the last not "000", itself in a
+    /// phone's place (`phone_at_plus`).
+    fn phone_apart_before(&self, at: usize) -> bool {
+        let mut end = at;
+        let mut groups = Vec::new();
+        loop {
+            end -= self.chars[..end].iter().rev().take_while(|c| is_space(**c)).count();
+            let digits = self.chars[..end].iter().rev().take_while(|c| c.is_ascii_digit()).count();
+            if digits == 0 {
+                break;
+            }
+            groups.push(self.chars[end - digits..end].iter().collect::<String>());
+            end -= digits;
+        }
+        let plus = end.checked_sub(1).filter(|&k| self.chars[k] == '+');
+        plus.is_some_and(|plus| groups.len() >= 3 && groups.first().is_some_and(|last| last != "000") && self.phone_at_plus(plus))
     }
 
     /// The digits from `i`, and where they end.
