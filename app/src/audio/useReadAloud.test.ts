@@ -164,6 +164,15 @@ describe("useReadAloud", () => {
     expect(control.speaking).toBe(false);
   });
 
+  it("reads when the quizmaster presses Read even with the voice muted, and shows it speaking", async () => {
+    levels = { ...levels, voice: 0 };
+    await questionComesOn();
+    await act(async () => control.read());
+    await settle();
+    expect(calls.filter((call) => call.command === "voice_clip")).toHaveLength(1);
+    expect(control.speaking).toBe(true);
+  });
+
   it("starts no reading with the player's volume at zero", async () => {
     volume = 0;
     expect(await questionComesOn()).toEqual({ clips: 0, readingDone: true });

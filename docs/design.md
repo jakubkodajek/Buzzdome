@@ -1274,8 +1274,9 @@ packages users will install are read the same way.
   over it, nor the right answer while one that repeats and is not synced
   plays on; the Read button still reads.
   While the voice level or the player's volume is at zero, the show starts
-  no reading, so a `clockAfterReading` question starts its clock at once
-  and the music is not ducked; a reading already under way goes on at the
+  no reading by itself, so a `clockAfterReading` question starts its clock at once
+  and the music is not ducked; the Read button still reads, at that level,
+  and shows it speaking. A reading already under way goes on at the
   new level, and Stop reading ends it. Until the levels and the player's
   volume have loaded, the voice plays at full gain; if they load muted
   after a show reading has begun, the reading stops and a question waiting

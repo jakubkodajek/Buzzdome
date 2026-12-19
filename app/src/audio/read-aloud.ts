@@ -645,7 +645,8 @@ export function soundsAtAnswer(slide: Slide, soundPlays: boolean): boolean {
  * Reads out what the show reads (`showReading`) as it comes on: a question
  * as it is asked, its right answer once shown, and a section or
  * explanation slide, as loud as the quizmaster's voice level
- * (`useVoiceGain`), and nothing while that is muted. A buzz, the question's end or its answer stops a
+ * (`useVoiceGain`), and nothing by itself while that is muted (the
+ * quizmaster's Read still reads). A buzz, the question's end or its answer stops a
  * question's reading, switching a reading off stops it, and so does
  * leaving the moment. The settings come with the view (`GameView.settings`),
  * as `controls.readingDone` does: the quiz itself loads after a resumed
@@ -666,12 +667,13 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
     window.clearTimeout(pending.current);
     pending.current = undefined;
   };
-  // A muted voice (its level or the player's volume at zero) starts no
-  // reading, so nothing waits for a voice nobody hears; one already under
-  // way goes on at the new gain, so unmuting brings it back.
+  // The quizmaster's Read reads whatever the levels, as the Director shows it
+  // speaking; a muted voice (its level or the player's volume at zero) starts
+  // no reading by itself (`arrived`), so nothing waits for a voice nobody
+  // hears. A reading under way goes on at the new gain, so unmuting brings it back.
   const read = () => {
     cancelPending();
-    if (reading && gain > 0) void speaker.say("show", reading.line, gain, system);
+    if (reading) void speaker.say("show", reading.line, gain, system);
   };
   const stop = useCallback(() => {
     cancelPending();
@@ -693,7 +695,7 @@ export function useReadAloud(view: GameView | null, slideSoundPlays = false): Re
   const moment = momentOf(view);
   const slide = view?.slide ?? null;
   const auto = slide !== null && !(moment === "answer" ? soundsAtAnswer(slide, slideSoundPlays) : soundsItself(slide));
-  const arrived = useLatest(() => auto && read());
+  const arrived = useLatest(() => auto && gain > 0 && read());
   const cued = useLatest(cueAtMoment(view));
   // The slide whose question was read out (or had nothing to read) as it came on.
   const readFor = useRef<number | null>(null);
