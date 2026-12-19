@@ -387,7 +387,14 @@ draws slides without a show.
     `waveform.ts`, and `VideoTrimDialog.tsx`, sharing the part state, keys
     and controls in `part-editing.tsx`) and Normalize volume window
     (`LoudnessDialog.tsx`, `normalize.ts`) only change `part`, `replay` and
-    `gainDb`; files are never rewritten.
+    `gainDb`; files are never rewritten. Cancel or Escape while the trim
+    window measures the new part applies nothing; choosing to keep
+    editing returns to the window, where OK measures and applies again.
+    Even out all sounds keeps each measurement with the file and part it
+    was taken on: a slide given another sound or part while the window is
+    open (an AI reply) counts as measured again only once the new one is
+    measured, a removed slide no longer counts, and Apply sets a gain only
+    where the slide still plays the file and part measured.
 - **Background video.** `StageBackground` (`slide-media.tsx`) plays it with
   its options. Sync
   with quiz reads `GameView.onHold` from the core (a player answering, the
@@ -458,7 +465,7 @@ sheet as it is.
 
 A `quiz.json` whose `schemaVersion` is missing, 0, fractional, negative
 or not a number is refused as a syntax error before any migration
-(`Quiz::read_value`): migrating it as version 1 would empty every
+(`Quiz::read_value`): migrating it as the oldest version would empty every
 question's right answers.
 
 Reading a quiz (`Quiz::read_json`) also says what it left out
@@ -699,6 +706,23 @@ table view toggle. It edits a quiz; it never touches a running show.
   that draws each design in the quiz's theme, measured and scaled to its
   tile. The default design is stored as no value (`DEFAULT_TIMER`), so a
   quiz without a choice reads in builds before the designs.
+- **Canvas.** A frame resized without Shift never grows larger than the
+  stage, so the side across from the handle stays; the clock's bar is
+  also kept on the stage, and frame edges are rounded, not sizes
+  (`snapping.ts`, `resizeFrame`). With Shift, a side handle scales an
+  object round the middle of the other axis, and that axis is kept no
+  larger than the stage. A drag is let go, as with Escape, when the slide
+  shown changes or one of its layout objects is moved, removed or
+  reordered under it (Delete, Undo, PageDown, an AI reply), and its
+  release then moves nothing. A change to an object's look or text, such
+  as a panel field applied as the press takes its focus, does not end the
+  drag.
+- **Font row.** It compares, copies and pastes a font as it is drawn:
+  its size as a share of the slide's normal text (the theme's size too)
+  and bold resolved against the theme. Several slides whose texts are
+  drawn at different sizes show Font as Mixed. A paste stores the size
+  for each target's own sizing, and none where it is that target's theme
+  size. Reset sets each text's own theme look.
 - **Categories.** A category (spec QZ-10, `quiz_core::category`) is a
   background and a style that applying copies onto slides (`formatLike` in
   `slides.ts`), so drawing a slide never looks one up and the rule of what
@@ -723,7 +747,12 @@ table view toggle. It edits a quiz; it never touches a running show.
   alike; so is the line a slide is listed by (`slideTitle`), which the
   Director shows for the next slide (`GameView.next_slide`). `MediaRootContext` sits above
   every screen that resolves media, so the editor, the Director and their
-  sound hooks agree on the folder.
+  sound hooks agree on the folder. A free layout's box is fitted with its
+  words whole (`FreeSlide.tsx`, `fitApart`): it is drawn smaller, down to
+  the floor (`MIN_FIT`), before a word breaks; only a word too long for
+  its box at the floor breaks, and the box is then drawn as large as it
+  fits so. Its words are drawn as measured, so one that fits whole never
+  breaks at its last letter.
 - **Spreadsheets.** File › Import and Export (spec QZ-8, columns in
   quiz-format.md). `quiz_file::read_tables` reads a workbook (calamine,
   visible worksheets) or a CSV file (encoding and separator detected) into
@@ -1234,6 +1263,25 @@ and has no rules of its own: what it accepts is what `quiz_file` and
   written only into a new folder, a quiz folder or one of media, and a
   `.quiz` file is replaced only when asked. The MCP tools are a thin
   layer over it.
+- **Quiz changes.** `quiz_edits` makes the changes an assistant writes
+  (`change_quiz`, and the editor's AI assistant). What a change wrote
+  and the quiz cannot take is left out, and the quiz keeps what it had;
+  nothing left out goes unsaid. A list written as no list (one entry, a
+  text) is reported as `listUnread` for `categories` and `pronunciations`
+  and as `layoutItemUnread` for a slide's `layout` (`null` still clears
+  it). A theme the app does not have, an unreadable
+  value, or a null theme on a quiz with a theme is `valueLeftOut`. A file
+  outside `media/` on a slide, the welcome screen, a category or a sound
+  is `media`, `welcomeMedia`, `categoryMedia` or `soundMedia`; a video
+  written beside a picture is `pictureAndVideo`; layout objects past 40
+  are `tooManyLayoutItems`; a second `addPronunciations` entry for a word
+  given in the same change is named by its place (`addPronunciations.N`).
+  `change_quiz`'s `leftOut` names a slide it added by the id `quiz.json`
+  gives it (`slide-N`), not "new N" (`apply_resolved`). In the editor, a
+  slide an AI reply changes never names a category the quiz no longer
+  has: if the quizmaster changed or deleted the categories while the
+  model wrote, the slide's category is left out, as for added slides
+  (`ai-changes.ts`).
 - **Roots.** The MCP tools work only in the folder the quizmaster chose
   (`roots::Roots`, from `AiSettings::roots`), as the reference filesystem
   server works only in the folders on its command line. A
