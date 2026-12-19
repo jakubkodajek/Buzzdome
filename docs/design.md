@@ -346,7 +346,15 @@ draws slides without a show.
   until another show starts; Settings turns it off for the computer
   (`preferences.ts`). Only a person can tell that sound reaches the hall,
   so the check plays the app's own right-answer sound at the show's
-  volume and asks.
+  volume and asks. A receiver connected through a protocol that reads no
+  button (raw reports only, or learned with none) is not ready: the status
+  bar names it ("Receiver reads no buzzers"), the check warns and offers
+  Find the receiver automatically when a receiver was chosen, plus the
+  Receiver tab, and that tab shows its status line amber with what to do.
+  The voice row warns when the media player's volume is at zero, which
+  silences the voice too; when clips failed and there is no system voice
+  for the quiz's language, it is a problem, as those questions will not be
+  read.
 - **Sound.** The Director window plays the show's sounds and the slides'
   sound clips, because it stays open for the whole show and the projector
   window may not. Spec SN-5 moves playback into the Rust shell later. The
@@ -1566,8 +1574,9 @@ its text, and the answers); `crates/voice` decides how it is said
   The quiz's `readAloud` only says how a show starts: the quizmaster
   switches reading for the running show (the Questions switch at the
   foot of the command panel, the check before a show, Settings › Voices for
-  reading aloud; a tap on the Questions switch reads the question with its
-  answers, from off or from the question alone, and the next tap nothing,
+  reading aloud; a tap on the lit Questions switch always turns reading
+  off, and a tap on the dark one reads the question with its answers, so
+  a quiz that reads the question alone reaches its answers with two taps,
   `readingTapped`), which journals `SetReadAloud { readAloud }` so a resumed
   show reads as it did. `GameView.readAloud` is what the show reads
   (`Game::read_aloud`), and `waits_for_reading` goes by it; switched off
@@ -2675,6 +2684,11 @@ this.
 | Art-Net | UDP 6454 | ArtDmx, protocol 14, 15-bit port address, sequence 1 to 255 (Art-Net 4) |
 | sACN | UDP 5568, multicast 239.255.hi.lo or one host | E1.31 data packet, 638 bytes, priority 100, a CID from the computer's name |
 | SoundSwitch Micro | USB bulk endpoint 0x01 (VID 0x15E4, PID 0x0053) | see 7.5 |
+
+Art-Net broadcast to 255.255.255.255 and sACN multicast leave by the
+system's default route only. On a laptop that is on two networks, type
+the node's address (or, for Art-Net, its network's broadcast address);
+the Lights tab's hints say so, and `docs/hardware-test.md` §8b checks it.
 
 ### 7.5 SoundSwitch Micro DMX Interface
 
