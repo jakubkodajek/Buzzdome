@@ -1259,6 +1259,20 @@ packages users will install are read the same way.
   The music level also takes a slide's own sound and video and the media
   player with its sound board (`mediaLevel`, Jakub's choice of
   2026-12-12), so the three sliders cover everything the show plays.
+  A slide's background video with its sound on (Silent off) is a video
+  like any other: it plays at the player's volume times the music level,
+  the show music makes way for it while it plays (a synced one pauses
+  while the show holds), and the voice does not read a question by itself
+  over it, nor the right answer while one that repeats and is not synced
+  plays on; the Read button still reads.
+  While the voice level or the player's volume is at zero, the show starts
+  no reading, so a `clockAfterReading` question starts its clock at once
+  and the music is not ducked; a reading already under way goes on at the
+  new level, and Stop reading ends it. Until the levels and the player's
+  volume have loaded, the voice plays at full gain; if they load muted
+  after a show reading has begun, the reading stops and a question waiting
+  for it starts its clock. A level change while a clip is still being
+  fetched applies when the clip starts.
   A tap on a level's name mutes it and a second tap brings it back to
   the level it was last heard at (`director/sound-levels.ts`), as the
   check before a show does when it says a level is muted; the Volume
@@ -1461,6 +1475,21 @@ its text, and the answers); `crates/voice` decides how it is said
   and "three quarters" (were "tattoo" and "three or four"). Czech
   spelled acronyms are still heard unevenly ("HIV" read as "há í vé"
   is often misheard); a quiz that cares writes them in `readAs`.
+  Further rules (2026-12-18): after a "+", Czech keeps a number's spaced
+  groups apart, read one by one as a phone number ("+420 123 456 789",
+  "+1 212 555 0100"), unless a unit or counted noun follows it or its last
+  group is "000"; then it is a signed amount ("+25 300 000 Kč", "+10 500
+  000 bodů"). A "+" at the start of a text is said. "H:MM" followed by a
+  thousands group is a ratio only for a map scale ("1:50 000", or after
+  "měřítko"/"scale"); otherwise it is a time ("Koncert 20:15 300
+  diváků"). Right after "kolik", a capital unit that is also a word ("V",
+  and "A" for amperes, which is read as a unit only there) is the unit at
+  the end or before a lowercase word that is not a joining word ("Kolik V
+  má zásuvka?", "Kolik A teče?"); before a capitalised word or a joining
+  word it stays as written ("Kolik V Praze", "Kolik A a B?"). A
+  one-letter Roman numeral among Roman numeral answers reads as they do
+  ("Jiří V" beside "Karel IV"). "V. o. s." is no ordinal. A version group
+  too long for a number is said digit by digit.
 - **Pronunciation list.** A quiz's `pronunciations` (`docs/quiz-format.md`)
   say how the voice reads words it gets wrong, such as foreign names
   ("Connery" said "Koneri"), wherever they are: every voice line is made
@@ -1487,7 +1516,13 @@ its text, and the answers); `crates/voice` decides how it is said
   is a line of its own (`Line::correct`): "Správná odpověď je za Bé"
   / "The right answer is B" (`speech::right_answer`), 250 ms, then the
   answer; several right answers are said after "Správné odpovědi jsou:"
-  each with its letter. An info slide's title (`Line::title`) is a
+  each with its letter. The right-answer line (`VoiceLine.correct`) carries
+  the question as read and the whole answer list, and marks the right
+  answers in the optional list `right`: the voice says only those, but
+  reads each as the question's clip does (times after "Kdy?", an answer's
+  own letter typed before it, a letter of a series). A line without
+  `right` reads as before; clip names hash the spoken words, so only clips
+  whose words change are rendered again. An info slide's title (`Line::title`) is a
   sentence of its own, 500 ms before its text. The engine takes 12 denoising steps (the model's own
   default for its best quality; sherpa-onnx's example takes 8) and the
   quiz's speed, 80 to 120 percent.
