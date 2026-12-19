@@ -105,7 +105,13 @@ draws slides without a show.
   command (`step-guard.ts`) while the last one is unanswered and for
   `STEP_PAUSE_MS` (300 ms) after its answer, less than a person takes to
   see the new step, so a double press never runs the step after the one on
-  screen, however long the journal write took. Presses and score changes are never dropped,
+  screen, however long the journal write took. The first step shown
+  after no show was on screen (Resume, or a show's start) holds step
+  commands for `FIRST_STEP_PAUSE_MS` (800 ms) instead, so the second click
+  of a slow double click on Resume (up to the system's double-click time,
+  500 ms by default on Windows) does not take that step; the Director
+  marks it with `data-first-step`, and the E2E harness waits the longer
+  pause there. Presses and score changes are never dropped,
   nor is Restart question, which the quizmaster confirms first.
   A step command also carries the step the window shows (`GameView.stepNo`,
   `Game::step_no`, counted in `Game::apply` by `same_step`), and `dispatch`
@@ -120,7 +126,11 @@ draws slides without a show.
   step taken as it opens is not missed.
   Show keys count as typing only in text fields: after the quizmaster
   touched a slider, checkbox or list, the keys still work, and a slider
-  lets go of the focus when released.
+  lets go of the focus when released. During a show a pointer pick lets
+  go of focus for a control that is a button only by its role too (a
+  buzzer chip, which takes Space itself), and the Teams tab's new-team
+  field lets go of it once Enter or a paste of several names has sent
+  them, as the score and new-buzzer fields do.
 - **Where Next goes.** `Game::following` decides it: the next slide, or
   after the last slide the final ranking, unless the quiz has a final slide
   of its own (`Quiz::final_slide`), which then is the ranking and the show
@@ -2220,7 +2230,10 @@ share a colour (answered and locked do by default). The shell hands the
 colours to the receiver thread (`ReceiverHandle::set_colours`), which keeps
 them for every receiver that connects and passes them to the protocol
 (`Protocol::set_colours`) before the mode and lights when it sets one up;
-the 303S driver repaints the buzzers when they change, so a new colour
+the Director sends colour picks one after another, each on top of the set
+the backend accepted last (`director/colour-picks.ts`), as
+`receiver_set_colours` stores the whole set; a reset goes through the same
+queue. The 303S driver repaints the buzzers when they change, so a new colour
 shows at once, also mid-question. Not in a fastest-finger round, nor while
 its buzz is judged: there the driver keeps the new colours until the mode
 leaves the round (`encode_mode`), as a buzzer that turned another colour
@@ -2552,7 +2565,10 @@ change what a replay does.
   channel push; the show thread never waits.
 - The Director's Lights tab (`app/src/director/LightsTab.tsx`, changes as
   pure functions in `lights.ts`) keeps a change 400 ms after the last one
-  and polls the universe for its preview four times a second. Before it
+  and polls the universe for its preview four times a second. A fixture's
+  swatch there is dimmed by a plain dimmer or by a dimmer over a range,
+  read as `look::light` writes it (an inverted range too; a range with no
+  width counts as lit). Before it
   offers to remove a fixture it asks `lights_check_change`, which judges
   the change against the setup kept, as `lights_store` will.
 
