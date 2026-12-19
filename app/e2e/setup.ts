@@ -1,16 +1,15 @@
 // Before each test file, refuses a machine the tests must not run on
-// (machine.ts), before the file's own code touches anything. After a failed
+// (machine.ts, through refuse-machine.ts), before the file's own code
+// or any module it imports touches anything. After a failed
 // test, keeps what each window showed (a screenshot and its text) in
 // e2e-output/, which CI uploads; after each file, makes sure no app it
 // started is left running, whatever its own clean-up did.
 
+import "./refuse-machine";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { afterAll, afterEach } from "vitest";
 import { join } from "node:path";
 import { App, OUTPUT } from "./harness";
-import { assertTestMachine } from "./machine";
-
-assertTestMachine();
 
 afterEach(async (context) => {
   const app = App.running;
