@@ -88,6 +88,14 @@ const CZECH_QUEENS: &[&str] = &[
     "Alžběta", "Kateřina", "Marie", "Anna", "Viktorie", "Isabela", "Markéta", "Eliška", "Ludmila", "Kristýna", "Johana", "Žofie", "Blanka", "Terezie",
 ];
 
+/// Czech words before a phone number, lowercased: after one of them, or
+/// with no word before, a "+" number's groups are read apart ("Tel.
+/// +420 777 123 456"); after any other word they are one signed amount
+/// ("Rozdíl je +1 234 567").
+const CZECH_PHONE_WORDS: &[&str] = &[
+    "tel", "telefon", "telefonu", "telefonem", "mobil", "mobilu", "mobilem", "fax", "faxu", "číslo", "čísla", "čísle", "číslem", "volejte", "zavolejte", "volat", "zavolat", "kontakt",
+];
+
 /// Czech words after which a Roman numeral is a number: "Epizoda IV" is
 /// "epizoda čtyři".
 const CZECH_COUNTED: &[&str] = &["Epizoda", "Díl", "Část", "Kapitola", "Řada", "Série", "Kolo", "Ročník", "Apollo", "Rocky", "Fantasy", "Impossible", "Žalm", "Bowl", "Saturn"];
@@ -2122,6 +2130,22 @@ impl Reader {
         }
     }
 
+    /// Whether the "+" before the number at `i` can begin a phone number:
+    /// with no word before it ("+420 …", "(+420 …)") or after a phone word
+    /// ("Tel.:+420 …", "Volejte „+420 …“"), past spaces and punctuation.
+    fn phone_before(&self, i: usize) -> bool {
+        let Some(plus) = self.chars[..i].iter().rposition(|c| !is_space(*c)) else {
+            return true;
+        };
+        let end = self.chars[..plus].iter().rposition(|c| c.is_alphanumeric()).map_or(0, |at| at + 1);
+        if end == 0 {
+            return true;
+        }
+        let start = self.chars[..end].iter().rposition(|c| !c.is_alphabetic()).map_or(0, |at| at + 1);
+        let word: String = self.chars[start..end].iter().collect::<String>().to_lowercase();
+        CZECH_PHONE_WORDS.contains(&word.as_str())
+    }
+
     /// The digits from `i`, and where they end.
     fn digits(&self, i: usize) -> (String, usize) {
         let digits: String = self.chars.get(i..).unwrap_or_default().iter().take_while(|c| c.is_ascii_digit()).collect();
@@ -2182,15 +2206,16 @@ impl Reader {
             }
             // "+420 123 456 789", "+1 212 555 0100": a phone number's groups stay apart after a
             // "+", each read on its own; an amount with a sign stays one, told by what follows
-            // it, a unit or a counted noun ("+12 345 678 Kč", "+10 500 000 bodů"), or by its
-            // round last group ("+25 300 000").
+            // it, a unit or a counted noun ("+12 345 678 Kč", "+10 500 000 bodů"), by its
+            // round last group ("+25 300 000"), or by a word before it that names no phone
+            // ("Rozdíl je +1 234 567").
             if self.is_czech() && spaced_groups > 0 {
                 let thousands = whole.ends_with("000");
                 let words = next_words(&self.chars[end..], 2);
                 let words: Vec<&str> = words.iter().map(String::as_str).collect();
                 let measured = self.unit_at(end).is_some() || counted::names_a_noun(5, &words);
                 let apart = match self.after_plus(i) {
-                    Some(true) => spaced_groups >= 2 && !thousands && !measured,
+                    Some(true) => spaced_groups >= 2 && !thousands && !measured && self.phone_before(i),
                     Some(false) => true,
                     None => false,
                 };
